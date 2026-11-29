@@ -3,7 +3,7 @@ import {createNotificationDevicePreferences} from './notification-device-prefere
 import {messageCenterHtml,messageCenterSettingsHtml} from './message-center-view.js?v=10.31-NOTICE.4';
 import {createMessageCenter,MESSAGE_CATEGORIES} from './message-center.js?v=10.31-NOTICE.4';
 import {canReplaceSound,isSuper} from './access-policy.js?v=10.28-CANCEL.1';
-import {showMedalCelebration} from './medal-celebrate.js?v=11.30-BOARD.1';
+import {showMedalCelebration} from './medal-celebrate.js?v=11.30-WELCOME.1';
 import {communicationIdentity} from './communication-context.js?v=10.19-WEB.1';
 import {NOTICE_TYPES,cleanNoticePrefs,noticeChannels,deriveNotices} from './notification-rules.js?v=11.13-SONG.1';
 import {createWebNotificationHealth} from './web-notification-health.js?v=10.19-WEB.1';
@@ -175,6 +175,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  let promptDialog=null;
  function pushPrompt(c,g){
   try{
+   if(globalThis.__paWelcomeOpen)return;
    if(g!==generation||c.demo||c.role!=='player'||!c.recipient||document.hidden)return;
    if(pushDisabled(c)||devicePrefs.read().pushAllowed===false||rawPushChoice===false)return;
    if(boundDevice===key+':'+c.deviceSessionId||pushActivation?.attempt?.valid?.())return;
@@ -258,7 +259,18 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  window.addEventListener('online',()=>resumePush().catch(()=>{}));
  window.addEventListener('hashchange',()=>{identity();refresh().catch(()=>{});});
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('[data-notice-page]')){e.preventDefault();e.target.closest('.pagination').querySelector('[data-notice=jump]').click();}});
- return {unreadOf:types=>types.reduce((n,t)=>n+(Number(counts?.[t])||0),0),currentPrefs:()=>cleanNoticePrefs(prefs),savePrefs:p=>save(p),button,audioButton,systemUnread,refresh,pushHint,realtimeAvailable:()=>socket?.readyState===1&&Date.now()-lastRealtimeAt<60000,
+ // 歡迎彈窗用：本機判斷（不發請求）。required＝已安裝的 App 或電腦版，必須開推播。
+ function pushStatus(){
+  const c=context();if(c.demo||c.role!=='player'||!c.recipient)return null;
+  const ua=String(navigator.userAgent||''),ios=/iPhone|iPad|iPod/.test(ua),standalone=!!(globalThis.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone),mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const supported='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+  const bound=permission()==='granted'&&!!prefs.pushEnabled&&boundDevice===key+':'+c.deviceSessionId;
+  let env='ok';
+  if(/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua))env='inapp';else if(ios&&!standalone)env='ios-install';else if(!supported)env='unsupported';else if(permission()==='denied')env='denied';
+  const canEver=!['inapp','ios-install','unsupported'].includes(env);
+  return {bound,env,standalone,mobile,ios,required:canEver&&(standalone||!mobile)};
+ }
+ return {pushStatus,enablePush:()=>pushOn(false),unreadOf:types=>types.reduce((n,t)=>n+(Number(counts?.[t])||0),0),currentPrefs:()=>cleanNoticePrefs(prefs),savePrefs:p=>save(p),button,audioButton,systemUnread,refresh,pushHint,realtimeAvailable:()=>socket?.readyState===1&&Date.now()-lastRealtimeAt<60000,
   localChange(before,after,action,actor){identity();const c=context(),slug=action.streamer||c.streamer;const all=deriveNotices(before,after,{streamer_id:after.streamers.find(x=>x.slug===slug)?.id||slug,role:actor?.role},new Date().toISOString());all.push(...all.filter(n=>n.recipient==='__admin__').map(n=>({...n,id:n.id+':super',recipient:'__super__'})));for(const recipient of new Set(all.map(n=>n.recipient))){const k=`pa-notice-demo:${recipient==='__super__'?'__global__':slug}:${recipient}-data`;let d;try{d=JSON.parse(localStorage.getItem(k));}catch{}d||={rows:[],preferences:{}};d.rows.unshift(...all.filter(n=>n.recipient===recipient));d.unread=countUnread(d.rows);localStorage.setItem(k,JSON.stringify(d));}refresh().catch(()=>{});}};
 }
 

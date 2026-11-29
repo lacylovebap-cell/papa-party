@@ -1,0 +1,12 @@
+.welcome-dialog{border:1px solid var(--sk-line,#fff3);border-radius:24px;padding:0;width:min(92vw,420px);max-height:88vh;overflow:auto;background:var(--sk-panel,#1d1730);color:var(--sk-text,#fff);box-shadow:0 20px 60px #0008}
+.welcome-dialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
+.welcome-dialog .wl-head{padding:18px 20px;font-weight:700;font-size:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#c58cff) 55%,transparent),transparent)}
+.welcome-dialog .wl-spark{color:var(--accent,#ffd36e)}
+.welcome-dialog .wl-body{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.welcome-dialog .wl-lead{margin:0;opacity:.85}
+.welcome-dialog .wl-sec{padding:12px;border-radius:16px;border:1px solid var(--sk-line,#fff3);background:color-mix(in srgb,var(--sk-text,#fff) 5%,transparent);display:flex;flex-direction:column;gap:8px}
+.welcome-dialog h4{margin:0;font-size:15px}.welcome-dialog .wl-sub,.welcome-dialog .wl-sec p{margin:0;font-size:13px;opacity:.8}
+.welcome-dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.welcome-dialog .wl-row{display:flex;gap:8px;flex-wrap:wrap}.welcome-dialog .wl-row select{flex:1}
+.welcome-dialog .wl-ok{color:#7be0a4;opacity:1!important}.welcome-dialog .wl-err{color:#ff8a8a;min-height:1.2em;margin:0;font-size:13px}
+.welcome-dialog button:disabled{opacity:.45;cursor:not-allowed}.welcome-dialog .wl-ghost{background:transparent;border:1px solid var(--sk-line,#fff4)}
