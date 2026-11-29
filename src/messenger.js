@@ -1,5 +1,5 @@
 // 右下角浮動訊息泡泡：可拖曳、未讀紅點、私訊／留言板入口、玩家中心直通、一鍵靜音。
-// 只讀本機已有的未讀數，不另外向伺服器輪詢（0 額外流量）。
+// 未讀數與鈴鐺共用 notifications.badges()（同一份伺服器分類計數），不另外輪詢（0 額外流量）。
 const KEY='pa-messenger-pos';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function quietModeOf(p){if(p?.muteAll)return 'all';const m=p?.types?.message;return m&&m.push===false&&m.sound===false&&m.popup===false?'dm':'on';}
@@ -7,10 +7,12 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,toast=()=>{},birthdays=()=>''}){
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>''}){
  let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
- function unread(){return notifications?.unreadOf?.(['message','comment'])||0;}
+ function counts(){return notifications?.badges?.()||{system:0,message:0,board:0,total:0};}
+ function unread(){return counts().total;}
+ const pill=n=>n?`<em class="pm-badge">${n>99?'99+':n}</em>`:'<i>›</i>';
  function mount(){
   if(fab)return;
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);
@@ -28,11 +30,12 @@ export function createMessenger({document,window=globalThis,context,notification
  function snap(keepSide){const r=fab.getBoundingClientRect(),w=window.innerWidth;const left=keepSide?(r.left+r.width/2<w/2):(r.left+r.width/2<w/2);place(left?12:w-56-12,r.top);try{localStorage.setItem(KEY,JSON.stringify({x:parseFloat(fab.style.left),y:parseFloat(fab.style.top)}));}catch{}}
  function quietLabel(m){return m==='all'?'🔇':m==='dm'?'🔕':'🔔';}
  function render(){
-  const c=context(),mode=quietModeOf(notifications?.currentPrefs?.()),n=unread();
+  const c=context(),mode=quietModeOf(notifications?.currentPrefs?.()),k=counts();
   panel.innerHTML=`<header class="pm-head"><b>💬 訊息</b><span class="pm-tools"><button type="button" class="pm-icon" data-pm="quiet" aria-label="通知聲音">${quietLabel(mode)}</button><button type="button" class="pm-ghost" data-pm="close">收起</button></span></header>
+  <button type="button" class="pm-row pm-hub" data-pm="hub"><span class="pm-ini">🔔</span><span class="pm-txt"><b>訊息中心</b><small>系統通知、點歌與許願動態</small></span>${pill(k.system)}</button>
   ${c.manager?'':`<button type="button" class="pm-center" data-pm="center">👤 玩家中心<small>存歌・點歌紀錄・勳章</small><i>前往 ›</i></button>`}
-  <button type="button" class="pm-row" data-pm="chat"><span class="pm-ini">💬</span><span class="pm-txt"><b>${c.manager?'玩家私訊':'與'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span>${n?`<em class="pm-badge">${n>99?'99+':n}</em>`:'<i>›</i>'}</button>
-  <button type="button" class="pm-row" data-pm="board"><span class="pm-ini">💭</span><span class="pm-txt"><b>留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span><i>›</i></button>
+  <button type="button" class="pm-row" data-pm="chat"><span class="pm-ini">💬</span><span class="pm-txt"><b>${c.manager?'玩家私訊':'與'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span>${pill(k.message)}</button>
+  <button type="button" class="pm-row" data-pm="board"><span class="pm-ini">💭</span><span class="pm-txt"><b>留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span>${pill(k.board)}</button>
   ${(()=>{const b=c.manager?birthdays():'';return b?`<div class="pm-bday"><b>🎂 最近要生日的玩家</b><ul>${b}</ul></div>`:'';})()}
   <p class="pm-tip">泡泡可以按住拖到任何位置</p>`;
  }
@@ -44,6 +47,7 @@ export function createMessenger({document,window=globalThis,context,notification
  async function onPanel(e){const b=e.target.closest('[data-pm]');if(!b)return;const a=b.dataset.pm;
   if(a==='close')return close();
   if(a==='center'){close();return openCenter();}
+  if(a==='hub'){close();return openHub();}
   if(a==='chat'){close();return openChat();}
   if(a==='board'){close();return openBoard();}
   if(a==='quiet'){if(menu)return closeMenu();const mode=quietModeOf(notifications?.currentPrefs?.());menu=document.createElement('div');menu.className='pm-menu';
