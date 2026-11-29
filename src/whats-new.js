@@ -1,4 +1,4 @@
-import {WHATS_NEW} from './whats-new-data.js?v=11.30-NEWS.1';
+import {WHATS_NEW} from './whats-new-data.js?v=11.30-NEWS.2';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{const [,m,day]=d.split('-');return `${Number(m)}/${Number(day)}`;};
 // 玩家端只回傳 aud==='player'；主播端：主播更新在前，玩家更新在後。
@@ -24,7 +24,7 @@ export function createWhatsNew({document,getAudience,getAccount=()=>'guest',stor
  const base=new URL('../assets/whatsnew/',import.meta.url);
  const imgs=e=>[].concat(e.img||[]).filter(Boolean);
  const figs=e=>imgs(e).map((f,i)=>`<figure class="wn-fig"><img loading="lazy" alt="${esc(e.title)} 圖${i+1}" src="${esc(new URL(f,base).href)}"></figure>`).join('');
- function mount(){if(dialog)return;const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./whats-new.css?v=11.30-NEWS.1',import.meta.url).href;document.head.append(css);dialog=document.createElement('dialog');dialog.className='whats-new';dialog.dataset.wnStyle=style;dialog.setAttribute('aria-label','更新日誌');document.body.append(dialog);
+ function mount(){if(dialog)return;const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./whats-new.css?v=11.30-NEWS.2',import.meta.url).href;document.head.append(css);dialog=document.createElement('dialog');dialog.className='whats-new';dialog.dataset.wnStyle=style;dialog.setAttribute('aria-label','更新日誌');document.body.append(dialog);
   dialog.addEventListener('click',e=>{if(e.target.closest('[data-wn-close]')||e.target===dialog)return dialog.close();if(e.target.closest('[data-wn-more]'))openLog();if(e.target.closest('[data-wn-back]'))openLog();});}
  const credit=e=>{const t=creditText(e.by);return t?`<p class="wn-credit"><span>💡 靈感提供者</span>${esc(t)}</p>`:'';};
  // 一則可分多個 part，各自有說明、圖、靈感提供者
@@ -33,7 +33,7 @@ export function createWhatsNew({document,getAudience,getAccount=()=>'guest',stor
  const head=(label,btn)=>`<header class="wn-head"><span class="wn-head-title">${label}</span><button type="button" class="wn-ok" data-wn-close>${btn}</button></header>`;
  function popup(e){
   mount();dialog.dataset.wnView='popup';
-  dialog.innerHTML=`${head('<span class="wn-spark">✦</span> 新功能上線','我知道了')}<div class="wn-scroll"><div class="wn-hero"><span class="wn-pill">NEW</span><span class="wn-date">${esc(fmt(e.date))} 更新</span><h3>${esc(e.title)}</h3></div>${partsHtml(e,false)}</div><footer class="wn-foot">${partsOf(e).length===1?credit(partsOf(e)[0]):''}<button type="button" class="wn-more" data-wn-more>查看更多更新日誌<span aria-hidden="true">›</span></button></footer>`;
+  dialog.innerHTML=`<header class="wn-head"><span class="wn-head-title"><span class="wn-spark">✦</span> 新功能上線</span></header><div class="wn-scroll"><div class="wn-hero"><span class="wn-pill">NEW</span><span class="wn-date">${esc(fmt(e.date))} 更新</span><h3>${esc(e.title)}</h3></div>${partsHtml(e,false)}</div><footer class="wn-foot">${partsOf(e).length===1?credit(partsOf(e)[0]):''}<div class="wn-btns"><button type="button" class="wn-got" data-wn-close>我知道了</button><button type="button" class="wn-more" data-wn-more>查看更多更新日誌<span aria-hidden="true">›</span></button></div></footer>`;
   if(!dialog.open)dialog.showModal();
  }
  const row=(e,open)=>`<details class="wn-row"${open?' open':''}><summary><span class="wn-date">${esc(fmt(e.date))}</span><b>${esc(e.title)}</b><i aria-hidden="true">⌄</i></summary><div class="wn-row-body">${partsHtml(e,true)}</div></details>`;
