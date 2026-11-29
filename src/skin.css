@@ -190,3 +190,7 @@ html.skin-a .medal-filters{display:grid!important;grid-template-columns:repeat(3
 html.skin-a .medal-filters label{margin:0;min-width:0}
 html.skin-a .medal-filters select{width:100%;margin-top:4px}
 @media(max-width:380px){html.skin-a .medal-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 11.30-HUB.2 訊息中心六分類：分頁可橫向捲動、全部分頁顯示分類標籤 */
+.notice-center-tabs{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px;flex-wrap:nowrap}
+.notice-center-tabs>button{flex:0 0 auto;white-space:nowrap;border-radius:999px}
+.notice-category-tag{display:inline-block;padding:1px 8px;margin-right:4px;border-radius:999px;font-size:11px;background:color-mix(in srgb,var(--home-accent,#785397) 28%,transparent);color:inherit}

@@ -14,8 +14,9 @@ test('泡泡只讀 notifications.badges()，不再用舊的 unreadOf 自算', ()
 test('badges() 在訊息中心啟用時以伺服器分類紅點為唯一來源，與鈴鐺總數同公式', ()=>{
  const fn=notifications.slice(notifications.indexOf('function badges()'),notifications.indexOf('async function openCenter'));
  assert.match(fn,/center\.snapshot\(\)/);
- assert.match(fn,/v\.badges\.system/);
- assert.match(fn,/total:b\.system\+b\.message\+b\.board/);
+ // 總數＝六個分類紅點全部加總（與鈴鐺相同），泡泡「訊息中心」列＝總數扣掉私訊與留言
+ assert.match(fn,/Object\.values\(v\.badges\)\.reduce/);
+ assert.match(fn,/system:total-message-board/);
  // 鈴鐺：center 啟用時把 badges 全部加總
  assert.match(notifications,/Object\.values\(center\.snapshot\(\)\.badges\)\.reduce/);
 });
