@@ -1,0 +1,124 @@
+/* 全站 A 漸層高級皮膚：只換外觀，不動版面結構。關閉：拿掉 <html class="skin-a">。
+   顏色一律跟著主播主題（--home-*），沒有主題時用預設粉紫。 */
+html.skin-a{
+ --sk-acc:var(--home-accent,#d9568a);
+ --sk-acc2:var(--home-secondary,#8a5cff);
+ --sk-panel:var(--home-panel,#1a1522);
+ --sk-text:var(--home-text,#f1ecf7);
+ --sk-line:color-mix(in srgb,var(--sk-text) 11%,transparent);
+ --sk-soft:color-mix(in srgb,var(--sk-acc) 16%,transparent);
+ --sk-fill:color-mix(in srgb,var(--sk-text) 6%,transparent);
+}
+/* 卡片：圓角、柔光暈、細邊 */
+html.skin-a .card,html.skin-a .crown,html.skin-a .hero{
+ border-radius:22px;border:1px solid var(--sk-line);
+ background:radial-gradient(120% 70% at 0% 0%,color-mix(in srgb,var(--sk-acc) 14%,transparent),transparent 55%),radial-gradient(90% 60% at 100% 0%,color-mix(in srgb,var(--sk-acc2) 10%,transparent),transparent 60%),var(--sk-panel);
+ box-shadow:0 12px 32px #0000004d,inset 0 1px 0 color-mix(in srgb,var(--sk-text) 6%,transparent);
+}
+html.skin-a .card h2,html.skin-a .card h3,html.skin-a .section-head h2,html.skin-a .section-head h3{font-weight:900;letter-spacing:.02em}
+/* 按鈕：膠囊形；主要按鈕漸層 */
+html.skin-a button,html.skin-a .lobby-button,html.skin-a a.button{border-radius:999px;transition:transform .12s,filter .12s,background .12s}
+html.skin-a:not([data-theme-v2]):not([data-home-theme]) button,html.skin-a:not([data-theme-v2]):not([data-home-theme]) .lobby-button,html.skin-a:not([data-theme-v2]):not([data-home-theme]) a.button{border:1px solid var(--sk-line);background:var(--sk-fill);color:inherit;box-shadow:none}
+html.skin-a button:hover:not(:disabled){filter:brightness(1.12);border-color:color-mix(in srgb,var(--sk-acc) 55%,transparent)}
+html.skin-a button:active:not(:disabled){transform:scale(.97)}
+html.skin-a:not([data-theme-v2]):not([data-home-theme]) button.primary,html.skin-a:not([data-theme-v2]):not([data-home-theme]) button.active,html.skin-a:not([data-theme-v2]):not([data-home-theme]) button[aria-pressed=true]{border:0;color:#fff;background:linear-gradient(135deg,var(--sk-acc),color-mix(in srgb,var(--sk-acc) 45%,var(--sk-acc2)));box-shadow:0 6px 18px color-mix(in srgb,var(--sk-acc) 38%,transparent)}
+html.skin-a button.danger{color:#ff8aa8;border-color:#ff8aa855}
+/* 輸入框 */
+html.skin-a input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html.skin-a select,html.skin-a textarea{border-radius:14px;border:1px solid var(--sk-line);background:var(--sk-fill);color:inherit}
+html.skin-a input:focus,html.skin-a select:focus,html.skin-a textarea:focus{outline:none;border-color:color-mix(in srgb,var(--sk-acc) 70%,transparent);box-shadow:0 0 0 3px var(--sk-soft)}
+/* 歌曲列：一列一個小卡 */
+html.skin-a .song{border-radius:16px;border:1px solid var(--sk-line);background:var(--sk-fill);margin-bottom:8px}
+html.skin-a .song .number{color:var(--sk-acc);font-weight:900}
+/* 分頁、標籤：膠囊 */
+html.skin-a .tabs button,html.skin-a .admin-section-tabs button{border-radius:999px}
+html.skin-a .tag{border-radius:999px}
+/* 頂部列：毛玻璃 */
+html.skin-a header,html.skin-a #header{background:color-mix(in srgb,var(--home-background,#0b0a0e) 72%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--sk-line)}
+/* 一般彈窗 */
+html.skin-a dialog#dialog,html.skin-a dialog.chat-dialog,html.skin-a dialog.board-dialog{border-radius:24px;border:1px solid var(--sk-line);
+ background:radial-gradient(120% 45% at 0 0,color-mix(in srgb,var(--sk-acc) 22%,transparent),transparent 60%),radial-gradient(90% 40% at 100% 0,color-mix(in srgb,var(--sk-acc2) 16%,transparent),transparent 60%),var(--sk-panel);
+ box-shadow:0 24px 60px #0009}
+html.skin-a dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+html.skin-a .dialog-head h2{font-weight:900}
+/* 選單面板 */
+html.skin-a .header-actions{border-radius:20px}
+html.skin-a .compact-menu-items button,html.skin-a .compact-menu-items a{border-radius:999px}
+/* 通知小框 */
+html.skin-a .notice{border-radius:14px}
+html.skin-a button.brand,html.skin-a .brand{background:none;border:0;box-shadow:none;border-radius:0}
+html.skin-a .song{padding-top:8px;padding-bottom:8px;margin-bottom:6px}
+
+/* ===== 精緻化 v3：低飽和、留白、細線，走高級感 ===== */
+html.skin-a{--sk-gold:color-mix(in srgb,var(--sk-acc) 55%,#f3d9a8)}
+html.skin-a body{background:radial-gradient(70% 45% at 0% 0%,color-mix(in srgb,var(--sk-acc) 13%,transparent),transparent 70%),radial-gradient(60% 40% at 100% 20%,color-mix(in srgb,var(--sk-acc2) 10%,transparent),transparent 70%),var(--home-background,#0b0a0e);background-attachment:fixed}
+/* 卡片：霧面玻璃＋極細漸層框，陰影更深更柔 */
+html.skin-a .card,html.skin-a .crown{border:1px solid transparent;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--sk-acc) 9%,var(--sk-panel)),var(--sk-panel) 45%,color-mix(in srgb,var(--sk-acc2) 6%,var(--sk-panel))) padding-box,
+ linear-gradient(150deg,color-mix(in srgb,var(--sk-text) 22%,transparent),color-mix(in srgb,var(--sk-text) 5%,transparent) 35%,color-mix(in srgb,var(--sk-text) 3%,transparent) 65%,color-mix(in srgb,var(--sk-acc) 28%,transparent)) border-box;
+ box-shadow:0 18px 40px -12px #000000a6,0 2px 6px #00000040}
+html.skin-a .card h2,html.skin-a .card h3{font-weight:800;letter-spacing:.04em}
+/* 首頁大圖：字放在霧面玻璃上 */
+html.skin-a .hero-overlay{background:linear-gradient(90deg,color-mix(in srgb,var(--sk-panel) 88%,transparent),color-mix(in srgb,var(--sk-panel) 40%,transparent) 60%,transparent)}
+html.skin-a .state-label{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-size:15px;background:color-mix(in srgb,#3ccf91 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#3ccf91 40%,transparent)}
+/* 按鈕：統一高度 34／小按鈕 30，細框膠囊；主要按鈕柔和漸層 */
+html.skin-a button,html.skin-a a.button{min-height:34px;padding:0 14px;font-size:13px;font-weight:700;letter-spacing:.03em;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+html.skin-a:not([data-theme-v2]):not([data-home-theme]) button,html.skin-a:not([data-theme-v2]):not([data-home-theme]) a.button{background:color-mix(in srgb,var(--sk-text) 4%,transparent);border:1px solid color-mix(in srgb,var(--sk-text) 16%,transparent)}
+html.skin-a button.tiny,html.skin-a .song-poster-btn{min-height:30px;height:30px;padding:0 11px;font-size:12px}
+html.skin-a:not([data-theme-v2]):not([data-home-theme]) button.primary,html.skin-a:not([data-theme-v2]):not([data-home-theme]) button.active,html.skin-a:not([data-theme-v2]):not([data-home-theme]) button[aria-pressed=true]{border:1px solid color-mix(in srgb,#fff 18%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 85%,#fff 0%),color-mix(in srgb,var(--sk-acc) 55%,var(--sk-acc2)));box-shadow:0 8px 20px -6px color-mix(in srgb,var(--sk-acc) 60%,transparent),inset 0 1px 0 #ffffff33}
+/* 歌曲清單：不再每首一個框，改成細線分隔的清單 */
+html.skin-a .song{background:none;border:0;border-bottom:1px solid color-mix(in srgb,var(--sk-text) 7%,transparent);border-radius:0;margin:0;padding-top:10px;padding-bottom:10px}
+html.skin-a .song:last-of-type{border-bottom:0}
+html.skin-a .song .number{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--sk-gold);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sk-gold) 45%,transparent);flex:0 0 24px}
+html.skin-a .song .info b{font-weight:800;letter-spacing:.02em}
+html.skin-a .song-actions{gap:6px}
+html.skin-a .song-actions button{min-width:0;padding:0 12px}
+html.skin-a:not([data-theme-v2]):not([data-home-theme]) .song-actions button:last-child{border-color:transparent;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 70%,transparent),color-mix(in srgb,var(--sk-acc2) 55%,transparent))}
+/* 說明問號：統一成全站原本的 ⓘ 樣式（主題色細圈、24px） */
+html.skin-a #app .pa-hint,html.skin-a dialog .pa-hint{width:var(--help-d)!important;height:var(--help-d)!important;min-width:var(--help-d)!important;min-height:var(--help-d)!important;flex:0 0 var(--help-d);padding:0!important;border-radius:50%!important;border:1px solid var(--home-accent,#9b7bff)!important;background:transparent!important;color:var(--home-accent,#9b7bff)!important;display:inline-grid!important;place-items:center;font-size:12px!important;font-weight:800;line-height:1!important;vertical-align:middle;box-shadow:none!important;margin-left:6px}
+html.skin-a h2 .pa-hint,html.skin-a h3 .pa-hint{position:relative;top:-2px}
+/* 今天聽什麼：骰子列置中 */
+html.skin-a .fate-toolbar{justify-content:center;align-items:center;gap:10px}
+
+html.skin-a .fate{border-radius:14px;background:color-mix(in srgb,var(--sk-text) 4%,transparent);border:1px dashed color-mix(in srgb,var(--sk-text) 14%,transparent);text-align:center}
+html.skin-a .home-accounting-item{border-radius:12px;background:color-mix(in srgb,var(--sk-text) 4%,transparent);border:1px solid color-mix(in srgb,var(--sk-text) 8%,transparent)}
+/* 輸入框 */
+html.skin-a input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html.skin-a select,html.skin-a textarea{min-height:40px;background:color-mix(in srgb,#000 22%,transparent);border-color:color-mix(in srgb,var(--sk-text) 12%,transparent);box-shadow:inset 0 1px 2px #0000004d}
+/* 標題列不要被擠到換行 */
+html.skin-a .section-head{flex-wrap:nowrap;gap:8px}
+html.skin-a .section-head h2{white-space:nowrap;min-width:0}
+/* 問號置中：原本 grid 會把隱藏文字和「?」排成兩格，改 flex 置中 */
+html.skin-a #app .action-help,html.skin-a dialog .action-help{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:0!important}
+html.skin-a #app .action-help::before,html.skin-a dialog .action-help::before{display:block;width:auto;line-height:1;margin:0}
+html.skin-a #app .action-help::before,html.skin-a dialog .action-help::before{font-size:12px;font-weight:800}
+/* 骰子正中央：左邊補一個和問號一樣寬的空位 */
+
+/* 空閒中：小一點、靠左對齊 */
+html.skin-a .state-label{font-size:13px!important;padding:2px 10px 2px 8px;margin:4px 0 2px;line-height:1.5;gap:4px;vertical-align:middle}
+html.skin-a .home-search-card .section-head h2,html.skin-a .home-search-card h2{white-space:nowrap}
+
+/* 空閒中 */
+html.skin-a #app .hero-overlay .state-label,html.skin-a #app .state-label{font-size:13px;padding:2px 10px 2px 8px;margin:4px 0 2px;line-height:1.6;gap:4px}
+/* 首頁搜尋：兩顆按鈕並排等寬 */
+html.skin-a #app .home-search-card .home-search-idle,html #app .home-search-card .home-search-idle{display:grid;grid-template-columns:1fr 1fr;gap:8px;justify-content:stretch;margin-top:10px}
+html #app .home-search-card .home-search-idle button,html #app .home-search-card .home-search-idle button.song-poster-btn{width:100%;min-height:34px;font-size:12.5px;padding:0 10px}
+/* 今天聽什麼：立體骰子，正中央，可以按 */
+html.skin-a .fate-toolbar .action-help{display:none!important}
+html.skin-a .fate-toolbar{justify-content:center}
+html.skin-a #app .dice-button{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;padding:4px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:14px!important;font-size:40px!important;line-height:1!important;filter:drop-shadow(0 6px 6px #0008) drop-shadow(0 0 10px color-mix(in srgb,var(--sk-acc) 45%,transparent));transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+html.skin-a #app .dice-button:hover{transform:translateY(-3px) rotate(-8deg)}
+html.skin-a #app .dice-button:active{transform:scale(.88) rotate(20deg)}
+@keyframes sk-dice{0%{transform:rotate(0)}25%{transform:rotate(-14deg) translateY(-2px)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}100%{transform:rotate(0)}}
+html.skin-a #app .dice-button{animation:sk-dice 2.8s ease-in-out 1.2s 2}
+html.skin-a #app .fate-toolbar .pa-hint,html.skin-a #app .fate-toolbar .action-help,html.skin-a #app .dice-button~.pa-hint,html.skin-a #app .dice-button~.action-help{display:none!important}
+
+
+/* ===== 主題相容 ===== */
+html.skin-a input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html.skin-a select,html.skin-a textarea{background:color-mix(in srgb,var(--sk-text) 5%,var(--sk-panel))}
+html.skin-a[data-theme-v2=light] .card,html.skin-a[data-theme-v2=light] .crown{box-shadow:0 14px 30px -14px #6b4a5a40,0 1px 3px #6b4a5a1f}
+html.skin-a[data-theme-v2=light] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html.skin-a[data-theme-v2=light] select,html.skin-a[data-theme-v2=light] textarea{background:#fff;box-shadow:inset 0 1px 2px #6b4a5a1f}
+html.skin-a[data-theme-v2=light] #app .dice-button{filter:drop-shadow(0 5px 5px #6b4a5a40) drop-shadow(0 0 8px color-mix(in srgb,var(--sk-acc) 35%,transparent))}
+/* 淺色主題按鈕：一般按鈕＝白底＋主題色字＋細框；主要按鈕＝柔和漸層 */
+html.skin-a[data-theme-v2=light] #app button:not(.dice-button):not(.action-help):not(.pa-hint):not(.brand):not(.primary):not(.active){background:#fff!important;color:color-mix(in srgb,var(--sk-acc) 80%,#000)!important;border:1px solid color-mix(in srgb,var(--sk-acc) 35%,transparent)!important;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--sk-acc) 30%,transparent)!important;background-image:none!important}
+html.skin-a[data-theme-v2=light] #app button.primary,html.skin-a[data-theme-v2=light] #app button.active{background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 88%,#fff),color-mix(in srgb,var(--sk-acc) 70%,#fff))!important;color:#fff!important;border:0!important;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--sk-acc) 70%,transparent)!important}
+html.skin-a[data-theme-v2=light] #app .song-actions button:last-child{background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 85%,#fff),color-mix(in srgb,var(--sk-acc) 65%,#fff))!important;color:#fff!important;border:0!important}
+html.skin-a #header button.brand,html.skin-a header button.brand{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}

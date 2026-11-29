@@ -1,0 +1,14 @@
+@keyframes ff-roll{0%{transform:rotate(0) scale(1)}20%{transform:rotate(-120deg) translateY(-14px) scale(1.12)}45%{transform:rotate(-260deg) translateY(-4px)}70%{transform:rotate(-340deg) translateY(-8px) scale(1.05)}100%{transform:rotate(-360deg) scale(1)}}
+.ff-rolling{animation:ff-roll .7s cubic-bezier(.3,.7,.4,1) both!important;pointer-events:none}
+.ff-heart{position:fixed;z-index:9999;pointer-events:none;font-size:18px;color:var(--home-accent,#ff6fa5);text-shadow:0 2px 8px #0006;transform:translate(-50%,-50%);animation:ff-heart 1.1s ease-out forwards}
+@keyframes ff-heart{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}15%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2) rotate(15deg)}}
+.ff-cat{position:fixed;bottom:10px;left:-110px;z-index:9000;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--home-accent,#e48bb6);opacity:.85;cursor:pointer;animation:ff-walk 13s linear forwards}
+.ff-cat svg{display:block;animation:ff-bob .5s ease-in-out infinite alternate}
+@keyframes ff-walk{to{left:calc(100vw + 20px)}}
+@keyframes ff-bob{to{transform:translateY(-3px)}}
+.ff-cat-happy{animation-play-state:paused}.ff-cat-happy svg{animation:ff-jump .5s ease-out 2}
+@keyframes ff-jump{50%{transform:translateY(-22px) rotate(-8deg)}}
+
+.ff-snow{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.ff-snow i{position:absolute;top:-20px;font-style:normal;color:#fff;text-shadow:0 0 6px #ffffffaa;animation:ff-fall linear infinite}
+@keyframes ff-fall{to{transform:translate3d(30px,110vh,0) rotate(200deg)}}
