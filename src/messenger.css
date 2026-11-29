@@ -1,0 +1,27 @@
+.pm-fab{position:fixed;right:16px;bottom:22px;z-index:900;width:56px;height:56px;min-height:0!important;padding:0!important;border-radius:50%!important;border:0!important;display:grid!important;place-items:center;font-size:24px!important;color:#fff;background:linear-gradient(135deg,var(--home-accent,#d9568a),color-mix(in srgb,var(--home-accent,#d9568a) 50%,#8a5cff))!important;box-shadow:0 10px 26px color-mix(in srgb,var(--home-accent,#d9568a) 55%,transparent),inset 0 1px 0 #ffffff40!important;touch-action:none;cursor:grab;transition:transform .15s}
+.pm-fab:active,.pm-fab.pm-dragging{transform:scale(1.08);cursor:grabbing}
+.pm-fab.pm-on{transform:rotate(-8deg) scale(.94)}
+.pm-fab em{position:absolute;right:-3px;top:-3px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:900 12px/22px system-ui,sans-serif;font-style:normal;box-shadow:0 0 0 2px var(--home-background,#0b0a0e)}
+.pm-panel{position:fixed;right:12px;bottom:90px;z-index:901;width:min(92vw,360px);max-height:min(70vh,520px);overflow:auto;border-radius:22px;padding:4px 0 10px;color:var(--home-text,#f3eef8);
+ background:radial-gradient(120% 50% at 0 0,color-mix(in srgb,var(--home-accent,#d9568a) 28%,transparent),transparent 60%),radial-gradient(90% 40% at 100% 0,#8a5cff33,transparent 60%),var(--home-panel,#1c1626);
+ box-shadow:0 22px 50px #000a,0 0 0 1px color-mix(in srgb,var(--home-text,#fff) 12%,transparent);animation:pm-in .22s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pm-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.pm-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 18px}
+.pm-head b{font-size:15px}.pm-tools{display:flex;gap:6px}
+.pm-panel button{font-family:inherit}
+.pm-icon,.pm-ghost{min-height:32px!important;height:32px;border-radius:999px!important;border:0!important;background:color-mix(in srgb,var(--home-text,#fff) 12%,transparent)!important;color:inherit!important;box-shadow:none!important;padding:0 12px!important;font-size:13px!important;font-weight:800}
+.pm-icon{width:32px;padding:0!important;font-size:15px!important}
+.pm-center,.pm-row{display:flex!important;align-items:center;gap:10px;width:calc(100% - 24px);margin:0 12px 8px;min-height:0!important;padding:11px 12px!important;border-radius:16px!important;text-align:left;color:inherit!important;background:color-mix(in srgb,var(--home-text,#fff) 6%,transparent)!important;border:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent)!important;box-shadow:none!important;font-weight:800;font-size:14px!important;justify-content:flex-start!important}
+.pm-center small,.pm-txt small{display:block;font-weight:500;font-size:11.5px;opacity:.65;margin-top:2px}
+.pm-center small{display:inline;margin:0 0 0 6px}
+.pm-center i,.pm-row i{margin-left:auto;font-style:normal;color:var(--home-accent,#ff9cc4);font-weight:800}
+.pm-ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:0 0 36px;background:color-mix(in srgb,var(--home-accent,#d9568a) 22%,transparent);font-size:16px}
+.pm-txt{flex:1;min-width:0}
+.pm-badge{margin-left:auto;min-width:22px;height:22px;border-radius:11px;background:#ff3b5c;color:#fff;font:900 12px/22px system-ui,sans-serif;font-style:normal;text-align:center;padding:0 6px}
+.pm-tip{margin:4px 18px 0;font-size:11px;opacity:.55}
+.pm-menu{position:absolute;right:12px;top:50px;width:240px;padding:6px;border-radius:16px;background:var(--home-panel,#2b2236);box-shadow:0 14px 34px #000a,0 0 0 1px color-mix(in srgb,var(--home-text,#fff) 12%,transparent);z-index:2}
+.pm-menu button{display:flex!important;align-items:center;gap:10px;width:100%;min-height:0!important;padding:10px!important;border-radius:12px!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;text-align:left;font-size:13.5px!important;font-weight:800;justify-content:flex-start!important}
+.pm-menu button.on{background:color-mix(in srgb,var(--home-accent,#d9568a) 18%,transparent)!important}
+.pm-menu small{display:block;font-weight:500;font-size:11.5px;opacity:.65}
+.pm-menu i{margin-left:auto;font-style:normal;color:var(--home-accent,#ff9cc4)}
+@media print{.pm-fab,.pm-panel{display:none!important}}

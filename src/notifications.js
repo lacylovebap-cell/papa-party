@@ -3,7 +3,7 @@ import {createNotificationDevicePreferences} from './notification-device-prefere
 import {messageCenterHtml,messageCenterSettingsHtml} from './message-center-view.js?v=10.31-NOTICE.4';
 import {createMessageCenter,MESSAGE_CATEGORIES} from './message-center.js?v=10.31-NOTICE.4';
 import {canReplaceSound,isSuper} from './access-policy.js?v=10.28-CANCEL.1';
-import {showMedalCelebration} from './medal-celebrate.js?v=11.30-SKIN.1';
+import {showMedalCelebration} from './medal-celebrate.js?v=11.30-MSG.1';
 import {communicationIdentity} from './communication-context.js?v=10.19-WEB.1';
 import {NOTICE_TYPES,cleanNoticePrefs,noticeChannels,deriveNotices} from './notification-rules.js?v=11.13-SONG.1';
 import {createWebNotificationHealth} from './web-notification-health.js?v=10.19-WEB.1';
@@ -258,7 +258,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  window.addEventListener('online',()=>resumePush().catch(()=>{}));
  window.addEventListener('hashchange',()=>{identity();refresh().catch(()=>{});});
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('[data-notice-page]')){e.preventDefault();e.target.closest('.pagination').querySelector('[data-notice=jump]').click();}});
- return {button,audioButton,systemUnread,refresh,pushHint,realtimeAvailable:()=>socket?.readyState===1&&Date.now()-lastRealtimeAt<60000,
+ return {unreadOf:types=>types.reduce((n,t)=>n+(Number(counts?.[t])||0),0),currentPrefs:()=>cleanNoticePrefs(prefs),savePrefs:p=>save(p),button,audioButton,systemUnread,refresh,pushHint,realtimeAvailable:()=>socket?.readyState===1&&Date.now()-lastRealtimeAt<60000,
   localChange(before,after,action,actor){identity();const c=context(),slug=action.streamer||c.streamer;const all=deriveNotices(before,after,{streamer_id:after.streamers.find(x=>x.slug===slug)?.id||slug,role:actor?.role},new Date().toISOString());all.push(...all.filter(n=>n.recipient==='__admin__').map(n=>({...n,id:n.id+':super',recipient:'__super__'})));for(const recipient of new Set(all.map(n=>n.recipient))){const k=`pa-notice-demo:${recipient==='__super__'?'__global__':slug}:${recipient}-data`;let d;try{d=JSON.parse(localStorage.getItem(k));}catch{}d||={rows:[],preferences:{}};d.rows.unshift(...all.filter(n=>n.recipient===recipient));d.unread=countUnread(d.rows);localStorage.setItem(k,JSON.stringify(d));}refresh().catch(()=>{});}};
 }
 
