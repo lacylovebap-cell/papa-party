@@ -22,6 +22,7 @@ test('chat refresh reads only the authenticated room and requested player profil
    if(path.includes('papa_v2_entities'))return [{id:'P1',name:'Alice'}];
    if(path.includes('papa_chat_messages'))return [{id:'m',seq:1,sender_side:'player',body:'hello',created_at:'2026-10-01T00:00:00Z'}];
    if(path.includes('papa_chat_reads'))return [];
+   if(path.includes('papa_chat_block_get'))return {mode:null};
    throw Error('Unexpected path '+path);
   };
  `,context);
