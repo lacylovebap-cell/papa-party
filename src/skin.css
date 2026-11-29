@@ -194,3 +194,7 @@ html.skin-a .medal-filters select{width:100%;margin-top:4px}
 .notice-center-tabs{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:4px;flex-wrap:nowrap}
 .notice-center-tabs>button{flex:0 0 auto;white-space:nowrap;border-radius:999px}
 .notice-category-tag{display:inline-block;padding:1px 8px;margin-right:4px;border-radius:999px;font-size:11px;background:color-mix(in srgb,var(--home-accent,#785397) 28%,transparent);color:inherit}
+/* 11.30-UI.10 首頁主圖：文字區不再自帶底色（寬版時會變成整片白框），只靠主題漸層遮罩；文字加細微光暈維持可讀 */
+html.skin-a .hero-overlay{background:none!important;box-shadow:none!important;border:0!important}
+html.skin-a[data-theme-v2="light"] .hero-overlay,html.skin-a[data-theme-v2="light"] .hero-overlay *{text-shadow:0 0 6px #fffc,0 0 2px #fff}
+html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay,html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay *{text-shadow:0 1px 4px #0009}
