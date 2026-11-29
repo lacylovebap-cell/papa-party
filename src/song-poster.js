@@ -56,8 +56,9 @@ export function drawPoster(canvas,{title,page=1,pages=1,total=0,songs=[],colors=
  const pw=POSTER_W-px*2,ph=H-py-86;c.save();c.shadowColor=k.dark?'rgba(0,0,0,.5)':'rgba(80,30,50,.18)';c.shadowBlur=28;c.fillStyle=k.panel;roundRect(c,px,py,pw,ph,34);c.fill();c.restore();
  c.strokeStyle=k.accent;c.globalAlpha=.35;c.lineWidth=2;roundRect(c,px+12,py+12,pw-24,ph-24,26);c.stroke();c.globalAlpha=1;
  const iy=py+38;c.textAlign='left';c.fillStyle=k.ink;c.font='500 '+size+'px '+FONT;
- L.items.forEach((lines,i)=>{const [col,row]=L.place[i],x=ix+col*L.cw;lines.forEach((t,j)=>{c.globalAlpha=j?.82:1;c.fillText(t,x+(j?size*.6:0),iy+(row+j)*lh+lh/2);});c.globalAlpha=1;});
+ const hits=[];L.items.forEach((lines,i)=>{const [col,row]=L.place[i],x=ix+col*L.cw;hits.push({song:songs[i],x:x-8,y:iy+row*lh,w:L.cw-4,h:lines.length*lh});lines.forEach((t,j)=>{c.globalAlpha=j?.82:1;c.fillText(t,x+(j?size*.6:0),iy+(row+j)*lh+lh/2);});c.globalAlpha=1;});
  c.strokeStyle=k.accent;c.globalAlpha=.18;c.lineWidth=1.5;for(let i=1;i<L.cols;i++){const x=ix+i*L.cw-10;c.beginPath();c.moveTo(x,iy);c.lineTo(x,iy+L.R*lh);c.stroke();}c.globalAlpha=1;
+ canvas.posterHits=hits;
  cats(c,k,page*13,H);
  c.textAlign='center';c.font='500 22px '+FONT;c.fillStyle=k.ink;c.globalAlpha=.6;c.fillText('PA • PARTY',POSTER_W/2,H-44);c.globalAlpha=1;
  return canvas;
@@ -92,22 +93,22 @@ const toBlob=cv=>new Promise(r=>cv.toBlob(b=>r(b),'image/jpeg',.9));
 
 // ---------- 檢視視窗 ----------
 // songs：主播全部可見歌曲；可在視窗內選語言、標籤後重新出圖。
-export async function openSongPosterViewer({modal,h,toast,songs,name,config,languages=[],tags=[],initial={}}){
- let lang=languages.includes(initial.language)?initial.language:'',tag=tags.includes(initial.tag)?initial.tag:'',urls=[],blobs=[],title='',n=1,run=0;
+export async function openSongPosterViewer({modal,h,toast,songs,name,config,languages=[],tags=[],initial={},onPick=null,pickHint=''}){
+ let hitMap=[],lang=languages.includes(initial.language)?initial.language:'',tag=tags.includes(initial.tag)?initial.tag:'',urls=[],blobs=[],title='',n=1,run=0;
  modal('🖼️ 圖片歌單',`<div class="poster-filters"><label>語言<select data-poster-lang><option value="">全部語言</option>${languages.map(l=>`<option value="${h(l)}" ${l===lang?'selected':''}>${h(l)}</option>`).join('')}</select></label><div class="poster-tags" role="group" aria-label="選擇標籤"><button type="button" data-poster-tag="" class="${tag?'':'on'}">全部</button>${tags.map(t=>`<button type="button" data-poster-tag="${h(t)}" class="${t===tag?'on':''}">#${h(t)}</button>`).join('')}</div></div><p class="muted poster-hint" data-poster-hint></p><div class="poster-viewer" data-poster-viewer></div><div class="poster-pager" data-poster-pager hidden><button type="button" data-poster="prev" aria-label="上一張">‹</button><span>第</span><input type="number" min="1" value="1" inputmode="numeric" data-poster="page" aria-label="頁碼"><span data-poster-total></span><button type="button" data-poster="jump">跳頁</button><button type="button" data-poster="next" aria-label="下一張">›</button></div><div class="poster-actions"><button type="button" data-poster="share">分享</button><button type="button" class="primary" data-poster="save">⬇ 儲存這張</button><button type="button" data-poster="saveAll" data-poster-all hidden>全部儲存</button></div>`);
  const dlg=document.getElementById('dialog'),view=dlg.querySelector('[data-poster-viewer]'),input=dlg.querySelector('[data-poster=page]'),hint=dlg.querySelector('[data-poster-hint]');
- const free=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];blobs=[];};
+ const free=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];blobs=[];hitMap=[];};
  if(document.fonts?.ready)await document.fonts.ready;const image=await loadImage(config.bg),colors=posterPalette(config.color,config.tone);
  async function build(){const my=++run;free();view.innerHTML='<p class="muted">產生中…</p>';
   const list=posterOrder(songs.filter(s=>s&&s.title&&(!lang||s.cat===lang)&&(!tag||(s.tags||[]).includes(tag))));
   title=posterTitle(name,{language:lang,tags:tag?[tag]:[]});
   if(!list.length){n=0;view.innerHTML='<p class="muted">這個條件沒有歌曲，換一個試試。</p>';hint.textContent='';dlg.querySelector('[data-poster-pager]').hidden=true;dlg.querySelector('[data-poster-all]').hidden=true;return;}
-  const pages=paginate(list,config.perPage);n=pages.length;const out=[],ob=[];
+  const pages=paginate(list,config.perPage);n=pages.length;const out=[],ob=[],oh=[];
   for(let i=0;i<n;i++){const cv=document.createElement('canvas'),opt={title,page:i+1,pages:n,total:list.length,songs:pages[i],colors,cols:config.cols,rows:config.rows};drawPoster(cv,{...opt,image});let b=null;try{b=await toBlob(cv);}catch{}
-   if(!b){drawPoster(cv,opt);b=await toBlob(cv);}if(my!==run)return;ob.push(b);out.push(URL.createObjectURL(b));}
+   if(!b){drawPoster(cv,opt);b=await toBlob(cv);}if(my!==run)return;oh.push({hits:cv.posterHits||[],w:cv.width,h:cv.height});ob.push(b);out.push(URL.createObjectURL(b));}
   if(my!==run||!dlg.open){out.forEach(u=>URL.revokeObjectURL(u));return;}
-  blobs=ob;urls=out;view.innerHTML=urls.map((u,i)=>`<img src="${u}" alt="${h(title)} 第 ${i+1} 張">`).join('');view.scrollLeft=0;
-  hint.textContent='用手機上已載入的歌單直接合成，不會多花流量。'+(n>1?'左右滑看下一張。':'');
+  blobs=ob;urls=out;hitMap=oh;view.innerHTML=urls.map((u,i)=>`<img src="${u}" alt="${h(title)} 第 ${i+1} 張" data-poster-img="${i}"${onPick?' class="pickable"':''}>`).join('');view.scrollLeft=0;
+  hint.textContent=(onPick&&pickHint?pickHint+' ':'')+'用手機上已載入的歌單直接合成，不會多花流量。'+(n>1?'左右滑看下一張。':'');
   dlg.querySelector('[data-poster-pager]').hidden=n<2;dlg.querySelector('[data-poster-all]').hidden=n<2;if(input){input.max=n;input.value=1;}dlg.querySelector('[data-poster-total]').textContent='/ '+n+' 張';}
  const cur=()=>Math.max(0,Math.min(n-1,Math.round(view.scrollLeft/Math.max(1,view.clientWidth))));
  const go=i=>{i=Math.max(0,Math.min(n-1,i));view.scrollTo({left:i*view.clientWidth,behavior:'smooth'});if(input)input.value=i+1;};
@@ -117,6 +118,9 @@ export async function openSongPosterViewer({modal,h,toast,songs,name,config,lang
  input?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go(Number(input.value||1)-1);}});
  dlg.querySelector('[data-poster-lang]').addEventListener('change',e=>{lang=e.target.value;build();});
  const body=view.parentElement;body.addEventListener('click',async e=>{const t=e.target.closest('[data-poster-tag]');if(t){tag=t.dataset.posterTag;body.querySelectorAll('[data-poster-tag]').forEach(x=>x.classList.toggle('on',x===t));build();return;}
+  const img=e.target.closest('[data-poster-img]');if(img&&onPick){const m=hitMap[Number(img.dataset.posterImg)];if(!m)return;const r=img.getBoundingClientRect(),sc=Math.min(r.width/m.w,r.height/m.h),ox=r.left+(r.width-m.w*sc)/2,oy=r.top+(r.height-m.h*sc)/2,x=(e.clientX-ox)/sc,y=(e.clientY-oy)/sc,pad=14;
+  let hit=m.hits.find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);if(!hit){let best=null,d=Infinity;for(const q of m.hits){const dx=Math.max(q.x-x,0,x-q.x-q.w),dy=Math.max(q.y-y,0,y-q.y-q.h),dd=Math.hypot(dx,dy);if(dd<d){d=dd;best=q;}}if(d<=pad)hit=best;}
+  if(hit)onPick(hit.song);return;}
   const b=e.target.closest('[data-poster]');if(!b||b.tagName==='INPUT'||!n)return;const act=b.dataset.poster;
   if(act==='prev')go(cur()-1);else if(act==='next')go(cur()+1);else if(act==='jump')go(Number(input.value||1)-1);
   else if(act==='save')save(cur());

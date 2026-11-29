@@ -532,3 +532,5 @@ html #app .home-search-card .home-search-actions button.song-poster-btn{font-siz
 #dialog .poster-tags{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 html #dialog .poster-tags button{flex:0 0 auto;padding:4px 11px;min-height:0;border-radius:999px;font-size:13px;white-space:nowrap}
 html #dialog .poster-tags button.on{background:var(--accent,#9b6bd6);color:#fff;border-color:transparent}
+#dialog .poster-viewer img.pickable{cursor:pointer}
+html #dialog .poster-pick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
