@@ -524,3 +524,5 @@ html #app .song-search-toolbar button.song-poster-btn{white-space:nowrap}
 html #dialog .poster-color-row{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:10px;width:100%;font-size:15px}
 html #dialog .poster-color-row input[type=radio]{width:20px!important;height:20px!important;min-height:0!important;flex:0 0 20px;margin:0;padding:0;appearance:auto}
 html #dialog .poster-color-row input[type=color]{width:44px!important;height:30px!important;min-height:0!important;flex:0 0 44px}
+html #app .home-search-card .home-search-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+html #app .home-search-card .home-search-actions button.song-poster-btn{font-size:.82rem;padding:5px 10px;min-height:0;white-space:nowrap}
