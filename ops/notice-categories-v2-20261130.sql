@@ -129,3 +129,6 @@ grant execute on function public.papa_notice_category_v2(text,text) to service_r
 grant execute on function public.papa_notice_category_counts_v2(text,text,jsonb,text) to service_role;
 grant execute on function public.papa_notice_category_page_v2(text,text,jsonb,text,integer,text,timestamptz,uuid) to service_role;
 grant execute on function public.papa_notice_category_read_v2(text,text,jsonb,text,uuid[],text) to service_role;
+
+-- 2026-11-30 後續（migration notice_categories_v2_merge_into_activity）：怕怕決定不需要「系統」與「共同曲庫」分頁，
+-- papa_notice_category_v2 改為 message／board／wish／其餘一律 activity。v1 不變。

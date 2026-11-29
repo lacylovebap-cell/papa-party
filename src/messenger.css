@@ -91,3 +91,8 @@
 .pm-panel .pm-open[data-pm="center"] .pm-go::before{content:"前往 "}
 .pm-panel .pm-open[data-pm="chat"],.pm-panel .pm-open[data-pm="board"]{margin:8px 12px;width:calc(100% - 24px);border-radius:18px!important;border:1px solid color-mix(in srgb,#e0559a 40%,transparent)!important;background:linear-gradient(135deg,color-mix(in srgb,#e0559a 16%,transparent),color-mix(in srgb,#9b5cf0 16%,transparent))!important}
 .pm-item.unread .pm-dot{background:linear-gradient(135deg,#ff5b8a,#ff3b5c)}
+/* 分類列、標題、頁尾不被列表擠壓（之前分類圓圈被切一半） */
+.pm-panel>.pm-head,.pm-panel>.pm-tabs,.pm-panel>.pm-more{flex-shrink:0}
+.pm-tab{flex:1 0 58px}
+/* 怕怕：彈窗太長，縮短 */
+.pm-panel{max-height:min(60vh,480px)!important}

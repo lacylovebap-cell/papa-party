@@ -1,7 +1,8 @@
 // 訊息中心六分類（伺服器 v2，categories:2）。all 只用於列表；計數只有六個實際分類。
-export const MESSAGE_CATEGORIES={all:'全部',system:'系統通知',catalog:'共同曲庫',activity:'空間與主播',message:'私訊',board:'留言',wish:'許願池'};
+// 怕怕決定只留五個分頁；系統通知與共同曲庫都歸入「動態」（伺服器 v2 計數仍回傳 system/catalog 鍵，值為 0）。
+export const MESSAGE_CATEGORIES={all:'全部',message:'私訊',board:'留言',activity:'動態',wish:'許願池'};
 export const COUNT_CATEGORIES=['system','catalog','activity','message','board','wish'];
-export const messageCategory=(type,entity)=>type==='message'?'message':['comment','announcement'].includes(type)?'board':type==='wish'?'wish':type==='system'&&String(entity||'').startsWith('catalog')?'catalog':['system','delivery'].includes(type)?'system':'activity';
+export const messageCategory=(type,entity)=>type==='message'?'message':['comment','announcement'].includes(type)?'board':type==='wish'?'wish':'activity';
 const zero=()=>Object.fromEntries(COUNT_CATEGORIES.map(k=>[k,0]));
 export const unreadIn=(counts,category)=>category==='all'?COUNT_CATEGORIES.reduce((n,k)=>n+(Number(counts?.[k])||0),0):Number(counts?.[category])||0;
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
