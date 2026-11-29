@@ -534,3 +534,7 @@ html #dialog .poster-tags button{flex:0 0 auto;padding:4px 11px;min-height:0;bor
 html #dialog .poster-tags button.on{background:var(--accent,#9b6bd6);color:#fff;border-color:transparent}
 #dialog .poster-viewer img.pickable{cursor:pointer}
 html #dialog .poster-pick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html #dialog .poster-pick-actions{margin-top:4px}
+html #dialog .poster-back-row{display:flex;justify-content:center;margin-top:14px}
+html #dialog .poster-back-row button.poster-back{background:none!important;border:0!important;box-shadow:none!important;padding:4px 10px!important;min-height:0!important;width:auto!important;font-size:14px;font-weight:500;opacity:.75;text-decoration:underline;text-underline-offset:4px}
+html #dialog .poster-back-row button.poster-back:hover{opacity:1}
