@@ -198,3 +198,5 @@ html.skin-a .medal-filters select{width:100%;margin-top:4px}
 html.skin-a .hero-overlay{background:none!important;box-shadow:none!important;border:0!important}
 html.skin-a[data-theme-v2="light"] .hero-overlay,html.skin-a[data-theme-v2="light"] .hero-overlay *{text-shadow:0 0 6px #fffc,0 0 2px #fff}
 html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay,html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay *{text-shadow:0 1px 4px #0009}
+/* 11.30-UI.12 狀態膠囊：框與底色跟著狀態顏色（空閒綠、忙碌紅、準備黃、暫停紫…） */
+html.skin-a .state-label{background:color-mix(in srgb,currentColor 14%,transparent)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 55%,transparent)!important}
