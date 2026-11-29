@@ -1,4 +1,4 @@
-import {WHATS_NEW} from './whats-new-data.js?v=11.30-MSG.2';
+import {WHATS_NEW} from './whats-new-data.js?v=11.30-BOARD.1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{const [,m,day]=d.split('-');return `${Number(m)}/${Number(day)}`;};
 // 玩家端只回傳 aud==='player'；主播端：主播更新在前，玩家更新在後。
@@ -24,7 +24,7 @@ export function createWhatsNew({document,getAudience,getAccount=()=>'guest',stor
  const base=new URL('../assets/whatsnew/',import.meta.url);
  const imgs=e=>[].concat(e.img||[]).filter(Boolean);
  const figs=e=>imgs(e).map((f,i)=>`<figure class="wn-fig"><img loading="lazy" alt="${esc(e.title)} 圖${i+1}" src="${esc(new URL(f,base).href)}"></figure>`).join('');
- function mount(){if(dialog)return;const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./whats-new.css?v=11.30-MSG.2',import.meta.url).href;document.head.append(css);dialog=document.createElement('dialog');dialog.className='whats-new';dialog.dataset.wnStyle=style;dialog.setAttribute('aria-label','更新日誌');document.body.append(dialog);
+ function mount(){if(dialog)return;const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./whats-new.css?v=11.30-BOARD.1',import.meta.url).href;document.head.append(css);dialog=document.createElement('dialog');dialog.className='whats-new';dialog.dataset.wnStyle=style;dialog.setAttribute('aria-label','更新日誌');document.body.append(dialog);
   dialog.addEventListener('click',e=>{if(e.target.closest('[data-wn-close]')||e.target===dialog)return dialog.close();if(e.target.closest('[data-wn-more]'))openLog();if(e.target.closest('[data-wn-back]'))openLog();});}
  const credit=e=>{const t=creditText(e.by);return t?`<p class="wn-credit"><span>💡 靈感提供者</span>${esc(t)}</p>`:'';};
  // 一則可分多個 part，各自有說明、圖、靈感提供者

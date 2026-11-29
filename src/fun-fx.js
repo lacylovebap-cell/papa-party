@@ -3,7 +3,7 @@ const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').mat
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
 export function installFunFx({document,toast=()=>{},window=globalThis}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-MSG.2',import.meta.url).href;document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-BOARD.1',import.meta.url).href;document.head.append(css);
  // 1) 擲骰子：先滾 0.7 秒再真的抽
  document.addEventListener('click',e=>{
   const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b||b.dataset.ffRolled==='1'||reduce())return;

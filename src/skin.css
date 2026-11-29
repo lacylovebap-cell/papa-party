@@ -135,3 +135,8 @@ html.skin-a .board-post{border-radius:16px;padding:12px;background:color-mix(in 
 html.skin-a .board-dialog [data-board-compose]{order:9;position:sticky;bottom:0;padding:10px;border-radius:16px;background:var(--sk-panel);box-shadow:0 -8px 20px #0004}
 html.skin-a .board-dialog .board-feed{order:5}html.skin-a .board-dialog [data-board="more"]{order:6}
 html.skin-a .board-dialog .dialog-body>.subtle{font-size:11px;opacity:.6}
+/* 11.30-BOARD.1 留言板：行內回覆 */
+html.skin-a .board-replies{margin-top:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--sk-text) 6%,transparent)}
+html.skin-a .board-reply{padding:6px 0;border-bottom:1px solid var(--sk-line)}html.skin-a .board-reply:last-of-type{border-bottom:0}
+html.skin-a .board-reply .board-body{margin:2px 0 0}
+html.skin-a .board-replies form{display:flex;gap:6px;margin-top:8px}html.skin-a .board-replies form input{flex:1;min-width:0}
