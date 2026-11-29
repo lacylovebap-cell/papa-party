@@ -24,7 +24,7 @@ export function createMessenger({document,window=globalThis,context,notification
   fab.addEventListener('pointerup',()=>{if(!dragging)return;dragging=null;fab.classList.remove('pm-dragging');if(moved){snap();return;}toggle();});
   panel.addEventListener('click',onPanel);
   panel.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[data-pm-page]')){e.preventDefault();jump().catch(err=>toast(err.message||'跳頁失敗'));}});
-  document.addEventListener('click',e=>{const path=e.composedPath();if(path.includes(panel)||path.includes(fab)||e.target?.closest?.('header [data-notice="open"]'))return;closeMenu();if(!panel.hidden)close();});
+  document.addEventListener('click',e=>{const path=e.composedPath();if(path.includes(panel)||path.includes(fab)||path.some(el=>el?.matches?.('[data-notice="open"]')))return; // 鈴鐺點擊時按鈕會因未讀數更新被換掉，改用事件當下的路徑判斷closeMenu();if(!panel.hidden)close();});
   window.addEventListener('resize',()=>snap(true));
  }
  function place(x,y){const w=window.innerWidth,h=window.innerHeight,s=56;x=Math.max(8,Math.min(w-s-8,x));y=Math.max(70,Math.min(h-s-8,y));fab.style.left=x+'px';fab.style.top=y+'px';fab.style.right='auto';fab.style.bottom='auto';}
