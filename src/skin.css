@@ -172,3 +172,9 @@ html:not(.skin-a) .streamer-toolbar{gap:10px;align-items:center}
 html:not(.skin-a) dialog .dialog-actions{gap:10px;padding-top:6px}
 html:not(.skin-a) dialog .dialog-actions button+button{margin-left:0}
 @media(max-width:650px){html:not(.skin-a) main{padding:16px 12px 56px}html:not(.skin-a) main section.card{padding:16px 14px;border-radius:14px}html:not(.skin-a) .admin-banner{border-radius:12px}}
+/* 11.30-UI.3 管理列：說明圖示縮小淡化，列內按鈕同高同圓角 */
+html:not(.skin-a) .action-target-hint{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+html:not(.skin-a) .action-help{width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1px solid color-mix(in srgb,var(--home-accent,#785397) 40%,transparent)!important;background:transparent!important;color:var(--muted,#9d8fb0)!important;opacity:.7;flex:0 0 20px!important}
+html:not(.skin-a) .action-help:hover,html:not(.skin-a) .action-help:focus-visible{opacity:1}
+html:not(.skin-a) .admin-row .actions>button,html:not(.skin-a) .admin-row .actions .action-target-hint>button{min-height:32px!important;height:32px;padding:0 12px!important;font-size:12px!important;border-radius:999px!important;line-height:1}
+html:not(.skin-a) .admin-row .actions{gap:6px;align-items:center}
