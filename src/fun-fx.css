@@ -12,3 +12,6 @@
 .ff-snow{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .ff-snow i{position:absolute;top:-20px;font-style:normal;color:#fff;text-shadow:0 0 6px #ffffffaa;animation:ff-fall linear infinite}
 @keyframes ff-fall{to{transform:translate3d(30px,110vh,0) rotate(200deg)}}
+/* 11.30-SNOW.1 雪花飄在內容上方（不擋點擊），淺色主題改淡藍雪花＋陰影才看得到 */
+.ff-snow{z-index:6!important}
+html[data-theme-v2="light"] .ff-snow i{color:#b9d4f5;text-shadow:0 0 3px #6f8fb8,0 0 8px #ffffff}
