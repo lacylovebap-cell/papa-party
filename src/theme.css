@@ -507,3 +507,20 @@ details.tag-management .chips>button:hover:not(:disabled){border-color:var(--acc
 .list-sort-rail{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 html #app .list-sort-rail button.untagged-toggle{padding:2px 11px;min-height:0;height:auto;width:auto;border-radius:999px;font-size:var(--fs-sm);line-height:1.5;background:transparent;background-image:none;color:var(--muted,#aaa2b6);border:1px solid color-mix(in srgb,var(--border,#56446b) 65%,transparent);box-shadow:none}
 html #app .list-sort-rail button.untagged-toggle.active{background:color-mix(in srgb,var(--accent,#b78bd8) 24%,transparent);border-color:var(--accent,#b78bd8);color:var(--text,#fff)}
+
+/* 11.29-POSTER.1 圖片歌單 */
+html #app .song-search-toolbar button.song-poster-btn{white-space:nowrap}
+#dialog .poster-hint{margin:0 0 10px}
+#dialog .poster-viewer{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;border-radius:14px;max-height:70vh;scrollbar-width:none}
+#dialog .poster-viewer::-webkit-scrollbar{display:none}
+#dialog .poster-viewer img{flex:0 0 100%;width:100%;max-height:70vh;object-fit:contain;scroll-snap-align:center;border-radius:14px}
+#dialog .poster-pager{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;flex-wrap:wrap}
+#dialog .poster-pager input{width:56px;text-align:center}
+#dialog .poster-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:8px}
+#dialog .poster-color-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+#dialog .poster-color-row input[type=color]{width:44px;height:30px;padding:0;border:0;background:none}
+#dialog .poster-swatch{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+#dialog .poster-bg-preview{max-width:140px;max-height:180px;border-radius:10px;display:block;margin:6px 0}
+html #dialog .poster-color-row{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:10px;width:100%;font-size:15px}
+html #dialog .poster-color-row input[type=radio]{width:20px!important;height:20px!important;min-height:0!important;flex:0 0 20px;margin:0;padding:0;appearance:auto}
+html #dialog .poster-color-row input[type=color]{width:44px!important;height:30px!important;min-height:0!important;flex:0 0 44px}

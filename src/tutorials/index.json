@@ -534,5 +534,37 @@
   "audience": "streamer",
   "status": "published",
   "file": "S23.json"
+ },
+ {
+  "id": "P14",
+  "title": "圖片歌單：把歌單存成圖片",
+  "category": "探索與互動",
+  "keywords": [
+   "圖片歌單",
+   "歌單圖片",
+   "存圖",
+   "分享",
+   "下載"
+  ],
+  "audience": "player",
+  "status": "published",
+  "file": "P14.json"
+ },
+ {
+  "id": "S24",
+  "title": "圖片歌單設定：每張幾首、顏色與底圖",
+  "category": "設計與通知",
+  "keywords": [
+   "圖片歌單",
+   "歌單圖片",
+   "底圖",
+   "歌單顏色",
+   "每張幾首",
+   "深色",
+   "淺色"
+  ],
+  "audience": "streamer",
+  "status": "published",
+  "file": "S24.json"
  }
 ]
