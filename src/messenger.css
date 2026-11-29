@@ -184,3 +184,7 @@ dialog.board-dialog .dialog-body{flex:1;min-height:0;display:flex!important;flex
 @media(max-width:520px){dialog.board-dialog{width:96vw!important;height:84dvh;max-height:84dvh!important;border-radius:22px!important}}
 /* 修正：.pm-panel 設了 display:flex 會蓋過 hidden，關閉後面板仍殘留（✕ 與點外面看似無效、畫面多一條線） */
 .pm-panel[hidden]{display:none!important}
+/* 11.30-UI.11 聲瑪／電台：膠囊型分段控制器（等寬、等高、選中為亮色底塊） */
+html #app .venue-switch{display:inline-flex!important;align-items:stretch;gap:0!important;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--home-text,#fff) 7%,transparent);border:1px solid color-mix(in srgb,var(--home-text,#fff) 16%,transparent)}
+html #app .venue-switch>button{flex:1 1 0;min-width:52px;min-height:28px!important;height:28px;padding:0 12px!important;margin:0!important;border:0!important;border-radius:999px!important;background:transparent!important;color:inherit!important;font-size:12.5px!important;font-weight:600;box-shadow:none!important;opacity:.7;transition:background .2s,opacity .2s}
+html #app .venue-switch>button.active{opacity:1;color:#fff!important;background:linear-gradient(135deg,#ec4f86,#c22a6a)!important;box-shadow:0 2px 10px color-mix(in srgb,#e0477e 45%,transparent)!important}
