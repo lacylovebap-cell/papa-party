@@ -200,3 +200,12 @@ html.skin-a[data-theme-v2="light"] .hero-overlay,html.skin-a[data-theme-v2="ligh
 html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay,html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay *{text-shadow:0 1px 4px #0009}
 /* 11.30-UI.12 狀態膠囊：框與底色跟著狀態顏色（空閒綠、忙碌紅、準備黃、暫停紫…） */
 html.skin-a .state-label{background:color-mix(in srgb,currentColor 14%,transparent)!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 55%,transparent)!important}
+/* 11.30-UI.13 首頁主圖文字：貼著文字的毛玻璃小卡（不再整片白框），淺色主題白玻璃、深色主題黑玻璃 */
+html.skin-a #app .integrated-hero .hero-overlay{width:fit-content!important;max-width:min(54%,320px)!important;padding:12px 16px 12px 14px!important;border-radius:18px!important;
+ -webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);
+ background:color-mix(in srgb,#140d22 46%,transparent)!important;border:1px solid color-mix(in srgb,#fff 14%,transparent)!important;box-shadow:0 8px 24px #0004!important}
+html.skin-a[data-theme-v2="light"] #app .integrated-hero .hero-overlay{background:color-mix(in srgb,#fff 62%,transparent)!important;border-color:color-mix(in srgb,#fff 80%,transparent)!important;box-shadow:0 8px 24px #3a245a22!important}
+html.skin-a[data-theme-v2="light"] #app .integrated-hero .hero-overlay,html.skin-a[data-theme-v2="light"] #app .integrated-hero .hero-overlay *{text-shadow:none}
+/* 有毛玻璃卡就不需要整片漸層遮罩 */
+html.skin-a #app .integrated-hero:after{background:none!important}
+@media(max-width:700px){html.skin-a #app .integrated-hero .hero-overlay{max-width:58%!important;padding:10px 12px!important}}
