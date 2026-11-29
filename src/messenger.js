@@ -13,7 +13,7 @@ export function createMessenger({document,window=globalThis,context,notification
  function unread(){return notifications?.unreadOf?.(['message','comment'])||0;}
  function mount(){
   if(fab)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-FIX.1',import.meta.url).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);
   fab=document.createElement('button');fab.type='button';fab.className='pm-fab';fab.setAttribute('aria-label','訊息');fab.innerHTML='<span aria-hidden="true">💬</span><em hidden></em>';document.body.append(fab);
   panel=document.createElement('section');panel.className='pm-panel';panel.hidden=true;panel.setAttribute('aria-label','訊息');document.body.append(panel);
   try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p)place(p.x,p.y);}catch{}
@@ -50,7 +50,7 @@ export function createMessenger({document,window=globalThis,context,notification
    menu.innerHTML=[['dm','🔕','私訊靜音','私訊不響、不推播；點歌通知照常'],['all','🔇','全部靜音','所有通知都先不響'],['on','🔔','全部開啟','']].map(([k,i,t,s])=>`<button type="button" data-q="${k}" class="${mode===k?'on':''}">${i}<span>${t}${s?`<small>${s}</small>`:''}</span>${mode===k?'<i>✓</i>':''}</button>`).join('');
    panel.append(menu);menu.addEventListener('click',ev=>{const q=ev.target.closest('[data-q]');if(q){closeMenu();setQuiet(q.dataset.q);}});}
  }
- function sync(){if(!signedIn()){if(fab){fab.hidden=true;close();}return;}mount();fab.hidden=false;const n=unread(),em=fab.querySelector('em');em.hidden=!n;em.textContent=n>99?'99+':String(n);if(!panel.hidden)render();}
+ function sync(){if(!signedIn()){if(fab){fab.hidden=true;close();}return;}mount();fab.hidden=false;const n=unread(),em=fab.querySelector('em');fab.classList.toggle('pm-idle',!n);em.hidden=!n;em.textContent=n>99?'99+':String(n);if(!panel.hidden)render();}
  setInterval(sync,4000);
  return {sync,open,close};
 }

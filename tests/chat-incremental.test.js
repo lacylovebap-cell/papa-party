@@ -52,6 +52,7 @@ function backend(){
   if(path.includes('papa_v2_entities'))return [{id:'P1',name:'Alice'}];
   if(path.includes('papa_chat_reads'))return [{reader:'streamer',last_seq:40},{reader:'super',last_seq:44},{reader:'player',last_seq:100}];
   if(path.includes('papa_chat_messages'))return Array.from({length:51},(_,i)=>row(path.includes('order=seq.asc')?i+21:80-i));
+  if(path.includes('papa_chat_block_get'))return {mode:null};
   throw Error('Unexpected request');
  }});
  vm.runInContext(stripTypeScriptTypes(fs.readFileSync(new URL('../supabase/functions/party-api/chat.ts',import.meta.url),'utf8').replace(/^import .*;\r?\n/,'')),context);

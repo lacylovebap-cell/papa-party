@@ -37,18 +37,21 @@ async function chatOperation(b:any,who:any,s:any){
  if(b.op==='chatMessages'){
   const before=chatCursor(b.before),after=b.after===0?0:chatCursor(b.after);
   if(before!==null&&after!==null)throw Error('請選擇單一訊息讀取方向');
+  const blockInfo=before===null&&after===null?(await api('/rest/v1/rpc/papa_chat_block_get',{room:room.id,player:a.player,my_side:a.side}))?.mode??null:undefined;
   if(native){
    const page=await api('/rest/v1/rpc/papa_chat_page_in_space',{room:room.id,player:a.player,before_seq:before,after_seq:after,allowed_space:space,actor_context:actorContext});
    const recipientRead=Math.max(0,...page.receipts.filter((r:any)=>a.manager?r.reader==='player':r.reader!=='player').map((r:any)=>Number(r.last_seq)));
    const visible=page.rows.slice(0,50);
-   return {rows:after!==null?visible:visible.reverse(),hasMore:page.rows.length>50,recipientRead,playerName:player.name,streamerName:room.display_name};
+   return {rows:after!==null?visible:visible.reverse(),hasMore:page.rows.length>50,recipientRead,playerName:player.name,streamerName:room.display_name,blockMode:blockInfo};
   }
   const incremental=after!==null,rows=await api('/rest/v1/papa_chat_messages?'+filter+(incremental?'&seq=gt.'+after:before?'&seq=lt.'+before:'')+'&select=id,seq,sender_side,body,created_at&order=seq.'+(incremental?'asc':'desc')+'&limit=51');
   const receipts=await api('/rest/v1/papa_chat_reads?'+filter+'&select=reader,last_seq');
   const recipientRead=Math.max(0,...receipts.filter((r:any)=>a.manager?r.reader==='player':r.reader!=='player').map((r:any)=>Number(r.last_seq)));
   const visible=rows.slice(0,50);
-  return {rows:incremental?visible:visible.reverse(),hasMore:rows.length>50,recipientRead,playerName:player.name,streamerName:room.display_name};
+  return {rows:incremental?visible:visible.reverse(),hasMore:rows.length>50,recipientRead,playerName:player.name,streamerName:room.display_name,blockMode:blockInfo};
  }
+ if(b.op==='chatBlockGet')return await api('/rest/v1/rpc/papa_chat_block_get',{room:room.id,player:a.player,my_side:a.side});
+ if(b.op==='chatBlockSet'){if(!['none','mute','block'].includes(b.mode))throw Error('設定不正確');return await api('/rest/v1/rpc/papa_chat_block_set',{room:room.id,player:a.player,blocker_side:a.side,new_mode:b.mode});}
  if(b.op==='chatRead'){await api('/rest/v1/rpc/papa_chat_read_in_space',{room:room.id,player:a.player,reader_key:a.reader,through_seq:chatCursor(b.through),allowed_space:space,actor_context:actorContext});return {ok:true};}
  if(b.op==='chatSend'){
   const m=cleanChatMessage(b.body,b.clientId);
