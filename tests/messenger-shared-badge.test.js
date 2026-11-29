@@ -30,3 +30,10 @@ test('泡泡與鈴鐺都能開啟同一個訊息中心', ()=>{
 test('泡泡仍保留拖曳、靜音、私訊與留言入口', ()=>{
  for(const k of ['pointerdown','data-pm="quiet"','data-pm="chat"','data-pm="board"','pm-idle'])assert.ok(messenger.includes(k),k);
 });
+
+test('開頁計數被丟棄時會在鈴鐺重繪時補算，且有 5 秒節流、就緒後不再送', ()=>{
+ const fn=notifications.slice(notifications.indexOf('function ensureCounts()'),notifications.indexOf('function button('));
+ assert.match(fn,/countsReady\)return/);
+ assert.match(fn,/countsRetryAt=now\+5000/);
+ assert.match(notifications,/function button\(compact=false\)\{identity\(\);ensureCounts\(\);/);
+});
