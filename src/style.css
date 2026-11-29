@@ -188,3 +188,4 @@ dialog#dialog .dialog-form-body{display:flex;flex-direction:column;overflow:hidd
  .song.catalog-review-source { grid-template-columns: auto minmax(0, 1fr); }
  .catalog-review-source .catalog-review-source-actions { grid-column: 1 / -1; }
 }
+button.streamer-management-tools{font-size:var(--fs-xs);padding:6px 9px;border-radius:9px;width:max-content}

@@ -544,3 +544,4 @@ html #dialog .poster-callout strong{font-size:18px;font-weight:800;color:var(--a
 html #dialog .poster-callout small{font-size:12px;opacity:.7}
 html #dialog .poster-tags{padding:3px 2px 6px;align-items:center}
 html #dialog .poster-tags button{line-height:1.4;height:auto!important}
+html .wish-gold-tip{display:block;margin:6px 0 0;font-size:11.5px;line-height:1.4;opacity:.72;font-weight:600;text-align:center}html #dialog .wish-gold-tip{text-align:left;margin:0 0 8px}
