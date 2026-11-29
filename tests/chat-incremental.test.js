@@ -23,8 +23,8 @@ test('compose closes textarea and preserves Chinese content and retry identity w
  });
  try{
   await ui.chat.open();
-  assert.match(ui.dialog.innerHTML,/<textarea\b[^>]*><\/textarea><\/label>/);
-  assert.match(ui.dialog.innerHTML,/<button class="primary" type="submit">送出訊息<\/button>/);
+  assert.match(ui.dialog.innerHTML,/<textarea\b[^>]*aria-label="訊息"[^>]*><\/textarea>/);
+  assert.match(ui.dialog.innerHTML,/<button class="primary chat-send" type="submit" aria-label="送出訊息">/);
   assert.equal((await ui.send(body)).body,body,'failure keeps the draft');
   assert.equal((await ui.send(body)).body,'','success clears the draft');
   const sends=ui.calls.filter(c=>c.op==='chatSend');assert.equal(sends[0].clientId,sends[1].clientId);assert.equal(sends[1].body,body);
@@ -146,7 +146,7 @@ test('chat appends all pages after a 120-message burst while preserving loaded o
   const before=ui.calls.length;await ui.chat.refresh();
   assert.equal(ui.calls.length,before+1,'idle poll does not resend read acknowledgement');assert.equal(ui.calls.at(-1).after,320);
   service.state.receipt=320;await ui.chat.refresh();
-  assert.equal((ui.box.innerHTML.match(/<small>已讀<\/small>/g)||[]).length,220,'empty delta updates all sent-message receipts');
+  assert.equal((ui.box.innerHTML.match(/<small class="chat-receipt">已讀<\/small>/g)||[]).length,220,'empty delta updates all sent-message receipts');
   assert.equal(ui.timers[0].ms,4000,'fallback latency is unchanged');
  }finally{ui.restore();}
 });

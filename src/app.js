@@ -4,7 +4,7 @@ import {createPracticeZone} from './practice-zone.js?v=11.30-UI.1';
 import {createSongRanking} from './song-ranking.js?v=11.30-UI.1';
 import {createMonthStats} from './month-stats.js?v=11.03-MS.3';
 import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
-import {createMessenger} from './messenger.js?v=11.30-HUB.9';
+import {createMessenger} from './messenger.js?v=11.30-CHAT.1';
 import {installFunFx} from './fun-fx.js?v=11.30-UI.1';
 import {createWhatsNew} from './whats-new.js?v=11.30-UI.1';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
@@ -32,7 +32,7 @@ import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-la
 import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=11.30-UI.1';
 import {fateCategories,drawSong} from './fate.js?v=10.20-WEB.1';
 import {createBoard} from './board.js?v=11.30-UI.1';
-import {createChat} from './chat.js?v=11.30-UI.1';
+import {createChat} from './chat.js?v=11.30-CHAT.1';
 import {requestSourceLabel} from './request-source.js?v=10.20-WEB.1';
 import {normalizeHome,themePalette} from './home-settings.js?v=10.20-WEB.1';
 import {openHomeEditor} from './home-editor.js?v=10.20-WEB.1';
