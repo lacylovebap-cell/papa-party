@@ -37,3 +37,15 @@ test('開頁計數被丟棄時會在鈴鐺重繪時補算，且有 5 秒節流�
  assert.match(fn,/countsRetryAt=now\+5000/);
  assert.match(notifications,/function button\(compact=false\)\{identity\(\);ensureCounts\(\);/);
 });
+
+test('泡泡就是訊息中心：鈴鐺打開泡泡面板，分類卡片與通知卡片都走 notifications.hub', ()=>{
+ assert.match(notifications,/case'open':if\(centerEnabled\(\)&&hubOpener&&b\.closest\('header'\)\)\{hubOpener\(\);break;\}/);
+ assert.match(messenger,/notifications\?\.hub\?\.setOpener\?\./);
+ for(const k of ["'system'","'activity'","'catalog'","'wish'",'data-pm="cat"','data-pm="view"','data-pm="read"','data-pm="readpage"'])assert.ok(messenger.includes(k),k);
+ // 共同曲庫只給管理端
+ assert.match(messenger,/\.\.\.\(c\.manager\?\[\['catalog'/);
+ // 分頁：頁碼輸入、跳頁按鈕、Enter、合法頁碼
+ assert.match(messenger,/data-pm-page/);assert.match(messenger,/data-pm="jump"/);assert.match(messenger,/e\.key==='Enter'/);assert.match(messenger,/n<1\|\|n>max/);
+ // 不提供「全部」整批已讀
+ assert.doesNotMatch(messenger,/readAll\(\)/);
+});
