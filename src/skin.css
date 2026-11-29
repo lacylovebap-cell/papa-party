@@ -157,3 +157,6 @@ html.skin-a dialog.chat-dialog .dialog-head,html.skin-a dialog.board-dialog .dia
 html.skin-a dialog.chat-dialog .dialog-head::after,html.skin-a dialog.board-dialog .dialog-head::after,html.skin-a dialog#dialog .dialog-head::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#f5c26b,transparent);opacity:.6}
 html.skin-a dialog.chat-dialog .dialog-head h2,html.skin-a dialog.board-dialog .dialog-head h2{font-weight:800;letter-spacing:.02em}
 html.skin-a dialog.chat-dialog .dialog-body,html.skin-a dialog.board-dialog .dialog-body{padding:14px 18px 18px}
+
+/* 11.30-UI.1 許願池：金牌提示做成金色小標籤（只改外觀） */
+html.skin-a #dialog .wish-gold-tip{display:flex;width:fit-content;align-items:center;gap:6px;margin:0 auto 10px;padding:6px 14px;border-radius:999px;opacity:1;font-size:13px;background:linear-gradient(135deg,#f5c26b30,#b084e820);border:1px solid #f5c26b66}
