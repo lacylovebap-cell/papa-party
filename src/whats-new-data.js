@@ -5,8 +5,9 @@
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
  // ── 玩家端 ──
- {id:'2026-11-30-poster-player',date:'2026-11-30',aud:'player',title:'🖼️ 圖片歌單',parts:[
-  {text:'首頁或歌本按「🖼️ 圖片歌單」，整份歌單會變成好看的圖片，可以存圖、分享，也能依語言、標籤篩選。直接點圖中的歌名就能點歌！',img:['poster-1.webp','poster-2.webp'],by:ZIYUN}]},
+ {id:'2026-11-30-v2-player',date:'2026-11-30',aud:'player',title:'🖼️ 圖片歌單＋更新日誌',parts:[
+  {sub:'圖片歌單',text:'首頁或歌本按「🖼️ 圖片歌單」，整份歌單會變成好看的圖片，可以存圖、分享，也能依語言、標籤篩選。直接點圖中的歌名就能點歌！',img:['poster-1.webp','poster-2.webp'],by:ZIYUN},
+  {sub:'更新日誌',text:'有新功能時會跳出這個視窗告訴你；右上角三條槓的「更新日誌」可以隨時回頭看最近更新了什麼。許願池也加上小提醒：一面金牌學一首歌。',by:PAPA}]},
  {id:'2026-11-17-medal-popup',date:'2026-11-17',aud:'player',title:'🏅 取得勳章動畫',parts:[
   {text:'拿到新勳章時會跳出專屬動畫，並標示是哪位主播的勳章。',by:PAPA}]},
  {id:'2026-11-02-tutorial',date:'2026-11-02',aud:'player',title:'📖 操作教學',parts:[
@@ -17,8 +18,9 @@ export const WHATS_NEW=[
   {sub:'玩家中心改版',text:'玩家中心分成總覽、點歌歷史、我的最愛、勳章，點歌和存歌紀錄依時間排在一起，最上面直接看到剩餘存歌。',by:PAPA},
   {sub:'主播呼叫通知',text:'輪到你的歌時主播可以呼叫你，你會收到「呼叫中，速回！」推播；在任何一位主播頁開啟通知，所有主播的通知都收得到。',by:PAPA}]},
  // ── 主播端 ──
- {id:'2026-11-30-poster-streamer',date:'2026-11-30',aud:'streamer',title:'🖼️ 圖片歌單（主播設定）',parts:[
-  {text:'後台「設定 → 🖼️ 圖片歌單」可選每張首數、顏色、深淺，也能上傳自己的底圖；沒設定就自動帶入主題色。後台開圖片歌單點歌名，會直接帶入「新增待播」。',img:['poster-2.webp'],by:ZIYUN}]},
+ {id:'2026-11-30-v2-streamer',date:'2026-11-30',aud:'streamer',title:'🖼️ 圖片歌單設定＋更新日誌',parts:[
+  {sub:'圖片歌單（主播設定）',text:'後台「設定 → 🖼️ 圖片歌單」可選每張首數、顏色、深淺，也能上傳自己的底圖；沒設定就自動帶入主題色。後台開圖片歌單點歌名，會直接帶入「新增待播」。',img:['poster-2.webp'],by:ZIYUN},
+  {sub:'更新日誌',text:'有新功能時會跳出這個視窗；後台「更多 → 設定 → 更新日誌」可以隨時查看，主播更新在上、玩家更新在下。',by:PAPA}]},
  {id:'2026-11-29-practice-wechat',date:'2026-11-29',aud:'streamer',title:'🎓 待練區上架＋微信通知',parts:[
   {sub:'待練區：已學會可上架',text:'「已學會」的歌可以直接上架到歌本，按「已學會」時也會詢問要不要順便上架。',by:PAPA},
   {sub:'微信點歌通知',text:'有人點歌、提歌、取消或換歌時，微信會即時通知主播。',by:PAPA}]},

@@ -53,3 +53,4 @@ html body dialog.whats-new .wn-btns{display:grid;grid-template-columns:1fr 1fr;g
 html body dialog.whats-new .wn-btns button{width:100%;min-height:48px;padding:12px 8px;border-radius:16px;font:800 14.5px/1.2 inherit;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 html body dialog.whats-new button.wn-got{border:1px solid color-mix(in srgb,var(--wn-accent) 45%,transparent);color:var(--wn-text);background:color-mix(in srgb,var(--wn-accent) 24%,transparent);box-shadow:none}
 html body dialog.whats-new .wn-foot{padding:10px 16px 16px}
+html body dialog.whats-new .wn-scroll,html body dialog.whats-new:focus,html body dialog.whats-new .wn-scroll:focus{outline:none}
