@@ -1,4 +1,4 @@
-// 生日功能 11.30-BDAY.1：生日當天撒花（玩家本人）＋主播端「最近要生日的玩家」提醒。
+// 生日功能 11.30-FIX.1：生日當天撒花（玩家本人）＋主播端「最近要生日的玩家」提醒。
 // 生日只存月-日（MM-DD）；全部用本機已有的資料計算，不額外查詢、不寫入玩家日誌。
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const taipei=(t=Date.now())=>{const d=new Date(t+8*36e5);return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate()};};

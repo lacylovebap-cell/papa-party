@@ -61,6 +61,7 @@ export function themeDecorMotion(doc,theme,{resolve=u=>u,host=doc}={}){
  const onScroll=()=>{const y=win.scrollY;offset=Math.max(-140,Math.min(140,offset-(y-lastY)));lastY=y;if(!frame)frame=win.requestAnimationFrame(paint);};
  const onTap=e=>{
   if(!e.isPrimary||layer.childElementCount>=6)return;
+  if(e.target?.closest?.('.dice-button,[data-act="fate"]'))return;
   const d=taps[turn++%taps.length],img=doc.createElement('img');
   img.className='theme-decor theme-decor-pop';img.alt='';img.decoding='async';img.draggable=false;img.src=resolve(d.url);
   img.style.cssText='left:'+e.clientX+'px;top:'+e.clientY+'px;width:'+themeDecorWidth(d)+';--decor-opacity:'+d.opacity/100;

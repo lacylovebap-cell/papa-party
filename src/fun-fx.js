@@ -3,13 +3,22 @@ const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').mat
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
 export function installFunFx({document,toast=()=>{},window=globalThis}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-BDAY.1',import.meta.url).href;document.head.append(css);
- // 1) 擲骰子：先滾 0.7 秒再真的抽
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-FIX.1',import.meta.url).href;document.head.append(css);
+ // 1) 擲骰子：先滾 0.7 秒（骰子本人滾、有骰子聲）再真的抽；「這命我不要」也一樣讓骰子重新滾
+ function rattle(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=window.__paAC||(window.__paAC=new AC());if(ctx.state==='suspended')ctx.resume();const t0=ctx.currentTime;
+  const burst=(t,len,freq,vol)=>{const buf=ctx.createBuffer(1,Math.max(1,Math.floor(ctx.sampleRate*len)),ctx.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*(1-k/d.length);const src=ctx.createBufferSource();src.buffer=buf;const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=ctx.createGain();g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);};
+  for(let i=0;i<9;i++)burst(t0+i*0.07+Math.random()*0.015,0.035,1200+Math.random()*2200,0.22);
+  burst(t0+0.66,0.09,500,0.4);}catch{}}
  document.addEventListener('click',e=>{
-  const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b||b.dataset.ffRolled==='1'||reduce())return;
+  const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b)return;
+  if(b.dataset.ffBusy==='1'){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(b.dataset.ffRolled==='1')return;
+  rattle();
+  if(reduce())return;
   e.preventDefault();e.stopImmediatePropagation();
-  b.classList.add('ff-rolling');
-  setTimeout(()=>{b.classList.remove('ff-rolling');b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},700);
+  const die=document.querySelector('.dice-button')||b;
+  die.classList.add('ff-rolling');b.dataset.ffBusy='1';
+  setTimeout(()=>{die.classList.remove('ff-rolling');delete b.dataset.ffBusy;b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},700);
  },true);
  // 2) 點歌成功：從送出按鈕（或畫面中央）飄出小愛心
  function hearts(el){if(reduce())return;const r=el?.getBoundingClientRect?.()||{left:window.innerWidth/2-20,top:window.innerHeight/2,width:40,height:0};
