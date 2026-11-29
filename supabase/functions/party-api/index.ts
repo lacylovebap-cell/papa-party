@@ -482,13 +482,14 @@ async function messageCenterOperation(b:any,who:any,room:any){
   const types=Object.fromEntries(Object.keys(NOTICE_TYPES).map(type=>{const value=result.settings.types[type];if(typeof value?.center!=='boolean'||typeof value?.badge!=='boolean')throw Error('訊息顯示設定未確認');return [type,{center:value.center,badge:value.badge}];}));
   return {version:1,scope:expectedScope,settings:{types}};
  }
- const category=b.category;
- if(!['messageCenterCounts','messageCenterPreferences'].includes(b.op)&&!['system','message','board'].includes(category))throw Error('通知分類不正確');
+ const category=b.category,v2=b.categories===2,CATS=v2?['system','catalog','activity','message','board','wish']:['system','message','board'],rpc=(name:string)=>'/rest/v1/rpc/'+name+(v2?'_v2':'');
+ const categoryOf=(row:any)=>v2?row.category:row.type==='message'?'message':['comment','announcement'].includes(row.type)?'board':'system';
+ if(!['messageCenterCounts','messageCenterPreferences'].includes(b.op)&&!(CATS.includes(category)||v2&&category==='all'))throw Error('通知分類不正確');
  if(b.op==='messageCenter'){
   const page=b.page??0,snapshotAt=b.snapshotAt??null,snapshotId=b.snapshotId??null;
   if(!Number.isSafeInteger(page)||page<0||page>100000||snapshotAt!==null&&(typeof snapshotAt!=='string'||snapshotAt.length>40||!/^\d{4}-\d{2}-\d{2}T/.test(snapshotAt)||!Number.isFinite(Date.parse(snapshotAt))))throw Error('通知分頁資料不正確');
   if(snapshotId!==null&&!boardUuid(snapshotId))throw Error('通知分頁資料不正確');
-  const result=await api('/rest/v1/rpc/papa_notice_category_page',{...common,category_filter:category,page_number:page,snapshot_at:snapshotAt,snapshot_id:snapshotId});
+  const result=await api(rpc('papa_notice_category_page'),{...common,category_filter:category,page_number:page,snapshot_at:snapshotAt,snapshot_id:snapshotId});
   checkScope(result);
   if(result.category!==category||result.page!==page||result.pageSize!==50||!Number.isSafeInteger(result.total)||result.total<0
    ||typeof result.snapshotAt!=='string'||!Number.isFinite(Date.parse(result.snapshotAt))||!boardUuid(result.snapshotId)
@@ -501,10 +502,10 @@ async function messageCenterOperation(b:any,who:any,room:any){
     ||row.body.length>10000||typeof row.created_at!=='string'||!Number.isFinite(Date.parse(row.created_at))
     ||row.read_at!==null&&(typeof row.read_at!=='string'||!Number.isFinite(Date.parse(row.read_at)))
     ||!Number.isSafeInteger(row.level)||row.level<1||row.level>2
-    ||(row.type==='message'?'message':['comment','announcement'].includes(row.type)?'board':'system')!==category)throw Error('通知分頁資料不正確');
+    ||!CATS.includes(categoryOf(row))||category!=='all'&&categoryOf(row)!==category)throw Error('通知分頁資料不正確');
    ids.add(row.id);
    return {id:row.id,space_id:spaceId,streamer_id:row.streamer_id,streamer_name:String(row.streamer_name||'').slice(0,200),
-    section:['__admin__','__super__'].includes(recipient)?'admin':'center',type:row.type,level:row.level,body:row.body,entity_id:typeof row.entity_id==='string'?row.entity_id.slice(0,200):null,
+    section:['__admin__','__super__'].includes(recipient)?'admin':'center',category:categoryOf(row),type:row.type,level:row.level,body:row.body,entity_id:typeof row.entity_id==='string'?row.entity_id.slice(0,200):null,
     created_at:row.created_at,read_at:row.read_at};
   });
   return {version:1,scope:expectedScope,category,page,pageSize:50,total:result.total,snapshotAt:result.snapshotAt,snapshotId:result.snapshotId,hasMore:result.hasMore,rows};
@@ -512,16 +513,16 @@ async function messageCenterOperation(b:any,who:any,room:any){
  if(b.op==='messageCenterRead'){
   const ids=b.ids??null;
   if(ids===null&&b.all!==true||ids!==null&&(b.all===true||!Array.isArray(ids)||ids.length>50||ids.some((id:any)=>!boardUuid(id))||new Set(ids).size!==ids.length))throw Error('通知編號不正確');
-  const result=await api('/rest/v1/rpc/papa_notice_category_read',{...common,category_filter:category,notice_ids:ids});
+  const result=await api(rpc('papa_notice_category_read'),{...common,category_filter:category,notice_ids:ids});
   checkScope(result);
   if(result.category!==category||!Number.isSafeInteger(result.marked)||result.marked<0)throw Error('通知已讀結果不正確');
   return {version:1,scope:expectedScope,category,marked:result.marked};
  }
- const result=await api('/rest/v1/rpc/papa_notice_category_counts',common);checkScope(result);
+ const result=await api(rpc('papa_notice_category_counts'),common);checkScope(result);
  const counts=(value:any,types=false)=>{
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length>100)throw Error('通知計數不正確');
   const entries=Object.entries(value);
-  if(entries.some(([key,count])=>typeof count!=='number'||!Number.isSafeInteger(count)||count<0||key.length>100||!types&&!['system','message','board'].includes(key)))throw Error('通知計數不正確');
+  if(entries.some(([key,count])=>typeof count!=='number'||!Number.isSafeInteger(count)||count<0||key.length>100||!types&&!CATS.includes(key)))throw Error('通知計數不正確');
   return Object.fromEntries(entries);
  };
  return {version:1,scope:expectedScope,totalsByCategory:counts(result.totalsByCategory),unreadByCategory:counts(result.unreadByCategory),
