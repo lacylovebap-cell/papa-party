@@ -7,13 +7,13 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,toast=()=>{}}){
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,toast=()=>{},birthdays=()=>''}){
  let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
  function unread(){return notifications?.unreadOf?.(['message','comment'])||0;}
  function mount(){
   if(fab)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-WELCOME.1',import.meta.url).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-BDAY.1',import.meta.url).href;document.head.append(css);
   fab=document.createElement('button');fab.type='button';fab.className='pm-fab';fab.setAttribute('aria-label','訊息');fab.innerHTML='<span aria-hidden="true">💬</span><em hidden></em>';document.body.append(fab);
   panel=document.createElement('section');panel.className='pm-panel';panel.hidden=true;panel.setAttribute('aria-label','訊息');document.body.append(panel);
   try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p)place(p.x,p.y);}catch{}
@@ -33,6 +33,7 @@ export function createMessenger({document,window=globalThis,context,notification
   ${c.manager?'':`<button type="button" class="pm-center" data-pm="center">👤 玩家中心<small>存歌・點歌紀錄・勳章</small><i>前往 ›</i></button>`}
   <button type="button" class="pm-row" data-pm="chat"><span class="pm-ini">💬</span><span class="pm-txt"><b>${c.manager?'玩家私訊':'與'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span>${n?`<em class="pm-badge">${n>99?'99+':n}</em>`:'<i>›</i>'}</button>
   <button type="button" class="pm-row" data-pm="board"><span class="pm-ini">💭</span><span class="pm-txt"><b>留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span><i>›</i></button>
+  ${(()=>{const b=c.manager?birthdays():'';return b?`<div class="pm-bday"><b>🎂 最近要生日的玩家</b><ul>${b}</ul></div>`:'';})()}
   <p class="pm-tip">泡泡可以按住拖到任何位置</p>`;
  }
  function open(){render();const r=fab.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;if(r.left+r.width/2<w/2){panel.style.left='12px';panel.style.right='auto';}else{panel.style.right='12px';panel.style.left='auto';}if(r.top>h/2){panel.style.bottom=(h-r.top+10)+'px';panel.style.top='auto';}else{panel.style.top=(r.bottom+10)+'px';panel.style.bottom='auto';}panel.hidden=false;fab.classList.add('pm-on');}

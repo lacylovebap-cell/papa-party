@@ -10,3 +10,6 @@
 .welcome-dialog .wl-row{display:flex;gap:8px;flex-wrap:wrap}.welcome-dialog .wl-row select{flex:1}
 .welcome-dialog .wl-ok{color:#7be0a4;opacity:1!important}.welcome-dialog .wl-err{color:#ff8a8a;min-height:1.2em;margin:0;font-size:13px}
 .welcome-dialog button:disabled{opacity:.45;cursor:not-allowed}.welcome-dialog .wl-ghost{background:transparent;border:1px solid var(--sk-line,#fff4)}
+.bday-canvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999}
+.bday-note{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:10px 14px;border-radius:14px;border:1px solid var(--sk-line,#fff3);background:linear-gradient(135deg,color-mix(in srgb,#ff7eb6 28%,transparent),transparent)}
+.bday-note small{opacity:.8}

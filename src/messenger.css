@@ -25,3 +25,5 @@
 .pm-menu small{display:block;font-weight:500;font-size:11.5px;opacity:.65}
 .pm-menu i{margin-left:auto;font-style:normal;color:var(--home-accent,#ff9cc4)}
 @media print{.pm-fab,.pm-panel{display:none!important}}
+
+.pm-bday{margin:8px 0 4px;padding:10px 12px;border-radius:14px;border:1px solid var(--sk-line,#fff3);background:color-mix(in srgb,#ff7eb6 16%,transparent);font-size:13px}.pm-bday ul{margin:6px 0 0;padding-left:18px}.pm-bday small{opacity:.8}
