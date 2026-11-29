@@ -27,7 +27,7 @@
 @media print{.pm-fab,.pm-panel{display:none!important}}
 
 .pm-bday{margin:8px 0 4px;padding:10px 12px;border-radius:14px;border:1px solid var(--sk-line,#fff3);background:color-mix(in srgb,#ff7eb6 16%,transparent);font-size:13px}.pm-bday ul{margin:6px 0 0;padding-left:18px}.pm-bday small{opacity:.8}
-/* 11.30-BLOCK.1：沒有未讀訊息時泡泡暗下來、微透明；有未讀才亮起 */
+/* 11.30-UI.1：沒有未讀訊息時泡泡暗下來、微透明；有未讀才亮起 */
 .pm-fab{transition:opacity .25s,filter .25s,background .25s}
 .pm-fab.pm-idle:not(.pm-on):not(.pm-dragging){opacity:.5;filter:saturate(.35) brightness(.55);box-shadow:none}
 .pm-fab.pm-idle:not(.pm-on):hover,.pm-fab.pm-idle:not(.pm-on):active{opacity:.9;filter:none}

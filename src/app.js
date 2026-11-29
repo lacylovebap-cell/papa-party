@@ -1,20 +1,20 @@
 import {installImeSubmitGuard} from './search-ime.js';
-import {openSongPosterViewer,posterConfig,cleanPosterSettings,POSTER_SIZES} from './song-poster.js?v=11.30-BLOCK.1';
-import {createPracticeZone} from './practice-zone.js?v=11.30-BLOCK.1';
-import {createSongRanking} from './song-ranking.js?v=11.30-BLOCK.1';
+import {openSongPosterViewer,posterConfig,cleanPosterSettings,POSTER_SIZES} from './song-poster.js?v=11.30-UI.1';
+import {createPracticeZone} from './practice-zone.js?v=11.30-UI.1';
+import {createSongRanking} from './song-ranking.js?v=11.30-UI.1';
 import {createMonthStats} from './month-stats.js?v=11.03-MS.3';
-import {createTutorialCenter} from './tutorial-center.js?v=11.30-BLOCK.1';
-import {createMessenger} from './messenger.js?v=11.30-BLOCK.1';
-import {installFunFx} from './fun-fx.js?v=11.30-BLOCK.1';
-import {createWhatsNew} from './whats-new.js?v=11.30-BLOCK.1';
-import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-BLOCK.1';
-import {createWelcome} from './welcome.js?v=11.30-BLOCK.1';
-import {createTutorialHints} from './tutorial-hints.js?v=11.30-BLOCK.1';
+import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
+import {createMessenger} from './messenger.js?v=11.30-UI.1';
+import {installFunFx} from './fun-fx.js?v=11.30-UI.1';
+import {createWhatsNew} from './whats-new.js?v=11.30-UI.1';
+import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
+import {createWelcome} from './welcome.js?v=11.30-UI.1';
+import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
 import {installMedalReplay,animateUnlockedMedals} from './medal-animation.js';
 installMedalReplay(document);
 
 import {installCompactMenu} from './application-menu.js?v=11.02-TUTORIAL.46';
-import {createPlatformManagement} from './platform-management.js?v=11.30-BLOCK.1';
+import {createPlatformManagement} from './platform-management.js?v=11.30-UI.1';
 import {createManagementEntry} from './management-entry.js?v=10.21-WEB.4';
 import {installOverlayFeedback} from './overlay-feedback.js?v=10.21-WEB.4';
 import {streamerWriteData} from './streamer-write-data.js';
@@ -29,10 +29,10 @@ import {webApiFailure} from './web-api-errors.js?v=10.20-WEB.1';
 import {canonicalNoticeLink} from './notification-rules.js?v=11.13-SONG.1';
 import {validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView} from './notification-target.js?v=10.31-CALL.1';
 import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-landing.js?v=10.20-WEB.1';
-import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=11.30-BLOCK.1';
+import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=11.30-UI.1';
 import {fateCategories,drawSong} from './fate.js?v=10.20-WEB.1';
-import {createBoard} from './board.js?v=11.30-BLOCK.1';
-import {createChat} from './chat.js?v=11.30-BLOCK.1';
+import {createBoard} from './board.js?v=11.30-UI.1';
+import {createChat} from './chat.js?v=11.30-UI.1';
 import {requestSourceLabel} from './request-source.js?v=10.20-WEB.1';
 import {normalizeHome,themePalette} from './home-settings.js?v=10.20-WEB.1';
 import {openHomeEditor} from './home-editor.js?v=10.20-WEB.1';
@@ -42,7 +42,7 @@ import {publicPageDestination} from './public-route-location.js?v=10.20-WEB.1';
 import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,createPublicLinkClient} from './public-links.js';
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
-import {createNotifications} from './notifications.js?v=11.30-BLOCK.1';
+import {createNotifications} from './notifications.js?v=11.30-UI.1';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=10.31-THEME.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
 import {createPlayerManager} from './player-manager.js?v=10.20-WEB.1';
@@ -59,12 +59,12 @@ import {requestedSpace,requiresSpaceEntry,chooseSpaceEntry,spaceDestination} fro
 import {activityPageHtml,createActivityPage} from './activity-view.js?v=10.20-WEB.1';
 import {CARD_FIELDS,cardDisplay,orderedCards} from './card-media.js?v=10.20-WEB.1';
 import {achievementPanelHtml,achievementDetailsHtml,createAchievementPanel} from './achievements-view.js?v=10.29-THEME.2';
-import {createMedalManagement} from './medal-management.js?v=11.30-BLOCK.1';
+import {createMedalManagement} from './medal-management.js?v=11.30-UI.1';
 import {roomPricing,roomRollover,queueConfirmed,queuePrepared,queuePreparation,empty,TIERS,TABLES,mutate,publicView,migrateLegacy,balance,stats,liveDay,timeValue,stamp,usedHour,hourKey,queueCrossedHour,matchesSong,crownFor,isActive,songPlays,playerSearch,achievements,previewImport,applyImport,list,upgradePlatform,scopeState,quoteSong,requestFees,reservedCredits,reservedHour,savedQuota,songSelection,cancelRecovery,carryPendingQuota,CARRY_PENDING_MESSAGE} from './core.js?v=11.13-NOTE.1';
 import {formatGift} from './pricing-engine.js?v=10.29-SPACE.1';
 import {feeColumns,giftReveal,priceGuide,crownGuide} from './pricing-ui.js?v=10.29-SPACE.1';
 // Gift value displays follow the page theme; the sheet is small and loaded once.
-if(!document.getElementById('pricing-ui-styles')){const css=document.createElement('link');css.id='pricing-ui-styles';css.rel='stylesheet';css.href=new URL('./pricing-ui.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);}
+if(!document.getElementById('pricing-ui-styles')){const css=document.createElement('link');css.id='pricing-ui-styles';css.rel='stylesheet';css.href=new URL('./pricing-ui.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}
 const $=s=>document.querySelector(s),h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let appInstallMessage='';
 const appInstall=createWebAppInstall({onChange:syncAppInstall});
@@ -481,7 +481,7 @@ function syncPageLocation(push=false){const view={route,tab,subtab,selectedPlaye
 async function restorePageLocation(){const next=publicApplicationPage(location.href,publicRouteContext,spaceMount);if(next.route===route&&next.tab===tab&&next.subtab===subtab&&next.selectedPlayer===selectedPlayer&&next.queueHistory===queueHistory)return;tab=next.tab;subtab=next.subtab;selectedPlayer=next.selectedPlayer;queueHistory=next.queueHistory;await go(next.route);}
 async function go(next){if(entryPending){if(next==='admin'&&!admin){await adminLogin();return;}await openSpaceEntry();return;}if(next==='admin'&&admin?.role==='streamer_admin'&&admin.streamerSlug!==streamerSlug){const u=new URL(roomDestination(admin.streamerSlug));u.hash='admin';location.href=u.href;return;}signatures=signatures.songs?{songs:signatures.songs}:{};route=next;syncPageLocation(true);filters={q:'',tags:[],language:''};pages={};roomSearch.generation++;clearTimeout(roomSearch.timer);if(next==='admin'&&!admin){route='home';await adminLogin();return;}if(next==='center'&&!session){route='home';await loginDialog();return;}await refresh(true);if(next==='common-book')await loadCommonBook(0);if(pendingCommonRequest&&session){const item=pendingCommonRequest;pendingCommonRequest=null;await requestSong(item.songId,item.kind);}}
 // Searchable dropdowns everywhere (loaded on its own so a failure never blocks the page).
-import('./select-search.js?v=11.30-BLOCK.1').then(m=>m.installSelectSearch(document)).catch(()=>{});
+import('./select-search.js?v=11.30-UI.1').then(m=>m.installSelectSearch(document)).catch(()=>{});
 const notifications=createNotifications({messageCenterV2:true,companion:()=>admin&&session&&!demo&&!entryPending&&!inNativeSpace()&&!nativeNoticesOff()&&!(session.spaceId&&session.spaceId!=='space-001')?{role:'player',recipient:session.playerId,streamer:streamerSlug,spaceId:session.spaceId||'space-001',deviceSessionId:session.sessionId,accountId:session.accountId}:null,companionApi:b=>api({...b,playerSession:true}),api:b=>api({...b,management:!!admin,streamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug}),apiUrl:API,apiKey:PUBLISHABLE_KEY,context:()=>({accountId:(admin||session)?.accountId,streamerId:state.currentStreamer?.id,selectedStreamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug,selectedStreamerName:state.currentStreamer?.display_name,spaceStreamers:(state.streamers||[]).filter(r=>r.active!==false&&(r.spaceId||'space-001')===(session?.spaceId||state.currentStreamer?.spaceId||'space-001')).map(r=>({slug:r.slug,id:r.id,name:r.display_name})),spaceId:admin?.spaceId||session?.spaceId||state.currentStreamer?.spaceId||'space-001',deviceSessionId:(admin||session)?.sessionId,demo:demo||entryPending||!!(draft&&isAdmin()),role:admin?(admin.role||'super_admin'):'player',recipient:nativeNoticesOff()?null:admin?(isSuperAdmin()?'__super__':'__admin__'):session?.playerId,streamer:admin?(isSuperAdmin()?'__global__':admin.streamerSlug):streamerSlug,streamerName:admin&&isSuperAdmin()?'全部主播':state.currentStreamer?.display_name}),toast,onOpenCategory:category=>category==='message'?chat.open():board.open(),onNavigate:navigateNotice,onUpdate:notices=>{if(notices.some(notice=>notice.type==='achievement'))achievementPanel.load(true).catch(()=>{});if(notices.some(notice=>notice.type==='message'))chat.refresh().catch(()=>{});if(notices.some(notice=>['live','saved','cancel','ready','accepted','completed','credit','status','wish'].includes(notice.type)))syncRecovery.invalidate('notification');}});
 const chat=createChat({api,pushHint:()=>{try{return notifications.pushHint();}catch{return '';}},context:()=>({spaceId:admin?.spaceId||session?.spaceId||state.currentStreamer?.spaceId||'space-001',manager:!!admin,role:admin?.role||'player',accountId:(admin||session)?.accountId,deviceSessionId:(admin||session)?.sessionId,playerId:session?.playerId,streamer:streamerSlug,streamerId:state.currentStreamer?.id,streamerName:hostName(),demo:demo||entryPending||!!draft}),toast,onRead:()=>notifications.refresh().catch(()=>{}),realtimeAvailable:()=>notifications.realtimeAvailable()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-chat]'))chat.open().catch(e=>toast(e.message));});
@@ -490,7 +490,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-open-board]'))b
 const tutorials=createTutorialCenter({document,getAudience:()=>isAdmin()?'streamer':'player',review:()=>isSuperAdmin()});
 installFunFx({document,toast:t=>toast(t)});
 const welcome=createWelcome({document,getMe:()=>me(),getPlayerId:()=>session?.playerId||'',isPlayer:()=>!demo&&!!session&&!admin,notifications:{pushStatus:()=>notifications.pushStatus(),enablePush:()=>notifications.enablePush()},saveSelf:data=>dispatch('self',data),reportDiag:t=>{api({op:'pushDiagnostic',diagnostic:{error:String(t).slice(0,40),app:'WELCOME'}}).catch(()=>{});},toast:t=>toast(t)});
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./welcome.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./welcome.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}
 const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'player',getAccount:()=>isAdmin()?('m-'+(admin?.accountId||admin?.streamerSlug||'')):('p-'+(session?.accountId||session?.loginId||session?.playerId||'guest'))});
 const messenger=createMessenger({document,context:()=>({demo:demo&&!window.__pmPreview,manager:!!admin,playerId:session?.playerId||'',streamerName:hostName()}),notifications,openChat:()=>chat.open().catch(e=>toast(e.message)),openBoard:()=>board.open().catch(e=>toast(e.message)),openCenter:()=>go('center'),birthdays:()=>{try{return birthdayListHtml(upcomingBirthdays(state.players));}catch{return '';}},toast:t=>toast(t)});
 createTutorialHints({document,tutorials,getAudience:()=>isAdmin()?'streamer':'player'});
@@ -813,7 +813,7 @@ function managementPage(){return route==='admin'&&tab==='platform'||route==='cen
 const managementEntry=createManagementEntry({api:b=>api({...b,platformSession:true}),identity:()=>admin||session,changed:()=>{if(managementPage())render();else if(managementEntry.state().ready)header();}});
 const platformDirectory=createPlatformManagement({api:b=>api({...b,platformSession:true}),identity:()=>managementEntry.identity(),capabilities:()=>managementEntry.state().capabilities||{},escape:h,changed:()=>{if(managementPage())render();},openStreamerAdmin:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));target.searchParams.set('adminTab','queue');target.hash='admin';location.href=target.href;},streamerHome:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));for(const key of ['adminTab','tab'])target.searchParams.delete(key);target.hash='home';location.href=target.href;}});
 function renderPlatformManagement(){
- if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);}
+ if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}
  const access=managementEntry.state();
  if(!access.ready){$('#app').innerHTML=card('平台管理中心',access.error?'<p role="alert">'+h(access.error)+'</p>'+button('重新確認權限','platformOpen'):'<p role="status">確認管理權限中…</p>',true);if(!access.loading&&!access.error)void managementEntry.load();return;}
  if(!access.capabilities?.president){$('#app').innerHTML=card('平台管理中心','<p>此頁僅供總裁帳號使用，主播請使用自己的後台。</p>'+button('返回首頁','home'),true);return;}
@@ -838,7 +838,7 @@ const practiceZone=createPracticeZone({h,modal,field,select,area,toast,render:()
   await dispatch('settings',{practiceZone:(state.settings?.practiceZone||[]).map(x=>x.id===it.id?{...x,learnedAt:x.learnedAt||new Date().toISOString(),published:true}:x)});
  },
  getLangs:()=>{try{const l=visibleLanguages().map(x=>x.name).filter(Boolean);return l.length?l:['華語','台語','粵語','日語','韓語','英語','其他'];}catch{return ['華語','台語','其他'];}},getTags:()=>(state.settings?.tags||[]).filter(x=>x&&x!=='新練'),});
-function renderAdmin(){if(tab==='events')tab='queue';if(tab==='platform'){if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);}if(!isSuperAdmin()){tab='queue';}else{$('#app').innerHTML=button('返回主播管理','adminTab','queue')+platformDirectory.html();platformDirectory.bind($('#app'));const p=platformDirectory.state();if(!p.loaded&&!p.loading&&!p.error)void platformDirectory.load();return;}}if(tab==='dashboard')tab='queue';let body='';
+function renderAdmin(){if(tab==='events')tab='queue';if(tab==='platform'){if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}if(!isSuperAdmin()){tab='queue';}else{$('#app').innerHTML=button('返回主播管理','adminTab','queue')+platformDirectory.html();platformDirectory.bind($('#app'));const p=platformDirectory.state();if(!p.loaded&&!p.loading&&!p.error)void platformDirectory.load();return;}}if(tab==='dashboard')tab='queue';let body='';
  if(tab==='queue')body=`<div class="queue-heading"><h2>🎤 待播</h2><div class="queue-live-tools">${venueSwitch()||button('啟用電台','editVenue')}<div class="live-shortcuts">${[['空閒','空閒中','#79d5b0'],['忙碌','忙碌中','#f299ab'],['準備','準備中','#e9b975'],['暫停','暫停點歌','#c4a5ed']].map(([label,value,color])=>button('<span class="queue-status-dot" aria-hidden="true" style="background:'+color+'"></span>'+label,'status',value,state.settings.status===value?'tiny active':'tiny')).join('')}</div></div></div>${(()=>{const c=carryInfo();return c?'<p class="notice carry-pending-banner" role="status">⏳ 有 '+c.count+' 首歌已跨到這個小時、還沒確認是否過檔。'+(c.totalRemaining<=0?'確認前玩家暫時不能提歌。':'確認前會先保留這個小時的額度。')+'按「完成」時選擇是否過檔就會解除。</p>':'';})()}<div class="queue-toolbar"><div class="queue-add-row">${button('＋ 加入待播歌曲','onBehalf','','tiny primary queue-add')}</div><div class="tabs">${button('待播','queueMode','active',!queueHistory?'active':'')}${button('歷史','queueMode','history',queueHistory?'active':'')}</div></div><details class="queue-bulk"><summary>批次操作</summary>${button('全選目前列表','selectQueue')}${button('取消選取','clearQueueSelection')}${button('連動所選歌曲','linkSelectedQueue','','tiny')}${button(queueHistory?'封存已選歷史':'取消已選歌曲','deleteSelectedQueue','','tiny danger')}</details>${queueRows(state.queue.filter(q=>queueHistory?!['pending','waiting'].includes(q.status):['pending','waiting'].includes(q.status)),true,true,queueHistory)}<footer class="queue-summary">${(()=>{const totals=currentAccounting();if(!totals)return blank('帳務摘要尚未確認');return `<div class="queue-totals">收到新歌 ${totals.received} 首 ｜ 存歌 ${totals.stored} 首 ｜ 已唱 ${totals.sung} 首</div>`;})()}<small>歌曲 ${state.songs.length} · 玩家 ${state.players.length} · 冠歌 ${state.crowns.length}</small></footer><nav class="queue-shortcuts" aria-label="快速入口">${button('隱藏管理','hideMgrOpen','','tiny qs-btn')}${button('新增存歌','addLedger','','tiny qs-btn')}${button('待練區','adminTab','practice','tiny qs-btn')}${button('圖片歌單','songPosterAll','','tiny qs-btn')}${button('設定','adminTab','settings','tiny qs-btn')}</nav>`;
 
  if(tab==='songs')body=songToolbar(true)+songStatusToolbar()+`<details class="tag-management"><summary>管理本主播標籤</summary><div class="chips">${state.settings.tags.map(t=>button(h(t)+' ×','deleteTag',t)).join('')}${button('＋標籤','addTag')}</div></details><div id="song-batch-bar">${songBatchBar()}</div><div id="song-list">${adminSongList()}</div>`;
@@ -867,7 +867,7 @@ function applyHomeTheme(){const root=document.documentElement;if(state.settings.
 // spread down a long list nor get cut off on a short page.
 const themeDecorHomeKey=()=> 'papa-theme-decor-home-'+(state.currentStreamer?.id||streamerSlug);
 function syncThemeDecor(){const app=$('#app'),theme=state.settings.theme;if(!app)return;app.querySelectorAll(':scope>.theme-decor-layer').forEach(el=>el.remove());const html=theme&&!managementPage()?themeDecorHtml(theme,{escape:h}):'';app.classList.toggle('theme-home-host',!!html);if(html){app.insertAdjacentHTML('beforeend',html);const layer=app.querySelector(':scope>.theme-decor-layer:not(.theme-decor-screen)');if(layer){const home=!['admin','common-book','book','center','gallery'].includes(route);if(home){try{localStorage.setItem(themeDecorHomeKey(),String(app.offsetHeight));}catch{}}else{let homeHeight=0;try{homeHeight=Number(localStorage.getItem(themeDecorHomeKey()))||0;}catch{}if(homeHeight>0){layer.style.bottom='auto';layer.style.height=Math.min(app.offsetHeight,homeHeight)+'px';}}}}themeDecorMotion(document,html?theme:null,{host:app});}
-async function loadThemeStudio(){if(!document.querySelector('link[data-theme-studio-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./theme-studio.css?v=11.30-BLOCK.1',import.meta.url).href;link.dataset.themeStudioCss='';document.head.append(link);}return import('./theme-studio.js?v=11.02-TUTORIAL.46');}
+async function loadThemeStudio(){if(!document.querySelector('link[data-theme-studio-css]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./theme-studio.css?v=11.30-UI.1',import.meta.url).href;link.dataset.themeStudioCss='';document.head.append(link);}return import('./theme-studio.js?v=11.02-TUTORIAL.46');}
 async function openThemeDesigner(){
  if(demo||draft)throw Error('首頁主題設計請在正式同步模式使用');if(!admin)throw Error('請先登入管理');
  const {openThemeStudio}=await loadThemeStudio();const room=state.currentStreamer,space=state.streamers.find(r=>r.id===room.id)?.spaceId||room.spaceId||'space-001';

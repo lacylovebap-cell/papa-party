@@ -13,7 +13,7 @@ export function createMessenger({document,window=globalThis,context,notification
  function unread(){return notifications?.unreadOf?.(['message','comment'])||0;}
  function mount(){
   if(fab)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-BLOCK.1',import.meta.url).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);
   fab=document.createElement('button');fab.type='button';fab.className='pm-fab';fab.setAttribute('aria-label','訊息');fab.innerHTML='<span aria-hidden="true">💬</span><em hidden></em>';document.body.append(fab);
   panel=document.createElement('section');panel.className='pm-panel';panel.hidden=true;panel.setAttribute('aria-label','訊息');document.body.append(panel);
   try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p)place(p.x,p.y);}catch{}
