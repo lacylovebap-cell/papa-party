@@ -15,3 +15,5 @@
 /* 11.30-SNOW.1 雪花飄在內容上方（不擋點擊），淺色主題改淡藍雪花＋陰影才看得到 */
 .ff-snow{z-index:6!important}
 html[data-theme-v2="light"] .ff-snow i{color:#b9d4f5;text-shadow:0 0 3px #6f8fb8,0 0 8px #ffffff}
+/* 11.30-SNOW.2 淺色主題：白雪花＋黑色陰影，比較明顯 */
+html[data-theme-v2="light"] .ff-snow i{color:#fff!important;text-shadow:0 0 2px #000a,0 1px 4px #0008,0 0 1px #000!important}
