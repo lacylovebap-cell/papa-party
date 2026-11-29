@@ -18,3 +18,4 @@
 .lobby-page .lobby-room small{opacity:.95;font-weight:600}
 /* 找主播搜尋列：手機版輸入框與按鈕同一列，按鈕寬度固定 */
 @media(max-width:650px){.lobby-page form.toolbar[data-lobby-search]{display:flex;flex-wrap:wrap;gap:8px}.lobby-page form.toolbar[data-lobby-search] input{flex:1 1 180px;min-width:0}.lobby-page form.toolbar[data-lobby-search] button{flex:0 0 auto;min-width:76px}}
+@media(max-width:650px){.lobby-page form.toolbar[data-lobby-search]>input:not([type=checkbox]):not([type=radio]){flex:1 1 0!important;width:auto!important;min-width:0}.lobby-page form.toolbar[data-lobby-search]>button{flex:0 0 auto}}
