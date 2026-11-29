@@ -51,3 +51,10 @@ test('泡泡就是訊息中心：鈴鐺打開泡泡面板，分類卡片與通�
  assert.match(messenger,/tab==='all'\?\(pageUnread\?/);
  assert.match(messenger,/if\(tab!=='all'\)await h\.readAll\(\)/);
 });
+
+test('面板真的能關閉、跟著泡泡移動、內容沒變不重繪', ()=>{
+ const css=readFileSync(new URL('../src/messenger.css',import.meta.url),'utf8');
+ assert.match(css,/\.pm-panel\[hidden\]\{display:none!important\}/);
+ assert.match(messenger,/place\(e\.clientX-dragging\.dx,e\.clientY-dragging\.dy\);if\(!panel\.hidden\)placePanel\(\);/);
+ assert.match(messenger,/if\(html===lastHtml&&panel\.childElementCount\)return;/);
+});

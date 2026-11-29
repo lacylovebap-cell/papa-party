@@ -182,3 +182,5 @@ dialog.board-dialog .dialog-body{flex:1;min-height:0;display:flex!important;flex
 .board-dialog [data-board-compose] .actions .primary{min-height:36px!important;padding:0 20px!important;border-radius:999px!important;border:0!important;background:linear-gradient(135deg,#e0559a,#9b5cf0)!important;color:#fff!important;box-shadow:0 0 14px #b863e6!important;font-weight:700}
 .board-dialog [data-board-compose] [data-board="cancelEdit"]{min-height:36px!important;border-radius:999px!important}
 @media(max-width:520px){dialog.board-dialog{width:96vw!important;height:84dvh;max-height:84dvh!important;border-radius:22px!important}}
+/* 修正：.pm-panel 設了 display:flex 會蓋過 hidden，關閉後面板仍殘留（✕ 與點外面看似無效、畫面多一條線） */
+.pm-panel[hidden]{display:none!important}
