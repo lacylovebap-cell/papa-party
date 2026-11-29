@@ -11,3 +11,10 @@
 
 .lobby-page .lobby-room{position:relative;isolation:isolate;overflow:hidden;min-height:140px}.lobby-room-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22;z-index:-2;pointer-events:none}.lobby-page .lobby-room::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#17111c99,#17111c33);z-index:-1;pointer-events:none}.lobby-page .lobby-room:hover .lobby-room-image{opacity:.3}.lobby-page .lobby-room strong,.lobby-page .lobby-room small{text-shadow:0 1px 4px #000}
 @media(max-width:520px){.lobby-page .header-inner{gap:6px;padding-top:8px;padding-bottom:8px}.lobby-page .header-inner .brand-logo{width:78px;height:65px}.lobby-header-actions{flex:1;max-width:calc(100% - 90px);gap:5px}.lobby-header-actions a,.lobby-header-actions button{padding:6px 8px;font-size:var(--fs-xs);min-height:var(--ctl-h-sm)}.lobby-page .lobby-header-actions button{min-height:var(--ctl-h-sm)}}
+
+/* 11.30-UI.1 大廳：主播卡片文字可讀性（底部加深，不改版型與圖片裁切） */
+.lobby-page .lobby-room::after{background:linear-gradient(180deg,#17111c00 25%,#17111cd9 100%),linear-gradient(90deg,#17111c66,#17111c22)}
+.lobby-page .lobby-room strong{font-size:15px;line-height:1.3}
+.lobby-page .lobby-room small{opacity:.95;font-weight:600}
+/* 找主播搜尋列：手機版輸入框與按鈕同一列，按鈕寬度固定 */
+@media(max-width:650px){.lobby-page form.toolbar[data-lobby-search]{display:flex;flex-wrap:wrap;gap:8px}.lobby-page form.toolbar[data-lobby-search] input{flex:1 1 180px;min-width:0}.lobby-page form.toolbar[data-lobby-search] button{flex:0 0 auto;min-width:76px}}
