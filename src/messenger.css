@@ -200,3 +200,8 @@ html #app .live-shortcuts>button.active,html #app .venue-switch>button.active{op
 html #app .live-shortcuts .queue-status-dot{width:8px;height:8px;flex:0 0 8px}
 html #app .venue-switch{padding:3px}
 @media(max-width:520px){html #app .live-shortcuts>button{padding:0 8px!important;font-size:12px!important}}
+/* 11.30-UI.17 自己的私訊泡泡：底色是主題色，泡泡內所有字一律白字＋細陰影（任何主題色都看得清楚） */
+.chat-dialog .chat-bubble.own,.chat-dialog .chat-bubble.own *{color:#fff!important;text-shadow:0 1px 2px #0006}
+.chat-dialog .chat-bubble.own .chat-meta,.chat-dialog .chat-bubble.own .chat-receipt{opacity:.9!important}
+/* 對方泡泡：跟主題文字色，時間略淡但不要太淡 */
+.chat-dialog .chat-bubble:not(.own) .chat-meta{opacity:.72!important}
