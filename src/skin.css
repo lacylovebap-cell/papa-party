@@ -160,3 +160,15 @@ html.skin-a dialog.chat-dialog .dialog-body,html.skin-a dialog.board-dialog .dia
 
 /* 11.30-UI.1 許願池：金牌提示做成金色小標籤（只改外觀） */
 html.skin-a #dialog .wish-gold-tip{display:flex;width:fit-content;align-items:center;gap:6px;margin:0 auto 10px;padding:6px 14px;border-radius:999px;opacity:1;font-size:13px;background:linear-gradient(135deg,#f5c26b30,#b084e820);border:1px solid #f5c26b66}
+/* 11.30-UI.2 管理後台：不加 skin-a，只補上與新版一致的卡片、分頁與按鈕間距 */
+html:not(.skin-a) .admin-banner{border-radius:14px;border:1px solid color-mix(in srgb,var(--home-accent,#785397) 35%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent,#785397) 22%,transparent),transparent 70%),var(--home-panel,#fff)}
+html:not(.skin-a) .admin-section-tabs{gap:6px;padding:4px 0 8px}
+html:not(.skin-a) .admin-section-tabs>button,html:not(.skin-a) .admin-more-tabs>summary{border-radius:999px;min-height:34px}
+html:not(.skin-a) .admin-section-tabs>button.active,html:not(.skin-a) .admin-more-tabs.active>summary{box-shadow:0 0 0 1px color-mix(in srgb,var(--home-accent,#785397) 55%,transparent),0 0 14px color-mix(in srgb,var(--home-accent,#785397) 25%,transparent)}
+html:not(.skin-a) main section.card{border-radius:16px;padding:20px 22px;margin-top:12px;box-shadow:0 10px 30px #1c2c4612}
+html:not(.skin-a) main section.card>.actions,html:not(.skin-a) main section.card .toolbar{gap:10px;row-gap:10px}
+html:not(.skin-a) main section.card table td{padding:12px 10px}
+html:not(.skin-a) .streamer-toolbar{gap:10px;align-items:center}
+html:not(.skin-a) dialog .dialog-actions{gap:10px;padding-top:6px}
+html:not(.skin-a) dialog .dialog-actions button+button{margin-left:0}
+@media(max-width:650px){html:not(.skin-a) main{padding:16px 12px 56px}html:not(.skin-a) main section.card{padding:16px 14px;border-radius:14px}html:not(.skin-a) .admin-banner{border-radius:12px}}
