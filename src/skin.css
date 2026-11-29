@@ -199,7 +199,11 @@ html.skin-a .state-label{background:color-mix(in srgb,currentColor 14%,transpare
 /* 有毛玻璃卡就不需要整片漸層遮罩 */
 html.skin-a #app .integrated-hero:after{background:none!important}
 @media(max-width:700px){html.skin-a #app .integrated-hero .hero-overlay{max-width:58%!important;padding:10px 12px!important}}
-/* 11.30-UI.16 首頁主圖（怕怕偏好原本樣式）：深色主題維持原樣；淺色主題拿掉文字區白底（避免白框），改用白色描邊光暈讓字在照片上看得清楚 */
-html.skin-a[data-theme-v2="light"] .hero-overlay{background:none!important}
-html.skin-a[data-theme-v2="light"] .hero-overlay,html.skin-a[data-theme-v2="light"] .hero-overlay *{text-shadow:0 0 1px #fff,0 0 2px #fff,0 0 4px #fff,0 0 8px #ffffffd9}
-html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay,html.skin-a[data-theme-v2]:not([data-theme-v2="light"]) .hero-overlay *{text-shadow:0 1px 3px #000b}
+/* 11.30-UI.18 首頁主圖全主題統一（怕怕：要跟米雪一樣）：左側深色漸層＋淺色字，字加細描邊與陰影；淺色主題也一樣 */
+html.skin-a #app .integrated-hero:after{background:linear-gradient(90deg,#0b0814e8 0%,#0b0814b8 38%,#0b081440 58%,transparent 72%)!important}
+html.skin-a[data-theme-v2="light"] #app .integrated-hero .hero-overlay{background:none!important}
+html.skin-a #app .integrated-hero .hero-overlay,html.skin-a #app .integrated-hero .hero-overlay :is(h2,p,small,strong,span,div:not(.state-label)){color:#f4eefb!important}
+html.skin-a #app .integrated-hero .hero-overlay :is(small,.status-note){color:#ddd3ea!important}
+html.skin-a #app .integrated-hero .hero-overlay,html.skin-a #app .integrated-hero .hero-overlay *{text-shadow:0 0 1px #000,0 0 2px #000c,0 1px 4px #000b!important}
+html.skin-a #app .integrated-hero .state-label{filter:none!important}
+html.skin-a #app .integrated-hero .hour:before{background:#ffffff40!important}
