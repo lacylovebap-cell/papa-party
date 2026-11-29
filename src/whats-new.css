@@ -1,0 +1,51 @@
+/* 更新日誌／新功能彈窗。三種風格：a 漸層卡片、b 簡約高級、c 可愛貼紙 */
+html body dialog.whats-new{--wn-accent:var(--home-accent,var(--accent,#d9568a));--wn-bg:var(--home-panel,#1c1626);--wn-text:var(--home-text,#f3eef8);--wn-sub:color-mix(in srgb,var(--wn-text) 62%,transparent);--wn-line:color-mix(in srgb,var(--wn-text) 12%,transparent);--wn-soft:color-mix(in srgb,var(--wn-accent) 14%,var(--wn-bg));
+ width:min(92vw,400px);max-height:min(84vh,720px);padding:0;border:0;border-radius:24px;background:var(--wn-bg);color:var(--wn-text);overflow:hidden;box-shadow:0 24px 60px #0008,0 0 0 1px var(--wn-line);font-family:inherit}
+html body dialog.whats-new[open]{display:flex;flex-direction:column;animation:wn-in .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes wn-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+html body dialog.whats-new::backdrop{background:#0009;backdrop-filter:blur(3px)}
+html body dialog.whats-new .wn-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 12px 20px}
+html body dialog.whats-new .wn-head-title{font-weight:800;font-size:15px;letter-spacing:.04em}
+html body dialog.whats-new .wn-spark{color:var(--wn-accent)}
+html body dialog.whats-new .wn-ok{appearance:none;border:0;border-radius:999px;padding:7px 14px;font:700 13px/1 inherit;color:var(--wn-text);background:color-mix(in srgb,var(--wn-text) 10%,transparent);cursor:pointer}
+html body dialog.whats-new .wn-scroll{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:0 20px 18px;-webkit-overflow-scrolling:touch}
+html body dialog.whats-new .wn-hero h3{margin:8px 0 6px;font-size:21px;font-weight:900;line-height:1.3}
+html body dialog.whats-new .wn-hero p,html body dialog.whats-new .wn-row-body p{margin:0;color:var(--wn-sub);font-size:14px;line-height:1.7}
+html body dialog.whats-new .wn-pill{display:inline-block;padding:3px 9px;border-radius:999px;font:900 11px/1.2 inherit;letter-spacing:.12em;color:#fff;background:var(--wn-accent);margin-right:8px;vertical-align:middle}
+html body dialog.whats-new .wn-date{font-size:12px;font-weight:700;color:var(--wn-sub);vertical-align:middle}
+html body dialog.whats-new .wn-fig{margin:14px 0 0;border-radius:16px;overflow:hidden;background:#0003;box-shadow:0 6px 20px #0004,0 0 0 1px var(--wn-line)}
+html body dialog.whats-new .wn-fig img{display:block;width:100%;height:auto}
+html body dialog.whats-new .wn-foot{flex:0 0 auto;padding:12px 20px 18px;background:linear-gradient(transparent,var(--wn-bg) 30%)}
+html body dialog.whats-new .wn-more{appearance:none;width:100%;border:0;border-radius:16px;padding:14px 16px;font:800 15px/1 inherit;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--wn-accent),color-mix(in srgb,var(--wn-accent) 60%,#7b5cff));box-shadow:0 8px 22px color-mix(in srgb,var(--wn-accent) 45%,transparent)}
+html body dialog.whats-new .wn-more span{font-size:20px;line-height:0}
+html body dialog.whats-new .wn-tip{margin:0 0 10px;font-size:12.5px;color:var(--wn-sub)}
+html body dialog.whats-new .wn-sec{margin:16px 0 8px;font-size:13px;font-weight:800;letter-spacing:.06em;color:var(--wn-sub)}
+html body dialog.whats-new .wn-row{margin:0 0 10px;border-radius:16px;background:color-mix(in srgb,var(--wn-text) 5%,transparent);box-shadow:0 0 0 1px var(--wn-line);overflow:hidden}
+html body dialog.whats-new .wn-row summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer}
+html body dialog.whats-new .wn-row summary::-webkit-details-marker{display:none}
+html body dialog.whats-new .wn-row summary .wn-date{flex:0 0 auto;padding:4px 8px;border-radius:999px;background:var(--wn-soft);color:var(--wn-accent);font-size:11.5px}
+html body dialog.whats-new .wn-row summary b{flex:1;font-size:14.5px;font-weight:800}
+html body dialog.whats-new .wn-row summary i{font-style:normal;color:var(--wn-sub);transition:transform .2s}
+html body dialog.whats-new .wn-row[open] summary i{transform:rotate(180deg)}
+html body dialog.whats-new .wn-row-body{padding:0 14px 14px}
+html body dialog.whats-new .wn-empty{color:var(--wn-sub);font-size:13px}
+
+/* a 漸層卡片：上方主題色漸層光暈 */
+html body dialog.whats-new[data-wn-style=a]{background:radial-gradient(120% 60% at 0% 0%,color-mix(in srgb,var(--wn-accent) 34%,transparent),transparent 60%),radial-gradient(90% 50% at 100% 0%,color-mix(in srgb,#7b5cff 26%,transparent),transparent 60%),var(--wn-bg)}
+html body dialog.whats-new[data-wn-style=a] .wn-head{background:transparent}
+
+
+/* 擋掉全站 header／button 樣式 */
+html body dialog.whats-new header.wn-head{position:static;border:0;box-shadow:none}
+html body dialog.whats-new button{outline:0;min-height:0;filter:none}
+html body dialog.whats-new button.wn-ok{border:0}
+html body dialog.whats-new[data-wn-style=a] button.wn-ok{background:color-mix(in srgb,var(--wn-text) 12%,transparent);color:var(--wn-text);box-shadow:none}
+html body dialog.whats-new button.wn-more{border:0}
+html body dialog.whats-new .wn-credit{margin:10px 2px 0;font-size:11.5px;line-height:1.4;color:var(--wn-sub);text-align:right}
+html body dialog.whats-new .wn-foot .wn-credit{margin:0 4px 8px}
+html body dialog.whats-new .wn-credit span{font-weight:800;color:var(--wn-accent);margin-right:6px}
+html body dialog.whats-new .wn-row-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+html body dialog.whats-new .wn-row-title small{font-size:11.5px;color:var(--wn-sub);font-weight:600}
+html body dialog.whats-new .wn-part+.wn-part{margin-top:14px;padding-top:12px;border-top:1px dashed var(--wn-line)}
+html body dialog.whats-new .wn-part h5{margin:0 0 4px;font-size:13.5px;font-weight:800;color:var(--wn-text)}
+html body dialog.whats-new .wn-part p{margin:0;color:var(--wn-sub);font-size:14px;line-height:1.7}
