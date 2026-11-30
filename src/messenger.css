@@ -228,3 +228,5 @@ html #app .queue-toolbar .queue-add-row .action-help{width:18px!important;height
 html #app .queue-toolbar .live-shortcuts{gap:0!important;margin-left:auto!important;padding:2px!important}
 html #app .live-shortcuts>button{padding:0 4px!important;font-size:10px!important;gap:2px!important;height:20px;min-height:20px!important;min-width:0!important}
 html #app .live-shortcuts .queue-status-dot{width:4px;height:4px;flex:0 0 4px}
+/* 問號圖示置中（待播列） */
+html #app .queue-toolbar .queue-add-row .action-help{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;padding:0!important;font-size:11px!important}
