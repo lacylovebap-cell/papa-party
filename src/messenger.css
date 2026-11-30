@@ -220,3 +220,11 @@ html #app .queue-toolbar .queue-add-row>button.queue-add{min-height:24px!importa
 html #app .queue-toolbar .queue-add-row .action-help{width:20px;height:20px;min-width:20px;min-height:20px!important;padding:0!important;font-size:11px!important}
 html #app .live-shortcuts>button{min-height:22px!important;height:22px;font-size:10.5px!important;padding:0 6px!important}
 html #app .live-shortcuts .queue-status-dot{width:5px;height:5px;flex:0 0 5px}
+/* 待播：加入待播＋問號＋狀態一列；問號不歪、狀態更窄 */
+html #app .queue-toolbar .queue-add-row{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:4px!important}
+html #app .queue-toolbar .queue-add-row>button,html #app .queue-toolbar .queue-add-row .action-help{transform:none!important;flex:none}
+html #app .queue-toolbar .queue-add-row>button.queue-add{padding:0 7px!important;font-size:11px!important;height:24px;min-height:24px!important;white-space:nowrap}
+html #app .queue-toolbar .queue-add-row .action-help{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;margin:0!important}
+html #app .queue-toolbar .live-shortcuts{gap:0!important;margin-left:auto!important;padding:2px!important}
+html #app .live-shortcuts>button{padding:0 4px!important;font-size:10px!important;gap:2px!important;height:20px;min-height:20px!important;min-width:0!important}
+html #app .live-shortcuts .queue-status-dot{width:4px;height:4px;flex:0 0 4px}
