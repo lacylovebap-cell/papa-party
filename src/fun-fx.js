@@ -3,7 +3,7 @@ const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').mat
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
 export function installFunFx({document,toast=()=>{},window=globalThis}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-SNOW.2',import.meta.url).href;document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=11.30-SNOW.3',import.meta.url).href;document.head.append(css);
  // 1) 擲骰子：先滾 0.7 秒（骰子本人滾、有骰子聲）再真的抽；「這命我不要」也一樣讓骰子重新滾
  function rattle(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=window.__paAC||(window.__paAC=new AC());if(ctx.state==='suspended')ctx.resume();const t0=ctx.currentTime;
   const burst=(t,len,freq,vol)=>{const buf=ctx.createBuffer(1,Math.max(1,Math.floor(ctx.sampleRate*len)),ctx.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*(1-k/d.length);const src=ctx.createBufferSource();src.buffer=buf;const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=ctx.createGain();g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);};
@@ -38,7 +38,7 @@ export function installFunFx({document,toast=()=>{},window=globalThis}){
  // 4) 節日主題：11/30～1/1 自動飄雪（怕怕要求提前上線），過了自動消失
  function snow(force){const d=new Date(),m=d.getMonth()+1,day=d.getDate();if(!force&&!((m===11&&day>=30)||m===12||(m===1&&day===1)))return;if(reduce()||document.querySelector('.ff-snow'))return;
   const box=document.createElement('div');box.className='ff-snow';box.setAttribute('aria-hidden','true');
-  for(let i=0;i<22;i++){const f=document.createElement('i');f.textContent=i%3?'•':'❄';f.style.left=(Math.random()*100).toFixed(1)+'vw';f.style.fontSize=(6+Math.random()*10).toFixed(0)+'px';f.style.animationDuration=(9+Math.random()*10).toFixed(1)+'s';f.style.animationDelay=(-Math.random()*18).toFixed(1)+'s';f.style.opacity=(.35+Math.random()*.45).toFixed(2);box.append(f);}
+  for(let i=0;i<22;i++){const f=document.createElement('i');f.textContent=i%3?'•':'❄';f.style.left=(Math.random()*100).toFixed(1)+'vw';f.style.fontSize=(9+Math.random()*12).toFixed(0)+'px';f.style.animationDuration=(9+Math.random()*10).toFixed(1)+'s';f.style.animationDelay=(-Math.random()*18).toFixed(1)+'s';f.style.opacity=(.35+Math.random()*.45).toFixed(2);box.append(f);}
   document.body.append(box);}
  window.__paSnow=snow;snow();
  if(Math.random()<0.35)setTimeout(walk,(40+Math.random()*80)*1000);
