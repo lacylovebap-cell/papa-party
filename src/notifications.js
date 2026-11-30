@@ -110,7 +110,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
    health.recordBinding('attempt');await writePush({op:'pushSubscribe',subscription:sub.toJSON(),...(device?{expectedDeviceSessionId:device}:{})},currentBinding);
    // A missing registration/subscription or failed upsert must remain retryable
    // on the next lifecycle refresh. Only this successfully bound identity is done.
-   if(currentBinding()){boundDevice=bindingKey;bindingRecovered();health.recordBinding('success');await health.check();}
+   if(currentBinding()){boundDevice=bindingKey,rememberBound(boundDevice);bindingRecovered();health.recordBinding('success');await health.check();}
   }catch(error){if(currentBinding()){bindingFailed();health.recordBinding('error',error);}throw error;}finally{if(bindingDevice===bindingKey)bindingDevice='';}
  }
  // A second signed-in identity on this browser (e.g. a player who is also
@@ -219,7 +219,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
     let sub=await reg.pushManager.getSubscription();attempt.assert();
     if(!sub){sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(decoded,c=>c.charCodeAt(0))});attempt.assert();}
     health.recordBinding('attempt');bindingAttempted=true;await writePush({op:'pushSubscribe',subscription:sub.toJSON(),...(c.deviceSessionId?{expectedDeviceSessionId:c.deviceSessionId}:{})},attempt.valid);attempt.assert();
-    health.recordBinding('success');bindingSucceeded=true;boundDevice=key+':'+c.deviceSessionId;
+    health.recordBinding('success');bindingSucceeded=true;boundDevice=key+':'+c.deviceSessionId,rememberBound(boundDevice);
     await save({...prefs,pushEnabled:true},attempt);attempt.assert();setPushDisabled(c,false);devicePrefs.save({setupDone:true,pushAllowed:true});bindingRecovered();await health.check();attempt.assert();renderHealth();if(settings)showSettings();toast('此裝置推播已啟用；可另行發送測試通知確認');
    }catch(error){if(bindingAttempted&&!bindingSucceeded&&attempt.valid()&&!error.staleNotice)health.recordBinding('error',error);throw error;}
   })();
@@ -235,7 +235,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
    if('serviceWorker'in navigator){
     const reg=await navigator.serviceWorker.getRegistration(new URL('../',import.meta.url));attempt.assert();
     const sub=await reg?.pushManager.getSubscription();attempt.assert();
-    if(sub)await writePush({op:'pushUnsubscribe',endpoint:sub.endpoint},attempt.valid);attempt.assert();
+    forgetBound();if(sub)await writePush({op:'pushUnsubscribe',endpoint:sub.endpoint},attempt.valid);attempt.assert();
    }
    renderHealth();toast('已停用此主播在本裝置的推播');
   })();
@@ -263,11 +263,15 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  window.addEventListener('hashchange',()=>{identity();refresh().catch(()=>{});});
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('[data-notice-page]')){e.preventDefault();e.target.closest('.pagination').querySelector('[data-notice=jump]').click();}});
  // 歡迎彈窗用：本機判斷（不發請求）。required＝已安裝的 App 或電腦版，必須開推播。
+ // 重整後 boundDevice 要等背景綁定完成才有值；歡迎彈窗會先問一次。綁定成功時在本機記住，權限仍為允許就視為已開啟。
+ function rememberBound(k){try{if(k)localStorage.setItem('pa-push-bound:'+k,'1');}catch{}}
+ function forgetBound(){try{const c=context();localStorage.removeItem('pa-push-bound:'+key+':'+c.deviceSessionId);}catch{}}
+ function rememberedBound(c){try{return localStorage.getItem('pa-push-bound:'+key+':'+c.deviceSessionId)==='1';}catch{return false;}}
  function pushStatus(){
   const c=context();if(c.demo||c.role!=='player'||!c.recipient)return null;
   const ua=String(navigator.userAgent||''),ios=/iPhone|iPad|iPod/.test(ua),standalone=!!(globalThis.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone),mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   const supported='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
-  const bound=permission()==='granted'&&!!prefs.pushEnabled&&boundDevice===key+':'+c.deviceSessionId;
+  const bound=permission()==='granted'&&(!!prefs.pushEnabled&&boundDevice===key+':'+c.deviceSessionId||rememberedBound(c));
   let env='ok';
   if(/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua))env='inapp';else if(ios&&!standalone)env='ios-install';else if(!supported)env='unsupported';else if(permission()==='denied')env='denied';
   const canEver=!['inapp','ios-install','unsupported'].includes(env);
