@@ -207,3 +207,9 @@ html.skin-a #app .integrated-hero .hero-overlay :is(small,.status-note){color:#d
 html.skin-a #app .integrated-hero .hero-overlay,html.skin-a #app .integrated-hero .hero-overlay *{text-shadow:0 0 1px #000,0 0 2px #000c,0 1px 4px #000b!important}
 html.skin-a #app .integrated-hero .state-label{filter:none!important}
 html.skin-a #app .integrated-hero .hour:before{background:#ffffff40!important}
+/* 11.30-UI.20 勳章篩選：每格「標籤在上、選單在下」，三格等寬不溢出；搜尋框獨佔一列 */
+html.skin-a #app .medal-filters{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;overflow:visible!important;padding:4px 0 12px!important}
+html.skin-a #app .medal-filters>label{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;margin:0!important;min-width:0!important;white-space:nowrap;font-size:11.5px!important;opacity:.95}
+html.skin-a #app .medal-filters>label>select{width:100%!important;min-width:0!important;margin:0!important;min-height:34px!important;border-radius:999px!important;padding:0 26px 0 12px!important;font-size:12.5px!important;text-overflow:ellipsis}
+html.skin-a #app .medal-filters>input[type=search]{grid-column:1/-1;width:100%!important}
+@media(max-width:360px){html.skin-a #app .medal-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
