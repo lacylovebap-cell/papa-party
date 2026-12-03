@@ -213,3 +213,5 @@ html.skin-a #app .medal-filters>label{display:flex!important;flex-direction:colu
 html.skin-a #app .medal-filters>label>select{width:100%!important;min-width:0!important;margin:0!important;min-height:34px!important;border-radius:999px!important;padding:0 26px 0 12px!important;font-size:12.5px!important;text-overflow:ellipsis}
 html.skin-a #app .medal-filters>input[type=search]{grid-column:1/-1;width:100%!important}
 @media(max-width:360px){html.skin-a #app .medal-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* 主播自訂主題（含背景圖）：body 不再蓋不透明底色，背景圖層才看得到（首頁背景換了沒變的原因） */
+html.skin-a[data-theme-v2] body{background:transparent!important}
