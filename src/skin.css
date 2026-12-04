@@ -409,7 +409,7 @@ html dialog#dialog textarea{min-height:90px}
 html dialog#dialog :is(input,select,textarea):focus{outline:none;border-color:var(--home-accent,#a886cc)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--home-accent,#a886cc) 25%,transparent)!important}
 html dialog#dialog label{font-size:12.5px}
 html dialog#dialog .form-grid{gap:10px 12px!important}
-html dialog#dialog button:not(.cf-link):not(.action-help):not(.dialog-head button){border-radius:999px!important;padding:5px 14px!important;min-height:32px!important;font-size:12.5px!important;font-weight:700}
+html dialog#dialog button:not(.cf-link):not(.action-help):not(.lbl-tip):not(.pa-hint):not(.dialog-head button){border-radius:999px!important;padding:5px 14px!important;min-height:32px!important;font-size:12.5px!important;font-weight:700}
 html dialog#dialog button.tiny:not(.cf-link){padding:3px 11px!important;min-height:28px!important;font-size:12px!important}
 html dialog#dialog button.danger{color:#ffb3c4!important;border-color:#ff8fa94d!important}
 html dialog#dialog .actions,html dialog#dialog .dialog-actions{display:flex;flex-wrap:wrap;gap:6px!important;align-items:center}
@@ -514,3 +514,15 @@ html dialog#dialog .dialog-fields>label:has(>.lbl-tip),html dialog#dialog .form-
 html dialog#dialog label:has(>.lbl-tip)>:is(input,select,textarea),html dialog#dialog label:has(>.lbl-tip)>.lbl-tip-text{grid-column:1/-1}
 html dialog#dialog label.check-row:has(>.lbl-tip){display:flex!important}
 html dialog#dialog .lbl-tip-text{display:block;margin:2px 0 4px;padding:6px 10px;border-radius:10px;background:#ffffff0d;font-size:11.5px;line-height:1.5;opacity:.9}
+/* 12.05-UX.10 全站「?」統一：18px 圓圈、置中、同色（說明按鈕、教學提示、欄位小問號） */
+html body :is(#app,dialog,.lobby-page,header,main) button:is(.action-help,.pa-hint,.lbl-tip),html body button:is(.action-help,.pa-hint,.lbl-tip){all:unset!important;box-sizing:border-box!important;display:inline-grid!important;place-items:center!important;width:18px!important;height:18px!important;min-width:18px!important;max-width:18px!important;min-height:18px!important;max-height:18px!important;flex:0 0 18px!important;margin:0 0 0 4px!important;padding:0!important;border-radius:50%!important;border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 55%,transparent)!important;background:transparent!important;color:var(--home-accent,#c9a6f0)!important;font:800 10px/18px system-ui,sans-serif!important;text-align:center!important;cursor:pointer!important;vertical-align:middle!important;overflow:hidden!important;position:relative!important;opacity:.9!important}
+html body button:is(.action-help,.pa-hint)::before{content:none!important;display:none!important}
+html body button.action-help{color:transparent!important}
+html body button.action-help::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;color:var(--home-accent,#c9a6f0);font:800 10px/1 system-ui,sans-serif}
+html body button:is(.action-help,.pa-hint,.lbl-tip):hover{background:var(--home-accent,#a886cc)!important;color:#fff!important;opacity:1!important}
+html body button.action-help:hover::after{color:#fff}
+/* 歌本：三個按鈕同大小同高度 */
+html #app .sb-create>*{display:flex!important;min-width:0}
+html #app .sb-create .queue-action-hint{width:100%}
+html #app .sb-create :is(button:not(.action-help)){flex:1 1 auto;width:100%;height:36px!important;min-height:36px!important;max-height:36px!important;padding:0 8px!important;border-radius:12px!important;font-size:12.5px!important;font-weight:800!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html #app .sb-search>.song-poster-btn{height:34px!important;max-height:34px}
