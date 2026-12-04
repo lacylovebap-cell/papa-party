@@ -533,3 +533,6 @@ html body button.action-help:hover{color:#fff!important}
 /* 12.05-UX.13 舊規則 html:not(.skin-a) #app .action-help 的 font-size:0 特異度較高，加倍 class 壓過 */
 html body #app button.action-help.action-help,html body button.action-help.action-help.action-help,html body dialog button.action-help.action-help{font:800 11px/18px system-ui,sans-serif!important;color:var(--home-accent,#c9a6f0)!important}
 html body #app button.action-help.action-help:hover,html body button.action-help.action-help.action-help:hover{color:#fff!important}
+/* 12.05-TAG.2 共同曲庫建議標籤：小膠囊一列，自動換行，跟隨主題色 */
+html body .cf-tags{display:flex!important;flex-wrap:wrap!important;gap:4px!important;margin:4px 0 2px!important;padding:0!important}
+html body .cf-tags .cf-tag{display:inline-flex!important;align-items:center!important;height:18px!important;padding:0 7px!important;border-radius:999px!important;font:600 11px/18px system-ui,sans-serif!important;color:var(--home-accent,#c9a6f0)!important;background:color-mix(in srgb,var(--home-accent,#a886cc) 14%,transparent)!important;border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 35%,transparent)!important;white-space:nowrap!important}

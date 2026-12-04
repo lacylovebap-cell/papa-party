@@ -4,6 +4,11 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
+ // ── 12/05 共同曲庫建議標籤（主播端） ──
+ {id:'2026-12-05-catalog-tags-streamer',date:'2026-12-05',aud:'streamer',title:'🏷️ 共同曲庫建議標籤',parts:[
+  {sub:'每首歌都有建議標籤',text:'共同曲庫每首歌下面會顯示建議標籤（抒情、快歌、失戀、經典老歌⋯），越多主播認同的排越前面。',by:PAPA},
+  {sub:'加入歌本自動帶標籤',text:'從共同曲庫按「＋ 加入」時，會自動帶入這些標籤，之後可以在歌曲編輯裡修改。自己新增全新歌曲時，至少要選 1 個標籤。',by:PAPA},
+ ]},
  // ── 12/05 連續來聽 ──
  {id:'2026-12-05-streak-player',date:'2026-12-05',aud:'player',title:'🔥 連續來聽天數',parts:[
   {sub:'每天來聽都算一天',text:'登入後每天第一次來，連續第 2 天起會跳出小火焰慶祝；玩家中心總覽也看得到「連續來聽幾天・最佳幾天」。斷一天就重新算喔！',by:PAPA},
