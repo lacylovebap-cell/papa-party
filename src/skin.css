@@ -393,3 +393,5 @@ html #app .dup-links{display:flex;flex-wrap:wrap;gap:4px 14px}
 html #app .dup-group-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 html #app .dup-group-acts small{opacity:.7;font-size:12px}
 html #app .dup-group-acts button{border-radius:999px!important;padding:3px 11px!important;min-height:28px!important;font-size:12px!important}
+html dialog .art-hint{padding:6px 12px;border-radius:12px;background:#ffcf6a1a;border:1px solid #ffcf6a40;font-size:12.5px}
+html dialog .art-hint p{margin:4px 0}

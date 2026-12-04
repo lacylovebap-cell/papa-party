@@ -1048,6 +1048,30 @@ async function catalogTemplateChoices(kind,current,fallback){
  return [...new Set([...names,...(current?[current]:[]),...(names.length?[]:fallback)])];
 }
 function catalogSongEditStatus(s){const status=s.catalogStatus||'unlinked';return `<div class="full notice">共同曲庫：${h(({linked:'已綁定',pending:'待審核',unlinked:'未綁定'})[status])}${status==='linked'?' · '+h(s.title)+' · '+h(s.version||'原版'):''}<div class="actions">${button(status==='linked'?'更換共同歌曲／版本':'搜尋並綁定共同歌曲','songLink',s.songId)}${status==='linked'?button('回報問題','catalogReportSong',s.songId):''}</div><small>變更關聯會立即生效；表單中尚未儲存的修改請先儲存。</small></div>`;}
+// 12.05-ART.1 歌手記憶：別名／錯字提醒，並比對共同曲庫裡同歌名的歌手與男女分類（只提醒，不自動改）。
+const ARTIST_ALIASES={'張紹涵':'張韶涵','瘐澄慶':'庾澄慶','郭書搖':'郭書瑤','鞠靖禕':'鞠婧禕','aMEI張惠妹':'張惠妹','aMEI':'張惠妹','阿妹':'張惠妹','阿密特':'張惠妹','F.I.R':'飛兒樂團','F.I.R.':'飛兒樂團','F.I.R飛兒樂團':'飛兒樂團','F.I.R.飛兒樂團':'飛兒樂團','飛兒樂團F.I.R':'飛兒樂團','李千娜':'李千那','吳克羣':'吳克群','一只白羊':'一隻白羊','Selina':'任家萱','哈林':'庾澄慶'};
+function artistDistance(a,b){a=[...a];b=[...b];if(Math.abs(a.length-b.length)>1)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length];}
+function installArtistMemory(form){
+ const input=form.querySelector('[name=artist]'),typeSel=form.querySelector('[name=artistType]'),titleIn=form.querySelector('[name=title]');if(!input)return;
+ const box=document.createElement('div');box.className='full art-hint';box.hidden=true;input.closest('label').after(box);
+ let timer,gen=0;
+ const show=items=>{box.innerHTML=items.join('');box.hidden=!items.length;};
+ const check=async()=>{const my=++gen,raw=input.value.trim();if(!raw){show([]);return;}
+  const parts=raw.split(/[\/|、]/).map(x=>x.trim()).filter(Boolean),tips=[];
+  parts.forEach(p=>{if(ARTIST_ALIASES[p])tips.push('<p>💡 「'+h(p)+'」的正式名稱是「<b>'+h(ARTIST_ALIASES[p])+'</b>」 <button type="button" class="tiny cf-link" data-art-fix="'+h(p)+'" data-art-to="'+h(ARTIST_ALIASES[p])+'">改成 '+h(ARTIST_ALIASES[p])+'</button></p>');});
+  show(tips);if(demo||draft)return;
+  let rows=[];try{const qs=[raw,titleIn?.value.trim()].filter(q=>q&&q.length>=2);for(const q of qs){const r=await api({op:'catalogSearch',q,limit:20,offset:0,membership:'all',management:true});rows.push(...(r.items||[]));}}catch{return;}
+  if(my!==gen)return;
+  const known=[...new Set(rows.flatMap(r=>String(r.artist||'').split('/').map(x=>x.trim())).filter(Boolean))];
+  parts.forEach(p=>{if(known.includes(p)||ARTIST_ALIASES[p])return;const near=known.find(k=>artistDistance(p,k)===1&&k.length>=2);if(near)tips.push('<p>🔎 共同曲庫有「<b>'+h(near)+'</b>」，是不是打錯了？ <button type="button" class="tiny cf-link" data-art-fix="'+h(p)+'" data-art-to="'+h(near)+'">改成 '+h(near)+'</button></p>');});
+  const same=rows.find(r=>String(r.artist||'').split('/').map(x=>x.trim()).includes(parts[0])&&r.performerType);
+  if(same&&typeSel&&typeSel.value&&same.performerType!==typeSel.value)tips.push('<p>🎤 共同曲庫裡「'+h(parts[0])+'」是<b>'+h(same.performerType)+'</b>，你選的是「'+h(typeSel.value)+'」 <button type="button" class="tiny cf-link" data-art-type="'+h(same.performerType)+'">改成'+h(same.performerType)+'</button></p>');
+  show(tips);};
+ const later=()=>{clearTimeout(timer);timer=setTimeout(check,600);};
+ input.addEventListener('input',e=>{if(!e.isComposing)later();});input.addEventListener('blur',check);typeSel?.addEventListener('change',later);
+ box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.artFix!==undefined){input.value=input.value.split(/([\/|、])/).map(x=>x.trim()===b.dataset.artFix?b.dataset.artTo:x).join('').replace(/\|/g,'/');}if(b.dataset.artType&&typeSel){if(![...typeSel.options].some(o=>o.value===b.dataset.artType))typeSel.add(new Option(b.dataset.artType,b.dataset.artType));typeSel.value=b.dataset.artType;}check();});
+ if(input.value)later();
+}
 async function editSong(id){
  const s=song(id)||{},languages=await catalogTemplateChoices('languages',s.cat,['華語','韓語','台語','其他']);
  const types=await catalogTemplateChoices('performerTypes',s.artistType,['女歌手','男歌手','團體','合唱','其他']);
@@ -1069,6 +1093,7 @@ async function editSong(id){
  form?.addEventListener('change',e=>{syncSinglePracticeForm(form,e.target);if(e.target.name==='creditCost'){const options=form.querySelector('.song-short-options');if(options)options.hidden=Number(e.target.value)!==0.5;}});form?.addEventListener('input',e=>{if(!e.isComposing&&e.target.name==='customTags')syncSinglePracticeForm(form,e.target);if(e.target.name==='creditCost'){const options=form.querySelector('.song-short-options');if(options)options.hidden=Number(e.target.value)!==0.5;}});
  if(form){const more=document.createElement('details');more.className='full ns-more';more.innerHTML='<summary>更多設定（扣歌首數、碎碎念、主播註記'+(s.songId?'':'、歌詞')+'）</summary><div class="form-grid"></div>';const box=more.firstElementChild.nextElementSibling;const pick=n=>form.querySelector('[name='+n+']')?.closest('label');const first=pick('creditCost');if(first){first.before(more);for(const el of [pick('creditCost'),form.querySelector('.song-short-options'),pick('plays'),pick('murmur'),pick('hostNote'),pick('lyrics')])if(el)box.append(el);if(Number(s.creditCost??1)!==1||s.murmur||s.hostNote)more.open=true;}}
  if(s.songId){form.querySelector('[name=title]').closest('label').insertAdjacentHTML('afterend',catalogSongEditStatus(s));}
+ if(form)installArtistMemory(form);
  else installSongAutocomplete();
 }
 function editCrown(id){const pricing=roomPricing(state),n=pricing.names,tiers=[...pricing.tiers].reverse(),c=state.crowns.find(c=>c.id===id)||{},tier=tiers.find(t=>t.name===c.tier)||tiers[0];if(!tier)return modal('👑 冠歌管理','<p class="notice">這個廳還沒有設定冠歌卡。請總裁到管理中心的「價目設定」新增卡別。</p>');
