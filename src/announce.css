@@ -105,3 +105,35 @@ html[data-theme-v2="light"] .ann-head h2{color:#2a2230!important}
 .chat-bubble.chat-cast{align-self:flex-start;max-width:86%;border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 40%,transparent)}
 .chat-cast-tag{display:inline-block;margin-bottom:4px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:var(--pm-acc,#9b6bd8)}
 .chat-cast-link{display:block;margin-top:6px;font-size:12.5px;word-break:break-all;color:var(--pm-acc,#c9a6f0)}
+/* 12.04-WISH.1 許願池 */
+.wish-filters{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+html #app .wish-filters button.wish-filter{min-height:30px!important;padding:0 12px!important;border-radius:999px!important;font-size:12.5px!important;position:relative}
+html #app .wish-filters button.wish-filter.on{color:#fff!important;border-color:transparent!important;background:linear-gradient(135deg,var(--pm-acc,#9b6bd8),color-mix(in srgb,var(--pm-acc,#9b6bd8) 62%,#000))!important}
+.wish-dot{display:inline-block;width:7px;height:7px;margin-left:4px;border-radius:50%;background:#ff4f7b;vertical-align:middle}
+.wish-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px;margin:0 0 10px;border-radius:16px;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent);border:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent)}
+.wish-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.wish-head b{font-size:15px;line-height:1.35}
+.wish-head small{flex:none;opacity:.65;font-size:11.5px}
+.wish-sub{opacity:.7;font-size:12px}
+.wish-badge{flex:none;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#ffb02e26;color:#e8a33a}
+.wish-badge.s-1{background:#ff8fa326;color:#ec7a90}.wish-badge.s-2{background:#ffb02e2e;color:#e39b2c}.wish-badge.s-3{background:#46c79a2e;color:#2fae7f}.wish-badge.s-4{background:#9aa0aa2e;color:#8b909a}
+.wish-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}
+.wish-steps span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;opacity:.55}
+.wish-steps i{display:block;width:100%;height:4px;border-radius:4px;background:color-mix(in srgb,var(--home-text,#fff) 16%,transparent)}
+.wish-steps span.on i{background:linear-gradient(90deg,#ffb347,var(--pm-acc,#e0609a))}
+.wish-steps span.on{opacity:.8}
+.wish-steps span.now{opacity:1;font-weight:700;color:#f3a23b}
+.wish-paused{margin:2px 0 0;font-size:12.5px;opacity:.75}
+.wish-reply{padding:8px 10px;border-radius:12px;font-size:13px;line-height:1.5;background:color-mix(in srgb,var(--home-text,#fff) 7%,transparent)}
+.wish-reply b{color:var(--pm-acc,#e0609a)}
+.wish-note{opacity:.7;font-size:12px}
+.wish-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+html #app .wish-actions .wish-link,.wish-actions a.wish-link{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--pm-acc,#e0609a)!important;font-weight:700;font-size:13px!important;text-decoration:none}
+.wish-chips{display:flex;flex-wrap:wrap;gap:6px}
+html #app .wish-chips button.wish-chip{min-height:30px!important;padding:0 12px!important;border-radius:999px!important;font-size:12.5px!important;font-weight:700}
+html #app .wish-chips button.wish-chip.on{color:#e8a33a!important;border:1.5px solid #f3a23b!important;background:#ffb02e1f!important}
+.wish-more{margin-left:auto;position:relative}
+.wish-more summary{list-style:none;cursor:pointer;padding:0 8px;font-size:18px;line-height:1;opacity:.7}
+.wish-more summary::-webkit-details-marker{display:none}
+.wish-more[open]{display:flex;gap:6px;align-items:center}
+.wish-help{font-size:12px;margin-top:6px}

@@ -6,7 +6,7 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
  const ctx=()=>context()||{};
  const call=b=>api({...b,streamer:ctx().streamer,management:true});
  const DRAFT='pa-bc-draft:';
- let manage=null,mode='requested',picked=new Set(),extra=new Set(),query='',view='compose',draft={body:'',link:'',when:'now',at:''},pending=[],pendingAt=0;
+ let manage=null,mode='requested',picked=new Set(),extra=new Set(),query='',view='compose',draft={body:'',link:'',when:'now',at:'',showTag:true},pending=[],pendingAt=0;
  const STATUS={review:'等總裁審核',scheduled:'定時中',sent:'已送出',rejected:'被退回',cancelled:'已取消'};
  const players=()=>ctx().players||[];
  const requested=()=>ctx().requested||[];
@@ -23,7 +23,7 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
   mode=draft.mode||'requested';picked=new Set(draft.picked||requested().map(p=>p.id));extra=new Set(draft.extra||[]);if(mode==='custom'&&!draft.picked)picked=new Set();
   renderCompose();
  }
- function saveForm(){const f=dialog.querySelector('[data-bc-form]');if(!f)return;const d=new FormData(f);draft={...draft,body:String(d.get('body')||''),link:String(d.get('link')||''),when:d.get('when')==='later'?'later':'now',at:String(d.get('at')||'')};}
+ function saveForm(){const f=dialog.querySelector('[data-bc-form]');if(!f)return;const d=new FormData(f);draft={...draft,body:String(d.get('body')||''),link:String(d.get('link')||''),when:d.get('when')==='later'?'later':'now',at:String(d.get('at')||''),showTag:d.get('showTag')==='on'};}
  function renderCompose(){
   view='compose';const m=manage,ids=audienceIds(),push=pushSet(),withPush=ids.filter(id=>push.has(id)).length,full=!m.super&&mode==='all',limit=m.today>=m.dailyLimit;
   const opt=(k,t,s)=>`<button type="button" class="bc-mode" data-bc="mode" data-mode="${k}" aria-pressed="${mode===k}"><b>${t}</b><small>${s}</small></button>`;
@@ -34,6 +34,7 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
     <div class="bc-count"><span>已選 <b>${ids.length}</b> 位 · 🔔 有推播 ${withPush} 位</span>${mode==='all'?'':'<button type="button" class="bc-link" data-bc="list">編輯名單 ›</button>'}</div></fieldset>
    <label>內容（可修改）<textarea name="body" maxlength="300" rows="4" required placeholder="📢 想告訴玩家的話">${h(draft.body)}</textarea></label>
    <label>連結（選填）<input name="link" type="url" maxlength="300" placeholder="https://youtu.be/…" value="${h(draft.link)}"></label>
+   <label class="ann-check bc-tag-opt"><input type="checkbox" name="showTag" ${draft.showTag!==false?'checked':''}>在私訊卡片顯示「📢 系統群發」標記</label>
    <fieldset><legend>發送時間</legend><div class="bc-modes"><label class="bc-mode"><input type="radio" name="when" value="now" ${draft.when!=='later'?'checked':''}><b>立即發送</b></label><label class="bc-mode"><input type="radio" name="when" value="later" ${draft.when==='later'?'checked':''}><b>定時發送</b><input type="datetime-local" name="at" value="${h(def)}"></label></div></fieldset>
    ${full?'<p class="bc-warn">⚠️ 目前資料庫容量吃緊。發送給全體玩家，需由總裁評估同意後才會送出；審核結果會通知你。</p>':''}
    <small class="ann-muted">今天已群發 ${m.today} / ${m.dailyLimit} 次 · 推播只會發給有開通知的玩家</small>
@@ -105,8 +106,8 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
   const review=mode==='all'&&!manage.super;
   if(!confirm(review?'送出給總裁審核？':'確定'+(sendAt?'在 '+when(sendAt)+' ':'現在')+'發給 '+ids.length+' 位玩家？'))return;
   btn.disabled=true;err.textContent='';
-  try{const r=await call({op:'bcCreate',audience:mode,recipients:ids,body:draft.body,link:draft.link,sendAt});
-   try{localStorage.removeItem(DRAFT+ctx().streamer);}catch{}draft={body:'',link:'',when:'now',at:''};
+  try{const r=await call({op:'bcCreate',audience:mode,recipients:ids,body:draft.body,link:draft.link,sendAt,showTag:draft.showTag!==false});
+   try{localStorage.removeItem(DRAFT+ctx().streamer);}catch{}draft={body:'',link:'',when:'now',at:'',showTag:true};
    toast(r.status==='review'?'已送出審核，結果會通知你':r.status==='sent'?'已群發給 '+ids.length+' 位玩家':'已排定 '+when(sendAt)+' 發送');
    manage=await call({op:'bcManage'});renderHistory();
   }catch(x){err.textContent=x.message;btn.disabled=false;}
