@@ -429,3 +429,48 @@ html dialog#dialog .chips>label{display:inline-flex;align-items:center;gap:4px;p
 html dialog#dialog .chips>label:has(input:checked){background:var(--home-accent,#a886cc);border-color:transparent;color:#fff}
 html dialog#dialog .chips>label>input{width:auto;min-height:0;margin:0}
 html dialog#dialog form>footer,html dialog#dialog .dialog-foot,html dialog#dialog .modal-actions{border-top:1px solid #ffffff12}
+/* 12.05-UX.5 新增歌曲／挑歌視窗／歌本工具列 重新排列 */
+/* 歌本工具列：搜尋一列、語言＋圖片歌單一列、三個同寬按鈕、工具連結 */
+html #app .sb-search{display:grid!important;grid-template-columns:1fr auto;gap:8px!important;align-items:center}
+html #app .sb-search>input{grid-column:1/-1}
+html #app .sb-search>label{display:block!important;margin:0}
+html #app .sb-search>label>select{width:100%;border-radius:999px!important;min-height:34px!important}
+html #app .sb-search>[data-act=clearFilters]{display:none!important}
+html #app .sb-search>.song-poster-btn{min-height:34px!important;border-radius:999px!important;padding:4px 12px!important;font-size:12.5px!important}
+html #app .sb-create{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch}
+html #app .sb-create>button{min-height:38px!important;font-size:12.5px!important;white-space:nowrap}
+html #app .sb-create .action-help,html #app .sb-tools .action-help{display:none!important}
+@media(max-width:420px){html #app .sb-create{grid-template-columns:1fr 1fr!important}html #app .sb-create>button:first-child{grid-column:1/-1}}
+/* 挑歌視窗 */
+html dialog .catalog-browse-toolbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:0 0 8px!important}
+html dialog .catalog-browse-toolbar>input{grid-column:1/-1}
+html dialog .catalog-browse-toolbar :is(input,select){min-height:36px!important;font-size:13px!important}
+html dialog .pk-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+html dialog .pk-bar .catalog-membership-tabs{display:flex;gap:2px;padding:3px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14}
+html dialog .pk-bar .catalog-membership-tabs>button{border:0!important;background:transparent!important;box-shadow:none!important;padding:3px 11px!important;min-height:26px!important;font-size:12px!important;opacity:.75}
+html dialog .pk-bar .catalog-membership-tabs>button.active{opacity:1;background:var(--home-accent,#a886cc)!important;color:#fff!important}
+html dialog .pk-bar>select{width:auto!important;min-height:30px!important;font-size:12px!important;padding:2px 10px!important}
+html dialog .pk-head{display:flex!important;flex-direction:row-reverse;justify-content:space-between!important;align-items:center;border-bottom:1px solid #ffffff12;padding-bottom:6px}
+html dialog .pk-head .list-sort-rail{margin:0!important}
+html dialog .cf-row{padding:8px 0!important;gap:2px 10px}
+html dialog .cf-row .info b{font-size:14px}
+html dialog .cf-row .cf-sub{gap:2px 12px;margin-top:1px}
+html dialog .cf-row button.cf-link{font-size:12px!important}
+html dialog button.cf-add{padding:3px 12px!important;min-height:28px!important;font-size:12px!important}
+/* 新增歌曲：兩欄排版 */
+html dialog .ns-form .form-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px 10px!important}
+html dialog .ns-form .form-grid>.full,html dialog .ns-form .form-grid>.song-title-row,html dialog .ns-form .form-grid>#song-catalog-candidates,html dialog .ns-form .form-grid>.ns-hint,html dialog .ns-form .form-grid>.art-hint,html dialog .ns-form .form-grid>details{grid-column:1/-1}
+html dialog .ns-form label.ns-switch{display:flex!important;align-items:center;gap:8px;align-self:end;min-height:38px;padding:0 12px;border-radius:12px;border:1px solid #ffffff1f;background:#ffffff08;font-size:13px}
+html dialog .ns-form .ns-box{border:1px solid #ffffff14;border-radius:14px;padding:8px 12px}
+html dialog .ns-form .ns-box>summary{font-weight:700;font-size:13px;opacity:.85;cursor:pointer}
+html dialog .ns-form .ns-box .song-tag-options{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+html dialog .ns-form .ns-box .song-tag-options>label{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#ffffff0c;border:1px solid #ffffff1a;font-size:12px}
+html dialog .ns-form .ns-box .song-tag-options>label:has(input:checked){background:var(--home-accent,#a886cc);border-color:transparent;color:#fff}
+html dialog .ns-form .ns-box .song-tag-options input{width:auto;min-height:0;margin:0}
+html dialog .ns-form .song-title-row{display:block!important}
+html dialog .ns-form .song-title-actions{display:none!important}
+html dialog .ns-hint{grid-column:1/-1}
+/* 12.05-UX.5 說明「?」按鈕：任何區域都只顯示一個置中的「?」（避免被一般按鈕樣式蓋掉） */
+html body button.action-help,html body #app button.action-help,html body dialog button.action-help{font-size:0!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;padding:0!important;margin:0 0 0 2px!important;border-radius:50%!important;display:inline-grid!important;place-items:center!important;line-height:0!important;flex:0 0 20px!important;background:transparent!important;border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 45%,transparent)!important;box-shadow:none!important;color:var(--muted,#b8a8d0)!important}
+html body button.action-help::before{content:"?"!important;font:800 11px/1 system-ui,sans-serif!important;display:block!important;margin:0!important;text-align:center!important}
+html body .queue-action-hint.action-target-hint{display:inline-flex!important;align-items:center;gap:3px}
