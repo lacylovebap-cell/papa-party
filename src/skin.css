@@ -478,3 +478,17 @@ html #app .player-search-toolbar.catalog-search-row{display:flex!important;width
 html #app .player-search-toolbar.catalog-search-row>input{flex:1 1 0!important;min-width:0!important;width:auto!important}
 html #app .player-search-toolbar.catalog-search-row>button{flex:0 0 auto}
 html #app{overflow-x:clip}
+/* 12.05-UX.7 所有彈窗表單：欄位、按鈕列、勾選列之間統一間距，不再黏在一起 */
+html dialog#dialog .dialog-fields{display:flex!important;flex-direction:column;gap:12px}
+html dialog#dialog .dialog-fields>*{margin-top:0!important;margin-bottom:0!important}
+html dialog#dialog .dialog-fields>.form-grid{display:grid}
+html dialog#dialog .dialog-fields>label,html dialog#dialog .form-grid>label{display:flex!important;flex-direction:column;gap:5px}
+html dialog#dialog .dialog-fields>label.check-row,html dialog#dialog .form-grid>label.check-row{flex-direction:row!important;align-items:center;gap:8px}
+html dialog#dialog .dialog-fields>.actions{gap:6px!important}
+html dialog#dialog .dialog-fields>.actions>button{min-height:30px!important}
+html dialog#dialog #song-catalog-candidates{max-height:none!important;overflow:visible!important;border:1px solid #ffffff14;border-radius:14px;padding:4px 12px}
+html dialog#dialog #song-catalog-candidates:empty{display:none}
+html dialog#dialog #song-catalog-candidates .song{border-bottom:1px solid #ffffff10!important}
+html dialog#dialog #song-catalog-candidates .song:last-of-type{border-bottom:0!important}
+html dialog#dialog #song-catalog-candidates .song .actions{flex-direction:column;align-items:flex-end;gap:2px}
+html dialog#dialog .ns-hint .action-help{display:none!important}
