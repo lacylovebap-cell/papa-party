@@ -1619,6 +1619,29 @@ function previewCatalogPage(){
  }:null);
  if(pending.length)$('#modal-form [type=submit]').textContent=waiting.length?'確認通過（含 '+waiting.length+' 筆獨立新增）':'確認本頁審核';
 }
+// 12.05-CAT.3 疑似重複：每個來源一個區塊，一排清楚的選擇（就是這首／同一首不同版本／獨立新歌／稍後）。
+function catalogDupGroupHtml(group){
+ const active=(group.rows||[]).filter(row=>row.id&&!catalogPageCompleted.has(row.id));if(!active.length)return '';
+ const picked=[...catalogView.selectedRows.values()].filter(row=>row?.groupId===group.id).length;
+ const room=id=>state.streamers.find(r=>r.id===id)?.display_name||id||'';
+ const kinds={original:'原版',cover:'翻唱',live:'現場版',dj:'DJ 版',remix:'混音版'};
+ const matches=catalogVisibleMatches(group),families=[...new Map(matches.filter(m=>m.familyId).map(m=>[m.familyId,m])).values()];
+ const src=row=>{
+  const checked=catalogView.selected.has(row.id)?'checked':'';
+  const meta=[row.artist,row.language,row.performerType,row.versionLabel||'版本未標示'].filter(Boolean).join(' · ');
+  const opts=matches.map(m=>catalogMatchRadio(row,group,m,'＝ 就是 '+h([m.artist,m.versionLabel||kinds[m.versionKind]||'原版'].filter(Boolean).join(' · '))+' <em>'+catalogMatchPercent(m.score)+'%</em>')).join('')
+   +families.map(m=>catalogMatchRadio(row,group,{variantId:'new:'+m.familyId},'＋ 同一首・新版本')).join('')
+   +catalogMatchRadio(row,group,{variantId:'independent'},'✦ 獨立新的一首');
+  return '<div class="dup-src"><div class="dup-src-head"><label class="catalog-check"><input type="checkbox" data-catalog-review="'+h(row.id)+'" '+checked+' aria-label="選取 '+h(row.title)+'"></label><div class="dup-src-info"><b>'+h(room(row.streamerId))+'</b><small>'+h(meta)+'</small>'+catalogPageRowStatus(row)+'</div></div>'
+   +'<div class="dup-opts">'+opts+'</div><div class="dup-links">'+button('編輯','catalogCandidateEdit',row.id,'tiny cf-link')+button('指定其他歌曲／版本','catalogVersionSource',row.id,'tiny cf-link')+catalogPageRowActions(row).replace(/class="tiny"/g,'class="tiny cf-link"')+'</div></div>';
+ };
+ return '<section class="catalog-candidate-group dup-card"><h3><label class="catalog-check"><input type="checkbox" data-catalog-group="'+h(group.id)+'" '+(picked>=group.total?'checked':'')+' aria-label="全選本組" aria-checked="'+(picked&&picked<group.total?'mixed':picked>=group.total?'true':'false')+'"></label>《'+h(active[0].title)+'》<span class="dup-count">'+group.total+' 筆</span></h3>'
+  +(matches.length?'':'<p class="dup-none">共同曲庫還沒有這首，可直接獨立新增。</p>')
+  +active.map(src).join('')
+  +(group.rows.length<group.total?button('載入更多','catalogGroupMore',group.id,'tiny cf-link'):'')
+  +(active.length>=2?'<div class="dup-group-acts"><small>勾選 2 筆以上：</small>'+button('合併為同一首','catalogGroupDecision',group.id,'tiny','data-decision="confirm_same" '+(picked<2?'disabled':''))+button('同一首・不同版本','catalogGroupDecision',group.id,'tiny','data-decision="different_versions" '+(picked<2?'disabled':''))+'</div>':'')
+  +'</section>';
+}
 function catalogReviewHtml(){
  const sections=isSuperAdmin()?[['singles','單筆待審'],['duplicates','疑似重複'],['confirmed','已確認歌曲'],['approved','版本關係'],['issues','問題回報'],['templates','設定'],['history','變更紀錄']]:[['approved','瀏覽曲庫'],['issues','我的問題回報']];
  const status=catalogView.section,counts=catalogView.counts||{},tabs='<div class="tabs">'+sections.map(([key,label])=>button(label+(counts[key]!=null?'（'+counts[key]+'）':''),'catalogSection',key,status===key?'active':'')).join('')+'</div>';
@@ -1644,10 +1667,7 @@ function catalogReviewHtml(){
   entries=catalogView.items.map(row=>'<section class="catalog-single-candidate">'+rowHtml(row)+'</section>').join('');
   actions=button('批次通過單筆待審','catalogReviewAction','approve_new','',catalogView.selected.size?'':'disabled')+button('人工指定同一首','catalogReviewSame','','',catalogView.selected.size>=2?'':'disabled');
  }else if(status==='duplicates'){
-  entries=(catalogView.groups||[]).map(group=>{const picked=[...catalogView.selectedRows.values()].filter(row=>row?.groupId===group.id).length;return '<section class="catalog-candidate-group"><h3><label class="catalog-check"><input type="checkbox" data-catalog-group="'+h(group.id)+'" '+(picked>=group.total?'checked':'')+' aria-label="全選本組" aria-checked="'+(picked&&picked<group.total?'mixed':picked>=group.total?'true':'false')+'"> '+h(group.rows?.[0]?.title||'候選群組')+' · '+group.total+' 筆</label></h3><div class="actions">'+(group.rows.filter(row=>!catalogPageCompleted.has(row.id)).length>=2
-   ?button('合併為同一首','catalogGroupDecision',group.id,'tiny','data-decision="confirm_same" '+(picked<2?'disabled':''))
-    +button('同一首，但不同版本','catalogGroupDecision',group.id,'tiny','data-decision="different_versions" '+(picked<2?'disabled':''))
-   :'')+'</div>'+catalogGroupMatches(group)+(group.total>8?'<details><summary>展開候選</summary>':'')+(group.rows||[]).map(row=>catalogPageCompleted.has(row.id)?'':rowHtml(row)).join('')+(group.rows.length<group.total?button('載入更多候選','catalogGroupMore',group.id,'tiny'):'')+(group.total>8?'</details>':'')+'</section>';}).join('');
+  entries=(catalogView.groups||[]).map(catalogDupGroupHtml).join('');
  }else if(status==='approved'){
   // 12.05-CAT.1 共同曲庫改版：每首直接「＋加入」、已在歌本用標記、勾選後底部浮出批次列。
   const nSel=catalogView.versionSelected?.size||0;
@@ -1672,8 +1692,8 @@ function catalogReviewHtml(){
  const languageSelect='<select id="catalog-review-language" aria-label="語言篩選">'+[['','全部語言'],...(catalogView.filterOptions?.languages||[]).map(x=>[x,x])].map(([key,label])=>'<option value="'+h(key)+'" '+(catalogView.language===key?'selected':'')+'>'+h(label)+'</option>').join('')+'</select>';
  if(status==='duplicates'){
   const checked=catalogCheckedPageRows();
-  actions=button('整頁通過（'+checked.length+' 筆）','catalogPagePreview','','primary',!checked.length||catalogPageBusy||catalogView.loading?'disabled':'')
-   +'<small>只處理本頁勾選的歌曲，先預覽再確認</small>'+actions;
+  actions=button('✓ 套用勾選的 '+checked.length+' 筆','catalogPagePreview','','tiny primary',!checked.length||catalogPageBusy||catalogView.loading?'disabled':'')
+   +'<small>每筆照你點選的方式處理，按下後會先預覽</small>'+actions;
  }
  const toolbar=status==='issues'?'<div class="toolbar catalog-review-toolbar"><select id="catalog-issue-filter" aria-label="問題回報狀態">'+[['pending','待處理'],['processing','處理中'],['fixed','已修正'],['declined','不採用'],['all','全部']].map(([key,label])=>'<option value="'+key+'" '+(catalogView.issueStatus===key?'selected':'')+'>'+label+'</option>').join('')+'</select></div>':'<div class="toolbar catalog-review-toolbar catalog-compact-toolbar"><div class="catalog-search-row"><input id="catalog-review-search" type="search" aria-label="搜尋共同曲庫" placeholder="歌名、歌手、語言、演唱類型、版本、歌詞" value="'+h(catalogView.search||'')+'">'+button('搜尋','catalogFilter')+'</div>'+(['singles','duplicates'].includes(status)?'<div class="catalog-language-selection-row">'+languageSelect:relationFilters+lyricFilter)+(['singles','duplicates'].includes(status)?'<div class="catalog-selection-row">'+button('選取本頁','catalogSelectPage')+button('選取目前結果','catalogSelectAll')+button('取消選取','catalogClear')+'<small>已選 '+catalogView.selected.size+' 筆</small></div></div>':'')+'</div>';
  return tabs+toolbar+'<div class="actions catalog-batch-actions">'+actions+'</div>'+(catalogView.error?'<p class="error">'+h(catalogView.error)+'</p>':'')+(status==='approved'?sortControl('catalog'):'')+'<div id="catalog-review-list">'+(entries||blank(catalogView.loading?'正在讀取…':'沒有待處理資料'))+'</div>'+catalogPager(catalogView,'catalogPage');
