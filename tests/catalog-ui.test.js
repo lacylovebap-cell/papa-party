@@ -40,10 +40,10 @@ test('ordinary streamer can inspect version relations without master-write contr
  const catalogView={section:'approved',page:0,selected:new Set(),items:[{title:'共同歌',variants:[{id:'v',variantId:'v',artist:'歌手',versionLabel:'Live',streamerCount:3,hasSharedLyrics:true}]}]};
  const context=contextWithCatalog({catalogView,state:{streamers:[]},isSuperAdmin:()=>false,h:escape,button:(label,act)=>'<button data-act="'+act+'">'+label+'</button>',blank:()=>'',time:x=>x});
  vm.runInContext(segment('function catalogReviewHtml()','async function scanCatalogCandidates()'),context);
- const html=vm.runInContext('catalogReviewHtml()',context);assert.match(html,/查看主播（3）/);
+ const html=vm.runInContext('catalogReviewHtml()',context);assert.match(html,/3 位主播/);assert.match(html,/data-act="relationAddOne"/);
  for(const act of ['relationEdit','relationSplit','relationUnlink','relationDelete','catalogSharedLyrics'])assert.ok(!html.includes('data-act="'+act+'"'));
  assert.ok(!html.includes('單筆待審'));assert.match(html,/我的問題回報/);
- assert.doesNotMatch(html,/有可採用歌詞/);assert.match(html,/語言篩選/);assert.match(html,/版本篩選/);assert.match(html,/data-act="catalogReport"/);assert.match(html,/data-relation-select/);assert.match(html,/批量加入歌本/);
+ assert.doesNotMatch(html,/有可採用歌詞/);assert.match(html,/語言篩選/);assert.match(html,/版本篩選/);assert.match(html,/data-act="catalogReport"/);assert.match(html,/data-relation-select/);assert.match(html,/data-act="relationSelectPage"/);
 });
 
 test('relation selection survives paging, skips existing songs and reuses the existing batch-add flow',async()=>{

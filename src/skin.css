@@ -118,7 +118,7 @@ html.skin-a[data-theme-v2=light] .card,html.skin-a[data-theme-v2=light] .crown{b
 html.skin-a[data-theme-v2=light] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),html.skin-a[data-theme-v2=light] select,html.skin-a[data-theme-v2=light] textarea{background:#fff;box-shadow:inset 0 1px 2px #6b4a5a1f}
 html.skin-a[data-theme-v2=light] #app .dice-button{filter:drop-shadow(0 5px 5px #6b4a5a40) drop-shadow(0 0 8px color-mix(in srgb,var(--sk-acc) 35%,transparent))}
 /* 淺色主題按鈕：一般按鈕＝白底＋主題色字＋細框；主要按鈕＝柔和漸層 */
-html.skin-a[data-theme-v2=light] #app button:not(.dice-button):not(.favorite-song):not(.wish-link):not(.oq-link):not(.action-help):not(.pa-hint):not(.brand):not(.primary):not(.active){background:#fff!important;color:color-mix(in srgb,var(--sk-acc) 80%,#000)!important;border:1px solid color-mix(in srgb,var(--sk-acc) 35%,transparent)!important;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--sk-acc) 30%,transparent)!important;background-image:none!important}
+html.skin-a[data-theme-v2=light] #app button:not(.dice-button):not(.favorite-song):not(.wish-link):not(.oq-link):not(.cf-link):not(.action-help):not(.pa-hint):not(.brand):not(.primary):not(.active){background:#fff!important;color:color-mix(in srgb,var(--sk-acc) 80%,#000)!important;border:1px solid color-mix(in srgb,var(--sk-acc) 35%,transparent)!important;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--sk-acc) 30%,transparent)!important;background-image:none!important}
 html.skin-a[data-theme-v2=light] #app button.primary,html.skin-a[data-theme-v2=light] #app button.active{background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 88%,#fff),color-mix(in srgb,var(--sk-acc) 70%,#fff))!important;color:#fff!important;border:0!important;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--sk-acc) 70%,transparent)!important}
 html.skin-a[data-theme-v2=light] #app .song-actions button:last-child{background:linear-gradient(135deg,color-mix(in srgb,var(--sk-acc) 85%,#fff),color-mix(in srgb,var(--sk-acc) 65%,#fff))!important;color:#fff!important;border:0!important}
 html.skin-a #header button.brand,html.skin-a header button.brand{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
@@ -252,3 +252,37 @@ html #app .oq-count{font-size:13px;opacity:.85}
 html #app .oq-count b{color:var(--home-accent,#c9a6f0)}
 html #app button.oq-link{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:13px!important}
 html #app button.oq-cancel{margin-left:auto!important}
+/* 12.05-CAT.1 共同曲庫：跟歌本同一套外觀（無外框列表、膠囊按鈕、主題色），每首直接加入，勾選後底部浮出批次列 */
+html #app .catalog-compact-toolbar:has(>.catalog-membership-tabs){display:grid!important;gap:10px!important;margin:4px 0 6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+html #app .catalog-compact-toolbar .catalog-search-row{display:flex;gap:8px}
+html #app .catalog-compact-toolbar .catalog-search-row input{flex:1;min-width:0;border-radius:999px!important;padding-left:16px}
+html #app .catalog-compact-toolbar select{border-radius:999px!important;min-width:0;width:100%}
+html #app .catalog-compact-toolbar>.catalog-search-row,html #app .catalog-compact-toolbar>.catalog-membership-tabs{grid-column:1/-1}
+html #app .catalog-membership-tabs{display:flex!important;gap:4px!important;padding:4px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14;width:max-content;max-width:100%}
+html #app .catalog-membership-tabs>button{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:999px!important;padding:6px 14px!important;opacity:.75}
+html #app .catalog-membership-tabs>button.active{opacity:1;background:var(--home-accent,#a886cc)!important;color:#fff!important;box-shadow:0 4px 12px -4px var(--home-accent,#a886cc)!important}
+html #app .catalog-batch-actions:has(.cf-listhead){display:block!important;margin:0!important}
+html #app .cf-listhead{display:flex;align-items:center;gap:12px;margin:10px 2px 2px;font-size:13px;opacity:.85}
+html #app button.cf-link{background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:13px!important}
+html #app .cf-batchbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;background:linear-gradient(165deg,#2c1d45f2,#1a1130f2);border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 55%,transparent);box-shadow:0 14px 36px -10px #000c;white-space:nowrap;max-width:calc(100vw - 24px);animation:cf-up .25s ease-out}
+html #app .cf-batchbar b{font-size:13px}
+@keyframes cf-up{from{opacity:0;transform:translate(-50%,16px)}}
+html #app .catalog-family.cf-card{border:0!important;border-bottom:1px solid #ffffff14!important;border-radius:0!important;margin:0!important;padding:12px 2px!important;background:none!important}
+html #app .cf-card h3{display:flex;align-items:baseline;gap:8px;margin:0 0 2px!important;font-size:16px!important;font-weight:800}
+html #app .cf-card h3 .cf-count{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#ffffff14;opacity:.85}
+html #app .catalog-family .catalog-variant-row.cf-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto!important;align-items:center!important;gap:4px 10px!important;padding:6px 0!important;border:0!important;background:none!important}
+html #app .cf-multi .cf-row+.cf-row{border-top:1px dashed #ffffff12!important}
+html #app .cf-row>.info{grid-column:2;min-width:0}
+html #app .cf-row .cf-ver{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--home-accent,#a886cc) 28%,transparent);color:#f3e8ff;margin-bottom:3px}
+html #app .cf-row .info small{display:block;opacity:.8;line-height:1.5}
+html #app .cf-row .cf-sub{display:flex;align-items:center;gap:12px;margin-top:2px;min-height:0}
+html #app .cf-row .cf-sub:empty{display:none}
+html #app .cf-row>.cf-act{grid-column:3;display:flex;align-items:center}
+html #app button.cf-add{border-radius:999px!important;padding:6px 14px!important;font-weight:800}
+html #app .cf-chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#5fd39a22;color:#8ff0bf;white-space:nowrap}
+html #app .cf-added .cf-ver{opacity:.7}
+html #app .cf-row .rel-more{position:relative}
+html #app .cf-row .rel-more>summary{list-style:none;cursor:pointer;font-weight:900;color:var(--home-accent,#c9a6f0);padding:0 4px}
+html #app .cf-row .rel-more>summary::-webkit-details-marker{display:none}
+html #app .catalog-review-toolbar+.catalog-batch-actions+.list-sort-rail,html #app .catalog-batch-actions+.list-sort-rail{margin-top:-24px}
+@media(max-width:380px){html #app .catalog-compact-toolbar:has(>.catalog-membership-tabs){grid-template-columns:1fr 1fr}}
