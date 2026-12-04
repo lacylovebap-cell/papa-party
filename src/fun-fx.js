@@ -3,7 +3,7 @@ const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').mat
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
 export function installFunFx({document,toast=()=>{},window=globalThis}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=12.05-STREAK.1',import.meta.url).href;document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=12.05-FIX.2',import.meta.url).href;document.head.append(css);
  // 1) 擲骰子：先滾 0.7 秒（骰子本人滾、有骰子聲）再真的抽；「這命我不要」也一樣讓骰子重新滾
  function rattle(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=window.__paAC||(window.__paAC=new AC());if(ctx.state==='suspended')ctx.resume();const t0=ctx.currentTime;
   const burst=(t,len,freq,vol)=>{const buf=ctx.createBuffer(1,Math.max(1,Math.floor(ctx.sampleRate*len)),ctx.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*(1-k/d.length);const src=ctx.createBufferSource();src.buffer=buf;const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=ctx.createGain();g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);};
