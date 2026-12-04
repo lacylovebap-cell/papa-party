@@ -74,3 +74,34 @@ html[data-theme-v2="light"] .ann-head h2{color:#2a2230!important}
 .ann-form .ann-radio input,.ann-form .ann-check input{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;appearance:auto!important;accent-color:var(--home-accent,#9b6bd8)}
 .ann-form .ann-radio span{flex:1;min-width:0}
 .ann-form .ann-radio,.ann-form .ann-check{cursor:pointer}
+/* 12.04-CAST.1 群發私訊 */
+.bc-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bc-modes:has(> label:nth-child(2):last-child){grid-template-columns:1fr 1fr}
+.ann-dialog .bc-mode{display:flex!important;flex-direction:column!important;align-items:center;justify-content:center;gap:2px!important;min-height:52px!important;padding:6px!important;border-radius:12px!important;text-align:center;font-size:13px!important;
+ background:color-mix(in srgb,var(--home-text,#fff) 6%,transparent)!important;border:1.5px solid transparent!important;color:inherit!important;box-shadow:none!important;cursor:pointer}
+.ann-dialog .bc-mode small{font-size:11px;opacity:.72}
+.ann-dialog .bc-mode[aria-pressed="true"],.ann-dialog label.bc-mode:has(input:checked){border-color:var(--home-accent,#9b6bd8)!important;background:color-mix(in srgb,var(--home-accent,#9b6bd8) 16%,transparent)!important}
+.ann-dialog label.bc-mode input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.ann-dialog label.bc-mode input[type=datetime-local]{width:100%;min-height:28px!important;font-size:12px!important;padding:2px 4px!important;margin-top:2px}
+.bc-count{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;opacity:.9;margin-top:4px}
+.bc-count b{color:var(--home-accent,#c9a6f0)}
+.ann-dialog .bc-link{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:12.5px!important}
+.bc-warn{margin:0;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;background:#ffb02e1f;border:1px solid #ffb02e66;color:inherit}
+.bc-rows{display:flex;flex-direction:column}
+.bc-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid color-mix(in srgb,var(--home-text,#fff) 8%,transparent);cursor:pointer}
+.bc-row input{width:18px!important;height:18px!important;min-height:18px!important;flex:0 0 18px;margin:0!important;accent-color:var(--home-accent,#9b6bd8)}
+.bc-row span:first-of-type{flex:1;min-width:0}
+.bc-row small{opacity:.65;font-size:11.5px}
+.bc-sub{margin:8px 0 0;font-size:12.5px;opacity:.75}
+.bc-found{display:flex;flex-wrap:wrap;gap:6px}
+.bc-found button{min-height:26px!important;padding:0 9px!important;font-size:12px!important;border-radius:999px!important}
+.ann-dialog .bc-done{width:auto!important;padding:0 12px!important;border-radius:999px!important}
+.bc-review-item{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent);display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.bc-review-item small{opacity:.7}
+.bc-review-item p{margin:2px 0}
+.bc-review-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.bc-review-actions button{min-height:30px!important;border-radius:999px!important;margin:0!important}
+/* 私訊對話裡的群發卡片 */
+.chat-bubble.chat-cast{align-self:flex-start;max-width:86%;border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 40%,transparent)}
+.chat-cast-tag{display:inline-block;margin-bottom:4px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:var(--pm-acc,#9b6bd8)}
+.chat-cast-link{display:block;margin-top:6px;font-size:12.5px;word-break:break-all;color:var(--pm-acc,#c9a6f0)}
