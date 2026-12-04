@@ -258,31 +258,119 @@ html #app .catalog-compact-toolbar .catalog-search-row{display:flex;gap:8px}
 html #app .catalog-compact-toolbar .catalog-search-row input{flex:1;min-width:0;border-radius:999px!important;padding-left:16px}
 html #app .catalog-compact-toolbar select{border-radius:999px!important;min-width:0;width:100%}
 html #app .catalog-compact-toolbar>.catalog-search-row,html #app .catalog-compact-toolbar>.catalog-membership-tabs{grid-column:1/-1}
-html #app .catalog-membership-tabs{display:flex!important;gap:4px!important;padding:4px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14;width:max-content;max-width:100%}
-html #app .catalog-membership-tabs>button{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:999px!important;padding:6px 14px!important;opacity:.75}
+html #app .catalog-membership-tabs{display:flex!important;gap:2px!important;padding:3px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14;width:max-content;max-width:100%}
+html #app .catalog-membership-tabs>button{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:999px!important;padding:3px 11px!important;min-height:26px!important;font-size:12px!important;opacity:.75}
 html #app .catalog-membership-tabs>button.active{opacity:1;background:var(--home-accent,#a886cc)!important;color:#fff!important;box-shadow:0 4px 12px -4px var(--home-accent,#a886cc)!important}
 html #app .catalog-batch-actions:has(.cf-listhead){display:block!important;margin:0!important}
 html #app .cf-listhead{display:flex;align-items:center;gap:12px;margin:10px 2px 2px;font-size:13px;opacity:.85}
-html #app button.cf-link{background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:13px!important}
+html #app button.cf-link{background:none!important;border:0!important;box-shadow:none!important;padding:1px 0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:12px!important}
 html #app .cf-batchbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;background:linear-gradient(165deg,#2c1d45f2,#1a1130f2);border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 55%,transparent);box-shadow:0 14px 36px -10px #000c;white-space:nowrap;max-width:calc(100vw - 24px);animation:cf-up .25s ease-out}
 html #app .cf-batchbar b{font-size:13px}
 @keyframes cf-up{from{opacity:0;transform:translate(-50%,16px)}}
-html #app .catalog-family.cf-card{border:0!important;border-bottom:1px solid #ffffff14!important;border-radius:0!important;margin:0!important;padding:12px 2px!important;background:none!important}
-html #app .cf-card h3{display:flex;align-items:baseline;gap:8px;margin:0 0 2px!important;font-size:16px!important;font-weight:800}
+html #app .catalog-family.cf-card{border:0!important;border-bottom:1px solid #ffffff14!important;border-radius:0!important;margin:0!important;padding:8px 2px!important;background:none!important}
+html #app .cf-card h3{display:flex;align-items:baseline;gap:8px;margin:0!important;font-size:14px!important;font-weight:800}
 html #app .cf-card h3 .cf-count{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#ffffff14;opacity:.85}
-html #app .catalog-family .catalog-variant-row.cf-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto!important;align-items:center!important;gap:4px 10px!important;padding:6px 0!important;border:0!important;background:none!important}
+html #app .catalog-family .catalog-variant-row.cf-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto!important;align-items:center!important;gap:2px 8px!important;padding:3px 0!important;border:0!important;background:none!important}
 html #app .cf-multi .cf-row+.cf-row{border-top:1px dashed #ffffff12!important}
 html #app .cf-row>.info{grid-column:2;min-width:0}
-html #app .cf-row .cf-ver{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--home-accent,#a886cc) 28%,transparent);color:#f3e8ff;margin-bottom:3px}
-html #app .cf-row .info small{display:block;opacity:.8;line-height:1.5}
+html #app .cf-row .cf-ver{display:inline-block;font-size:10.5px;font-weight:800;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--home-accent,#a886cc) 28%,transparent);color:#f3e8ff;margin-bottom:3px}
+html #app .cf-row .info small{display:block;opacity:.75;line-height:1.4;font-size:12px}
 html #app .cf-row .cf-sub{display:flex;align-items:center;gap:12px;margin-top:2px;min-height:0}
 html #app .cf-row .cf-sub:empty{display:none}
 html #app .cf-row>.cf-act{grid-column:3;display:flex;align-items:center}
-html #app button.cf-add{border-radius:999px!important;padding:6px 14px!important;font-weight:800}
-html #app .cf-chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#5fd39a22;color:#8ff0bf;white-space:nowrap}
+html #app button.cf-add{border-radius:999px!important;padding:3px 11px!important;min-height:28px!important;font-size:12px!important;font-weight:800}
+html #app .cf-chip{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:#5fd39a22;color:#8ff0bf;white-space:nowrap}
 html #app .cf-added .cf-ver{opacity:.7}
 html #app .cf-row .rel-more{position:relative}
 html #app .cf-row .rel-more>summary{list-style:none;cursor:pointer;font-weight:900;color:var(--home-accent,#c9a6f0);padding:0 4px}
 html #app .cf-row .rel-more>summary::-webkit-details-marker{display:none}
 html #app .catalog-review-toolbar+.catalog-batch-actions+.list-sort-rail,html #app .catalog-batch-actions+.list-sort-rail{margin-top:-24px}
 @media(max-width:380px){html #app .catalog-compact-toolbar:has(>.catalog-membership-tabs){grid-template-columns:1fr 1fr}}
+/* 12.05-UX.1 後台歌本／新增歌曲／選歌／玩家／設定 統一新外觀 */
+html #app .sb-create{display:grid!important;grid-template-columns:1.2fr 1.4fr 1fr;gap:8px!important;margin:8px 0 4px}
+html #app .sb-create>button{border-radius:12px!important;min-height:36px;font-size:13px!important;font-weight:800;padding:4px 8px!important}
+html #app .sb-tools{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 2px 10px}
+html #app .song-search-toolbar input[type=search],html #app .player-search-toolbar input{border-radius:999px!important;padding-left:16px}
+html #app .song-catalog-options.catalog-membership-tabs{align-items:center}
+html #app .song-catalog-options.catalog-membership-tabs>small{padding:0 6px 0 10px;opacity:.75}
+html #app details.tag-management,html #app details.song-batch-tools,html #app details[data-tags]{border:1px solid #ffffff14;border-radius:14px;padding:8px 12px;background:#ffffff06}
+html #app .pl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+html #app .player-search-toolbar.catalog-search-row{display:flex!important;gap:8px;flex-wrap:nowrap!important}
+html #app .player-search-toolbar input{flex:1;min-width:0}
+html #app .pl-row{display:flex!important;align-items:center;gap:10px;padding:10px 2px!important}
+html #app .pl-row>.info{flex:1;min-width:0;cursor:pointer}
+html #app .pl-row>.info small{opacity:.7;font-size:12px}
+html #app .pl-stats{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+html #app .pl-stats span{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#ffffff10}
+html #app .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+html #app .st-card{display:flex;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(165deg,#ffffff0c,#ffffff04);border:1px solid #ffffff14}
+html #app .st-ic{font-size:24px;line-height:1;width:34px;height:34px;font-size:19px;display:grid;place-items:center;border-radius:11px;background:color-mix(in srgb,var(--home-accent,#a886cc) 24%,transparent);flex:none}
+html #app .st-body{min-width:0;flex:1}
+html #app .st-body h3{margin:0 0 4px!important;font-size:15px}
+html #app .st-body p{margin:0 0 10px;font-size:12.5px;line-height:1.55}
+html #app .st-btns{display:flex;flex-wrap:wrap;gap:6px}
+html #app .st-adv{margin-top:14px;padding:10px 12px;border-radius:14px;border:1px dashed #ffffff22;font-size:13px}
+html #app .st-adv summary{cursor:pointer;font-weight:700;opacity:.8}
+html #app .st-adv>button{margin:6px 6px 0 0}
+/* 選歌視窗與新增歌曲視窗（dialog 在 #app 外） */
+html dialog .catalog-browse-toolbar input,html dialog .catalog-browse-toolbar select{border-radius:999px!important}
+html dialog .cf-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 0!important;border-bottom:1px solid #ffffff12}
+html dialog .cf-row>.info{min-width:0}
+html dialog .cf-row:not(:has(.catalog-check))>.info{grid-column:1/3}
+html dialog .cf-row .cf-ver{display:inline-block;font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--home-accent,#a886cc) 28%,transparent);margin-left:4px}
+html dialog .cf-row small{display:block;opacity:.75}
+html dialog .cf-row .cf-sub{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:3px}
+html dialog .cf-act{display:flex;gap:6px;align-items:center}
+html dialog button.cf-link{background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important;min-height:0!important;color:var(--home-accent,#c9a6f0)!important;font-weight:700;font-size:13px!important}
+html dialog button.cf-add{border-radius:999px!important;padding:6px 14px!important;font-weight:800}
+html dialog .cf-chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#5fd39a22;color:#8ff0bf;white-space:nowrap}
+html dialog .cf-listhead{display:inline-flex;align-items:center;gap:12px;font-size:13px;opacity:.85}
+html dialog .cf-batchbar.cf-in-dialog{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:8px 10px 8px 16px;border-radius:999px;background:linear-gradient(165deg,#2c1d45,#1a1130);border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 55%,transparent);box-shadow:0 10px 26px -10px #000c}
+html dialog .catalog-add-actions:empty{display:none}
+html dialog .ns-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--home-accent,#a886cc) 14%,transparent);font-size:12.5px}
+html dialog .ns-more{border:1px solid #ffffff14;border-radius:14px;padding:8px 12px}
+html dialog .ns-more>summary{cursor:pointer;font-weight:700;font-size:13px;opacity:.85}
+html dialog .ns-more[open]>summary{margin-bottom:8px}
+html dialog #song-catalog-candidates .song{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff12}
+html dialog #song-catalog-candidates .song .info{flex:1;min-width:0}
+html dialog #song-catalog-candidates .song .actions{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+@media(max-width:420px){html #app .sb-create{grid-template-columns:1fr 1fr}html #app .sb-create>button:first-child{grid-column:1/-1}}
+
+/* 12.05-UX.2 縮小整體、⋯ 選單、共同曲庫其他分頁同款外觀 */
+html #app .catalog-compact-toolbar select,html #app .catalog-compact-toolbar input,html #app .player-search-toolbar input,html #app .song-search-toolbar input[type=search]{min-height:34px!important;font-size:13px!important;padding-top:4px!important;padding-bottom:4px!important}
+html #app .cf-row .rel-more{position:relative}
+html #app .cf-row .rel-more>summary{border:0!important;background:#ffffff10!important;min-height:22px;padding:0 9px;font-size:14px;letter-spacing:1px}
+html #app .cf-row .rel-more>.rel-more-pop{position:absolute;left:0;right:auto;top:calc(100% + 4px);z-index:70;width:max-content;max-width:min(240px,80vw);flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:2px;padding:6px;overflow:visible;border-radius:12px;background:#22173a;border:1px solid #ffffff22;box-shadow:0 14px 30px -10px #000d}
+html #app .cf-row .rel-more>.rel-more-pop button{text-align:left;justify-content:flex-start;border:0!important;background:transparent!important;box-shadow:none!important;padding:6px 10px!important;border-radius:8px!important;font-size:12.5px!important}
+html #app .cf-row .rel-more>.rel-more-pop button:hover{background:#ffffff12!important}
+html #app .cf-row .rel-more>.rel-more-pop button.danger{color:#ff9db3!important}
+/* 分頁列：單筆待審／疑似重複／已確認／問題回報／設定／紀錄 */
+html #app .tabs:has(>[data-act=catalogSection]){display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:4px!important;padding:3px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14;scrollbar-width:none}
+html #app .tabs:has(>[data-act=catalogSection])>button{flex:none;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:999px!important;padding:4px 11px!important;min-height:28px!important;font-size:12px!important;opacity:.75;white-space:nowrap}
+html #app .tabs:has(>[data-act=catalogSection])>button.active{opacity:1;background:var(--home-accent,#a886cc)!important;color:#fff!important}
+html #app :is(.catalog-single-candidate,.catalog-candidate-group:not(.cf-card)){border:0!important;border-bottom:1px solid #ffffff14!important;border-radius:0!important;margin:0!important;padding:8px 2px!important;background:none!important}
+html #app .catalog-candidate-group:not(.cf-card)>h3{font-size:14px!important;margin:0 0 4px!important}
+html #app .catalog-review-source,html #app #catalog-review-list>.song{display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;align-items:start;padding:6px 0!important;border:0!important;background:none!important}
+html #app #catalog-review-list>.song:not(:has(.catalog-check)){grid-template-columns:minmax(0,1fr);border-bottom:1px solid #ffffff12!important;padding:8px 2px!important}
+html #app .catalog-review-source>.info,html #app #catalog-review-list>.song>.info{min-width:0}
+html #app .catalog-review-source .info b,html #app #catalog-review-list>.song .info b{font-size:13.5px}
+html #app .catalog-review-source .info small,html #app #catalog-review-list>.song .info small{display:block;font-size:12px;opacity:.75}
+html #app .catalog-review-source>.actions,html #app #catalog-review-list>.song>.actions{grid-column:1/-1;display:flex!important;flex-wrap:wrap!important;gap:4px!important;justify-content:flex-start!important}
+html #app #catalog-review-list :is(.actions,.catalog-review-source-actions) button,html #app .catalog-candidate-group>.actions button{border-radius:999px!important;padding:3px 10px!important;min-height:26px!important;font-size:11.5px!important}
+html #app #catalog-review-list details>summary{font-size:12px;opacity:.75;cursor:pointer}
+html #app .catalog-batch-actions:not(:has(.cf-listhead)){display:flex!important;flex-wrap:wrap;gap:6px!important;align-items:center;margin:6px 0!important}
+html #app .catalog-batch-actions:not(:has(.cf-listhead)) button{border-radius:999px!important;padding:4px 12px!important;min-height:30px!important;font-size:12px!important}
+html #app .catalog-selection-row,html #app .catalog-language-selection-row{display:flex!important;flex-wrap:wrap;gap:6px!important;align-items:center}
+html #app .catalog-selection-row button{border-radius:999px!important;padding:3px 10px!important;min-height:28px!important;font-size:12px!important}
+html #app .catalog-review-toolbar select#catalog-issue-filter{border-radius:999px!important;min-height:32px;font-size:13px}
+html #app .catalog-pagination button{border-radius:999px!important;min-height:28px!important;padding:3px 10px!important;font-size:12px!important}
+html #app .catalog-pagination input{width:56px;min-height:28px!important;border-radius:999px!important;text-align:center}
+html #app .catalog-template-panel,html #app .catalog-templates{font-size:13px}
+html #app .cf-listhead{font-size:12px!important;margin:6px 2px 0!important}
+html #app .cf-batchbar{padding:6px 8px 6px 14px!important;gap:8px!important}
+html #app .cf-batchbar button{min-height:28px!important;padding:3px 11px!important;font-size:12px!important}
+html #app .cf-templates{display:grid;gap:12px;margin-top:10px}
+html #app .cf-tpl h3{display:flex;align-items:center;justify-content:space-between;font-size:14px!important;margin:0 0 6px!important}
+html #app .cf-tpl-chips{display:flex;flex-wrap:wrap;gap:6px}
+html #app button.cf-tpl-chip{border-radius:999px!important;padding:3px 12px!important;min-height:28px!important;font-size:12.5px!important;background:#ffffff10!important;border:1px solid #ffffff1c!important;box-shadow:none!important}
+html #app button.cf-tpl-chip.off{opacity:.5;text-decoration:line-through}
