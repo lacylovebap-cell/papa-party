@@ -4,6 +4,11 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
+ // ── 12/05 連續來聽 ──
+ {id:'2026-12-05-streak-player',date:'2026-12-05',aud:'player',title:'🔥 連續來聽天數',parts:[
+  {sub:'每天來聽都算一天',text:'登入後每天第一次來，連續第 2 天起會跳出小火焰慶祝；玩家中心總覽也看得到「連續來聽幾天・最佳幾天」。斷一天就重新算喔！',by:PAPA},
+  {sub:'小貓的秘密',text:'偶爾從畫面底下走過的線條小貓……好像藏著什麼秘密？🐾',by:PAPA},
+ ]},
  // ── 12/04 晚 私訊列表 ──
  {id:'2026-12-04-dm-player',date:'2026-12-04',aud:'player',title:'💬 所有主播的私訊一次看',parts:[
   {sub:'私訊列表',text:'打開右下角訊息泡泡的「私訊」，會列出你和每位主播的對話、最後一句話和未讀數；點其他主播會直接帶你到他的頁面並打開私訊。對話視窗左上角的「‹」可以回到泡泡。',by:PAPA},
