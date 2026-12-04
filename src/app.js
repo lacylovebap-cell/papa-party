@@ -1095,7 +1095,7 @@ async function editSong(id){
   ['title','artist','customTags'].forEach(n=>lab(n)?.classList.add('full'));
   const tagBox=form.querySelector('details.song-tags');if(tagBox){tagBox.classList.add('ns-box');tagBox.open=true;const ct=lab('customTags');if(ct)tagBox.append(ct);}
   const nw=lab('new');if(nw){nw.classList.add('ns-switch');lab('artistType')?.after(nw);}}
- if(form){const more=document.createElement('details');more.className='full ns-more';more.innerHTML='<summary>更多設定（扣歌首數、碎碎念、主播註記'+(s.songId?'':'、歌詞')+'）</summary><div class="form-grid"></div>';const box=more.firstElementChild.nextElementSibling;const pick=n=>form.querySelector('[name='+n+']')?.closest('label');const first=pick('creditCost');if(first){first.before(more);for(const el of [pick('creditCost'),form.querySelector('.song-short-options'),pick('plays'),pick('murmur'),pick('hostNote'),pick('lyrics')])if(el)box.append(el);if(Number(s.creditCost??1)!==1||s.murmur||s.hostNote)more.open=true;}}
+ if(form){const more=document.createElement('details');more.className='full ns-more';more.innerHTML='<summary>更多設定</summary><div class="form-grid"></div>';const box=more.firstElementChild.nextElementSibling;const pick=n=>form.querySelector('[name='+n+']')?.closest('label');const first=pick('creditCost');if(first){first.before(more);for(const el of [pick('creditCost'),form.querySelector('.song-short-options'),pick('plays'),pick('murmur'),pick('hostNote'),pick('lyrics')])if(el)box.append(el);if(Number(s.creditCost??1)!==1||s.murmur||s.hostNote)more.open=true;}}
  if(s.songId){form.querySelector('[name=title]').closest('label').insertAdjacentHTML('afterend',catalogSongEditStatus(s));}
  else installSongAutocomplete();
  if(form)installArtistMemory(form);
@@ -2318,3 +2318,13 @@ document.addEventListener('change',e=>{if(e.target.hasAttribute('data-shared-ver
 window.matchMedia('(min-width:651px)').addEventListener('change',()=>header());
 
 function favoritesIdentity(){return JSON.stringify([session?.accountId,session?.playerId,state.currentStreamer?.spaceId,state.currentStreamer?.id]);}
+
+// 12.05-UX.9 彈窗欄位標題裡的（說明）改成小問號，點一下才顯示，畫面更乾淨。
+(()=>{if(typeof document==='undefined'||typeof MutationObserver==='undefined')return;
+ const tidy=root=>{for(const lab of root.querySelectorAll('dialog#dialog label, dialog#dialog legend')){if(lab.dataset.tipDone)continue;lab.dataset.tipDone='1';
+  const node=[...lab.childNodes].find(n=>n.nodeType===3&&/[（(][^）)]{2,}[）)]/.test(n.nodeValue));if(!node)continue;
+  const m=node.nodeValue.match(/^(.*?)\s*[（(]([^）)]+)[）)]\s*(.*)$/s);if(!m)continue;
+  node.nodeValue=(m[1]+(m[3]?' '+m[3]:'')).trim();const tip=document.createElement('button');tip.type='button';tip.className='lbl-tip';tip.textContent='?';tip.setAttribute('aria-label','說明：'+m[2]);tip.dataset.tip=m[2];node.after(tip);}};
+ new MutationObserver(()=>{const d=document.querySelector('dialog#dialog[open]');if(d)tidy(d.parentNode||document);}).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('click',e=>{const t=e.target.closest?.('.lbl-tip');if(!t)return;e.preventDefault();e.stopPropagation();const next=t.nextElementSibling;if(next?.classList.contains('lbl-tip-text')){next.remove();return;}const box=document.createElement('small');box.className='lbl-tip-text';box.textContent=t.dataset.tip;t.after(box);},true);
+})();
