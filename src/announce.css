@@ -1,0 +1,76 @@
+/* 12.04-ANN.1 公告：跟隨主播主題色（--home-accent / --home-panel / --home-text） */
+.ann-banner{display:flex;align-items:center;gap:8px;max-width:960px;margin:8px auto 0;padding:8px 10px 8px 12px;border-radius:14px;
+ background:color-mix(in srgb,var(--home-accent,#9b6bd8) 18%,var(--home-panel,#1b1526));border:1px solid color-mix(in srgb,var(--home-accent,#9b6bd8) 45%,transparent);
+ color:var(--home-text,#eee);box-shadow:0 6px 18px -10px color-mix(in srgb,var(--home-accent,#9b6bd8) 60%,transparent);position:relative;z-index:5}
+.ann-banner[hidden]{display:none!important}
+@media(max-width:980px){.ann-banner{margin:8px 10px 0}}
+.ann-banner-ico{flex:none}
+.ann-banner .ann-banner-text{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:inherit!important;text-align:left;font-size:13px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-height:0!important}
+.ann-banner .ann-banner-text b{flex:none;color:var(--home-accent,#c9a6f0);font-weight:700}
+.ann-banner .ann-banner-x{flex:none;width:24px;height:24px;min-height:24px!important;padding:0!important;border-radius:50%!important;background:transparent!important;border:0!important;box-shadow:none!important;color:inherit!important;opacity:.7}
+/* 訊息泡泡裡的置頂公告卡 */
+.ann-card{margin:0 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--home-accent,#9b6bd8) 14%,transparent);border:1px solid color-mix(in srgb,var(--home-accent,#9b6bd8) 40%,transparent);text-align:left}
+.ann-card.unread{border-color:var(--home-accent,#9b6bd8)}
+.ann-card-head{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+.ann-card-head small{opacity:.7}
+.ann-card .ann-card-title{display:block;width:100%;margin:6px 0 2px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;color:inherit!important;font-weight:700;font-size:14px;text-align:left;min-height:0!important}
+.ann-card p{margin:0;font-size:12.5px;line-height:1.5;opacity:.9;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ann-card .ann-ack{margin-top:8px;width:100%;min-height:30px!important;border-radius:999px!important;border:0!important;color:#fff!important;font-weight:700;background:linear-gradient(135deg,var(--home-accent,#9b6bd8),color-mix(in srgb,var(--home-accent,#9b6bd8) 62%,#000))!important}
+/* 公告視窗 */
+dialog.ann-dialog{width:min(460px,calc(100vw - 20px));max-height:calc(100dvh - 30px);padding:0;border-radius:18px;border:1px solid color-mix(in srgb,var(--home-text,#fff) 14%,transparent);
+ background:var(--home-panel,#1b1526);color:var(--home-text,#eee);box-shadow:0 20px 50px -16px #000b;overflow:hidden;display:none;flex-direction:column}
+dialog.ann-dialog[open]{display:flex}
+dialog.ann-dialog::backdrop{background:#0008}
+.ann-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent)}
+.ann-head h2{margin:0;font-size:16px;color:var(--home-text,#eee)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ann-head button{width:30px;height:30px;min-height:30px!important;padding:0!important;border-radius:50%!important;flex:none}
+.ann-body{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.ann-body h3{margin:0;font-size:17px}
+.ann-time,.ann-muted{font-size:12px;opacity:.7}
+.ann-text{margin:0;white-space:pre-wrap;line-height:1.65}
+.ann-err{color:#ff8fa3;font-size:12.5px;margin:0;min-height:0}
+.ann-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent)}
+.ann-form .ann-foot{padding:6px 0 0;border:0}
+.ann-dialog button.primary{color:#fff!important;border:0!important;background:linear-gradient(135deg,var(--home-accent,#9b6bd8),color-mix(in srgb,var(--home-accent,#9b6bd8) 62%,#000))!important}
+.ann-dialog button.danger{color:#ff8fa3!important}
+.ann-tabs{display:flex;gap:0;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--home-text,#fff) 7%,transparent);border:1px solid color-mix(in srgb,var(--home-text,#fff) 14%,transparent)}
+.ann-tabs button{flex:1 1 0;min-height:30px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:12.5px;opacity:.75}
+.ann-tabs button[aria-pressed="true"]{opacity:1;color:#fff!important;background:linear-gradient(135deg,var(--home-accent,#9b6bd8),color-mix(in srgb,var(--home-accent,#9b6bd8) 62%,#000))!important}
+.ann-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ann-list{display:flex;flex-direction:column;gap:8px}
+.ann-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent)}
+.ann-row.off{opacity:.55}
+.ann-row>div:first-child{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ann-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ann-row small{opacity:.7;font-size:11.5px}
+.ann-row-actions{display:flex;gap:6px;flex:none}
+.ann-row-actions button{min-height:28px!important;padding:0 10px!important;font-size:12px!important}
+.ann-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.ann-form input:not([type=checkbox]):not([type=radio]),.ann-form textarea,.ann-form select{width:100%;box-sizing:border-box}
+.ann-form fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ann-form legend{font-size:12.5px;opacity:.75;margin-bottom:4px}
+.ann-form .ann-radio{flex-direction:row;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent)}
+.ann-form .ann-radio span{display:flex;flex-direction:column}
+.ann-form .ann-radio small{opacity:.7;font-size:11.5px}
+.ann-form .ann-check{flex-direction:row;align-items:center;gap:8px}
+.ann-pick{display:flex;flex-direction:column;gap:6px}
+.ann-pick[hidden]{display:none}
+.ann-picked,.ann-results{display:flex;flex-wrap:wrap;gap:6px}
+.ann-results{max-height:150px;overflow:auto}
+.ann-picked button,.ann-results button{min-height:26px!important;padding:0 9px!important;font-size:12px!important;border-radius:999px!important}
+.ann-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ann-stats div{padding:10px;border-radius:12px;text-align:center;background:color-mix(in srgb,var(--home-text,#fff) 6%,transparent)}
+.ann-stats b{display:block;font-size:22px;color:var(--home-accent,#c9a6f0)}
+.ann-stats small{font-size:12px;opacity:.75}
+.ann-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ann-people li{display:flex;align-items:center;gap:10px;padding:6px 4px}
+.ann-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--home-accent,#9b6bd8),color-mix(in srgb,var(--home-accent,#9b6bd8) 55%,#000))}
+.ann-who{flex:1;min-width:0;display:flex;flex-direction:column}
+.ann-who small{font-size:11.5px;opacity:.72}
+.ann-people button{flex:none;min-height:28px!important;padding:0 10px!important;font-size:12px!important}
+/* 淺色主題：視窗用淺底深字 */
+html[data-theme-v2="light"] dialog.ann-dialog{background:#fff;color:#2a2230}
+html[data-theme-v2="light"] .ann-head h2{color:#2a2230!important}
+.ann-form .ann-radio input,.ann-form .ann-check input{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;appearance:auto!important;accent-color:var(--home-accent,#9b6bd8)}
+.ann-form .ann-radio span{flex:1;min-width:0}
+.ann-form .ann-radio,.ann-form .ann-check{cursor:pointer}

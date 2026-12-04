@@ -7,7 +7,7 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>''}){
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{}}){
  let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
  function counts(){return notifications?.badges?.()||{system:0,message:0,board:0,total:0};}
@@ -49,7 +49,8 @@ export function createMessenger({document,window=globalThis,context,notification
   const me=tab==='all'&&!c.manager?`<button type="button" class="pm-item pm-open" data-pm="center"><span class="pm-ico">👤</span><span class="pm-body"><b>玩家中心</b><small>存歌・點歌紀錄・勳章</small></span><i class="pm-go">›</i></button>`:'';
   const list=v.rows.map(n=>{const cat=n.category||tab;return `<button type="button" class="pm-item${n.read_at?'':' unread'}" data-pm="item" data-id="${esc(n.id)}" ${busy?'disabled':''}><span class="pm-ico pm-ico-${esc(cat)}">${ICON[cat]||'🔔'}</span><span class="pm-body"><b>${esc(stripName(n))}</b><small>${esc(LABEL[cat]||'通知')}${n.streamer_name?' · '+esc(n.streamer_name):''} · ${esc(ago(n.created_at))}</small></span>${n.read_at?'':'<i class="pm-dot" aria-label="未讀"></i>'}<i class="pm-go">›</i></button>`;}).join('');
   const empty=!v.rows.length&&!v.loading&&!v.error?'<p class="pm-empty">目前沒有通知 ♡</p>':'';
-  return `<div class="pm-list" aria-live="polite">${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
+  const pin=tab==='all'?(()=>{try{return pinned();}catch{return '';}})():'';
+  return `<div class="pm-list" aria-live="polite">${pin}${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
  function pagerHtml(){const v=hub().state(),max=Math.max(1,Math.ceil((v.total||0)/50)),busy=v.loading||v.writeBusy;if(max<=1)return '';
   return `<div class="pm-more">${v.page+1<max?`<button type="button" class="pm-more-btn" data-pm="next" ${busy?'disabled':''}>查看更多消息 ›</button>`:'<span class="pm-more-end">已經是最後一頁</span>'}<div class="pm-pager">${v.page?`<button type="button" data-pm="prev" ${busy?'disabled':''} aria-label="上一頁">‹</button>`:''}<label>第<input type="number" data-pm-page min="1" max="${max}" value="${v.page+1}" ${busy?'disabled':''} aria-label="頁碼">/ ${max} 頁</label><button type="button" data-pm="jump" ${busy?'disabled':''}>跳頁</button></div></div>`;}
  let lastHtml='';function setPanel(html){if(html===lastHtml&&panel.childElementCount)return;lastHtml=html;const keep=panel.querySelector('.pm-list')?.scrollTop||0,menuOpen=menu&&panel.contains(menu);panel.innerHTML=html;if(menuOpen)panel.append(menu);const list=panel.querySelector('.pm-list');if(list)list.scrollTop=keep;}
@@ -63,7 +64,7 @@ export function createMessenger({document,window=globalThis,context,notification
  }
  async function showTab(id){if(tab!==id)panel.querySelector('.pm-list')?.scrollTo?.(0,0);tab=id;unsub||=hub().subscribe(()=>{if(!panel.hidden&&!panel.contains(document.activeElement?.matches?.('[data-pm-page]')?document.activeElement:null))render();});render();try{await hub().show(id);}catch(e){toast(e.message||'讀取失敗');}render();panel.querySelector('.pm-tab.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
  function placePanel(){const r=fab.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;if(r.left+r.width/2<w/2){panel.style.left='12px';panel.style.right='auto';}else{panel.style.right='12px';panel.style.left='auto';}const above=r.top>h/2,room=Math.min(480,Math.round(h*0.6),above?r.top-10-64:h-r.bottom-10-12);panel.style.removeProperty('max-height');if(room<320){panel.style.top='64px';panel.style.bottom='auto';panel.style.setProperty('max-height',Math.min(480,h-76)+'px','important');}else if(above){panel.style.bottom=(h-r.top+10)+'px';panel.style.top='auto';panel.style.setProperty('max-height',room+'px','important');}else{panel.style.top=(r.bottom+10)+'px';panel.style.bottom='auto';panel.style.setProperty('max-height',room+'px','important');}}
- function open(){placePanel();panel.hidden=false;fab.classList.add('pm-on');if(useHub())showTab('all');else render();}
+ function open(){try{onOpen();}catch{}placePanel();panel.hidden=false;fab.classList.add('pm-on');if(useHub())showTab('all');else render();}
  function close(){panel.hidden=true;fab.classList.remove('pm-on');closeMenu();if(useHub())hub()?.cancel?.();}
  function toggle(){panel.hidden?open():close();}
  function closeMenu(){menu?.remove();menu=null;}
@@ -92,5 +93,5 @@ export function createMessenger({document,window=globalThis,context,notification
  function sync(){if(!signedIn()){if(fab){fab.hidden=true;close();}return;}mount();fab.hidden=false;const n=unread(),em=fab.querySelector('em');fab.classList.toggle('pm-idle',!n);em.hidden=!n;em.textContent=n>99?'99+':String(n);if(!panel.hidden&&!(document.activeElement?.matches?.('[data-pm-page]')))render();}
  setInterval(sync,4000);
  notifications?.hub?.setOpener?.(()=>{if(!signedIn())return openHub();mount();fab.hidden=false;if(panel.hidden)open();});
- return {sync,open,close};
+ return {sync,open,close,refresh(){if(panel&&!panel.hidden)render();}};
 }
