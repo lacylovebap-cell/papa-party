@@ -530,3 +530,6 @@ html #app .sb-search>.song-poster-btn{height:34px!important;max-height:34px}
 html body button:is(.action-help,.pa-hint,.lbl-tip)::before,html body button:is(.action-help,.pa-hint,.lbl-tip)::after,html body #app button:is(.action-help,.pa-hint,.lbl-tip)::before,html body #app button:is(.action-help,.pa-hint,.lbl-tip)::after{content:none!important;display:none!important}
 html body button.action-help,html body #app button.action-help,html body dialog button.action-help{color:var(--home-accent,#c9a6f0)!important;font:800 11px/18px system-ui,sans-serif!important;text-align:center!important;position:relative!important}
 html body button.action-help:hover{color:#fff!important}
+/* 12.05-UX.13 舊規則 html:not(.skin-a) #app .action-help 的 font-size:0 特異度較高，加倍 class 壓過 */
+html body #app button.action-help.action-help,html body button.action-help.action-help.action-help,html body dialog button.action-help.action-help{font:800 11px/18px system-ui,sans-serif!important;color:var(--home-accent,#c9a6f0)!important}
+html body #app button.action-help.action-help:hover,html body button.action-help.action-help.action-help:hover{color:#fff!important}
