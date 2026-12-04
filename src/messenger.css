@@ -239,3 +239,5 @@ html #app .queue-toolbar .queue-add-row .action-help::before{font-size:11px!impo
 html #app .queue-toolbar .queue-add-row .live-shortcuts{display:flex!important;width:100%!important;min-width:0!important;margin:0!important;padding:2px!important;gap:0!important;flex-wrap:nowrap!important}
 html #app .queue-toolbar .queue-add-row .live-shortcuts>button{flex:1 1 0!important;min-width:0!important;height:24px!important;min-height:24px!important;max-height:24px!important;padding:0 2px!important;font-size:11px!important;gap:3px!important;white-space:nowrap!important;justify-content:center!important}
 html #app .queue-toolbar .queue-add-row .live-shortcuts .queue-status-dot{width:6px!important;height:6px!important;flex:0 0 6px!important;margin:0!important}
+/* 12.04 留言板（手機）：底部發文框蓋住清單時，貼文不可透出來、底部不露縫 */
+dialog.board-dialog form[data-board-compose]{z-index:5!important;isolation:isolate;bottom:-12px!important;padding-bottom:12px!important}
