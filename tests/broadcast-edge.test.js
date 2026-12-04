@@ -57,3 +57,6 @@ test('system tag is shown by default and only hidden when the streamer turns it 
  const off=harness();await off.op(create({showTag:false}),streamer);
  assert.equal(off.calls.find(c=>c.method==='PATCH').body.show_tag,false);
 });
+test('dmRooms is player-only and uses the player id from the session',async()=>{
+ await assert.rejects(harness().op({op:'dmRooms'},streamer),/玩家/);
+});

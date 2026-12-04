@@ -1,6 +1,6 @@
 // 12.04-CAST.1 群發私訊。Plain JS (spliced into the release bundle). Uses
 // index.ts's api, scopeState, isSuper, requireRoom, loadCommunicationState.
-const CAST_OPS=['bcThread','bcManage','bcCreate','bcCancel','bcPending','bcDecide'];
+const CAST_OPS=['dmRooms','bcThread','bcManage','bcCreate','bcCancel','bcPending','bcDecide'];
 const CAST_FIELDS='id,streamer_id,streamer_name,audience,recipients,body,link,status,send_at,created_at,sent_at,decided_note,show_tag';
 const castEnc=v=>encodeURIComponent(v);
 const castPlayerId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -18,6 +18,14 @@ async function broadcastOperation(b,who,s){
  if(manager&&!superUser)requireRoom(who,room.id);
  if(!player&&!manager)throw Error('請先登入');
  if(!room.active&&!superUser)throw Error('此主播暫未開放');
+ // 12.04-DM.1 玩家的跨主播私訊列表（唯讀，不動已讀）
+ if(b.op==='dmRooms'){
+  if(!player)throw Error('請先登入玩家');
+  const rooms=(await loadCommunicationState(who.spaceId||'space-001')).streamers.filter(r=>r.active);
+  const rows=rooms.length?await api('/rest/v1/rpc/papa_chat_player_rooms',{p_player:player,p_rooms:rooms.map(r=>r.id)}):[];
+  const byId=new Map(rooms.map(r=>[r.id,r]));
+  return {rows:rows.filter(r=>byId.has(r.streamer_id)).map(r=>({id:r.streamer_id,slug:byId.get(r.streamer_id).slug,name:byId.get(r.streamer_id).display_name,body:r.last_body,side:r.last_side,at:r.last_at,unread:Number(r.unread)||0})).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))};
+ }
  if(b.op==='bcThread'){
   const pid=player||b.playerId;if(!castPlayerId(pid))throw Error('找不到玩家');
   const rows=await api('/rest/v1/papa_broadcasts?streamer_id=eq.'+castEnc(room.id)+'&status=eq.sent&recipients=cs.'+castEnc('{'+pid+'}')+'&order=sent_at.desc&limit=10&select=id,body,link,sent_at,show_tag');
