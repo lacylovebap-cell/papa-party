@@ -474,3 +474,7 @@ html dialog .ns-hint{grid-column:1/-1}
 html body button.action-help,html body #app button.action-help,html body dialog button.action-help{font-size:0!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;padding:0!important;margin:0 0 0 2px!important;border-radius:50%!important;display:inline-grid!important;place-items:center!important;line-height:0!important;flex:0 0 20px!important;background:transparent!important;border:1px solid color-mix(in srgb,var(--home-accent,#a886cc) 45%,transparent)!important;box-shadow:none!important;color:var(--muted,#b8a8d0)!important}
 html body button.action-help::before{content:"?"!important;font:800 11px/1 system-ui,sans-serif!important;display:block!important;margin:0!important;text-align:center!important}
 html body .queue-action-hint.action-target-hint{display:inline-flex!important;align-items:center;gap:3px}
+html #app .player-search-toolbar.catalog-search-row{display:flex!important;width:100%;box-sizing:border-box}
+html #app .player-search-toolbar.catalog-search-row>input{flex:1 1 0!important;min-width:0!important;width:auto!important}
+html #app .player-search-toolbar.catalog-search-row>button{flex:0 0 auto}
+html #app{overflow-x:clip}
