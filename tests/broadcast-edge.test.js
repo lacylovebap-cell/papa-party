@@ -60,3 +60,8 @@ test('system tag is shown by default and only hidden when the streamer turns it 
 test('dmRooms is player-only and uses the player id from the session',async()=>{
  await assert.rejects(harness().op({op:'dmRooms'},streamer),/玩家/);
 });
+test('visit and cat pings only count the logged-in player',async()=>{
+ const h=harness();assert.equal((await h.op({op:'visitPing',playerId:'P9'},streamer)).skipped,true);
+ await h.op({op:'catFound',playerId:'P9'},player);
+ const c=h.calls.find(x=>x.path==='/rest/v1/rpc/papa_cat_found');assert.equal(c.body.p_player,'P1');
+});

@@ -1,6 +1,6 @@
 // 12.04-CAST.1 群發私訊。Plain JS (spliced into the release bundle). Uses
 // index.ts's api, scopeState, isSuper, requireRoom, loadCommunicationState.
-const CAST_OPS=['dmRooms','bcThread','bcManage','bcCreate','bcCancel','bcPending','bcDecide'];
+const CAST_OPS=['visitPing','catFound','dmRooms','bcThread','bcManage','bcCreate','bcCancel','bcPending','bcDecide'];
 const CAST_FIELDS='id,streamer_id,streamer_name,audience,recipients,body,link,status,send_at,created_at,sent_at,decided_note,show_tag';
 const castEnc=v=>encodeURIComponent(v);
 const castPlayerId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -18,6 +18,11 @@ async function broadcastOperation(b,who,s){
  if(manager&&!superUser)requireRoom(who,room.id);
  if(!player&&!manager)throw Error('請先登入');
  if(!room.active&&!superUser)throw Error('此主播暫未開放');
+ // 12.05-STREAK.1 連續來聽天數、小貓隱藏勳章：只給登入玩家，用登入身分，不收前端傳來的玩家 ID。
+ if(b.op==='visitPing'||b.op==='catFound'){
+  if(!player)return {skipped:true};
+  return await api('/rest/v1/rpc/'+(b.op==='visitPing'?'papa_visit_touch':'papa_cat_found'),{p_space:who.spaceId||room.spaceId||'space-001',p_player:player});
+ }
  // 12.04-DM.1 玩家的跨主播私訊列表（唯讀，不動已讀）
  if(b.op==='dmRooms'){
   if(!player)throw Error('請先登入玩家');
