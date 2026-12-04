@@ -1,7 +1,7 @@
 // 12.04-CAST.1 群發私訊。Plain JS (spliced into the release bundle). Uses
 // index.ts's api, scopeState, isSuper, requireRoom, loadCommunicationState.
 const CAST_OPS=['bcThread','bcManage','bcCreate','bcCancel','bcPending','bcDecide'];
-const CAST_FIELDS='id,streamer_id,streamer_name,audience,recipients,body,link,status,send_at,created_at,sent_at,decided_note';
+const CAST_FIELDS='id,streamer_id,streamer_name,audience,recipients,body,link,status,send_at,created_at,sent_at,decided_note,show_tag';
 const castEnc=v=>encodeURIComponent(v);
 const castPlayerId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 const castDayStart=()=>new Date(Date.parse(new Date(Date.now()+8*3600e3).toISOString().slice(0,10)+'T00:00:00+08:00')).toISOString();
@@ -20,7 +20,7 @@ async function broadcastOperation(b,who,s){
  if(!room.active&&!superUser)throw Error('此主播暫未開放');
  if(b.op==='bcThread'){
   const pid=player||b.playerId;if(!castPlayerId(pid))throw Error('找不到玩家');
-  const rows=await api('/rest/v1/papa_broadcasts?streamer_id=eq.'+castEnc(room.id)+'&status=eq.sent&recipients=cs.'+castEnc('{'+pid+'}')+'&order=sent_at.desc&limit=10&select=id,body,link,sent_at');
+  const rows=await api('/rest/v1/papa_broadcasts?streamer_id=eq.'+castEnc(room.id)+'&status=eq.sent&recipients=cs.'+castEnc('{'+pid+'}')+'&order=sent_at.desc&limit=10&select=id,body,link,sent_at,show_tag');
   return {rows};
  }
  if(!manager)throw Error('只有主播可以群發');
@@ -44,6 +44,7 @@ async function broadcastOperation(b,who,s){
   const review=audience==='all'&&!superUser;
   let row=await api('/rest/v1/rpc/papa_broadcast_create',{p_streamer:room.id,p_space:room.spaceId||'space-001',p_name:room.display_name,p_author:superUser?'super':'streamer:'+room.id,p_audience:audience,p_recipients:recipients,p_body:body,p_link:link,p_status:review?'review':'scheduled',p_send_at:new Date(sendAt).toISOString()});
   if(Array.isArray(row))row=row[0];
+  if(b.showTag===false)await api('/rest/v1/papa_broadcasts?id=eq.'+row.id,{show_tag:false},'PATCH');
   if(review)await castNotify([{streamer_id:room.id,streamer_name:room.display_name,recipient:'__super__',type:'system',level:2,entity_id:'bc:'+row.id,body:'📢 '+room.display_name+'申請群發給全體玩家（'+recipients.length+' 位），請到訊息泡泡審核'}]);
   else if(sendAt<=Date.now()+5e3)await api('/rest/v1/rpc/papa_broadcast_release',{});
   return {id:row.id,status:review?'review':sendAt<=Date.now()+5e3?'sent':'scheduled'};

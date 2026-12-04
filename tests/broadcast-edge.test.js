@@ -51,3 +51,9 @@ test('only the president decides reviews',async()=>{
  await h.op({op:'bcDecide',id,approve:true},{role:'super_admin'});
  assert.ok(h.calls.some(c=>c.method==='PATCH'&&c.body.status==='scheduled'));
 });
+test('system tag is shown by default and only hidden when the streamer turns it off',async()=>{
+ const on=harness();await on.op(create(),streamer);
+ assert.ok(!on.calls.some(c=>c.method==='PATCH'));
+ const off=harness();await off.op(create({showTag:false}),streamer);
+ assert.equal(off.calls.find(c=>c.method==='PATCH').body.show_tag,false);
+});
