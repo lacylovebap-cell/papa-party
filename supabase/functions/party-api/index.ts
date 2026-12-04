@@ -1234,11 +1234,11 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  }else {let action=prepareManagerAction(who,b.action,s);const actionSpace=scopeState(s,b.streamer||'papa').currentStreamer.spaceId||who?.spaceId||'space-001';if(actionSpace!=='space-001'&&['player','self'].includes(action?.type)&&['password','token','refreshToken','accessToken'].some(key=>Object.hasOwn(b.action?.data||{},key)))throw Error('登入資料由帳號管理，不能寫入玩家資料');if(isManager(who)&&action?.type==='song'&&action.data?.songId&&!action.data.remove){const room=scopeState(s,b.streamer||'papa').currentStreamer.id;action=catalogPreserveSource(action,s,room,await api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:room}));}const selection=await catalogSelectionContext(s,b.streamer||'papa',[action]);next=selection.finish(mutate(selection.state,{...action,streamer:b.streamer||'papa'},coreActor(who),t));}
  const targetSpace=scopeState(s,b.streamer||'papa').currentStreamer.spaceId||who?.spaceId||'space-001';
  if(b.playerBindings!==undefined&&(targetSpace==='space-001'||!Array.isArray(b.playerBindings)||!roomWriteScoped))throw Error('玩家帳號綁定格式不正確');
- return respond(await project(await commit(s,next,{role:who?.role||'unknown',player_id:who?.playerId||null,
+ return respond(await project(await proxyVisitAfter(b,who,targetSpace,await commit(s,next,{role:who?.role||'unknown',player_id:who?.playerId||null,
   account_id:who?.accountId||null,space_id:targetSpace,player_bindings:b.playerBindings||[],
   actor_streamer_id:who?.role==='streamer_admin'?who.streamer_id:null,
   streamer_id:scopeState(s,b.streamer||'papa').currentStreamer.id,
-  roomScoped,roomWriteScoped,receipt,action:b.op==='mutate'?b.action?.type+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op})));
+  roomScoped,roomWriteScoped,receipt,action:b.op==='mutate'?b.action?.type+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op}))));
  }catch(e){if(receiptedRequest&&!operationAttempt.started)e=Object.assign(e,{notCommitted:true,outcome:undefined});return respond(operationErrorResponse(e),400);}});
 
 function checkedListSort(value:any){if(value===undefined)return 'default';if(!['default','newest','oldest'].includes(value))throw Error('排序不正確');return value;}
@@ -1263,4 +1263,14 @@ async function publicLobbyRooms(body:any){
  }
  const query=q.trim().toLocaleLowerCase(),matched=rooms.filter((r:any)=>!query||(r.display_name+' '+r.slug).toLocaleLowerCase().includes(query));
  return {version:1,rows:await publicLobbyImages(matched.slice(page*limit,page*limit+limit)),total:matched.length,page,pageSize:limit};
+}
+
+// 12.05-VISIT.1 主播代點／分配現點成功後，順便替該玩家記「來聽」一天（失敗不影響代點本身）。
+async function proxyVisitAfter(b:any,who:any,space:string,result:any){
+ try{
+  const p=b.action?.data?.playerId;
+  if(b.op==='mutate'&&isManager(who)&&['onBehalf','allocate'].includes(b.action?.type)&&typeof p==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(p))
+   await api('/rest/v1/rpc/papa_visit_touch',{p_space:space,p_player:p});
+ }catch{}
+ return result;
 }
