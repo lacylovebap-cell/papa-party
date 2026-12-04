@@ -113,5 +113,6 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
   }catch(x){err.textContent=x.message;btn.disabled=false;}
  });
  document.addEventListener('click',onClick);
- return {open,load,pendingHtml,suggest(text){if(!ctx().manager||ctx().demo)return;if(confirm('要不要群發私訊告訴玩家？'))open(text).catch(()=>{});}};
+ async function openHistory(){await open();if(manage)renderHistory();}
+ return {open,openHistory,load,pendingHtml,suggest(text){if(!ctx().manager||ctx().demo)return;if(confirm('要不要群發私訊告訴玩家？'))open(text).catch(()=>{});}};
 }

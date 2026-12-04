@@ -7,7 +7,7 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{}}){
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{},dmRooms=()=>''}){
  let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
  function counts(){return notifications?.badges?.()||{system:0,message:0,board:0,total:0};}
@@ -15,7 +15,7 @@ export function createMessenger({document,window=globalThis,context,notification
  const pill=n=>n?`<em class="pm-badge">${n>99?'99+':n}</em>`:'<i>›</i>';
  function mount(){
   if(fab)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=12.04-BOARD.3',import.meta.url).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./messenger.css?v=12.04-DM.1',import.meta.url).href;document.head.append(css);
   fab=document.createElement('button');fab.type='button';fab.className='pm-fab';fab.setAttribute('aria-label','訊息');fab.innerHTML='<span aria-hidden="true">💬</span><em hidden></em>';document.body.append(fab);
   panel=document.createElement('section');panel.className='pm-panel';panel.hidden=true;panel.setAttribute('aria-label','訊息');document.body.append(panel);
   try{const p=JSON.parse(localStorage.getItem(KEY)||'null');if(p)place(p.x,p.y);}catch{}
@@ -44,7 +44,8 @@ export function createMessenger({document,window=globalThis,context,notification
  const num=n=>n>99?'99+':String(n);
  function tabsHtml(c,k){const by=k.byCategory||{};return `<nav class="pm-tabs" role="tablist" aria-label="訊息分類">${TABS(c).map(([id,ico,label])=>{const n=id==='all'?k.total:Number(by[id])||0;return `<button type="button" role="tab" class="pm-tab${tab===id?' on':''}" data-pm="tab" data-tab="${id}" aria-selected="${tab===id}"><span class="pm-tab-ico">${ico}${n?`<em>${num(n)}</em>`:''}</span><span class="pm-tab-label">${label}</span></button>`;}).join('')}</nav>`;}
  function rowsHtml(c){const h=hub(),v=h.state(),busy=v.loading||v.writeBusy;
-  const convo=tab==='message'?`<button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>${c.manager?'開啟玩家私訊':'和'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span><i class="pm-go">›</i></button>`:tab==='board'?`<button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>開啟留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span><i class="pm-go">›</i></button>`:'';
+  const dmList=tab==='message'&&!c.manager?(()=>{try{return dmRooms();}catch{return '';}})():'';
+  const convo=dmList?dmList:tab==='message'?`<button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>${c.manager?'開啟玩家私訊':'和'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span><i class="pm-go">›</i></button>`:tab==='board'?`<button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>開啟留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span><i class="pm-go">›</i></button>`:'';
   const bday=tab==='all'&&c.manager?(()=>{const b=birthdays();return b?`<div class="pm-bday"><b>🎂 最近要生日的玩家</b><ul>${b}</ul></div>`:'';})():'';
   const me=tab==='all'&&!c.manager?`<button type="button" class="pm-item pm-open" data-pm="center"><span class="pm-ico">👤</span><span class="pm-body"><b>玩家中心</b><small>存歌・點歌紀錄・勳章</small></span><i class="pm-go">›</i></button>`:'';
   const list=v.rows.map(n=>{const cat=n.category||tab;return `<button type="button" class="pm-item${n.read_at?'':' unread'}" data-pm="item" data-id="${esc(n.id)}" ${busy?'disabled':''}><span class="pm-ico pm-ico-${esc(cat)}">${ICON[cat]||'🔔'}</span><span class="pm-body"><b>${esc(stripName(n))}</b><small>${esc(LABEL[cat]||'通知')}${n.streamer_name?' · '+esc(n.streamer_name):''} · ${esc(ago(n.created_at))}</small></span>${n.read_at?'':'<i class="pm-dot" aria-label="未讀"></i>'}<i class="pm-go">›</i></button>`;}).join('');
