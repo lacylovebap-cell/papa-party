@@ -1,0 +1,1 @@
+-- 回復：重新套用 202610010001_shared_catalog.sql 內原本的 papa_catalog_index_song（只建候選、不自動綁定）。
