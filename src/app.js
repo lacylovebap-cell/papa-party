@@ -11,7 +11,7 @@ import {createZodiac} from './zodiac.js?v=12.06-ZODIAC.2';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
 import {createWhatsNew} from './whats-new.js?v=12.05-CHAT.6';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
-import {createWelcome} from './welcome.js?v=11.30-UI.1';
+import {createWelcome} from './welcome.js?v=12.06-WELCOME.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
 import {installMedalReplay,animateUnlockedMedals} from './medal-animation.js';
 installMedalReplay(document);
@@ -496,7 +496,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-open-board]'))b
 const tutorials=createTutorialCenter({document,getAudience:()=>isAdmin()?'streamer':'player',review:()=>isSuperAdmin()});
 installFunFx({document,toast:t=>toast(t)});
 const welcome=createWelcome({document,getMe:()=>me(),getPlayerId:()=>session?.playerId||'',isPlayer:()=>!demo&&!!session&&!admin,notifications:{pushStatus:()=>notifications.pushStatus(),enablePush:()=>notifications.enablePush()},saveSelf:data=>dispatch('self',data),reportDiag:t=>{api({op:'pushDiagnostic',diagnostic:{error:String(t).slice(0,40),app:'WELCOME'}}).catch(()=>{});},toast:t=>toast(t)});
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./welcome.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./welcome.css?v=12.06-WELCOME.1',import.meta.url).href;document.head.append(css);}
 const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'player',getAccount:()=>isAdmin()?('m-'+(admin?.accountId||admin?.streamerSlug||'')):('p-'+(session?.accountId||session?.loginId||session?.playerId||'guest'))});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./announce.css?v=12.04-WISH.1',import.meta.url).href;document.head.append(css);}
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});

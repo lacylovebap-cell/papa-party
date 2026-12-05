@@ -37,10 +37,10 @@ export function createWelcome({document,getMe,getPlayerId,isPlayer,notifications
   const n=state.need,me=getMe()||{};
   dialog.innerHTML=`<div class="wl-head"><span class="wl-spark">✦</span> 歡迎來到 PA Party</div><form class="wl-body" novalidate>
   <p class="wl-lead">先花一分鐘完成基本設定，之後點歌、收通知都更順 ♡</p>
+  ${n.needBirthday?`<section class="wl-sec"><h4>🎂 生日（必填）</h4><p class="wl-sub">只填月和日。設定後只有你自己能修改。</p><div class="wl-row"><select name="m" aria-label="月">${monthOpts()}</select><select name="d" aria-label="日">${dayOpts(1)}</select></div></section>`:''}
   <section class="wl-sec"><h4>🔑 密碼（建議）</h4><p class="wl-sub">預設密碼比較容易被猜到，建議換成自己的。不想改可以留空。</p>
    ${me.hasPassword?'<label>目前密碼<input name="cur" type="password" autocomplete="current-password" maxlength="72"></label>':''}
    <label>新密碼（至少 4 個字）<input name="pw" type="password" autocomplete="new-password" maxlength="72"></label></section>
-  ${n.needBirthday?`<section class="wl-sec"><h4>🎂 生日（必填）</h4><p class="wl-sub">只填月和日。設定後只有你自己能修改。</p><div class="wl-row"><select name="m" aria-label="月">${monthOpts()}</select><select name="d" aria-label="日">${dayOpts(1)}</select></div></section>`:''}
   ${n.needPush||state.pushOk?pushBlock():''}
   <p class="wl-err" role="status"></p><div class="wl-row"><button type="submit" class="primary" data-wl="done">完成</button></div></form>`;
   gate();
@@ -80,7 +80,7 @@ export function createWelcome({document,getMe,getPlayerId,isPlayer,notifications
    if(document.querySelector('dialog[open]'))return;
    const n=needs();if(!n.show)return;
    state={need:n,pushOk:false,pushErr:'',reported:false,reportReason:''};
-   globalThis.__paWelcomeOpen=true;mount();render();dialog.showModal();
+   globalThis.__paWelcomeOpen=true;mount();render();dialog.setAttribute('tabindex','-1');dialog.showModal();try{dialog.focus({preventScroll:true});}catch{}
   }catch{}
  }
  return {check,needs,close};
