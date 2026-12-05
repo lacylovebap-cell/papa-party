@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.04-DM.1';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAG.2';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAG.4';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -2047,7 +2047,7 @@ function installSongAutocomplete(){
  const scope=()=>JSON.stringify([admin?.accountId,admin?.role,admin?.streamer_id,admin?.spaceId,state.currentStreamer?.spaceId,state.currentStreamer?.id,streamerSlug,!!demo,!!draft]),identity=scope(),current=()=>!closed&&form.isConnected&&identity===scope();
  const models=Object.fromEntries(['missing','added'].map(key=>[key,{q:'',page:0,rows:[],total:0,loaded:false,loading:false,error:'',generation:0}]));
  form.querySelector('[type=submit]').textContent='新增為全新歌曲';
- const label=input.closest('label'),row=document.createElement('div');row.className='full song-title-row';label.replaceWith(row);row.append(label);row.insertAdjacentHTML('beforebegin','<div class="full ns-hint"><span>💡 輸入歌名會自動找共同曲庫，找到就直接按「＋ 加入」</span>'+button('📚 一次挑多首','catalogBrowse','','tiny cf-link')+'</div>');
+ const label=input.closest('label'),row=document.createElement('div');row.className='full song-title-row';label.replaceWith(row);row.append(label);row.insertAdjacentHTML('beforebegin','<div class="full ns-hint"><span>💡 輸入會連動共同曲庫，符合相同可按「＋ 加入」</span>'+button('📚 點我從共同曲庫挑','catalogBrowse','','tiny cf-link')+'</div>');
  const render=()=>{if(!current())return;const view=models[membership],pages=Math.max(1,Math.ceil(view.total/10));
   const tabs='<div class="catalog-membership-tabs">'+[['missing','尚未加入'],['added','已在我的歌本']].map(([key,text])=>'<button type="button" data-song-catalog-membership="'+key+'" class="tiny '+(membership===key?'active':'')+'">'+text+'</button>').join('')+'</div>';
   const rows=view.loading?'<small>搜尋中…</small>':view.error?'<small class="error">'+h(view.error)+'</small><button type="button" data-song-catalog-retry>重新讀取</button>':view.rows.map(r=>'<div class="song"><div class="info"><b>'+h(r.title)+'</b><small>'+h([r.artist,r.language,r.performerType,r.versionLabel||'原版'].filter(Boolean).join(' · '))+'</small>'+(tags=>{const list=Array.isArray(tags)?tags.filter(t=>typeof t==='string'&&t):[];return list.length?'<div class="cf-tags" title="加入歌本時會自動帶入這些標籤，之後可在歌曲編輯修改">'+list.map(t=>'<span class="cf-tag">'+h(t)+'</span>').join('')+'</div>':'';})(r.suggestedTags)+'</div><div class="actions"><button type="button" data-add-variant="'+h(r.variantId)+'" data-catalog-title="'+h(r.title)+'" data-catalog-artist="'+h(r.artist)+'"  '+(r.alreadyAdded?'disabled':'')+' class="tiny primary cf-add">'+(r.alreadyAdded?'✓ 已在歌本':'＋ 加入')+'</button><button type="button" class="tiny cf-link" data-new-version="'+h(r.variantId)+'">我的版本不同</button></div></div>').join('')||'<small>沒有符合的共同歌曲，可新增為全新歌曲。</small>';
