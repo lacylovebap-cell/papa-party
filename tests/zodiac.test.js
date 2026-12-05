@@ -115,7 +115,7 @@ function fakeDom(){
 function ui({rooms,songs,confirm=()=>true}){
  const d=fakeDom(),calls=[],toasts=[];
  const api=async b=>{calls.push(b);
-  if(b.op==='zodiacDaily')return {status:'ready',day:'2026-12-05',sign:'獅子座',fortune:fortune()};
+  if(b.op==='zodiacDaily')return {status:'ready',day:taipeiDay(),sign:'獅子座',fortune:fortune()};
   if(b.op==='playerStreamerSummary')return {rows:rooms,total:rooms.length};
   if(b.op==='playerSongChoices'){const list=(songs[b.streamer]||[]).filter(s=>b.tags.every(t=>s.tags.includes(t)));return {rows:list.length?[list[calls.length%list.length]]:[],total:list.length};}
   if(b.op==='requestBatchQuote')return {results:b.jobs.map(j=>({streamer:j.streamer,ok:true,quotes:[{title:'歌',kind:j.rows[0].kind,creditCost:1,price:100,double:50}]}))};
