@@ -61,7 +61,7 @@ dialog.zd-dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .zd-note{display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px 18px;text-align:center;border-radius:20px;border:1px solid var(--zd-line);background:var(--zd-glass)}
 .zd-orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff9,var(--zd-accent) 45%,#2a1850);box-shadow:0 0 28px color-mix(in srgb,var(--zd-accent) 60%,transparent);animation:zd-float 3.2s ease-in-out infinite}
 @keyframes zd-float{50%{transform:translateY(-5px)}}
-.zd-bday{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.zd-bday select{min-height:38px;border-radius:10px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;padding:0 8px}.zd-bday .primary{min-height:38px;padding:0 16px;border:0;border-radius:99px;color:#fff;background:linear-gradient(135deg,var(--zd-accent),color-mix(in srgb,var(--zd-accent) 55%,#2a1850))}
+.zd-bday{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.zd-bday select{font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;padding:0 8px}.zd-bday .primary{min-height:38px;padding:0 16px;border:0;border-radius:99px;color:#fff;background:linear-gradient(135deg,var(--zd-accent),color-mix(in srgb,var(--zd-accent) 55%,#2a1850))}
 .zd-signs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .zd-signbtn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 4px;border-radius:16px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;cursor:pointer}
 .zd-signbtn span{font-size:24px;color:var(--zd-gold)}.zd-signbtn b{font-size:14px}.zd-signbtn small{font-size:10px;color:var(--zd-soft)}
