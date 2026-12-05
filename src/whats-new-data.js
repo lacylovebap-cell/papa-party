@@ -11,7 +11,7 @@ export const WHATS_NEW=[
  ]},
  {id:'2026-12-05-chat-emoji-player',date:'2026-12-05',aud:'player',title:'😊 私訊表情、顏文字＋阿碧專屬貼圖',parts:[
   {sub:'🐱 阿碧專屬貼圖',text:'PA Party 吉祥物「阿碧」的專屬貼圖 16 張，只有 PA Party 私訊才有，在表情面板第一頁，點一下就送出。另外還有顏文字和 Emoji。',by:PAPA},
-  {sub:'📎 傳圖片、影片',text:'私訊可以傳圖片和影片，也能回覆、置頂訊息；收到私訊的通知會直接看到內容。從私訊列表點任何主播都能直接聊，不用換首頁。',by:PAPA},
+  {sub:'📎 傳圖片、影片',text:'私訊可以傳圖片和影片，也能回覆、置頂訊息。',by:PAPA},
  ]},
  {id:'2026-12-05-catalog-tags-streamer',date:'2026-12-05',aud:'streamer',title:'🏷️ 共同曲庫建議標籤',parts:[
   {sub:'每首歌都有建議標籤',text:'共同曲庫每首歌下面會顯示建議標籤（抒情、快歌、失戀、經典老歌⋯），越多主播認同的排越前面。',by:PAPA},
