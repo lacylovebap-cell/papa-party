@@ -34,7 +34,7 @@ import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-la
 import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=12.05-UX.12';
 import {fateCategories,drawSong} from './fate.js?v=10.20-WEB.1';
 import {createBoard} from './board.js?v=11.30-UI.1';
-import {createChat} from './chat.js?v=12.05-CHAT.2';
+import {createChat} from './chat.js?v=12.05-CHAT.3';
 import {requestSourceLabel} from './request-source.js?v=10.20-WEB.1';
 import {normalizeHome,themePalette} from './home-settings.js?v=10.20-WEB.1';
 import {openHomeEditor} from './home-editor.js?v=10.20-WEB.1';
@@ -504,8 +504,9 @@ let dmRooms=null,dmRoomsKey='',dmRoomsAt=0;
 async function loadDmRooms(force=false){const key=[session?.playerId,state.currentStreamer?.spaceId].join(':');if(isAdmin()||!session?.playerId||demo||draft||entryPending){dmRooms=null;return;}if(!force&&key===dmRoomsKey&&Date.now()-dmRoomsAt<60000)return;dmRoomsKey=key;dmRoomsAt=Date.now();try{const r=await api({op:'dmRooms',streamer:streamerSlug,playerSession:true});if(dmRoomsKey!==key)return;dmRooms=r.rows||[];try{messenger.refresh();}catch{}}catch{dmRooms=null;}}
 function dmRoomsHtml(){if(isAdmin()||!session?.playerId||!dmRooms)return '';const cur=state.currentStreamer,rows=[...dmRooms];if(cur&&!rows.some(r=>r.id===cur.id))rows.unshift({id:cur.id,slug:cur.slug,name:cur.display_name,body:'',at:null,unread:0});
  const when=t=>{if(!t)return '';const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):(d.getMonth()+1)+'/'+d.getDate();};
- return '<div class="pm-dm-list">'+rows.map(r=>`<button type="button" class="pm-item pm-dm" data-dm-room="${h(r.slug||r.id)}"><span class="pm-av">${h([...(r.name||'?')][0])}</span><span class="pm-body"><b>${h(r.name)} <span class="pm-role">主播</span>${r.id===cur?.id?' <span class="pm-here">目前</span>':''}</b><small>${r.body?(r.side==='player'?'你：':'')+h(r.body):'有問題、想說的話都可以傳給主播'}</small></span><span class="pm-dm-meta"><small>${h(when(r.at))}</small>${r.unread?`<i class="pm-dm-badge">${r.unread>99?'99+':r.unread}</i>`:''}</span></button>`).join('')+'</div>';}
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-dm-room]');if(!b)return;const slug=b.dataset.dmRoom;if(slug===streamerSlug||slug===state.currentStreamer?.id){try{messenger.close();}catch{}chat.open().catch(x=>toast(x.message));return;}const u=new URL(location.href);for(const k of ['s','streamer'])u.searchParams.set(k,slug);for(const k of ['streamerId','notificationId','entityType','entityId'])u.searchParams.delete(k);u.searchParams.set('openChat','1');u.hash='home';location.href=u.href;});
+ return '<div class="pm-dm-list">'+rows.map(r=>`<button type="button" class="pm-item pm-dm" data-dm-room="${h(r.slug||r.id)}"><span class="pm-av">${h([...(r.name||'?')][0])}</span><span class="pm-body"><b>${h(r.name)} <span class="pm-role">主播</span>${r.id===cur?.id?' <span class="pm-here">目前</span>':''}</b><small>${r.body?(r.side==='player'?'你：':'')+h(String(r.body).replace(/^\[貼圖:([^\]\n]{1,10})\]$/,'傳了貼圖「$1」')):'有問題、想說的話都可以傳給主播'}</small></span><span class="pm-dm-meta"><small>${h(when(r.at))}</small>${r.unread?`<i class="pm-dm-badge">${r.unread>99?'99+':r.unread}</i>`:''}</span></button>`).join('')+'</div>';}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-dm-room]');if(!b)return;const slug=b.dataset.dmRoom;if(slug===streamerSlug||slug===state.currentStreamer?.id){try{messenger.close();}catch{}chat.open().catch(x=>toast(x.message));return;}// 12.05-CHAT.3 從專屬網址（例如 /papa）進來時，網址列的 streamer 參數不算數；改用跟切換主播同一條路，才會真的換到那位主播並打開私訊。
+ const u=new URL(roomDestination(slug));u.searchParams.delete('s');u.searchParams.set('openChat','1');u.hash='home';location.href=u.href;});
 // 12.05-STREAK.1 連續來聽天數：每台裝置每天最多送一次；小貓：點到時回報，第 3 個不同日子得到隱藏勳章。
 const taipeiDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
 let visitPinging=false;

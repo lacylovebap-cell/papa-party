@@ -65,7 +65,7 @@ test('chat after cursor returns earliest unseen page with bounded metadata and r
  const edge=backend(),result=await edge.request({op:'chatMessages',streamer:'papa',after:20});
  assert.equal(result.rows.length,50);assert.equal(result.rows[0].seq,21);assert.equal(result.rows.at(-1).seq,70);
  assert.equal(result.hasMore,true);assert.equal(result.recipientRead,44);
- assert.ok(edge.paths.some(p=>p.includes('streamer_id=eq.papa&player_id=eq.P1&seq=gt.20&select=id,seq,sender_side,body,created_at&order=seq.asc&limit=51')));
+ assert.ok(edge.paths.some(p=>p.includes('streamer_id=eq.papa&player_id=eq.P1&seq=gt.20&select=id,seq,sender_side,body,created_at,attachments,reply_to&order=seq.asc&limit=51')));
  assert.ok(edge.paths.some(p=>p.endsWith('papa_chat_reads?streamer_id=eq.papa&player_id=eq.P1&select=reader,last_seq')));
  await edge.request({op:'chatMessages',streamer:'papa',after:0});
  assert.ok(edge.paths.some(p=>p.includes('&seq=gt.0&')),'empty thread starts from zero rather than skipping a burst');
