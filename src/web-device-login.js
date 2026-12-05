@@ -37,6 +37,7 @@ export function createWebDeviceLogin({environment=globalThis,transport,appVersio
     return {...metadata,...verified,device:true,token};
    },
    async access(identity){return identity?.device?client.token(identity.role||'player',{sessionId:identity.sessionId,spaceId:identity.spaceId,streamerId:identity.streamerId,playerId:identity.playerId}):identity?.token||null;},
+   forgetAccess(){client.forgetAccess();},
    async logout(identity){if(identity?.device)await client.logout(identity.role||'player');},
    persisted(identity){if(!identity?.device)return identity;const {token,refreshToken,accessUntil,until,...metadata}=identity;return metadata;}
   };

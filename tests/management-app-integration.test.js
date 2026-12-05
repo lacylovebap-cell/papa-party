@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {pageLocation,pageDestination} from '../src/streamer-navigation.js';
 const source=fs.readFileSync('src/app.js','utf8');
-const apiSource=source.slice(source.indexOf('async function api(body){'),source.indexOf('\nfunction syncReadIdentity()'));
+const apiSource=source.slice(source.indexOf('async function api(body,retried=false){'),source.indexOf('\nfunction syncReadIdentity()'));
 function fixture(){
  const sent=[];const session={role:'player',accountId:'player',token:'player:existing'};
  const context={nativeRoomSpace:()=>null,session,admin:null,streamerSlug:'alice',API:'https://example.test',PUBLISHABLE_KEY:'public',signatures:{},route:'center',state:{revision:1},offset:0,selectedPlayer:null,

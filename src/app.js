@@ -54,7 +54,7 @@ import {createSongFavorites} from './song-favorites.js?v=10.20-WEB.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
-import {createWebDeviceLogin} from './web-device-login.js?v=11.03-LOGIN.1';
+import {createWebDeviceLogin} from './web-device-login.js?v=12.05-AUTH.1';
 import {roomStorageKey} from './communication-context.js?v=10.20-WEB.1';
 import {createWebSpaceEntry} from './web-space-entry.js?v=10.20-WEB.1&pwa=1';
 import {requestedSpace,requiresSpaceEntry,chooseSpaceEntry,spaceDestination} from './space-entry.js?v=10.20-WEB.1&pwa=1';
@@ -383,7 +383,7 @@ async function openNativePlayerProvision(id,{batch=false}={}){
 // A room of a new (non-聲瑪) Space: its Space id goes with each request so a
 // visitor's or the president's page reads that Space. 聲瑪 requests are unchanged.
 function nativeRoomSpace(){const room=state.currentStreamer,space=room?.spaceId;return space&&space!=='space-001'&&(room.slug===streamerSlug||room.id===streamerSlug)?space:null;}
-async function api(body){
+async function api(body,retried=false){
  const platformRequest=body.platformSession===true;
  const playerRequest=body.playerSession===true&&!!session;
  const chosenIdentity=()=>playerRequest?session:platformRequest?(admin||session):(isAdmin()||body.management)?admin:session;
@@ -410,7 +410,8 @@ async function api(body){
    if(data.operationRecovered)syncRecovery.invalidate('operation-receipt');
   }catch(error){if(error.outcomeUnknown&&current())syncRecovery.invalidate('unknown-operation');throw error;}
  }else{r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:JSON.stringify(payload)});data=await r.json();}
- if(!r.ok||data.error){if(managerSessionExpired(r,data)&&identity?.device){await deviceLogin.logout(identity).catch(()=>{});if(identity===session){session=null;put('player',null);}}if(managerToken&&payload.token===managerToken&&managerSessionExpired(r,data))discardManagerSession(managerToken);const error=webApiFailure(r.status,data);if(error.staleRevision&&requestIdentity===(requestManager?admin:session)&&requestScope===syncReadIdentity())syncRecovery.invalidate('revision-conflict');throw error;}
+ // 12.05-AUTH.1 裝置登入遇到「請重新登入」類錯誤時，先丟掉手上的通行證、換新的再試一次；仍失敗才真的登出（避免一次偶發錯誤就把主播踢出去）。
+ if(!r.ok||data.error){if(!retried&&managerSessionExpired(r,data)&&identity?.device&&deviceLogin?.forgetAccess){deviceLogin.forgetAccess();return api(body,true);}if(managerSessionExpired(r,data)&&identity?.device){await deviceLogin.logout(identity).catch(()=>{});if(identity===session){session=null;put('player',null);}}if(managerToken&&payload.token===managerToken&&managerSessionExpired(r,data))discardManagerSession(managerToken);const error=webApiFailure(r.status,data);if(error.staleRevision&&requestIdentity===(requestManager?admin:session)&&requestScope===syncReadIdentity())syncRecovery.invalidate('revision-conflict');throw error;}
  if(managerToken&&admin?.token!==managerToken)throw new Error('登入身分已變更，請重新操作');
  const current=chosenIdentity();
  if(current!==requestIdentity||requestScope!==syncReadIdentity())throw Object.assign(Error('登入身分或頁面範圍已變更，請重新操作'),{staleResponse:true});
