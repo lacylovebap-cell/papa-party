@@ -51,7 +51,7 @@ test('標籤放寬順序與點歌／提歌狀態表',()=>{
 });
 
 /* ── Edge：只有有人點才生成；玩家只拿到自己的星座 ── */
-function edge({birthday='08-01',key='K',gemini=async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fortune('獅子座'))}]}}]})}),failed=false,now=Date.parse('2026-12-05T04:00:00Z')}={}){
+function edge({linked=false,birthday='08-01',key='K',gemini=async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fortune('獅子座'))}]}}]})}),failed=false,now=Date.parse('2026-12-05T04:00:00Z')}={}){
  const db=new Map(),log=[],fetched=[];
  const api=async(path,body)=>{log.push(path);
   if(path.includes('/rpc/papa_zodiac_claim')){const k=body.p_day+'|'+body.p_sign,r=db.get(k);if(!r){db.set(k,{status:'generating'});return {action:'generate'};}if(r.status==='ready')return {action:'ready',fortune:r.fortune};if(r.status==='generating')return {action:'wait'};return {action:'failed'};}
@@ -59,7 +59,14 @@ function edge({birthday='08-01',key='K',gemini=async()=>({ok:true,json:async()=>
   if(path.includes('/rpc/papa_zodiac_fail'))return void db.set(body.p_day+'|'+body.p_sign,{status:'failed'});
   if(path.includes('/rpc/papa_zodiac_tag_vocabulary'))return VOCAB;
   if(path.includes('/rpc/papa_zodiac_ready_signs'))return [...db].filter(([k,v])=>k.startsWith(body.p_day)&&v.status==='ready').map(([k])=>k.split('|')[1]);
-  if(path.startsWith('/rest/v1/papa_v2_entities'))return birthday===null?[]:[{birthday}];
+  if(path.startsWith('/rest/v1/papa_v2_entities')){
+   // 正式資料庫的玩家資料 space_id 是空的：只有「空或 space-001」的查法才查得到，用 space_id=eq.space-001 會落空。
+   const strict=/space_id=eq\.space-001/.test(path)&&!/or=\(/.test(path);
+   if(strict||birthday===null)return [];
+   if(/playerId=in\.\(LEG1\)/.test(path))return [{birthday}];
+   return /data-%3E%3EplayerId=eq\.P1/.test(path)?[{birthday}]:[];
+  }
+  if(path.startsWith('/rest/v1/papa_account_legacy_players'))return linked?[{legacy_player_id:'LEG1'}]:[];
   throw Error('unexpected '+path);};
  const fetchImpl=async(url,init)=>{fetched.push({url,init});return gemini(url,init);};
  const zodiac=createZodiacApi({api,env:k=>({GEMINI_API_KEY:key}[k]),fetchImpl,now:()=>now});
@@ -185,4 +192,14 @@ test('型號被汰換（404）才換下一個；429 不換型號；成功後記�
  const body=JSON.parse(e.fetched[1].init.body);assert.equal(body.generationConfig.thinkingConfig,undefined);
  const q=edge({gemini:async()=>({ok:false,status:429})});await q.zodiac.get(manager,{sign:'獅子座'});assert.equal(q.fetched.length,1,'額度用完不換型號重打');
  const none=edge({gemini:async()=>({ok:false,status:404})});assert.equal((await none.zodiac.get(manager,{sign:'獅子座'})).status,'unavailable');assert.equal(none.fetched.length,3);
+});
+
+test('生日讀取：舊空間玩家 space_id 為空也找得到；自己那筆沒有時用帳號綁定的玩家資料補找',async()=>{
+ const e=edge();assert.equal((await e.zodiac.get(player,{})).sign,'獅子座');
+ assert.ok(e.log.some(p=>/or=\(space_id\.is\.null,space_id\.eq\.space-001\)/.test(p)),'舊空間要用 space_id 為空或 space-001 查');
+ const viaAccount=edge({linked:true});
+ const r=await viaAccount.zodiac.get({role:'player',playerId:'P9',spaceId:'space-001',accountId:'A1'},{});
+ assert.equal(r.status,'ready');assert.equal(r.sign,'獅子座');
+ const none=edge({birthday:null,linked:true});
+ assert.equal((await none.zodiac.get({role:'player',playerId:'P9',spaceId:'space-001',accountId:'A1'},{})).status,'needBirthday');
 });
