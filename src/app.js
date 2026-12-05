@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.6';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.7';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -498,7 +498,7 @@ const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'pl
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 // 點過我歌的玩家：這個主播台待播／歷史裡出現過的玩家（不含測試單），附目前剩幾首存歌。
-function requestedPlayers(){const names=new Map((state.players||[]).map(p=>[p.playerId||p.id,p.name]));const seen=new Set();for(const q of state.queue||[])if(q.playerId&&!q.test)seen.add(q.playerId);return [...seen].filter(id=>names.has(id)).map(id=>({id,name:names.get(id),left:balNow(id)}));}
+function requestedPlayers(){const names=new Map((state.players||[]).map(p=>[p.playerId||p.id,p.name]));const seen=new Set();for(const q of state.queue||[])if(q.playerId&&!q.test)seen.add(q.playerId);return [...seen].filter(id=>names.has(id)).map(id=>({id,name:names.get(id),left:creditText(balanceMaps().get(id)?.at(-1)?.after||0)}));}
 // 12.04-DM.1 玩家的跨主播私訊列表（訊息泡泡「私訊」分頁）。打開泡泡時讀一次，1 分鐘內不重讀。
 let dmRooms=null,dmRoomsKey='',dmRoomsAt=0;
 async function loadDmRooms(force=false){const key=[session?.playerId,state.currentStreamer?.spaceId].join(':');if(isAdmin()||!session?.playerId||demo||draft||entryPending){dmRooms=null;return;}if(!force&&key===dmRoomsKey&&Date.now()-dmRoomsAt<60000)return;dmRoomsKey=key;dmRoomsAt=Date.now();try{const r=await api({op:'dmRooms',streamer:streamerSlug,playerSession:true});if(dmRoomsKey!==key)return;dmRooms=r.rows||[];try{messenger.refresh();}catch{}}catch{dmRooms=null;}}
