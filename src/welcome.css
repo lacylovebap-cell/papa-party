@@ -1,4 +1,4 @@
-.welcome-dialog{border:1px solid var(--sk-line,#fff3);border-radius:24px;padding:0;width:min(92vw,420px);max-height:88vh;overflow:auto;background:var(--sk-panel,#1d1730);color:var(--sk-text,#fff);box-shadow:0 20px 60px #0008}
+.welcome-dialog{border:1px solid var(--sk-line,#fff3);border-radius:24px;padding:0;width:min(92vw,420px);max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--sk-panel,#1d1730);color:var(--sk-text,#fff);box-shadow:0 20px 60px #0008}
 .welcome-dialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
 .welcome-dialog .wl-head{padding:18px 20px;font-weight:700;font-size:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#c58cff) 55%,transparent),transparent)}
 .welcome-dialog .wl-spark{color:var(--accent,#ffd36e)}
@@ -13,3 +13,7 @@
 .bday-canvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999}
 .bday-note{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:10px 14px;border-radius:14px;border:1px solid var(--sk-line,#fff3);background:linear-gradient(135deg,color-mix(in srgb,#ff7eb6 28%,transparent),transparent)}
 .bday-note small{opacity:.8}
+
+/* 手機：輸入框與下拉字級至少 16px（iOS 才不會放大跳版），下拉好點、不被鍵盤擠壓 */
+.welcome-dialog input,.welcome-dialog select{font-size:16px;min-height:44px;box-sizing:border-box}
+.welcome-dialog:focus{outline:none}
