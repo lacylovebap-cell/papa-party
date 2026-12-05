@@ -1,7 +1,7 @@
 // 12.05-ZODIAC.1 每日星座運勢（Edge Function 端）。
 // 只有「有人點開」才生成：玩家只算自己的星座，主播點哪個才算哪個；算過的當天直接讀快取。
 // Gemini 金鑰只放在後端 Secrets（GEMINI_API_KEY）；只送「日期＋星座名＋現有標籤名稱」，不送任何玩家資料。
-import {SIGN_NAMES,signByName,signFromBirthday,taipeiDay,buildPrompt,normalizeSign} from '../../../src/zodiac-core.js';
+import {SIGN_NAMES,signByName,signFromBirthday,taipeiDay,buildPrompt,normalizeSign,usableTags} from '../../../src/zodiac-core.js';
 
 const enc=encodeURIComponent;
 const MODEL_OK=/^[a-z0-9][a-z0-9.\-]{0,60}$/i;
@@ -29,8 +29,8 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
   if(claim?.action==='wait')return {status:'generating',day,sign};
   if(claim?.action!=='generate')return {status:'unavailable',day,sign};
   try{
-   const vocabulary=await api('/rest/v1/rpc/papa_zodiac_tag_vocabulary',{p_limit:60});
-   const fortune=normalizeSign(await callGemini(day,sign,Array.isArray(vocabulary)?vocabulary:[]),sign,Array.isArray(vocabulary)?vocabulary:[]);
+   const vocabulary=usableTags(await api('/rest/v1/rpc/papa_zodiac_tag_vocabulary',{p_limit:80}));
+   const fortune=normalizeSign(await callGemini(day,sign,vocabulary),sign,vocabulary);
    await api('/rest/v1/rpc/papa_zodiac_finish',{p_day:day,p_sign:sign,p_fortune:fortune});
    return {status:'ready',day,sign,fortune};
   }catch(error){

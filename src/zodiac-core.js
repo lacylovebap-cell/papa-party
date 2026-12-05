@@ -79,6 +79,10 @@ export function normalizeSign(raw,signName,vocabulary=[]){
  return {sign:sign.name,symbol:sign.symbol,...out,music};
 }
 
+// 只把「情緒／曲風」類的現有標籤交給 AI：去掉表情符號、主播自用管理標籤與不適合當今日運勢方向的標籤。
+const NOT_MUSIC_MOOD=new Set(['新練','不熟','終極系列','怕怕原創曲','性感','宗教','求財','驚悚','詭譎','AI','生死','選秀','節慶','家鄉']);
+export const usableTags=list=>(Array.isArray(list)?list:[]).map(t=>String(t??'').trim()).filter((t,i,a)=>t&&a.indexOf(t)===i&&/^[\u4e00-\u9fffA-Za-z0-9&+ ]{1,20}$/.test(t)&&![...NOT_MUSIC_MOOD].some(x=>t.includes(x)));
+
 // 標籤放寬：先要求前兩個都符合，再逐一單獨放寬；不會回傳「沒有任何標籤」的條件。
 export function relaxedTagSets(prefer,max=6){
  const p=[...new Set((prefer||[]).filter(Boolean))],sets=[];

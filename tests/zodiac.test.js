@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SIGNS,SIGN_NAMES,signFromBirthday,taipeiDay,buildPrompt,normalizeSign,relaxedTagSets,requestAbility,recommendReason} from '../src/zodiac-core.js';
+import {usableTags,SIGNS,SIGN_NAMES,signFromBirthday,taipeiDay,buildPrompt,normalizeSign,relaxedTagSets,requestAbility,recommendReason} from '../src/zodiac-core.js';
 import {createZodiacApi} from '../supabase/functions/party-api/zodiac-api.js';
 import {createZodiac} from '../src/zodiac.js';
 
@@ -171,4 +171,9 @@ test('取消確認不會送出；沒有符合歌曲時不硬塞',async()=>{
  const t=ui({rooms:[R('a','主播A','idle',2)],songs:{a:[song('a1','甲歌',['熱血'])]},confirm:()=>false});
  await t.z.openPlayer();t.pick('a');await t.click('draw');
  assert.match(t.html(),/沒有符合今天音樂方向/);assert.doesNotMatch(t.html(),/甲歌/);
+});
+
+test('交給 AI 的標籤只留情緒／曲風類，去掉表情符號與主播自用標籤',()=>{
+ assert.deepEqual(usableTags(['抒情','🔞','🤍','不熟🆘','新練','R&B','終極系列','性感','療癒','抒情','']),['抒情','R&B','療癒']);
+ assert.deepEqual(usableTags(null),[]);
 });
