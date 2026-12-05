@@ -609,3 +609,5 @@ html body dialog.chat-dialog .emo-note{margin:6px 0 0;font-size:11px;opacity:.6;
 html body dialog.chat-dialog .chat-bubble.chat-sticker-bubble{background:transparent!important;border:0!important;box-shadow:none!important;padding:2px 0!important}
 html body dialog.chat-dialog .chat-sticker{display:block;width:auto;height:auto;max-width:120px;max-height:120px;object-fit:contain}
 html body dialog.chat-dialog .chat-bubble.own.chat-sticker-bubble .chat-sticker{margin-left:auto}
+/* 12.05-STICKER.2 表情按鈕縮小 */
+html body dialog.chat-dialog .chat-compose .emo-toggle{flex:0 0 34px;width:34px!important;height:34px!important;font-size:17px!important;margin-bottom:4px}

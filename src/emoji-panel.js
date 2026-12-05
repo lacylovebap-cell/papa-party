@@ -389,11 +389,11 @@ const allEmoji=CATS.flatMap(c=>c.items),allKao=KAO.groups.flatMap(([,items])=>it
 export function attachEmojiPanel(form,textarea,{stickers=[],onSticker=null}={}){
  if(!form||!textarea||form.querySelector('.emo-toggle'))return {close(){}};
  const hasStk=stickers.length&&typeof onSticker==='function';
- let tab=hasStk?'sticker':readRecent().length?'recent':'face',query='';
+ let tab='kao',query='';
  const toggle=document.createElement('button');toggle.type='button';toggle.className='emo-toggle';toggle.setAttribute('aria-label','表情符號與顏文字');toggle.setAttribute('aria-expanded','false');toggle.textContent='😊';
  const panel=document.createElement('div');panel.className='emo-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','表情符號與顏文字');
  form.prepend(toggle);form.append(panel);form.classList.add('emo-ready');
- const tabs=()=>[...(hasStk?[{id:'sticker',icon:'🐱',name:'貓貓貼圖',img:stickers[0].url}]:[]),{id:'recent',icon:'🕘',name:'最近使用'},...CATS.map(c=>({id:c.id,icon:c.icon,name:c.name})),{id:KAO.id,icon:KAO.icon,name:KAO.name}];
+ const tabs=()=>[{id:KAO.id,icon:KAO.icon,name:KAO.name},...(hasStk?[{id:'sticker',icon:'🐱',name:'貓貓貼圖',img:stickers[0].url}]:[]),{id:'recent',icon:'🕘',name:'最近使用'},...CATS.map(c=>({id:c.id,icon:c.icon,name:c.name}))];
  const cell=it=>'<button type="button" class="emo-cell'+(it.kao?' emo-kao':'')+'" data-emo="'+esc(it.ch)+'" title="'+esc(it.kw||it.ch)+'">'+esc(it.ch)+'</button>';
  function body(){
   const q=query.trim();

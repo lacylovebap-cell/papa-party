@@ -6,8 +6,8 @@ const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'�
 export const WHATS_NEW=[
  // ── 12/05 共同曲庫建議標籤（主播端） ──
  {id:'2026-12-05-chat-emoji-player',date:'2026-12-05',aud:'player',title:'😊 私訊表情、顏文字、貓貓貼圖',parts:[
-  {sub:'表情面板',text:'私訊輸入框左邊多了 😊 按鈕：Emoji 分 9 類、還有一整頁顏文字，也能用中文搜尋（例如：笑、哭、愛心、貓），常用的會出現在「最近使用」。',by:PAPA},
-  {sub:'PA Party 貓貓貼圖',text:'面板第一頁是 16 張 PA Party 吉祥物貓貓貼圖（加油、讚、收到、晚安、謝謝⋯），點一下就直接送出！',by:PAPA},
+  {sub:'表情面板',text:'私訊輸入框左邊多了 😊 按鈕：第一頁是顏文字，還有 Emoji 9 類，也能用中文搜尋（例如：笑、哭、愛心、貓），常用的會出現在「最近使用」。',by:PAPA},
+  {sub:'PA Party 貓貓貼圖',text:'面板裡有 16 張 PA Party 吉祥物貓貓貼圖（加油、讚、收到、晚安、謝謝⋯），點一下就直接送出！',by:PAPA},
  ]},
  {id:'2026-12-05-catalog-tags-streamer',date:'2026-12-05',aud:'streamer',title:'🏷️ 共同曲庫建議標籤',parts:[
   {sub:'每首歌都有建議標籤',text:'共同曲庫每首歌下面會顯示建議標籤（抒情、快歌、失戀、經典老歌⋯），越多主播認同的排越前面。',by:PAPA},
