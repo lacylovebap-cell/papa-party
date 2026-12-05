@@ -2,7 +2,7 @@
 // 玩家：只看自己的星座（伺服器用登入者的生日換算，前端沒有星座選擇器）。
 // 主播：十二星座總覽，點哪個才算哪個。抽歌／點歌／提歌全部沿用既有的跨主播 API（不另建流程）。
 import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.05-ZODIAC.1';
-import {birthdayValue} from './welcome.js?v=11.30-UI.1';
+import {birthdayValue} from './welcome.js?v=12.06-WELCOME.1';
 
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FACET_ICON={overall:'✦',love:'♡',work:'✎',money:'◈',social:'☺'};
