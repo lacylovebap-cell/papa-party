@@ -1,4 +1,4 @@
-import {attachEmojiPanel} from './emoji-panel.js?v=12.05-STICKER.2';
+import {attachEmojiPanel} from './emoji-panel.js?v=12.05-CHAT.2';
 import {STICKERS,stickerToken,stickerFromBody} from './stickers.js?v=12.05-STICKER.1';
 import {installImeSubmitGuard} from './search-ime.js';
 import {communicationIdentity} from './communication-context.js?v=10.19-WEB.1';

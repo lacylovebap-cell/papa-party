@@ -1,4 +1,4 @@
-// 12.05-STICKER.1 PA Party 吉祥物貓貓貼圖（公用）。圖檔放在 GitHub Pages（assets/stickers），不經過 Supabase，不吃資料庫流量。
+// 12.05-STICKER.1 PA Party 吉祥物「阿碧」專屬貼圖（公用）。圖檔放在 GitHub Pages（assets/stickers），不經過 Supabase，不吃資料庫流量。
 // 傳送時訊息內容是「[貼圖:名稱]」純文字：舊版畫面、收件匣預覽、推播都看得懂；新版畫面顯示成圖片。
 export const STICKERS=[
  ['jiayou','加油'],['zan','讚'],['shoudao','收到'],['nihao','你好'],['wa','哇'],['no','NO'],['ok','OK'],['en','嗯'],
