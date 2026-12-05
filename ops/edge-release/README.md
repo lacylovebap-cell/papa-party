@@ -82,3 +82,5 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.05-MEDIA.1 = TAGS.1 + 私訊附件／回覆／置頂（chatMediaSign、chatPin、chatSend attachments/replySeq、chatMessages withPins）。此版改由原始碼以 bun 重新建置（格式與先前逐版修補的檔案不同，語意相同）。Rollback: `party-api-12.05-TAGS.1.js` at commit `d1b18f6e0d36e7a04a912ca5dcb54da00434f3bd`.
 
 12.05-SPEED.1 = MEDIA.1 + 回應組裝時，曲庫資料與帳務摘要改為同時查詢、各區塊簽章同時計算（每次讀取與寫入約省 0.15–0.3 秒）。資料與流量不變，無資料庫變更。Rollback: `party-api-12.05-MEDIA.1.js` at commit `b62c21e`.
+
+12.06-ZODIAC.2 = SPEED.1 + 每日星座運勢 × 音樂指南（op `zodiacDaily`：玩家只取自己的星座、主播點哪個算哪個；每個星座每天最多呼叫 Gemini 一次並快取於 `papa_zodiac_daily`；型號依序 3.5 Flash-Lite → 3.8 Flash → 2.5 Flash，僅 404 才換）。需要 migration `20261205140000_zodiac_daily.sql`（已套用）與 secret `GEMINI_API_KEY`；`ZODIAC_AI_DISABLED=true` 可立即關閉 AI。Rollback: `party-api-12.05-SPEED.1.js` at commit `5795f75c9afeffec8de1273a3aaa70394f96eae0`.
