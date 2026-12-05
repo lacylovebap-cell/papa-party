@@ -543,3 +543,6 @@ html body #song-catalog-candidates .song>.actions{flex:0 0 auto!important;width:
 
 /* 12.05-TAG.4 更多設定摘要 */
 html body details.ns-more>summary .ns-more-hint{font-size:12px;font-weight:600;opacity:.75;margin-left:2px;white-space:normal}
+
+/* 12.05-TAG.5 批次列「?」被 .actions 的按鈕規則撐大，統一成 20×20 圓形 */
+html body #app .actions button.action-help.action-help,html body #app .catalog-batch-actions button.action-help.action-help,html body dialog .actions button.action-help.action-help{width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;padding:0!important;margin:0 0 0 4px!important;border-radius:50%!important;flex:0 0 20px!important}
