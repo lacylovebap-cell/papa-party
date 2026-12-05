@@ -177,3 +177,12 @@ test('交給 AI 的標籤只留情緒／曲風類，去掉表情符號與主播�
  assert.deepEqual(usableTags(['抒情','🔞','🤍','不熟🆘','新練','R&B','終極系列','性感','療癒','抒情','']),['抒情','R&B','療癒']);
  assert.deepEqual(usableTags(null),[]);
 });
+test('型號被汰換（404）才換下一個；429 不換型號；成功後記住可用型號',async()=>{
+ const ok={ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fortune('獅子座'))}]}}]})};
+ const e=edge({gemini:async u=>/3\.5-flash-lite/.test(u)?{ok:false,status:404}:ok});
+ assert.equal((await e.zodiac.get(manager,{sign:'獅子座'})).status,'ready');
+ assert.deepEqual(e.fetched.map(f=>f.url.match(/models\/([^:]+)/)[1]),['gemini-3.5-flash-lite','gemini-3.8-flash']);
+ const body=JSON.parse(e.fetched[1].init.body);assert.equal(body.generationConfig.thinkingConfig,undefined);
+ const q=edge({gemini:async()=>({ok:false,status:429})});await q.zodiac.get(manager,{sign:'獅子座'});assert.equal(q.fetched.length,1,'額度用完不換型號重打');
+ const none=edge({gemini:async()=>({ok:false,status:404})});assert.equal((await none.zodiac.get(manager,{sign:'獅子座'})).status,'unavailable');assert.equal(none.fetched.length,3);
+});

@@ -11,17 +11,25 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
   const rows=await api('/rest/v1/papa_v2_entities?kind=eq.players&space_id=eq.'+enc(who.spaceId||'space-001')+'&data-%3E%3EplayerId=eq.'+enc(who.playerId)+'&select=birthday:data-%3E%3Ebirthday&limit=1');
   return signFromBirthday(Array.isArray(rows)?rows[0]?.birthday:null);
  }
+ // 型號會隨 Google 汰換：依序嘗試，只有「找不到型號」（404）才換下一個；429 額度用完或其他錯誤就停止。
+ const MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash'];
+ let workingModel='';
  async function callGemini(day,sign,vocabulary){
-  const key=env('GEMINI_API_KEY'),model=env('GEMINI_MODEL')||'gemini-2.5-flash';
-  if(env('ZODIAC_AI_DISABLED')==='true'||!key||!MODEL_OK.test(model))throw Error('AI_UNAVAILABLE');
-  const generationConfig={responseMimeType:'application/json',temperature:1,maxOutputTokens:4096};
-  if(/flash/i.test(model))generationConfig.thinkingConfig={thinkingBudget:0};
-  const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:buildPrompt(day,sign,vocabulary)}]}],generationConfig})});
-  // 免費額度用完（429）或任何錯誤就停止，不重試、不改用付費方案。
-  if(!response.ok)throw Error('AI_HTTP_'+response.status);
-  const body=await response.json(),text=body?.candidates?.[0]?.content?.parts?.map(p=>p?.text||'').join('')||'';
-  if(!text)throw Error('AI_EMPTY');
-  return text;
+  const key=env('GEMINI_API_KEY'),custom=env('GEMINI_MODEL')||'';
+  if(env('ZODIAC_AI_DISABLED')==='true'||!key)throw Error('AI_UNAVAILABLE');
+  const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))];
+  for(const model of list){
+   const generationConfig={responseMimeType:'application/json',temperature:1,maxOutputTokens:8192};
+   if(/^gemini-2\.5-flash/.test(model))generationConfig.thinkingConfig={thinkingBudget:0};
+   const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:buildPrompt(day,sign,vocabulary)}]}],generationConfig})});
+   if(response.status===404){if(workingModel===model)workingModel='';continue;}
+   if(!response.ok)throw Error('AI_HTTP_'+response.status);
+   workingModel=model;
+   const body=await response.json(),text=body?.candidates?.[0]?.content?.parts?.filter(p=>!p?.thought).map(p=>p?.text||'').join('')||'';
+   if(!text)throw Error('AI_EMPTY');
+   return text;
+  }
+  throw Error('AI_NO_MODEL');
  }
  async function ensure(day,sign){
   const claim=await api('/rest/v1/rpc/papa_zodiac_claim',{p_day:day,p_sign:sign});
