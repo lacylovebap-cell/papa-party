@@ -88,3 +88,5 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.06-ZODIAC.3 = ZODIAC.2 + 修正玩家生日讀取：舊空間（space-001）的玩家資料 `space_id` 是空的，原本用 `space_id=eq.space-001` 篩會讓所有人都被當成沒填生日；改為「空或 space-001」，查不到再用帳號綁定的舊玩家資料補找。無資料庫變更。Rollback: `party-api-12.06-ZODIAC.2.js` at commit `49c8aae563b4eddfa1d2951dc2be91b0c82eb4a2`.
 
 12.06-ZODIAC.4 = ZODIAC.3 + 星座上線推播：通知 `entity_id=zodiac:today` 的推播點開網址帶 `openZodiac=1` 直接開星座運勢（不經一般通知落點）。無資料庫變更。Rollback: `party-api-12.06-ZODIAC.3.js` at commit `67611b151e040ecb81af1b87b5e63c1c37d59c40`.
+
+12.06-NOTIFY.1 = ZODIAC.4 + 通知設定改版：勿擾時段（台灣時間，跨午夜）、私訊 5 分鐘同一人連發不響（推播帶 silent）、新增通知類型 `feature`（PAPARTY 新功能，玩家不能關，標題顯示 PAPARTY）、玩家通知設定所有主播通用（存檔時更新同一玩家所有房間）。搭配 migration `202612060002_notice_prefs_v2.sql`。Rollback: `party-api-12.06-ZODIAC.4.js` at commit `3ad31c87ed2b0516470939368a04b0c262845d74`.

@@ -1,8 +1,17 @@
 export const NOTICE_TYPES={
- live:['玩家現點',2],saved:['玩家提歌',2],cancel:['取消點歌／提歌',2],ready:['準備好了／即將演唱',2],call:['主播呼叫',2],accepted:['提歌成功／已收到／準備時間',2],completed:['完成演唱',1],credit:['存歌異動',1],status:['操作狀態修改',1],failed:['提歌額度已滿',1],message:['私人訊息',2],comment:['公開留言／回覆',1],announcement:['公告',1],achievement:['取得勳章',2],wish:['許願收到／處理結果',2],system:['系統異常',2],delivery:['推播傳送失敗',1]
+ live:['玩家現點',2],saved:['玩家提歌',2],cancel:['取消點歌／提歌',2],ready:['準備好了／即將演唱',2],call:['主播呼叫',2],accepted:['提歌成功／已收到／準備時間',2],completed:['完成演唱',1],credit:['存歌異動',1],status:['操作狀態修改',1],failed:['提歌額度已滿',1],message:['私人訊息',2],comment:['公開留言／回覆',1],announcement:['公告',1],achievement:['取得勳章',2],wish:['許願收到／處理結果',2],system:['系統異常',2],delivery:['推播傳送失敗',1],feature:['新功能與活動',1]
 };
-export function cleanNoticePrefs(input={}){const v={muteAll:input.muteAll===true,muteSound:input.muteSound===true,pushEnabled:input.pushEnabled===true,types:{}};for(const [type,[,level]] of Object.entries(NOTICE_TYPES)){const src=input.types?.[type]||{};v.types[type]=Object.fromEntries(['center','popup','sound','push','badge'].map(k=>[k,type==='cancel'&&k==='sound'?false:typeof src[k]==='boolean'?src[k]:['center','badge'].includes(k)||level===2]));}return v;}
-export function noticeChannels(prefs,type){const p=cleanNoticePrefs(prefs),v={...(p.types[type]||p.types.system)};v.sound=v.sound&&!p.muteSound&&!p.muteAll;v.popup=v.popup&&!p.muteAll;v.push=v.push&&p.pushEnabled&&!p.muteAll;return v;}
+// 12.06-NOTIFY.1 預設：自己按的（收到點歌／提歌成功、唱完了）不推播不響；快輪到我只推播；
+// 第一級通知預設也推播（只是不響）。新功能與活動（PAPARTY 發的）玩家不能關，只跟著手機推播總開關。
+const NOTICE_DEFAULT_OFF={accepted:['sound'],completed:['popup','sound','push'],ready:['sound'],cancel:['sound'],feature:['sound']};
+const hhmm=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:null;
+export function cleanQuiet(q={}){const days=Array.isArray(q?.days)?[...new Set(q.days.filter(d=>Number.isInteger(d)&&d>=0&&d<=6))].sort():[0,1,2,3,4,5,6];return {on:q?.on===true,start:hhmm(q?.start)||'23:00',end:hhmm(q?.end)||'08:00',days};}
+export function cleanNoticePrefs(input={}){input=input&&typeof input==='object'?input:{};const v={muteAll:input.muteAll===true,muteSound:input.muteSound===true,pushEnabled:input.pushEnabled===true,dmCalm:input.dmCalm!==false,quiet:cleanQuiet(input.quiet),types:{}};for(const [type,[,level]] of Object.entries(NOTICE_TYPES)){const src=input.types?.[type]||{},off=NOTICE_DEFAULT_OFF[type]||[];v.types[type]=Object.fromEntries(['center','popup','sound','push','badge'].map(k=>[k,type==='cancel'&&k==='sound'?false:typeof src[k]==='boolean'?src[k]:off.includes(k)?false:['center','badge','push'].includes(k)||level===2]));}return v;}
+// 勿擾時段一律用台灣時間判斷；跨午夜（23:00→08:00）時，凌晨那段算前一天的星期。
+export function inQuietHours(quiet,now=Date.now()){const q=cleanQuiet(quiet);if(!q.on||!q.days.length)return false;const t=new Date(now+8*3600e3),min=t.getUTCHours()*60+t.getUTCMinutes(),day=t.getUTCDay(),m=v=>Number(v.slice(0,2))*60+Number(v.slice(3));const a=m(q.start),b=m(q.end);if(a===b)return q.days.includes(day);if(a<b)return min>=a&&min<b&&q.days.includes(day);if(min>=a)return q.days.includes(day);if(min<b)return q.days.includes((day+6)%7);return false;}
+// 同一個聊天對象：玩家端是同一位主播房間，主播端是同一位玩家（訊息開頭的名字）。
+export function messageSender(n){const body=String(n?.body||''),i=body.indexOf('：');return String(n?.streamer_id||'')+'|'+(i>0?body.slice(0,i):'');}
+export function noticeChannels(prefs,type,{recipient='',now=Date.now()}={}){const p=cleanNoticePrefs(prefs),v={...(p.types[type]||p.types.system)};const player=recipient&&!String(recipient).startsWith('__');if(type==='feature'&&player){v.center=true;v.badge=true;v.push=true;}v.sound=v.sound&&!p.muteSound&&!p.muteAll;v.popup=v.popup&&!p.muteAll;v.push=v.push&&p.pushEnabled&&!p.muteAll;if(inQuietHours(p.quiet,now)){v.sound=false;v.popup=false;v.push=false;}return v;}
 // Recheck delayed push retries against the current queue, never against a stale
 // notification payload. This does not remove the historical inbox entry.
 export function queueNoticeCurrent(notice,row){

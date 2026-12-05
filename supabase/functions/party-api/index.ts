@@ -18,7 +18,7 @@ import {createZodiacApi} from './zodiac-api.js';
 import {createSpacePricing} from './space-pricing.js';
 // No browser access to tables or VAPID secrets. All recipient keys come from actor().
 import webpush from 'npm:web-push@3.6.7';
-import {NOTICE_TYPES,cleanNoticePrefs,noticeChannels,queueNoticeCurrent,noticePushWindow,validPushSubscription,canonicalNoticeLink,webNoticePath} from '../../../src/notification-rules.js';
+import {NOTICE_TYPES,cleanNoticePrefs,noticeChannels,inQuietHours,messageSender,queueNoticeCurrent,noticePushWindow,validPushSubscription,canonicalNoticeLink,webNoticePath} from '../../../src/notification-rules.js';
 
 async function noticeKeys(){
  let rows=await api('/rest/v1/papa_notice_config?id=eq.vapid');
@@ -55,6 +55,8 @@ async function notificationOperation(b:any,who:any,s:any){
   const preferences=cleanNoticePrefs(b.preferences);
   await api('/rest/v1/rpc/papa_notice_inbox',{room,owner_id:recipient,page_number:0});
   await api('/rest/v1/papa_notice_preferences?'+filter,{preferences},'PATCH');
+  // 玩家的通知設定所有主播通用：同一位玩家的每個房間一起更新。
+  if(typeof recipient==='string'&&recipient&&!recipient.startsWith('__'))await api('/rest/v1/papa_notice_preferences?recipient=eq.'+encodeURIComponent(recipient),{preferences},'PATCH');
   return {preferences};
  }
  if(b.op==='noticeTest'){
@@ -97,12 +99,15 @@ async function deliverPush(){
    const pushWindow=noticePushWindow(n);if(!pushWindow.ttl){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:'push_expired_inbox_retained'},'PATCH');return;}
    if(['accepted','ready'].includes(n.type)&&n.entity_id){const [queue]=await api('/rest/v1/papa_v2_entities?kind=eq.queue&id=eq.'+encodeURIComponent(n.entity_id)+'&select=space_id,data&limit=1');if(!queueNoticeCurrent(n,queue)){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:'queue_state_superseded'},'PATCH');return;}}
    const preferenceRoom=n.recipient==='__super__'?'__global__':n.streamer_id;const [prefs]=await api('/rest/v1/papa_notice_preferences?streamer_id=eq.'+encodeURIComponent(preferenceRoom)+'&recipient=eq.'+encodeURIComponent(n.recipient));
+   const effectivePrefs=!n.recipient.startsWith('__')&&typeof prefs?.preferences?.pushEnabled!=='boolean'?{...(prefs?.preferences||{}),pushEnabled:true}:prefs?.preferences;let channels:any;
    const sess=sub.device_session_id?null:await api('/rest/v1/rpc/papa_verified_session_actor',{session_hash:sub.session_hash,requested_room:null});
-   const sessionAllowed=sub.device_session_id?await api('/rest/v1/rpc/papa_device_push_recipient',{chosen_device:sub.device_session_id,chosen_room:n.streamer_id,chosen_recipient:sub.recipient}):sess&&(sub.recipient==='__super__'?sess.role==='super_admin':sub.recipient==='__admin__'?sess.role==='streamer_admin'&&sess.streamerId===n.streamer_id:sess.role==='player'&&sess.playerId===sub.recipient);const skipReason=!sessionAllowed?'authorization_invalid':n.recipient!==sub.recipient||sub.streamer_id!==preferenceRoom&&n.recipient.startsWith('__')?'recipient_scope_mismatch':n.read_at?'already_read':!noticeChannels(!n.recipient.startsWith('__')&&typeof prefs?.preferences?.pushEnabled!=='boolean'?{...(prefs?.preferences||{}),pushEnabled:true}:prefs?.preferences,n.type).push?'push_disabled':null;if(skipReason){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:skipReason},'PATCH');return;}
+   const sessionAllowed=sub.device_session_id?await api('/rest/v1/rpc/papa_device_push_recipient',{chosen_device:sub.device_session_id,chosen_room:n.streamer_id,chosen_recipient:sub.recipient}):sess&&(sub.recipient==='__super__'?sess.role==='super_admin':sub.recipient==='__admin__'?sess.role==='streamer_admin'&&sess.streamerId===n.streamer_id:sess.role==='player'&&sess.playerId===sub.recipient);const skipReason=!sessionAllowed?'authorization_invalid':n.recipient!==sub.recipient||sub.streamer_id!==preferenceRoom&&n.recipient.startsWith('__')?'recipient_scope_mismatch':n.read_at?'already_read':!(channels=noticeChannels(effectivePrefs,n.type,{recipient:n.recipient})).push?(inQuietHours(effectivePrefs?.quiet)?'quiet_hours':'push_disabled'):null;if(skipReason){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:skipReason},'PATCH');return;}
    const slug=slugByRoom.get(n.streamer_id);if(!slug){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:'room_route_unavailable'},'PATCH');return;}
    const link=canonicalNoticeLink(n,slug);
-   const payload=JSON.stringify({id:n.id,title:'PA • PARTY · '+n.streamer_name,
-    body:n.body,url:n.entity_id==='zodiac:today'?'./?streamer='+encodeURIComponent(slug)+'&openZodiac=1':webNoticePath(link),link:n.entity_id==='zodiac:today'?null:link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
+   let calm=false;if(n.type==='message'&&cleanNoticePrefs(effectivePrefs).dmCalm){const since=new Date(Date.parse(n.created_at)-300e3).toISOString();const prior=await api('/rest/v1/papa_notifications?type=eq.message&recipient=eq.'+encodeURIComponent(n.recipient)+'&streamer_id=eq.'+encodeURIComponent(n.streamer_id)+'&created_at=gte.'+encodeURIComponent(since)+'&created_at=lt.'+encodeURIComponent(n.created_at)+'&select=streamer_id,body&limit=20');calm=prior.some((x:any)=>messageSender(x)===messageSender(n));}
+   const feature=String(n.entity_id||'').startsWith('zodiac:');
+   const payload=JSON.stringify({id:n.id,title:n.type==='feature'?'PAPARTY':'PA • PARTY · '+n.streamer_name,silent:!channels.sound||calm,
+    body:n.body,url:feature?'./?streamer='+encodeURIComponent(slug)+'&openZodiac=1':webNoticePath(link),link:feature?null:link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
    const details=webpush.generateRequestDetails(sub.subscription,payload,{vapidDetails:{subject:'https://lacylovebap-cell.github.io/papa-party/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:pushWindow.ttl,urgency:'high'});
    const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
    if(response.status===404||response.status===410){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'failed',last_error:'subscription_expired_'+response.status},'PATCH');return;}
