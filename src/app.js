@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-MEDIA.1';
+import {createWhatsNew} from './whats-new.js?v=12.05-WISH.2';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -34,7 +34,7 @@ import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-la
 import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=12.05-UX.12';
 import {fateCategories,drawSong} from './fate.js?v=10.20-WEB.1';
 import {createBoard} from './board.js?v=11.30-UI.1';
-import {createChat} from './chat.js?v=12.05-MEDIA.1';
+import {createChat} from './chat.js?v=12.05-WISH.2';
 import {requestSourceLabel} from './request-source.js?v=10.20-WEB.1';
 import {normalizeHome,themePalette} from './home-settings.js?v=10.20-WEB.1';
 import {openHomeEditor} from './home-editor.js?v=10.20-WEB.1';
@@ -857,10 +857,13 @@ function wishRows(rows,manager,{tabs=false}={}){
 }
 async function setWishStatus(id,to){const w=state.wishes.find(x=>x.id===id);if(!w||w.status===to||!WISH_ALL.includes(to))return;
  const inCatalog=w.songId&&state.songs.some(x=>x.songId===w.songId);
- const addSong=to==='已學會'&&!inCatalog&&confirm('要不要把《'+w.title+'》上架到歌本？（會設成新練歌曲）');
- const before=w.status,title=w.title,artist=w.artist,who=playerName(w.playerId);
- await dispatch('wishAdmin',{id,status:to,addSong});toast('已改成「'+to+'」');
+ // 12.05-WISH.2 「已學會」要上架時，先打開跟「新增歌曲」一樣的設定框（歌名、歌手、標籤、首數…都能改），存好才上架；並私訊許願的玩家。
+ const addSong=to==='已學會'&&!inCatalog&&confirm('要不要把《'+w.title+'》上架到歌本？\n（會打開新增歌曲設定，可以先改歌名、歌手、標籤等）');
+ const before=w.status,title=w.title,artist=w.artist,who=playerName(w.playerId),player=w.playerId;
+ await dispatch('wishAdmin',{id,status:to,addSong:false});toast('已改成「'+to+'」');
  if(to==='學習中'&&confirm('要不要把《'+title+'》加入待練區？')){const items=state.settings?.practiceZone||[];if(items.some(x=>wishNorm(x.title)===wishNorm(title)&&wishNorm(x.artist)===wishNorm(artist)))toast('待練區已經有這首了');else{await dispatch('settings',{practiceZone:[{id:('w'+id).slice(0,40),source:'manual',addedAt:new Date().toISOString(),title,artist,lang:'華語',stage:'want',tags:[],due:'',lyrics:'',note:'許願：'+who},...items]});toast('已加入待練區');}}
+ if(to==='已學會'&&before!=='已學會'&&player)api({op:'chatSend',management:true,streamer:streamerSlug,playerId:player,body:'🌟 我已經學會你許願的歌囉！《'+title+'》',clientId:crypto.randomUUID()}).catch(e=>toast('私訊許願玩家沒送出：'+e.message));
+ if(addSong){await editSong(null,{title,artist,new:true},async p=>{if(wishNorm(p.title)===wishNorm(title)&&wishNorm(p.artist)===wishNorm(artist))await dispatch('wishAdmin',{id,status:'已學會',addSong:true});});return;}
  if(to==='已學會'&&before!=='已學會')Promise.resolve().then(()=>broadcasts.suggest('📢 '+hostName()+'學會新歌啦！《'+title+'》已經上架，快來點歌吧 🎤'));
 }
 function replyWish(id){const w=state.wishes.find(x=>x.id===id);if(!w)return;modal('💬 回覆並私訊',`<h3>《${h(w.title)}》－ ${h(w.artist)}</h3><p class="muted">${h(playerName(w.playerId))} · 目前「${h(w.status)}」</p>${area('reply','想對玩家說',w.reply||'','maxlength="200" required')}<p class="muted">回覆會顯示在玩家的許願池，也會傳一則私訊給玩家。</p>`,async f=>{const reply=String(f.get('reply')||'').trim();if(!reply)throw Error('請填回覆');await dispatch('wishAdmin',{id,status:w.status,reply});try{await api({op:'chatSend',management:true,streamer:streamerSlug,playerId:w.playerId,body:'🌟 關於你許的《'+w.title+'》（'+w.status+'）：'+reply,clientId:crypto.randomUUID()});toast('已回覆並私訊玩家');}catch(e){toast('回覆已存，但私訊沒送出：'+e.message);}});}
@@ -1086,8 +1089,8 @@ function installArtistMemory(form){
  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.artFix!==undefined){input.value=input.value.split(/([\/|、])/).map(x=>x.trim()===b.dataset.artFix?b.dataset.artTo:x).join('').replace(/\|/g,'/');}if(b.dataset.artType&&typeSel){if(![...typeSel.options].some(o=>o.value===b.dataset.artType))typeSel.add(new Option(b.dataset.artType,b.dataset.artType));typeSel.value=b.dataset.artType;}check();});
  if(input.value)later();
 }
-async function editSong(id){
- const s=song(id)||{},languages=await catalogTemplateChoices('languages',s.cat,['華語','韓語','台語','其他']);
+async function editSong(id,prefill=null,onSaved=null){
+ const s=song(id)||prefill||{},languages=await catalogTemplateChoices('languages',s.cat,['華語','韓語','台語','其他']);
  const types=await catalogTemplateChoices('performerTypes',s.artistType,['女歌手','男歌手','團體','合唱','其他']);
  modal(s.songId?'編輯歌曲':'新增歌曲',`${s.songId?'<p class="muted">修改已關聯歌曲的歌名、歌手、版本、語言或演唱類型將重新送審。私人設定可照常編輯。</p>':''}<div class="form-grid">${field('title','歌名',s.title||'','text','required')}${s.songId?'':'<div class="full" id="song-catalog-candidates"></div><input type="hidden" name="catalogCandidateFamily" value="">'}${field('artist','歌手（多位以／分隔）',s.artist||'','text','required')}${field('version','版本（原版可留空）',s.version||'','text','maxlength="120"')}${nativeSelect('cat','語言',languages,s.cat||languages[0])}${select('artistType','歌手分類',types,s.artistType||types[0])}${field('creditCost','扣歌首數（半首填 0.5）',s.creditCost??1,'number','min="0.5" step="0.5" required')}<div class="full song-short-options" ${Number(s.creditCost??1)===0.5?'':'hidden'}><div class="form-grid">${nativeSelect('shortMode','半首演唱方式',[['repeat','唱兩次，扣 1 首'],['pair','搭配另一半首，合扣 1 首'],['both','玩家可選唱兩次或搭配']],s.shortMode||'repeat')}<div class="full"><p>允許搭配的半首歌曲（可搜尋）</p><input type="search" data-pair-filter placeholder="搜尋搭配歌曲"><div class="pair-options">${state.songs.filter(x=>x.songId!==s.songId&&Number(x.creditCost)===0.5).map(x=>check('pairSongIds',songLabel(x),(s.pairSongIds||[]).includes(x.songId)).replace('name="pairSongIds"',`name="pairSongIds" value="${h(x.songId)}"`)).join('')}</div></div></div></div>${field('plays','完成次數（手動修正）',s.songId?plays(s):0,'number','min="0"')}${field('murmur','💬 '+hostName()+'碎碎念（約 20 字）',s.murmur||'','text','maxlength="40"')}${field('hostNote','📝 主播註記（只有主播看得到，被點時會提醒；例：升3KEY）',s.hostNote||'','text','maxlength="60"')}${check('new','新練歌曲',isNewPracticeSong(s))}<div class="full chips song-tag-options">${songTagVocabulary().map(t=>check('tags',t,newPracticeSongTags(s).includes(t)).replace('name="tags"',`name="tags" value="${h(t)}"`)).join('')}</div>${field('customTags','自訂標籤（逗號分開）')}${s.songId?'<p class="muted full">歌詞與私人註記請在歌曲列表按「歌詞／註記」單獨編輯。</p>':area('lyrics','歌詞（選填）','')}</div>`,async(f,form)=>{
   const payload={...formData(f),songId:s.songId,new:f.has('new'),pairSongIds:f.getAll('pairSongIds'),tags:[...f.getAll('tags'),...list(f.get('customTags'))]};
@@ -1102,6 +1105,7 @@ async function editSong(id){
   }
   const beforeIds=proxyDraft?new Set(state.songs.map(x=>x.songId)):null;
   await dispatch('song',payload);if(payload.new&&!(s.songId&&isNewPracticeSong(s)))Promise.resolve().then(()=>broadcasts.suggest('📢 '+hostName()+'學會新歌啦！《'+payload.title+'》已經上架，快來點歌吧 🎤'));toast(s.songId?'歌曲已儲存，標籤與碎碎念已更新':payload.catalogCandidateFamily?'已送審：主播指定同一首、不同版本':'新歌曲已加入歌本並送審');
+  if(typeof onSaved==='function')try{await onSaved(payload);}catch(e){toast(e.message);}
   if(proxyDraft&&!s.songId){const added=state.songs.find(x=>!beforeIds.has(x.songId));proxyDraft.created=true;setTimeout(()=>{const draft=proxyDraft;proxyDraft=null;onBehalf();installProxyNewButton();restoreProxyDraft(draft,added?.songId);},0);}
  });
  const form=$('#modal-form'),tags=form?.querySelector('.song-tag-options');if(tags){const details=document.createElement('details');details.className='full song-tags';details.innerHTML='<summary>標籤（已選 '+newPracticeSongTags(s).length+' 個）</summary>';tags.replaceWith(details);details.append(tags);const refreshTagCount=()=>{const n=tags.querySelectorAll('input[type=checkbox]:checked').length,sum=details.querySelector('summary');if(sum)sum.textContent='標籤（已選 '+n+' 個）';};tags.addEventListener('change',refreshTagCount);}
