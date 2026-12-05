@@ -102,7 +102,7 @@ async function deliverPush(){
    const slug=slugByRoom.get(n.streamer_id);if(!slug){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'skipped',last_error:'room_route_unavailable'},'PATCH');return;}
    const link=canonicalNoticeLink(n,slug);
    const payload=JSON.stringify({id:n.id,title:'PA • PARTY · '+n.streamer_name,
-    body:n.body,url:webNoticePath(link),link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
+    body:n.body,url:n.entity_id==='zodiac:today'?'./?streamer='+encodeURIComponent(slug)+'&openZodiac=1':webNoticePath(link),link:n.entity_id==='zodiac:today'?null:link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
    const details=webpush.generateRequestDetails(sub.subscription,payload,{vapidDetails:{subject:'https://lacylovebap-cell.github.io/papa-party/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:pushWindow.ttl,urgency:'high'});
    const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
    if(response.status===404||response.status===410){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'failed',last_error:'subscription_expired_'+response.status},'PATCH');return;}

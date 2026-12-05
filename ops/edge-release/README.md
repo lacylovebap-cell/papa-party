@@ -86,3 +86,5 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.06-ZODIAC.2 = SPEED.1 + 每日星座運勢 × 音樂指南（op `zodiacDaily`：玩家只取自己的星座、主播點哪個算哪個；每個星座每天最多呼叫 Gemini 一次並快取於 `papa_zodiac_daily`；型號依序 3.5 Flash-Lite → 3.8 Flash → 2.5 Flash，僅 404 才換）。需要 migration `20261205140000_zodiac_daily.sql`（已套用）與 secret `GEMINI_API_KEY`；`ZODIAC_AI_DISABLED=true` 可立即關閉 AI。Rollback: `party-api-12.05-SPEED.1.js` at commit `5795f75c9afeffec8de1273a3aaa70394f96eae0`.
 
 12.06-ZODIAC.3 = ZODIAC.2 + 修正玩家生日讀取：舊空間（space-001）的玩家資料 `space_id` 是空的，原本用 `space_id=eq.space-001` 篩會讓所有人都被當成沒填生日；改為「空或 space-001」，查不到再用帳號綁定的舊玩家資料補找。無資料庫變更。Rollback: `party-api-12.06-ZODIAC.2.js` at commit `49c8aae563b4eddfa1d2951dc2be91b0c82eb4a2`.
+
+12.06-ZODIAC.4 = ZODIAC.3 + 星座上線推播：通知 `entity_id=zodiac:today` 的推播點開網址帶 `openZodiac=1` 直接開星座運勢（不經一般通知落點）。無資料庫變更。Rollback: `party-api-12.06-ZODIAC.3.js` at commit `67611b151e040ecb81af1b87b5e63c1c37d59c40`.
