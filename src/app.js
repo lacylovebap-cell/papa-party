@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.7';
+import {createWhatsNew} from './whats-new.js?v=12.05-STICKER.1';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -34,7 +34,7 @@ import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-la
 import {canonicalLanguage,catalogGroupKey,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=12.05-UX.12';
 import {fateCategories,drawSong} from './fate.js?v=10.20-WEB.1';
 import {createBoard} from './board.js?v=11.30-UI.1';
-import {createChat} from './chat.js?v=12.05-EMOJI.1';
+import {createChat} from './chat.js?v=12.05-STICKER.1';
 import {requestSourceLabel} from './request-source.js?v=10.20-WEB.1';
 import {normalizeHome,themePalette} from './home-settings.js?v=10.20-WEB.1';
 import {openHomeEditor} from './home-editor.js?v=10.20-WEB.1';
