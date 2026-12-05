@@ -7,9 +7,25 @@ const enc=encodeURIComponent;
 const MODEL_OK=/^[a-z0-9][a-z0-9.\-]{0,60}$/i;
 
 export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetch,now=()=>Date.now()}){
+ // 生日只讀玩家自己的資料（與歡迎視窗、玩家中心填的是同一個欄位）。
+ // 舊空間（space-001）的玩家資料 space_id 是空的，所以不能用 space_id=space-001 篩；查不到時再用帳號綁定的舊玩家資料補找。
+ const birthdayOf=rows=>{for(const r of Array.isArray(rows)?rows:[]){const sign=signFromBirthday(r?.birthday);if(sign)return sign;}return null;};
  async function playerSign(who){
-  const rows=await api('/rest/v1/papa_v2_entities?kind=eq.players&space_id=eq.'+enc(who.spaceId||'space-001')+'&data-%3E%3EplayerId=eq.'+enc(who.playerId)+'&select=birthday:data-%3E%3Ebirthday&limit=1');
-  return signFromBirthday(Array.isArray(rows)?rows[0]?.birthday:null);
+  const space=who.spaceId||'space-001',legacy=space==='space-001',pid=enc(who.playerId||'');
+  const scope=legacy?'&or=(space_id.is.null,space_id.eq.space-001)':'&space_id=eq.'+enc(space);
+  const pick='&select=birthday:data-%3E%3Ebirthday&limit=5';
+  let sign=birthdayOf(await api('/rest/v1/papa_v2_entities?kind=eq.players'+scope+'&data-%3E%3EplayerId=eq.'+pid+pick));
+  if(sign)return sign;
+  if(!legacy){
+   sign=birthdayOf(await api('/rest/v1/papa_space_player_profiles?space_id=eq.'+enc(space)+'&player_id=eq.'+pid+'&select=birthday:data-%3E%3Ebirthday&limit=5'));
+   if(sign)return sign;
+  }
+  if(who.accountId){
+   const links=await api('/rest/v1/papa_account_legacy_players?account_id=eq.'+enc(who.accountId)+'&select=legacy_player_id&limit=20');
+   const ids=(Array.isArray(links)?links:[]).map(l=>l?.legacy_player_id).filter(x=>typeof x==='string'&&x);
+   if(ids.length)sign=birthdayOf(await api('/rest/v1/papa_v2_entities?kind=eq.players&data-%3E%3EplayerId=in.('+ids.map(enc).join(',')+')'+pick));
+  }
+  return sign;
  }
  // 型號會隨 Google 汰換：依序嘗試，只有「找不到型號」（404）才換下一個；429 額度用完或其他錯誤就停止。
  const MODELS=['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash'];
