@@ -1,0 +1,76 @@
+/* 12.05-ZODIAC.1 星座運勢：深色黑紫＋薰衣草＋珍珠白，玻璃質感圓角卡片；顏色跟隨主播主題變數，深淺色都可讀。 */
+dialog.zd-dialog{--zd-accent:var(--home-accent,#a98be0);--zd-text:var(--home-text,#f4eefb);--zd-glass:color-mix(in srgb,var(--zd-text) 7%,transparent);--zd-line:color-mix(in srgb,var(--zd-text) 15%,transparent);--zd-gold:#e8cf9f;--zd-soft:color-mix(in srgb,var(--zd-text) 66%,transparent);
+ width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 20px);padding:0;border-radius:24px;border:1px solid var(--zd-line);color:var(--zd-text);display:none;flex-direction:column;overflow:hidden;
+ background:radial-gradient(120% 60% at 85% -10%,color-mix(in srgb,var(--zd-accent) 26%,transparent),transparent 60%),var(--home-panel,#171222);box-shadow:0 24px 60px -18px #000c}
+dialog.zd-dialog[open]{display:flex}
+dialog.zd-dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+.zd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--zd-line)}
+.zd-head b{display:block;font-size:16px;letter-spacing:.06em}.zd-head small{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--zd-soft)}
+.zd-x{width:32px;height:32px;min-width:32px;border-radius:50%;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;cursor:pointer}
+.zd-body{overflow:auto;padding:14px 14px 22px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.zd-body p{margin:0;line-height:1.75;font-size:13px}
+.zd-body h2,.zd-body h3{margin:0}
+.zd-hero{position:relative;padding:16px;border-radius:20px;border:1px solid var(--zd-line);background:linear-gradient(145deg,color-mix(in srgb,var(--zd-accent) 22%,transparent),var(--zd-glass))}
+.zd-hero>small{font-size:10px;letter-spacing:.16em;color:var(--zd-soft)}
+.zd-sign{display:flex;align-items:center;gap:12px;margin-top:8px}
+.zd-glyph{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-size:26px;color:var(--zd-gold);border:1px solid color-mix(in srgb,var(--zd-gold) 45%,transparent);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--zd-accent) 35%,transparent),transparent 70%)}
+.zd-hero h2{font-size:22px;letter-spacing:.08em}
+.zd-headline{margin-top:2px!important;font-size:15px!important;font-weight:700;color:var(--zd-accent)}
+.zd-quiet{color:var(--zd-soft);font-size:11px}
+.zd-hero .zd-quiet{margin-top:10px!important}
+.zd-card,.zd-music,.zd-results{padding:14px;border-radius:18px;border:1px solid var(--zd-line);background:var(--zd-glass);backdrop-filter:blur(6px)}
+.zd-card h3,.zd-music h3,.zd-results h3{font-size:14px;letter-spacing:.04em;margin-bottom:6px!important}
+.zd-facet-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zd-facet-top h3{margin:0!important}
+.zd-stars{display:inline-flex;gap:1px;font-style:normal;white-space:nowrap}
+.zd-stars i{font-style:normal;font-size:13px;color:color-mix(in srgb,var(--zd-text) 22%,transparent)}.zd-stars i.on{color:var(--zd-gold);text-shadow:0 0 8px color-mix(in srgb,var(--zd-gold) 55%,transparent)}
+.zd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.zd-facet{padding:12px;border-radius:16px;border:1px solid var(--zd-line);background:var(--zd-glass);display:flex;flex-direction:column;gap:6px}
+.zd-facet .zd-facet-top{flex-direction:column;align-items:flex-start;gap:3px}.zd-facet .zd-facet-top span:first-child{font-size:13px;font-weight:700}
+.zd-facet p{font-size:12px!important;color:var(--zd-soft)}
+.zd-two{display:grid;grid-template-columns:1fr;gap:12px}.zd-two h3{font-size:13px}
+.zd-lucky{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.zd-lucky div{padding:12px;text-align:center;border-radius:16px;border:1px dashed color-mix(in srgb,var(--zd-gold) 50%,transparent);background:color-mix(in srgb,var(--zd-gold) 8%,transparent)}
+.zd-lucky small{display:block;font-size:10px;letter-spacing:.14em;color:var(--zd-soft)}.zd-lucky b{font-size:17px;color:var(--zd-gold)}
+.zd-music{background:linear-gradient(160deg,color-mix(in srgb,var(--zd-accent) 20%,transparent),var(--zd-glass))}
+.zd-mood{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:8px}.zd-mood b{font-size:20px;letter-spacing:.1em;color:var(--zd-accent)}.zd-mood span{font-size:12px;color:var(--zd-soft)}
+.zd-music dl{display:grid;gap:8px;margin:0 0 8px}.zd-music dl div{display:flex;gap:10px;align-items:flex-start}.zd-music dt{flex:0 0 64px;font-size:11px;color:var(--zd-soft);padding-top:3px}.zd-music dd{margin:0;display:flex;flex-wrap:wrap;gap:5px;font-size:12px}
+.zd-chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;border:1px solid var(--zd-line);background:var(--zd-glass)}
+.zd-chip.on{border-color:color-mix(in srgb,var(--zd-accent) 70%,transparent);color:var(--zd-accent);background:color-mix(in srgb,var(--zd-accent) 14%,transparent)}
+.zd-chip.off{opacity:.75;text-decoration:line-through}
+.zd-why{font-size:12px!important;color:var(--zd-soft)}
+.zd-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.zd-row h3{margin:0!important}
+.zd-tools{display:flex;gap:6px}.zd-tools button,.zd-rc button,.zd-back,.zd-note button{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;font-size:12px;cursor:pointer}
+.zd-room{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'c n s' 'c i i';align-items:center;column-gap:10px;row-gap:1px;padding:10px 12px;margin-bottom:8px;border-radius:14px;border:1px solid var(--zd-line);cursor:pointer;background:var(--zd-glass)}
+.zd-room input{grid-area:c;width:18px;height:18px;accent-color:var(--zd-accent)}.zd-room-name{grid-area:n;font-weight:700;font-size:14px}.zd-room small{grid-area:i;font-size:11px;color:var(--zd-soft)}.zd-room .zd-state{grid-area:s}
+.zd-room.on{border-color:color-mix(in srgb,var(--zd-accent) 75%,transparent);background:color-mix(in srgb,var(--zd-accent) 12%,transparent)}.zd-room.off{opacity:.78}
+.zd-state{font-size:11px;padding:1px 9px;border-radius:99px;white-space:nowrap}.zd-state.on{color:#7be0b0;background:#7be0b01c}.zd-state.off{color:#f5a3b5;background:#f5a3b51c}
+.zd-go{width:100%;min-height:44px;margin-top:4px;border:0;border-radius:99px;font-weight:700;font-size:14px;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--zd-accent),color-mix(in srgb,var(--zd-accent) 55%,#2a1850));box-shadow:0 8px 22px -10px var(--zd-accent)}
+.zd-go:disabled,.zd-rc button:disabled{opacity:.42;cursor:not-allowed}
+.zd-results{display:flex;flex-direction:column;gap:10px}
+.zd-rc{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--zd-accent) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--zd-accent) 16%,transparent),var(--zd-glass))}
+.zd-rc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zd-song{display:flex;align-items:center;gap:12px}.zd-song b{display:block;font-size:17px;letter-spacing:.04em;overflow-wrap:anywhere}.zd-song small{color:var(--zd-soft);font-size:12px}
+.zd-disc{flex:0 0 42px;height:42px;border-radius:50%;background:repeating-radial-gradient(circle,#0000 0 3px,#ffffff10 3px 4px),radial-gradient(circle at 50% 50%,var(--zd-gold) 0 5px,#0000 6px),conic-gradient(from 30deg,color-mix(in srgb,var(--zd-accent) 80%,#000),#251a3a,color-mix(in srgb,var(--zd-accent) 80%,#000))}
+.zd-tags{display:flex;flex-wrap:wrap;gap:5px}.zd-reason{font-size:12px!important;color:var(--zd-soft)}
+.zd-actions{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
+.zd-actions button{min-height:38px}.zd-rc button.primary{border:0;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--zd-accent),color-mix(in srgb,var(--zd-accent) 55%,#2a1850))}
+.zd-pair{display:flex;flex-direction:column;gap:4px;font-size:12px}.zd-pair select{min-height:36px;border-radius:10px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;padding:0 8px}
+.zd-msg{font-size:12px!important}.zd-msg.ok{color:#7be0b0}.zd-msg.bad,.zd-err{color:#f5a3b5}
+.zd-empty{font-size:13px!important}
+.zd-note{display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px 18px;text-align:center;border-radius:20px;border:1px solid var(--zd-line);background:var(--zd-glass)}
+.zd-orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff9,var(--zd-accent) 45%,#2a1850);box-shadow:0 0 28px color-mix(in srgb,var(--zd-accent) 60%,transparent);animation:zd-float 3.2s ease-in-out infinite}
+@keyframes zd-float{50%{transform:translateY(-5px)}}
+.zd-bday{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.zd-bday select{min-height:38px;border-radius:10px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;padding:0 8px}.zd-bday .primary{min-height:38px;padding:0 16px;border:0;border-radius:99px;color:#fff;background:linear-gradient(135deg,var(--zd-accent),color-mix(in srgb,var(--zd-accent) 55%,#2a1850))}
+.zd-signs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.zd-signbtn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 4px;border-radius:16px;border:1px solid var(--zd-line);background:var(--zd-glass);color:inherit;cursor:pointer}
+.zd-signbtn span{font-size:24px;color:var(--zd-gold)}.zd-signbtn b{font-size:14px}.zd-signbtn small{font-size:10px;color:var(--zd-soft)}
+.zd-signbtn.ready{border-color:color-mix(in srgb,var(--zd-accent) 65%,transparent);background:color-mix(in srgb,var(--zd-accent) 12%,transparent)}
+.zd-back{align-self:flex-start}
+@media(prefers-reduced-motion:reduce){.zd-orb{animation:none}}
+@media(max-width:380px){.zd-grid{grid-template-columns:1fr}.zd-actions{grid-template-columns:1fr 1fr}.zd-actions button:first-child{grid-column:1/-1}}
+/* 淺色主題：淺底深字，星星與強調色仍清楚 */
+html[data-theme-v2="light"] dialog.zd-dialog{--zd-text:#2a2230;--zd-accent:var(--home-accent,#7b52c4);--zd-gold:#b98a3c;background:radial-gradient(120% 60% at 85% -10%,color-mix(in srgb,var(--zd-accent) 16%,transparent),transparent 60%),#fff}
+html[data-theme-v2="light"] .zd-state.on{color:#1d8a5a;background:#1d8a5a14}html[data-theme-v2="light"] .zd-state.off{color:#c0405d;background:#c0405d14}
+html[data-theme-v2="light"] .zd-msg.ok{color:#1d8a5a}html[data-theme-v2="light"] .zd-msg.bad,html[data-theme-v2="light"] .zd-err{color:#c0405d}
+html[data-theme-v2="light"] .zd-stars i{color:#2a223033}html[data-theme-v2="light"] .zd-stars i.on{text-shadow:none}
