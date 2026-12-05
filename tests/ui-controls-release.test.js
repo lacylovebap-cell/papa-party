@@ -87,6 +87,8 @@ function autocompleteHarness(){
  const dialog={addEventListener:(type,fn)=>{if(type==='close')closeHandlers.push(fn);},close(){closed++;form.isConnected=false;for(const fn of closeHandlers)fn();}};
  const ctx=vm.createContext({h,button,admin:{accountId:'admin1',role:'streamer_admin',streamer_id:'room1',spaceId:'space1'},state:{currentStreamer:{id:'room1',spaceId:'space1'},songs:[]},streamerSlug:'room1',demo:false,draft:null,proxyDraft:null,
   $:selector=>selector==='#modal-form'?form:selector==='#song-catalog-candidates'?box:dialog,document:{createElement:()=>({append:()=>{},insertAdjacentHTML:()=>{}})},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{},toast:()=>{},invalidateCatalogTabs:()=>invalidations++,refresh:async()=>refreshes++,
+  // 12.05-TAGS.2 加入前先選標籤：測試直接以空標籤送出，加入後套用標籤會重新整理一次。
+  catalogAddDialog:(rows,opts,done)=>done({tagsById:new Map(),lyricsMode:'shared'}),applyCatalogAddTags:async()=>{refreshes++;},
   api:async body=>{calls.push(json(body));return responder?responder(body):{items:[{variantId:body.membership+'-'+body.offset,familyId:'f1',title:'共同歌',artist:'歌手',language:'華語',performerType:'男歌手',versionLabel:'DJ版',alreadyAdded:body.membership==='added'}],total:35};},
  });
  load(ctx,['installSongAutocomplete']);run(ctx,'installSongAutocomplete()');

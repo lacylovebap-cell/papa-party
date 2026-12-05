@@ -546,3 +546,22 @@ html body details.ns-more>summary .ns-more-hint{font-size:12px;font-weight:600;o
 
 /* 12.05-TAG.5 批次列「?」被 .actions 的按鈕規則撐大，統一成 20×20 圓形 */
 html body #app .actions button.action-help.action-help,html body #app .catalog-batch-actions button.action-help.action-help,html body dialog .actions button.action-help.action-help{width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;padding:0!important;margin:0 0 0 4px!important;border-radius:50%!important;flex:0 0 20px!important}
+
+/* 12.05-TAGS.2 加入歌本選標籤視窗（一般視窗與覆蓋層共用） */
+html body dialog#dialog .cat-add-layer{position:absolute;inset:0;z-index:20;display:flex;background:var(--home-panel,#1c1626);border-radius:inherit}
+html body dialog#dialog .cat-add-layer>form{display:flex;flex-direction:column;width:100%;min-height:0}
+html body dialog#dialog .cat-add-layer .dialog-body{flex:1 1 auto;overflow:auto;min-height:0}
+html body dialog#dialog .cat-add-form{display:flex;flex-direction:column;gap:12px}
+html body dialog#dialog .cat-add-form>p.muted{margin:0;font-size:12px}
+html body dialog#dialog .cat-add-title{font-size:15px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+html body dialog#dialog .cat-add-title small{font-size:12px;opacity:.7;font-weight:500}
+html body dialog#dialog .cat-add-sec{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #ffffff14;border-radius:12px;background:#ffffff06}
+html body dialog#dialog .cat-add-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:800;font-size:13px}
+html body dialog#dialog .cat-add-h small{font-weight:500;font-size:11.5px;opacity:.7}
+html body dialog#dialog .cat-add-bulk{margin-left:auto;display:inline-flex;gap:4px}
+html body dialog#dialog .cat-add-list{display:flex;flex-direction:column;max-height:min(46vh,420px);overflow:auto}
+html body dialog#dialog .cat-add-row{display:flex;flex-direction:column;gap:4px;padding:8px 2px;border-bottom:1px solid #ffffff10}
+html body dialog#dialog .cat-add-row:last-child{border-bottom:0}
+html body dialog#dialog .cat-add-row .cat-add-title{font-size:13.5px}
+html body dialog#dialog .cat-add-form .chips>label .cat-add-note{font-size:10px;opacity:.75;margin-left:2px}
+html body dialog#dialog .cat-add-form .chips>label:has(input:checked) .cat-add-note{opacity:.9}

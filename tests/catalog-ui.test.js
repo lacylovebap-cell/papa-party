@@ -183,7 +183,7 @@ test('changing review section while loading cannot display the old section respo
 
 test('batch-add feedback uses the confirmed count when existing songs are skipped',async()=>{
  let submit;const messages=[],calls=[];
- const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b'])},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',modal:(_title,_body,fn)=>{submit=fn;},api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
+ const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b'])},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogView:{items:[]},catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
  vm.runInContext(segment('async function addSharedSongs()','async function editStreamerLyrics('),context);
  await vm.runInContext('addSharedSongs()',context);await submit(new Map([['lyricsMode','shared']]));
  assert.match(messages[0],/已加入 1 首/);assert.equal(calls[0].variantIds.length,2);
