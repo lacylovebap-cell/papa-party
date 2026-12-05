@@ -660,3 +660,21 @@ html body dialog.chat-dialog .chat-lightbox img{max-width:96vw;max-height:90dvh;
 html body dialog.chat-dialog .chat-lightbox button{all:unset;position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#fff2;color:#fff;font-size:16px;cursor:pointer}
 /* 12.05-SPEED.1 按下儲存立刻有反應 */
 button.is-busy{opacity:.75;cursor:progress}
+/* 12.05-UX.6 彈窗修正：iPhone 底部按鈕被推出畫面、日期欄撐寬、淺色主題字太淡、空白太大 */
+html dialog#dialog{color:#f1eafb!important;box-sizing:border-box;max-width:calc(100vw - 16px)!important;overflow-x:hidden}
+html dialog#dialog :is(label,legend,summary,h2,h3,p,span,b,small,li){color:inherit}
+html dialog#dialog :is(input,select,textarea){color:#fff!important;-webkit-text-fill-color:#fff}
+html dialog#dialog :is(input,textarea)::placeholder{color:#c9bddb!important;-webkit-text-fill-color:#c9bddb;opacity:1}
+html dialog#dialog .dialog-body small,html dialog#dialog .dialog-body .muted{opacity:.82}
+html dialog#dialog :is(input,select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+html dialog#dialog input:is([type=datetime-local],[type=date],[type=time]){-webkit-appearance:none;appearance:none;width:100%;display:block;text-align:left}
+html dialog#dialog input:is([type=datetime-local],[type=date],[type=time])::-webkit-date-and-time-value{text-align:left}
+html dialog#dialog[open]:has(#modal-form){display:flex;flex-direction:column;max-height:calc(100dvh - 24px)!important;overflow:hidden}
+html dialog#dialog[open]:has(#modal-form)>.dialog-head{flex:0 0 auto}
+html dialog#dialog .dialog-form-body{flex:1 1 auto;min-height:0;padding:0!important}
+html dialog#dialog #modal-form{flex:1 1 auto;min-height:0;max-height:none}
+html dialog#dialog #modal-form>.dialog-fields{flex:1 1 auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+html dialog#dialog #modal-form>.dialog-actions{flex:0 0 auto;padding-bottom:max(10px,env(safe-area-inset-bottom))!important}
+html dialog#dialog .entity-results:empty{display:none}
+html dialog#dialog .entity-picker{margin-bottom:2px}
+html dialog#dialog .entity-picker label{margin-bottom:0}
