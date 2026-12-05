@@ -1096,7 +1096,7 @@ async function editSong(id){
   ['title','artist','customTags'].forEach(n=>lab(n)?.classList.add('full'));
   const tagBox=form.querySelector('details.song-tags');if(tagBox){tagBox.classList.add('ns-box');tagBox.open=true;const ct=lab('customTags');if(ct)tagBox.append(ct);}
   const nw=lab('new');if(nw){nw.classList.add('ns-switch');lab('artistType')?.after(nw);}}
- if(form){const more=document.createElement('details');more.className='full ns-more';more.innerHTML='<summary>更多設定</summary><div class="form-grid"></div>';const box=more.firstElementChild.nextElementSibling;const pick=n=>form.querySelector('[name='+n+']')?.closest('label');const first=pick('creditCost');if(first){first.before(more);for(const el of [pick('creditCost'),form.querySelector('.song-short-options'),pick('plays'),pick('murmur'),pick('hostNote'),pick('lyrics')])if(el)box.append(el);if(Number(s.creditCost??1)!==1||s.murmur||s.hostNote)more.open=true;}}
+ if(form){const more=document.createElement('details');more.className='full ns-more';more.innerHTML='<summary>更多設定<small class="ns-more-hint">：設定首數．碎碎念．主播註記．歌詞</small></summary><div class="form-grid"></div>';const box=more.firstElementChild.nextElementSibling;const pick=n=>form.querySelector('[name='+n+']')?.closest('label');const first=pick('creditCost');if(first){first.before(more);for(const el of [pick('creditCost'),form.querySelector('.song-short-options'),pick('plays'),pick('murmur'),pick('hostNote'),pick('lyrics')])if(el)box.append(el);if(Number(s.creditCost??1)!==1||s.murmur||s.hostNote)more.open=true;}}
  if(s.songId){form.querySelector('[name=title]').closest('label').insertAdjacentHTML('afterend',catalogSongEditStatus(s));}
  else installSongAutocomplete();
  if(form)installArtistMemory(form);

@@ -540,3 +540,6 @@ html body .cf-tags .cf-tag{display:inline-flex!important;align-items:center!impo
 html body #song-catalog-candidates .song{align-items:flex-start!important;gap:8px!important}
 html body #song-catalog-candidates .song>.info{flex:1 1 0!important;min-width:0!important}
 html body #song-catalog-candidates .song>.actions{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;max-width:none!important;margin:0!important}
+
+/* 12.05-TAG.4 更多設定摘要 */
+html body details.ns-more>summary .ns-more-hint{font-size:12px;font-weight:600;opacity:.75;margin-left:2px;white-space:normal}
