@@ -1,7 +1,7 @@
 // Push only: no cached API responses, login tokens, or offline business mutations.
 // This classic worker cannot import ESM. Keep its transport validation in parity
 // with notification-target.js; tests exercise both with the same target vectors.
-const noticeTargetTypes=new Set(['live','saved','cancel','ready','call','accepted','completed','credit','status','failed','message','comment','announcement','achievement','wish','system','delivery']);
+const noticeTargetTypes=new Set(['live','saved','cancel','ready','call','accepted','completed','credit','status','failed','message','comment','announcement','achievement','wish','system','delivery','feature']);
 const noticeSecretFields=new Set(['token','access_token','refresh_token','password','apikey','api_key','authorization','auth','sessiontoken','credential']);
 const noticeInvalidCharacters=/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
 function noticeTargetString(value,max,nullable=false){if(value==null)return nullable?null:undefined;return typeof value==='string'&&value.length>0&&value.length<=max&&value.trim()===value&&!noticeInvalidCharacters.test(value)?value:undefined;}
@@ -36,7 +36,7 @@ self.addEventListener('push',event=>{event.waitUntil((async()=>{
  const url=boundedNoticeUrl(target?noticeTargetPath(target):data.url||'./');if(!url)return;
  const existing=await self.registration.getNotifications({tag:data.id});if(existing.length)return;
  const cancelled=target?.entityType==='cancel'||new URL(url).searchParams.get('entityType')==='cancel';
- await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:data.id,data:{url,medalBody:target?.entityType==='achievement'||new URL(url).searchParams.get('entityType')==='achievement'?data.body.slice(0,200):''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(cancelled?{silent:true}:{})});
+ await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:data.id,data:{url,medalBody:target?.entityType==='achievement'||new URL(url).searchParams.get('entityType')==='achievement'?data.body.slice(0,200):''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(cancelled||data.silent===true?{silent:true}:{})});
 })());});
 self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{
  const url=boundedNoticeUrl(event.notification.data?.url||'./');if(!url)return;const mb=event.notification.data?.medalBody;let openUrl=url;if(mb){const u=new URL(url);u.searchParams.set('medalBody',mb);openUrl=u.href;}if(mb){try{const q=new URL(url).searchParams,c=await caches.open('pa-medal');await c.put('/__pending-medal',new Response(JSON.stringify({id:q.get('notificationId')||String(Date.now()),body:mb,entity_id:q.get('entityId')||'',at:Date.now()})));}catch{}}

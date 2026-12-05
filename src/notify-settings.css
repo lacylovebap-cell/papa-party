@@ -1,0 +1,40 @@
+/* 12.06-NOTIFY.1 通知設定（簡化版）；跟著主播主題色，深淺色都可讀 */
+.notice-dialog:has(.ns){width:min(430px,calc(100vw - 20px))!important;max-height:calc(100dvh - 24px)}
+.notice-dialog:has(.ns) .notice-settings-body{display:block!important;overflow:auto!important;padding:12px 14px 16px!important;max-height:calc(100dvh - 90px);overscroll-behavior:contain}
+.notice-dialog .ns{--ns-acc:var(--home-accent,#d9568a);--ns-on:color-mix(in srgb,var(--ns-acc) 70%,#a58bff);--ns-card:color-mix(in srgb,currentColor 6%,transparent);--ns-line:color-mix(in srgb,currentColor 10%,transparent);display:block;font-size:14px}
+.ns button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ns-hero{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,var(--ns-acc),#a58bff);color:#fff}
+.ns-hero b{font-size:17px}
+.ns-sw{position:relative;flex:none;width:46px;height:27px;border-radius:20px;border:0;padding:0;background:color-mix(in srgb,currentColor 22%,transparent)}
+.ns-sw:after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .18s}
+.ns-sw.on{background:var(--ns-on)}.ns-sw.on:after{left:22px}
+.ns-hero .ns-sw{background:#ffffff55}.ns-hero .ns-sw.on{background:#fff}.ns-hero .ns-sw.on:after{background:var(--ns-acc)}
+.ns-ok,.ns-warn{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 2px 2px;font-size:13px}
+.ns-ok{color:#4cc98d}.ns-ok.ns-off,.ns-ok.ns-wait{color:inherit;opacity:.75}
+.ns-ok button{border:0;background:none;color:var(--ns-on);font-weight:700;padding:4px 0;font-size:13px}
+.ns-warn{padding:10px 12px;border-radius:14px;background:#ffcf6b22;border:1px solid #ffcf6b66}
+.ns-warn button{border:0;border-radius:10px;padding:6px 12px;background:#ffcf6b;color:#3a2a00!important;font-weight:700;white-space:nowrap}
+.ns-sec{margin:16px 2px 8px!important;font-size:12.5px;font-weight:700;opacity:.7}
+.ns-card{border-radius:16px;background:var(--ns-card);border:1px solid var(--ns-line);overflow:hidden}
+.ns-grp+.ns-grp{border-top:1px solid var(--ns-line)}.ns-grp.open{background:color-mix(in srgb,currentColor 3%,transparent)}
+.ns-row{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.ns-head{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left}
+.ns-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:17px;background:var(--ns-card);flex:none}
+.ns-t{flex:1;min-width:0}.ns-t b{display:block;font-size:14.5px}.ns-t small{display:block;font-size:11.5px;opacity:.62;margin-top:1px}
+.ns-cv{font-size:12px;opacity:.5}
+.ns-subs{padding:0 12px 8px 54px}
+.ns-si{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px dashed var(--ns-line);font-size:13px}.ns-si>span:first-child{flex:1;min-width:0}
+.ns-chip{flex:none;font-size:12px!important;padding:4px 10px;border-radius:12px;border:1px solid var(--ns-line);background:none;opacity:.55;min-height:0}
+.ns-chip.on{opacity:1;background:var(--ns-on);border-color:transparent;color:#fff!important;font-weight:700}
+.ns-opt{display:flex;align-items:center;gap:8px;padding:6px 0 2px;font-size:12px;opacity:.9}.ns-opt span{flex:1}.ns-opt .ns-sw{transform:scale(.8)}
+.ns-tp{display:flex;align-items:center;gap:10px;padding:0 12px 10px}.ns-tp i{font-style:normal;opacity:.5}
+.ns-tp label{flex:1;margin:0;border-radius:12px;padding:6px 10px;background:var(--ns-card)}.ns-tp small{display:block;font-size:11px;opacity:.6}
+.ns-tp input{width:100%;border:0;background:none;color:inherit;font-weight:700;font-size:16px;font-family:inherit;line-height:1.3;color-scheme:light dark;padding:0;min-height:0;box-shadow:none}
+.ns-days{display:flex;gap:6px;padding:0 12px 12px}
+.ns-day{flex:1;border:0;border-radius:10px;padding:6px 0;font-size:12.5px!important;background:var(--ns-card);opacity:.55;min-height:0}
+.ns-day.on{opacity:1;background:var(--ns-on);color:#fff!important;font-weight:700}
+.ns-note{text-align:center;font-size:11.5px;opacity:.55;margin:12px 0 0!important}
+.ns .error:empty{display:none}
+html[data-theme-v2="light"] .ns-ok{color:#1f9e66}
+html[data-theme-v2="light"] .ns-warn{color:#7a5200}
+@media (prefers-reduced-motion:reduce){.ns-sw:after{transition:none}}

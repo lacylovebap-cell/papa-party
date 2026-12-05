@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {NOTICE_TYPES,noticePushWindow,noticeChannels,queueNoticeCurrent} from '../src/notification-rules.js';
+import {NOTICE_TYPES,noticePushWindow,noticeChannels,queueNoticeCurrent,inQuietHours,messageSender,cleanNoticePrefs} from '../src/notification-rules.js';
 const source=fs.readFileSync('supabase/functions/party-api/index.ts','utf8');
 const code=source.slice(source.indexOf('async function deliverPush(){'),source.indexOf('async function signalNotices(')).replaceAll(':any','');
 async function run({type='message',status=201,attempts=1,device=true,allowed=true,recipient='P1',created_at=new Date().toISOString(),read_at=null}={}){
@@ -21,7 +21,7 @@ async function run({type='message',status=201,attempts=1,device=true,allowed=tru
   if(path.endsWith('papa_verified_session_actor'))return allowed?{role:'player',playerId:'P1'}:null;
   throw Error('unexpected '+path);
  };
- const ctx=vm.createContext({api,noticeKeys:async()=>({publicKey:'test',privateKey:'test'}),noticePushWindow,noticeChannels,queueNoticeCurrent,canonicalNoticeLink:()=>({}),webNoticePath:()=>'/fixture',webpush:{generateRequestDetails:(sub,payload,options)=>{sent.push({payload:JSON.parse(payload),options});return {endpoint:'https://example.test',headers:{},body:''};}},fetch:async()=>({status,ok:status>=200&&status<300}),AbortSignal,Date});
+ const ctx=vm.createContext({api,noticeKeys:async()=>({publicKey:'test',privateKey:'test'}),noticePushWindow,noticeChannels,queueNoticeCurrent,inQuietHours,messageSender,cleanNoticePrefs,canonicalNoticeLink:()=>({}),webNoticePath:()=>'/fixture',webpush:{generateRequestDetails:(sub,payload,options)=>{sent.push({payload:JSON.parse(payload),options});return {endpoint:'https://example.test',headers:{},body:''};}},fetch:async()=>({status,ok:status>=200&&status<300}),AbortSignal,Date});
  await vm.runInContext(code+';deliverPush()',ctx);
  return {writes,sent};
 }
