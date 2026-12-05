@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.04-DM.1';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAG.4';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.1';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -1875,15 +1875,15 @@ function catalogVersions(rows){
 async function editCatalogMetadata(variantId){
  if(!isSuperAdmin())return;
  let row=sharedBrowse.items.find(row=>String(row.variantId||row.id)===variantId);if(!row)return;
- if(row.versionKind==null)row=await api({op:'catalogVariantInfo',variantId,management:true});
+ if(row.versionKind==null||!Array.isArray(row.suggestedTags))row=await api({op:'catalogVariantInfo',variantId,management:true});
  const expectedVersions=catalogVersions([row]);
  const templates=catalogView.templates||(catalogView.templates=await api({op:'catalogTemplates',management:true}));
  const options=(rows,current)=>[['__keep__','保留目前：'+(current||'未分類')],['','不分類'],...rows.filter(row=>row.active!==false).map(row=>[row.id,row.name])];
- modal('編輯共同歌曲主資料',field('title','歌名',row.title,'text','required maxlength="300"')+field('artist','演唱者',row.artist,'text','maxlength="300"')+field('versionLabel','版本名稱',row.versionLabel||'','text','maxlength="120"')+field('versionKind','版本類型（原版／現場／翻唱等）',row.versionKind||'original','text','maxlength="80"')+field('performerDetail','演唱者補充',row.performerDetail||'','text','maxlength="300"')+field('versionNote','版本說明',row.versionNote||'','text','maxlength="500"')+nativeSelect('languageId','語言',options(templates.languages||[],row.language),'__keep__')+nativeSelect('performerTypeId','演唱者類型',options(templates.performerTypes||[],row.performerType),'__keep__')+'<p class="muted">修改歌名或演唱者會同步到所有已連結這個版本的主播歌本；主播自己的標籤、扣歌設定、歌詞與註記會保留。</p>',async f=>{
+ modal('編輯共同歌曲主資料',field('title','歌名',row.title,'text','required maxlength="300"')+field('artist','演唱者',row.artist,'text','maxlength="300"')+field('versionLabel','版本名稱',row.versionLabel||'','text','maxlength="120"')+field('versionKind','版本類型（原版／現場／翻唱等）',row.versionKind||'original','text','maxlength="80"')+field('performerDetail','演唱者補充',row.performerDetail||'','text','maxlength="300"')+field('versionNote','版本說明',row.versionNote||'','text','maxlength="500"')+field('suggestedTags','建議標籤（用頓號分隔，最多 12 個；只影響之後新加入歌本的歌）',(row.suggestedTags||[]).join('、'),'text','maxlength="300"')+nativeSelect('languageId','語言',options(templates.languages||[],row.language),'__keep__')+nativeSelect('performerTypeId','演唱者類型',options(templates.performerTypes||[],row.performerType),'__keep__')+'<p class="muted">修改歌名或演唱者會同步到所有已連結這個版本的主播歌本；主播自己的標籤、扣歌設定、歌詞與註記會保留。</p>',async f=>{
   if(demo||draft)throw Error('預覽模式無法修改共同主資料');
   const metadata={title:f.get('title'),artist:f.get('artist'),versionLabel:f.get('versionLabel')};
   for(const name of ['languageId','performerTypeId'])if(f.get(name)!=='__keep__')metadata[name]=f.get(name)||null;
-  const details=Object.fromEntries(['versionKind','performerDetail','versionNote'].map(k=>[k,f.get(k)||'']));
+  const details=Object.fromEntries(['versionKind','performerDetail','versionNote','suggestedTags'].map(k=>[k,f.get(k)||'']));
   const saved=await api({op:'catalogGovernance',action:'update_variant',variantIds:[variantId],metadata,details,expectedVersions,management:true});
   sharedBrowse.selected.clear();sharedBrowse.selectedRows.clear();invalidateCatalogTabs();await refresh(true);
   const sync=saved?.sync||{};toast('共同主資料已更新'+(sync.synced?'，已同步 '+sync.synced+' 首主播歌曲':'')+(sync.conflicts?'；'+sync.conflicts+' 首因該主播已有同名同歌手歌曲未同步':'')+(sync.failed?'；'+sync.failed+' 首同步失敗（已記錄）':''));

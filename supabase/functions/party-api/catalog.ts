@@ -166,7 +166,7 @@ async function catalogOperation(b:any,who:any){
   if(b.action==='update_variant'&&b.details){
    const details=b.details;
    if(typeof details!=='object'||Array.isArray(details)||Object.entries(details).some(([key,value])=>
-    !['versionKind','performerDetail','versionNote'].includes(key)||typeof value!=='string'||value.length>(key==='versionNote'?500:key==='versionKind'?80:300)))throw Error('版本說明內容不正確');
+    !['versionKind','performerDetail','versionNote','suggestedTags'].includes(key)||typeof value!=='string'||value.length>(key==='versionNote'?500:key==='versionKind'?80:300)))throw Error('版本說明內容不正確');
    return await api('/rest/v1/rpc/papa_catalog_update_variant_synced',{chosen_variant:ids[0],metadata,
     details,expected_version:versions[ids[0]],actor_id:catalogActor(who)});
   }

@@ -273,7 +273,7 @@ function governanceHarness({president=true}={}){
 
 test('shared metadata edit keeps exact concurrency token and leaves unchanged legacy classifications intact',async()=>{
  const u=governanceHarness(),updatedAt='2026-10-04T01:02:03.123456+00:00';
- u.browse.items=[{id:'v1',title:'Song',artist:'Singer',language:'舊分類',versionKind:'original',updatedAt}];
+ u.browse.items=[{id:'v1',title:'Song',artist:'Singer',language:'舊分類',versionKind:'original',suggestedTags:[],updatedAt}];
  await u.run("editCatalogMetadata('v1')");
  await u.modal.submit(new Map([['title','New'],['artist','Singer'],['versionLabel','Live'],['languageId','__keep__'],['performerTypeId','__keep__']]));
  const call=u.calls[0];assert.equal(call.op,'catalogGovernance');assert.equal(call.action,'update_variant');assert.equal(call.expectedVersions.v1,updatedAt);
