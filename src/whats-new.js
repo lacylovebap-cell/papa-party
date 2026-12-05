@@ -1,4 +1,4 @@
-import {WHATS_NEW} from './whats-new-data.js?v=12.05-CHAT.2';
+import {WHATS_NEW} from './whats-new-data.js?v=12.05-CHAT.4';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{const [,m,day]=d.split('-');return `${Number(m)}/${Number(day)}`;};
 // 玩家端只回傳 aud==='player'；主播端：主播更新在前，玩家更新在後。

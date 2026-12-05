@@ -614,3 +614,7 @@ html body dialog.chat-dialog .chat-compose .emo-toggle{flex:0 0 34px;width:34px!
 /* 12.05-CHAT.1 從通知點進來的那則：指路小框 */
 html body dialog.chat-dialog .chat-bubble.notification-target{outline:2px solid #ffd36b!important;outline-offset:2px}
 html body dialog.chat-dialog .chat-bubble.notification-target::before{content:"👉 你從通知點開的是這則";display:block;margin:0 0 4px;font-size:11px;font-weight:800;color:#ffd36b}
+/* 12.05-CHAT.4 通知那則：不加文字，只用主播主題亮色框；貼圖與上方時間多留一點空白 */
+html body dialog.chat-dialog .chat-bubble.notification-target::before{content:none!important;display:none!important}
+html body dialog.chat-dialog .chat-bubble.notification-target{outline:2px solid color-mix(in srgb,var(--home-accent,#c9a6f0) 70%,#fff)!important;outline-offset:3px;border-radius:16px;box-shadow:0 0 14px color-mix(in srgb,var(--home-accent,#c9a6f0) 55%,transparent)!important}
+html body dialog.chat-dialog .chat-sticker-bubble .chat-sticker{margin-top:8px}
