@@ -1,4 +1,4 @@
-// 12.05-ZODIAC.1 每日星座運勢 × 音樂指南：純函式（前端與 Edge Function 共用，方便測試）。
+// 12.06-ZODIAC.2 每日星座運勢 × 音樂指南：純函式（前端與 Edge Function 共用，方便測試）。
 // 運勢僅供娛樂；音樂指南只輸出「既有歌曲標籤」，不新增標籤系統。
 export const SIGNS=[
  {key:'aries',name:'牡羊座',symbol:'♈',from:'03-21',to:'04-19'},
