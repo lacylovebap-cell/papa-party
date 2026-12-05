@@ -1,7 +1,7 @@
-// 12.05-ZODIAC.1 每日星座運勢 × 音樂指南 × 各主播獨立抽歌。
+// 12.06-ZODIAC.2 每日星座運勢 × 音樂指南 × 各主播獨立抽歌。
 // 玩家：只看自己的星座（伺服器用登入者的生日換算，前端沒有星座選擇器）。
 // 主播：十二星座總覽，點哪個才算哪個。抽歌／點歌／提歌全部沿用既有的跨主播 API（不另建流程）。
-import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.05-ZODIAC.1';
+import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.06-ZODIAC.2';
 import {birthdayValue} from './welcome.js?v=12.06-WELCOME.1';
 
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,7 +45,7 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
  function fortuneHtml(f,day,{player}={}){
   const sign=signByName(f.sign);
   const facets=['love','work','money','social'].map(k=>'<div class="zd-facet"><div class="zd-facet-top"><span>'+FACET_ICON[k]+' '+h(FACET_LABELS[k].replace('工作／學業運勢','工作／學業').replace('運勢',''))+'</span>'+starsHtml(f[k].stars)+'</div><p>'+h(f[k].text)+'</p></div>').join('');
-  return '<section class="zd-hero"><small>'+h(dateLabel(day))+(player?' · 我的星座運勢':' · 今日運勢')+'</small><div class="zd-sign"><span class="zd-glyph" aria-hidden="true">'+h(sign?.symbol||f.symbol||'✦')+'</span><div><h2>'+h(f.sign)+'</h2><p class="zd-headline">'+h(f.headline)+'</p></div></div>'+
+  return '<section class="zd-hero"><small>'+h(dateLabel(day))+(player?' · 我的星座運勢':' · 今日運勢')+'</small><div class="zd-sign"><span class="zd-glyph" aria-hidden="true">'+h(sign?.symbol||f.symbol||'✦')+'&#xFE0E;</span><div><h2>'+h(f.sign)+'</h2><p class="zd-headline">'+h(f.headline)+'</p></div></div>'+
    '<p class="zd-quiet">僅供娛樂參考，不是預測或保證。</p></section>'+
    '<section class="zd-card"><div class="zd-facet-top"><h3>'+FACET_ICON.overall+' 今日整體運勢</h3>'+starsHtml(f.overall.stars)+'</div><p>'+h(f.overall.text)+'</p></section>'+
    '<div class="zd-grid">'+facets+'</div>'+
@@ -63,9 +63,10 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
  function pickerHtml(){
   const rows=rooms.rows;
   const list=rooms.loading&&!rows.length?'<p class="zd-quiet">讀取主播中…</p>':rooms.error?'<p class="zd-err">'+h(rooms.error)+'</p>':!rows.length?'<p class="zd-quiet">目前沒有可以選的主播。</p>':
-   rows.map(r=>{const on=selected.has(r.streamerId),off=r.status==='paused';return '<label class="zd-room '+(on?'on':'')+(off?' off':'')+'"><input type="checkbox" data-zd-room="'+h(r.streamerId)+'" '+(on?'checked':'')+'><span class="zd-room-name">'+h(r.name)+'</span><span class="zd-state '+(off?'off':'on')+'">'+(off?'離線 · 暫停點歌':'在線 · '+h(STATUS_NAME[r.status]||''))+'</span><small>存歌 '+h(r.storedCredits)+' 首</small></label>';}).join('');
-  return '<section class="zd-card"><div class="zd-row"><h3>♬ 選擇想聽的主播</h3><span class="zd-tools"><button type="button" data-zd="all">全選</button><button type="button" data-zd="none">清除</button></span></div>'+list+
-   '<button type="button" class="zd-go" data-zd="draw" '+(selected.size&&!drawing?'':'disabled')+'>'+(drawing?'抽歌中…':'🎲 為已選主播抽歌')+'</button><small class="zd-quiet">每位主播只會從自己的歌本抽，最多一次選 '+MAX_ROOMS+' 位。</small></section>';
+   rows.map(r=>{const on=selected.has(r.streamerId),off=r.status==='paused';return '<label class="zd-room '+(on?'on':'')+(off?' off':'')+'"><input type="checkbox" data-zd-room="'+h(r.streamerId)+'" '+(on?'checked':'')+'><span class="zd-room-name">'+h(r.name)+'</span><span class="zd-state '+(off?'off':'on')+'">'+(off?'暫停點歌':h(STATUS_NAME[r.status]||'在線'))+'</span><small>存歌 '+h(r.storedCredits)+' 首</small></label>';}).join('');
+  const listHtml=rows.length&&!rooms.error?'<div class="zd-rooms">'+list+'</div>':list;
+  return '<section class="zd-card"><div class="zd-row"><h3>♬ 選擇想聽的主播</h3><span class="zd-tools"><button type="button" data-zd="all">全選</button><button type="button" data-zd="none">清除</button></span></div>'+listHtml+
+   '<button type="button" class="zd-go" data-zd="draw" '+(selected.size&&!drawing?'':'disabled')+'>'+(drawing?'抽歌中…':'🎲 為已選主播抽歌')+'</button><small class="zd-quiet">每位主播只會從自己的歌本抽，最多 '+MAX_ROOMS+' 位。</small></section>';
  }
  function resultHtml(){
   const cards=[...selected].map(id=>({room:rooms.rows.find(r=>r.streamerId===id),r:results.get(id)})).filter(x=>x.room&&x.r);
@@ -83,14 +84,14 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
   return '<article class="zd-rc">'+head+'<div class="zd-song"><span class="zd-disc" aria-hidden="true"></span><div><b>《'+h(s.title)+'》</b><small>'+h(s.artist||'')+'</small></div></div>'+
    '<div class="zd-tags">'+chips(r.matched,'on')+'</div><p class="zd-reason">'+h(r.reason)+(r.relaxed?'（已放寬部分條件）':'')+'</p>'+pair+
    (r.message?'<p class="zd-msg '+(r.ok?'ok':'bad')+'">'+h(r.message)+'</p>':'')+
-   '<div class="zd-actions"><button type="button" data-zd="redraw" data-room="'+h(room.streamerId)+'" '+(r.busy?'disabled':'')+'>🎲 重新抽一首</button>'+
+   '<div class="zd-actions"><button type="button" data-zd="redraw" data-room="'+h(room.streamerId)+'" '+(r.busy?'disabled':'')+'>🎲 重抽</button>'+
    '<button type="button" class="primary" data-zd="live" data-room="'+h(room.streamerId)+'" '+(a.live&&!busy?'':'disabled')+'>點歌</button>'+
    '<button type="button" class="primary" data-zd="saved" data-room="'+h(room.streamerId)+'" '+(a.saved&&!busy?'':'disabled')+'>提歌</button></div>'+
    (!a.live||!a.saved?'<small class="zd-quiet">'+h(!a.live?a.reason:'提歌：'+a.reason)+'</small>':'')+'</article>';
  }
  function overviewHtml(){
   return '<section class="zd-hero"><small>'+h(dateLabel(view.day||taipeiDay()))+' · 主播專用</small><h2>十二星座運勢</h2><p class="zd-headline">直播時可以查看任何星座，點到哪個才會產生哪個。</p></section><div class="zd-signs">'+
-   SIGNS.map(s=>'<button type="button" class="zd-signbtn '+(view.ready.has(s.name)?'ready':'')+'" data-zd="sign" data-sign="'+h(s.name)+'"><span aria-hidden="true">'+s.symbol+'</span><b>'+s.name+'</b><small>'+(view.ready.has(s.name)?'今日已產生':'點開查看')+'</small></button>').join('')+'</div>';
+   SIGNS.map(s=>'<button type="button" class="zd-signbtn '+(view.ready.has(s.name)?'ready':'')+'" data-zd="sign" data-sign="'+h(s.name)+'"><span aria-hidden="true">'+s.symbol+'&#xFE0E;</span><b>'+s.name+'</b><small>'+(view.ready.has(s.name)?'今日已產生':'點開查看')+'</small></button>').join('')+'</div>';
  }
  function paint(){
   const keep=dialog.querySelector('.zd-body')?.scrollTop||0;
