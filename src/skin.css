@@ -566,3 +566,11 @@ html body dialog#dialog .cat-add-row .cat-add-title{font-size:13.5px}
 html body dialog#dialog .cat-add-form .chips>label .cat-add-note{font-size:10px;opacity:.75;margin-left:2px}
 html body dialog#dialog .cat-add-form .chips>label:has(input:checked) .cat-add-note{opacity:.9}
 html body .cf-hidden-chip{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:16px;font-weight:700;border:1px solid currentColor;opacity:.75}
+/* 12.05-TAGS.4 多首加入：每首可展開自選我的標籤 */
+html body dialog#dialog .cat-add-own{margin-top:2px}
+html body dialog#dialog .cat-add-own>summary{font-size:12px;font-weight:700;color:var(--home-accent,#c9a6f0);cursor:pointer;padding:2px 0;list-style:none}
+html body dialog#dialog .cat-add-own>summary::-webkit-details-marker{display:none}
+html body dialog#dialog .cat-add-own>summary::before{content:"▸ ";}
+html body dialog#dialog .cat-add-own[open]>summary::before{content:"▾ ";}
+html body dialog#dialog .cat-add-own>summary small{font-weight:600;margin-left:4px;opacity:.85}
+html body dialog#dialog .cat-add-own>.chips{margin-top:6px;padding:8px;border-radius:10px;background:#ffffff08}
