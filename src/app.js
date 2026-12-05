@@ -6,9 +6,9 @@ import {createMonthStats} from './month-stats.js?v=11.03-MS.3';
 import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
 import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
-import {createBroadcasts} from './broadcast.js?v=12.04-DM.1';
+import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.5';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.6';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -896,7 +896,13 @@ const practiceZone=createPracticeZone({h,modal,field,select,area,toast,render:()
     if(Number(r?.added))await applyCatalogAddTags(r.songIds,tagsById,{new:true});else await refresh(true);
     resolve();
    }));
-  }else await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',tags:it.tags||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});
+  }else{
+   // 自行新增的待練歌：上架前一樣先勾自己的標籤（沒有建議標籤）。
+   const key='pz-'+it.id;
+   await new Promise(resolve=>catalogAddDialog([{variantId:key,title:it.title,artist:it.artist}],{preset:it.tags||[],noSuggest:true,submitLabel:'上架',heading:'上架到歌本'},async({tagsById})=>{
+    await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',tags:tagsById.get(key)||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});resolve();
+   }));
+  }
   await dispatch('settings',{practiceZone:(state.settings?.practiceZone||[]).map(x=>x.id===it.id?{...x,learnedAt:x.learnedAt||new Date().toISOString(),published:true}:x)});
   Promise.resolve().then(()=>broadcasts.suggest('📢 '+hostName()+'學會新歌啦！《'+it.title+'》已經上架，快來點歌吧 🎤'));
  },
@@ -1855,7 +1861,7 @@ function selectRelationRows(rows){for(const row of rows){if(row.alreadyAdded)con
 // 12.05-TAGS.2 從共同曲庫加入前先跳視窗選標籤：上面是建議標籤、下面是我的標籤；勾到的建議標籤加入後自動成為我的標籤。
 // 主播完全沒有任何標籤時才預先勾建議標籤。多首時：「我的標籤」一次套用到全部，每首一行列出自己的建議標籤，可一鍵全勾／全不勾。
 // 已開著的視窗（從共同曲庫選歌、新增歌曲）上用覆蓋層顯示，取消就回到原畫面，不會弄丟正在選的內容。
-function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',heading=''}={},done){
+function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',heading='',noSuggest=false}={},done){
  rows=rows.filter(Boolean);if(!rows.length)return;
  const mine=songTagVocabulary().filter(t=>t&&t!==NEW_PRACTICE_TAG),fresh=!mine.length,multi=rows.length>1;
  const vid=r=>String(r.variantId||r.id),sug=r=>(Array.isArray(r.suggestedTags)?r.suggestedTags:[]).filter(t=>typeof t==='string'&&t);
@@ -1868,8 +1874,8 @@ function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',head
   ?'<p class="muted">每首至少要有 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤<small>勾這裡＝這 '+rows.length+' 首全部套用；只給某一首，到下面那首展開「這首另外選我的標籤」</small></div>'+mineBox+field('customTags','其他標籤（逗號分開，套用到全部）')+'</div>'
    +'<div class="cat-add-sec"><div class="cat-add-h">各首建議標籤<span class="cat-add-bulk"><button type="button" class="tiny cf-link" data-cat-sug-all="1">全部勾選</button><button type="button" class="tiny cf-link" data-cat-sug-all="0">全部取消</button></span></div><div class="cat-add-list">'+rows.map(r=>'<div class="cat-add-row"><div class="cat-add-title">'+name(r)+'</div>'+sugBox(r)+(mine.length?'<details class="cat-add-own"><summary>這首另外選我的標籤<small data-own-count></small></summary><div class="chips">'+mine.map(t=>chip('own:'+vid(r),t,false)).join('')+'</div></details>':'')+'</div>').join('')+'</div></div>'
-  :'<div class="cat-add-title">'+name(rows[0])+'</div><p class="muted">至少選 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
-   +'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>'
+  :'<div class="cat-add-title">'+name(rows[0])+'</div><p class="muted">'+(noSuggest?'至少選 1 個標籤。':'至少選 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。')+'</p>'
+   +(noSuggest?'':'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>')
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤</div>'+mineBox+field('customTags','其他標籤（逗號分開）')+'</div>';
  const body='<div class="cat-add-form">'+inner+(lyrics?nativeSelect('lyricsMode','歌詞方式',[['shared','跟隨共同歌詞'],['copy','複製共同歌詞後自訂'],['own','稍後自行輸入']],'shared'):'')+'</div>';
  const title=heading||(multi?'加入 '+rows.length+' 首到歌本':'加入歌本');

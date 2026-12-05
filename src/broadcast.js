@@ -114,5 +114,5 @@ export function createBroadcasts({document,api,context,toast=()=>{},onChange=()=
  });
  document.addEventListener('click',onClick);
  async function openHistory(){await open();if(manage)renderHistory();}
- return {open,openHistory,load,pendingHtml,suggest(text){if(!ctx().manager||ctx().demo)return;if(confirm('要不要群發私訊告訴玩家？'))open(text).catch(()=>{});}};
+ return {open,openHistory,load,pendingHtml,suggest(text){if(!ctx().manager||ctx().demo)return;if(confirm('要不要群發私訊告訴玩家？\n\n按「確定」會打開群發視窗，可以選發給誰（點過我歌的／自己挑人／全體玩家）、修改內容、立即或定時發送。'))open(text).catch(()=>{});}};
 }
