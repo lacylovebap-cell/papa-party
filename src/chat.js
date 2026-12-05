@@ -1,4 +1,4 @@
-import {attachEmojiPanel} from './emoji-panel.js?v=12.05-CHAT.2';
+import {attachEmojiPanel} from './emoji-panel.js?v=12.05-CHAT.5';
 import {STICKERS,stickerToken,stickerFromBody} from './stickers.js?v=12.05-STICKER.1';
 import {installImeSubmitGuard} from './search-ime.js';
 import {prepareFiles,uploadAll,mediaHtml,trayHtml,revokeSel} from './chat-media.js?v=12.05-MEDIA.1';

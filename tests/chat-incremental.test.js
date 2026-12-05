@@ -10,7 +10,7 @@ const row=seq=>({id:'m'+seq,seq,sender_side:'player',body:'message '+seq,created
 
 test('an authenticated manager on home can open private chat without a separate player login',()=>{
  const line=fs.readFileSync('src/app.js','utf8').split(/\r?\n/).find(s=>s.startsWith('const chat=createChat('));
- const ctx=vm.createContext({admin:{role:'streamer_admin',spaceId:'space-001',accountId:'manager-account',sessionId:'manager-device'},session:null,state:{currentStreamer:{id:'papa'}},streamerSlug:'papa',hostName:()=> '怕怕',demo:false,entryPending:false,draft:null,isAdmin:()=>false,api(){},toast(){},notifications:{refresh:async()=>{},realtimeAvailable:()=>false},createChat:options=>({context:options.context})});
+ const ctx=vm.createContext({admin:{role:'streamer_admin',spaceId:'space-001',accountId:'manager-account',sessionId:'manager-device'},session:null,state:{currentStreamer:{id:'papa'}},streamerSlug:'papa',chatRoom:null,hostName:()=> '怕怕',demo:false,entryPending:false,draft:null,isAdmin:()=>false,api(){},toast(){},notifications:{refresh:async()=>{},realtimeAvailable:()=>false},createChat:options=>({context:options.context})});
  vm.runInContext(line+';this.chatContext=chat.context()',ctx);
  assert.equal(ctx.chatContext.manager,true);assert.equal(ctx.chatContext.role,'streamer_admin');assert.equal(ctx.chatContext.accountId,'manager-account');assert.equal(ctx.chatContext.playerId,undefined);
 });
