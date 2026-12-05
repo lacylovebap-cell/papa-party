@@ -14,6 +14,7 @@ import {readManagementSession} from './management-session.js';
 import {managementRpcRequest} from './management-rpc.js';
 import {createManagementProvision,MANAGEMENT_PROVISION_MESSAGES} from './management-provision.js';
 import {createThemeApi} from './theme-api.js';
+import {createZodiacApi} from './zodiac-api.js';
 import {createSpacePricing} from './space-pricing.js';
 // No browser access to tables or VAPID secrets. All recipient keys come from actor().
 import webpush from 'npm:web-push@3.6.7';
@@ -607,6 +608,7 @@ const publicRoutes=createPublicRoutes({api});
 const themeApi=createThemeApi({api,publicBase:SB_URL,isSuper,isManager,managerRoom,
  storage:(path:string,init:any)=>fetch(SB_URL+path,{...init,headers:{apikey:KEY,Authorization:'Bearer '+KEY,...(init.headers||{})}})});
 const publicAppHomes=createPublicAppHomes({api});
+const zodiacApi=createZodiacApi({api:(path:string,body?:unknown)=>api(path,body),env:(k:string)=>Deno.env.get(k)});
 // Created on first platform use so isolated handler harnesses need no extra globals.
 let spacePricingInstance:any=null;
 const spacePricing=()=>spacePricingInstance||=createSpacePricing({api:(path:string,body?:unknown)=>api(path,body),log:(message:string)=>console.warn(message)});
@@ -625,6 +627,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  activityRequest={body:b,who};
  if(b.op==='activityPage'){if(!isSuper(who)||!who.accountId)throw Error('只有 PA Party總裁可查看活動');const room=await catalogRoom(who,b.streamer||'papa'),space=room.spaceId||'space-001';if(b.spaceId!==undefined&&b.spaceId!==space||!Number.isInteger(b.page??0)||(b.page??0)<0||(b.page??0)>100000)throw Error('活動頁碼或範圍不正確');const result=await api('/rest/v1/rpc/papa_activity_page',{requested_space:space,requested_room:room.id,actor_context:{role:who.role,account_id:who.accountId,space_id:space},page_number:b.page??0});if(result?.version!==1||result.spaceId!==space||result.page!==(b.page??0)||result.pageSize!==50||!Array.isArray(result.rows)||result.rows.length>50)throw Error('活動資料尚未確認');return respond({...result,rows:result.rows.map((r:any)=>({player_id:r.player_id,streamer_id:r.streamer_id,page:r.page,last_seen:r.last_seen,online:r.online}))});}
  // Homepage themes: every write below re-checks role, room/space and plan.
+ if(b.op==='zodiacDaily')return respond(await zodiacApi.get(who,b));
  if(b.op==='themeAccess')return respond(await themeApi.access(who,b));
  if(b.op==='themeUpload')return respond(await themeApi.upload(who,b));
  if(b.op==='themeCleanup')return respond(await themeApi.cleanup(who,b));

@@ -7,7 +7,7 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{},dmRooms=()=>''}){
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{},dmRooms=()=>'',openZodiac=null}){
  let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
  function counts(){return notifications?.badges?.()||{system:0,message:0,board:0,total:0};}
@@ -49,15 +49,16 @@ export function createMessenger({document,window=globalThis,context,notification
   const bday=tab==='all'&&c.manager?(()=>{const b=birthdays();return b?`<div class="pm-bday"><b>🎂 最近要生日的玩家</b><ul>${b}</ul></div>`:'';})():'';
   const me=tab==='all'&&!c.manager?`<button type="button" class="pm-item pm-open" data-pm="center"><span class="pm-ico">👤</span><span class="pm-body"><b>玩家中心</b><small>存歌・點歌紀錄・勳章</small></span><i class="pm-go">›</i></button>`:'';
   const list=v.rows.map(n=>{const cat=n.category||tab;return `<button type="button" class="pm-item${n.read_at?'':' unread'}" data-pm="item" data-id="${esc(n.id)}" ${busy?'disabled':''}><span class="pm-ico pm-ico-${esc(cat)}">${ICON[cat]||'🔔'}</span><span class="pm-body"><b>${esc(stripName(n))}</b><small>${esc(LABEL[cat]||'通知')}${n.streamer_name?' · '+esc(n.streamer_name):''} · ${esc(ago(n.created_at))}</small></span>${n.read_at?'':'<i class="pm-dot" aria-label="未讀"></i>'}<i class="pm-go">›</i></button>`;}).join('');
+  const zd=tab==='activity'&&openZodiac&&!c.demo?`<button type="button" class="pm-item pm-open pm-zodiac" data-pm="zodiac"><span class="pm-ico">🔮</span><span class="pm-body"><b>查看每日星座運勢</b><small>${c.manager?'十二星座運勢 × 音樂指南':'今天的運勢 × 專屬抽歌'}</small></span><i class="pm-go">›</i></button>`:'';
   const empty=!v.rows.length&&!v.loading&&!v.error?'<p class="pm-empty">目前沒有通知 ♡</p>':'';
   const pin=tab==='all'?(()=>{try{return pinned();}catch{return '';}})():'';
-  return `<div class="pm-list" aria-live="polite">${pin}${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
+  return `<div class="pm-list" aria-live="polite">${pin}${zd}${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
  function pagerHtml(){const v=hub().state(),max=Math.max(1,Math.ceil((v.total||0)/50)),busy=v.loading||v.writeBusy;if(max<=1)return '';
   return `<div class="pm-more">${v.page+1<max?`<button type="button" class="pm-more-btn" data-pm="next" ${busy?'disabled':''}>查看更多消息 ›</button>`:'<span class="pm-more-end">已經是最後一頁</span>'}<div class="pm-pager">${v.page?`<button type="button" data-pm="prev" ${busy?'disabled':''} aria-label="上一頁">‹</button>`:''}<label>第<input type="number" data-pm-page min="1" max="${max}" value="${v.page+1}" ${busy?'disabled':''} aria-label="頁碼">/ ${max} 頁</label><button type="button" data-pm="jump" ${busy?'disabled':''}>跳頁</button></div></div>`;}
  let lastHtml='';function setPanel(html){if(html===lastHtml&&panel.childElementCount)return;lastHtml=html;const keep=panel.querySelector('.pm-list')?.scrollTop||0,menuOpen=menu&&panel.contains(menu);panel.innerHTML=html;if(menuOpen)panel.append(menu);const list=panel.querySelector('.pm-list');if(list)list.scrollTop=keep;}
  function render(){
   const c=context(),k=counts();
-  if(!useHub()){panel.innerHTML=`<header class="pm-head"><b>✨ 訊息中心</b><span class="pm-tools"><button type="button" class="pm-x" data-pm="close" aria-label="關閉">✕</button></span></header><div class="pm-list"><button type="button" class="pm-item pm-open" data-pm="hub"><span class="pm-ico">🔔</span><span class="pm-body"><b>系統通知</b><small>點歌、許願與管理事件</small></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>私訊</b></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>留言板</b></span><i class="pm-go">›</i></button></div>`;return;}
+  if(!useHub()){panel.innerHTML=`<header class="pm-head"><b>✨ 訊息中心</b><span class="pm-tools"><button type="button" class="pm-x" data-pm="close" aria-label="關閉">✕</button></span></header><div class="pm-list"><button type="button" class="pm-item pm-open" data-pm="hub"><span class="pm-ico">🔔</span><span class="pm-body"><b>系統通知</b><small>點歌、許願與管理事件</small></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>私訊</b></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>留言板</b></span><i class="pm-go">›</i></button>${openZodiac&&!c.demo?`<button type="button" class="pm-item pm-open pm-zodiac" data-pm="zodiac"><span class="pm-ico">🔮</span><span class="pm-body"><b>查看每日星座運勢</b></span><i class="pm-go">›</i></button>`:''}</div>`;return;}
   const v=hub().state(),busy=v.loading||v.writeBusy,here=tab==='all'?k.total:Number(k.byCategory?.[tab])||0,pageUnread=v.rows.some(n=>!n.read_at);
   // 「全部」只能本頁已讀（不整批清除私訊等提醒）；單一分類可整類已讀
   const readBtn=tab==='all'?(pageUnread?`<button type="button" class="pm-readall" data-pm="readpage" ${busy?'disabled':''}>本頁已讀</button>`:''):(here?`<button type="button" class="pm-readall" data-pm="readall" ${busy?'disabled':''}>全部已讀</button>`:'');
@@ -78,6 +79,7 @@ export function createMessenger({document,window=globalThis,context,notification
   if(a==='close')return close();
   if(a==='more')return moreMenu();
   if(a==='center'){close();return openCenter();}
+  if(a==='zodiac'){close();return openZodiac?.();}
   if(a==='hub'){close();return openHub();}
   if(a==='chat'){close();return openChat();}
   if(a==='board'){close();return openBoard();}
