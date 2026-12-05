@@ -139,3 +139,26 @@ html[data-theme-v2="light"] .zd-state.on{color:#1d8a5a;background:#1d8a5a14}html
 html[data-theme-v2="light"] .zd-msg.ok{color:#1d8a5a}html[data-theme-v2="light"] .zd-msg.bad,html[data-theme-v2="light"] .zd-err{color:#c0405d}
 html[data-theme-v2="light"] .zd-stars i{color:#2d243822}html[data-theme-v2="light"] .zd-stars i.on{color:var(--zd-gold);text-shadow:none}
 html[data-theme-v2="light"] .zd-music::after{opacity:.06}
+
+/* 首頁主視覺右下角：一閃一閃的星座入口（玩家端） */
+.zd-hero-entry{position:absolute;right:12px;bottom:12px;z-index:3;display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 12px;border-radius:99px;cursor:pointer;
+ font:700 11.5px/1 inherit;letter-spacing:.06em;color:#fff;border:1px solid #ffffff59;
+ background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent,#b69cf0) 82%,transparent),color-mix(in srgb,var(--home-accent,#b69cf0) 40%,#ff8fc4cc));
+ backdrop-filter:blur(6px);box-shadow:0 6px 18px -6px color-mix(in srgb,var(--home-accent,#b69cf0) 80%,#000),inset 0 1px 0 #ffffff40;
+ animation:zd-entry-glow 2.4s ease-in-out infinite}
+.zd-hero-entry span{position:relative;z-index:1;white-space:nowrap;text-shadow:0 1px 4px #0006}
+.zd-hero-entry::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(110deg,transparent 30%,#ffffff70 50%,transparent 70%);background-size:250% 100%;animation:zd-entry-shine 3.2s ease-in-out infinite;pointer-events:none}
+.zd-hero-entry i{position:absolute;font-style:normal;color:#fff6c9;pointer-events:none;text-shadow:0 0 6px #ffe59a}
+.zd-hero-entry i:first-child{top:-8px;right:4px;font-size:11px;animation:zd-twinkle 1.6s ease-in-out infinite}
+.zd-hero-entry i:nth-child(2){bottom:-6px;left:-4px;font-size:9px;animation:zd-twinkle 2.1s ease-in-out .7s infinite}
+.zd-hero-entry:hover{transform:translateY(-1px)}.zd-hero-entry:active{transform:scale(.96)}
+.zd-hero-entry:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@keyframes zd-entry-glow{50%{box-shadow:0 6px 24px -4px color-mix(in srgb,var(--home-accent,#b69cf0) 95%,#fff),0 0 0 4px color-mix(in srgb,var(--home-accent,#b69cf0) 22%,transparent),inset 0 1px 0 #ffffff40}}
+@keyframes zd-entry-shine{0%,40%{background-position:120% 0}100%{background-position:-120% 0}}
+@keyframes zd-twinkle{50%{opacity:.15;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.zd-hero-entry,.zd-hero-entry::after,.zd-hero-entry i{animation:none}}
+.pm-zodiac{background:linear-gradient(110deg,color-mix(in srgb,var(--home-accent,#b69cf0) 16%,transparent),transparent 75%)!important}
+.pm-zodiac .pm-ico{position:relative;background:radial-gradient(circle at 35% 30%,#fff7,transparent 55%),linear-gradient(135deg,var(--home-accent,#b69cf0),#ff9fcd)!important;animation:zd-entry-pulse 2.4s ease-in-out infinite}
+.pm-zodiac .pm-ico::after{content:'✦';position:absolute;right:-3px;top:-4px;font-size:10px;color:#ffe9a8;text-shadow:0 0 6px #ffe59a;animation:zd-twinkle 1.6s ease-in-out infinite}
+@keyframes zd-entry-pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--home-accent,#b69cf0) 25%,transparent),0 0 16px color-mix(in srgb,var(--home-accent,#b69cf0) 70%,transparent)}}
+@media(prefers-reduced-motion:reduce){.pm-zodiac .pm-ico,.pm-zodiac .pm-ico::after{animation:none}}
