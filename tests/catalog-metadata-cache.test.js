@@ -104,9 +104,9 @@ test('scope mismatch, malformed signature and unbacked unchanged replies cannot 
 });
 
 test('shipping integration limits cache to reads and retains independent accounting plus write projections',()=>{
- assert.match(source,/rows=b\.op==='read'\?await readCatalogMetadata\(base\.currentStreamer,/);
- assert.match(source,/:await api\('\/rest\/v1\/rpc\/papa_catalog_song_metadata_in_space',\{room_id:base\.currentStreamer\.id\}\),view=/);
- assert.match(source,/summary:await accountingSummary\(base\.currentStreamer,null\)/);
+ assert.match(source,/\[rows,summary\]=await Promise\.all\(\[b\.op==='read'\?readCatalogMetadata\(base\.currentStreamer,/);
+ assert.match(source,/:api\('\/rest\/v1\/rpc\/papa_catalog_song_metadata_in_space',\{room_id:base\.currentStreamer\.id\}\),accountingSummary\(base\.currentStreamer,null\)\]\),view=/);
+ assert.match(source,/view=\{\.\.\.catalogMetadataView\(base,rows,isManager\(who\)\),summary\}/);
  assert.match(source,/scopedRealtimeV2:false,nativeApps:false/);
 });
 

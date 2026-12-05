@@ -658,3 +658,5 @@ html body dialog.chat-dialog .chat-bubble.chat-flash{box-shadow:0 0 0 2px var(--
 html body dialog.chat-dialog .chat-lightbox{position:fixed;inset:0;z-index:50;background:#000d;display:grid;place-items:center;cursor:zoom-out}
 html body dialog.chat-dialog .chat-lightbox img{max-width:96vw;max-height:90dvh;object-fit:contain}
 html body dialog.chat-dialog .chat-lightbox button{all:unset;position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#fff2;color:#fff;font-size:16px;cursor:pointer}
+/* 12.05-SPEED.1 按下儲存立刻有反應 */
+button.is-busy{opacity:.75;cursor:progress}
