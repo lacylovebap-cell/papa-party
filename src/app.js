@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.04-DM.1';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.3';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.4';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -1859,8 +1859,8 @@ function catalogAddDialog(rows,{lyrics=false}={},done){
  const name=r=>'<b>'+h(r.title||'')+'</b>'+(r.artist?'<small> · '+h(r.artist)+'</small>':'');
  const inner=multi
   ?'<p class="muted">每首至少要有 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
-   +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤<small>套用到這 '+rows.length+' 首</small></div>'+mineBox+field('customTags','其他標籤（逗號分開，套用到全部）')+'</div>'
-   +'<div class="cat-add-sec"><div class="cat-add-h">各首建議標籤<span class="cat-add-bulk"><button type="button" class="tiny cf-link" data-cat-sug-all="1">全部勾選</button><button type="button" class="tiny cf-link" data-cat-sug-all="0">全部取消</button></span></div><div class="cat-add-list">'+rows.map(r=>'<div class="cat-add-row"><div class="cat-add-title">'+name(r)+'</div>'+sugBox(r)+'</div>').join('')+'</div></div>'
+   +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤<small>勾這裡＝這 '+rows.length+' 首全部套用；只給某一首，到下面那首展開「這首另外選我的標籤」</small></div>'+mineBox+field('customTags','其他標籤（逗號分開，套用到全部）')+'</div>'
+   +'<div class="cat-add-sec"><div class="cat-add-h">各首建議標籤<span class="cat-add-bulk"><button type="button" class="tiny cf-link" data-cat-sug-all="1">全部勾選</button><button type="button" class="tiny cf-link" data-cat-sug-all="0">全部取消</button></span></div><div class="cat-add-list">'+rows.map(r=>'<div class="cat-add-row"><div class="cat-add-title">'+name(r)+'</div>'+sugBox(r)+(mine.length?'<details class="cat-add-own"><summary>這首另外選我的標籤<small data-own-count></small></summary><div class="chips">'+mine.map(t=>chip('own:'+vid(r),t,false)).join('')+'</div></details>':'')+'</div>').join('')+'</div></div>'
   :'<div class="cat-add-title">'+name(rows[0])+'</div><p class="muted">至少選 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
    +'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>'
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤</div>'+mineBox+field('customTags','其他標籤（逗號分開）')+'</div>';
@@ -1868,10 +1868,10 @@ function catalogAddDialog(rows,{lyrics=false}={},done){
  const title=multi?'加入 '+rows.length+' 首到歌本':'加入歌本';
  const collect=f=>{
   const common=[...f.getAll('mine'),...list(f.get('customTags')||'')].map(t=>String(t).trim()).filter(Boolean),tagsById=new Map();
-  for(const r of rows){const tags=[...new Set([...f.getAll('sug:'+vid(r)),...common])].filter(t=>t!==NEW_PRACTICE_TAG);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
+  for(const r of rows){const tags=[...new Set([...f.getAll('sug:'+vid(r)),...f.getAll('own:'+vid(r)),...common])].filter(t=>t!==NEW_PRACTICE_TAG);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
   return {tagsById,lyricsMode:lyrics?f.get('lyricsMode')||'shared':'shared'};
  };
- const bindBulk=root=>root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(!b)return;e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';});
+ const bindBulk=root=>{root.addEventListener('change',e=>{const d=e.target.closest('.cat-add-own');if(d){const n=d.querySelectorAll('input:checked').length;d.querySelector('[data-own-count]').textContent=n?'（已選 '+n+'）':'';}});root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(!b)return;e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';});};
  const dlg=$('#dialog');
  if(!dlg?.open){modal(title,body,async f=>{if(demo||draft)throw Error('預覽模式無法加入共同曲庫');await done(collect(f));},'加入');bindBulk(dlg);return;}
  dlg.querySelector('.cat-add-layer')?.remove();
