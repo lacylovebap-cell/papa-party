@@ -8,7 +8,7 @@ import {createMessenger} from './messenger.js?v=12.04-DM.1';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.04-DM.1';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.4';
+import {createWhatsNew} from './whats-new.js?v=12.05-TAGS.5';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {createWelcome} from './welcome.js?v=11.30-UI.1';
 import {createTutorialHints} from './tutorial-hints.js?v=11.30-UI.1';
@@ -884,14 +884,21 @@ const practiceZone=createPracticeZone({h,modal,field,select,area,toast,render:()
  getItems:()=>state.settings?.practiceZone||[],
  save:items=>dispatch('settings',{practiceZone:items}),
  publish:async it=>{
+  // 12.05-TAGS.5 共同曲庫來的待練歌：上架前一樣先選標籤（建議標籤＋我的標籤），上架後詢問是否群發新歌通知。
   if(it.source==='catalog'){
    if(!it.variantId)throw Error('這首待練歌缺少共同版本，請重新從共同曲庫選擇版本再上架');
-   await api({op:'catalogBatchAdd',variantIds:[it.variantId],lyricsMode:'shared',management:true});
-   await refresh(true);
-   const added=state.songs.find(x=>x.catalogVariantId===it.variantId);
-   if(added&&(it.tags?.length)){try{await dispatch('song',{songId:added.songId,title:added.title,artist:added.artist,cat:added.cat,artistType:added.artistType,version:added.version,murmur:added.murmur,lyrics:added.lyrics,creditCost:added.creditCost,shortMode:added.shortMode,pairSongIds:added.pairSongIds,hidden:!!added.hidden,tags:[...new Set([...(added.tags||[]),...it.tags])],new:true});}catch(err){toast('已上架，但標籤沒帶過去：'+err.message);}}
+   let sug=Array.isArray(it.suggestedTags)?it.suggestedTags:null;
+   if(!sug){try{const r=await api({op:'catalogSearch',q:it.title,limit:20,offset:0,membership:'all',management:true});sug=((r?.items||[]).find(x=>String(x.variantId||x.id)===String(it.variantId))||{}).suggestedTags||[];}catch{sug=[];}}
+   await new Promise(resolve=>catalogAddDialog([{variantId:it.variantId,title:it.title,artist:it.artist,suggestedTags:sug}],{preset:it.tags||[],submitLabel:'上架',heading:'上架到歌本'},async({tagsById})=>{
+    const r=await api({op:'catalogBatchAdd',variantIds:[it.variantId],lyricsMode:'shared',management:true});
+    invalidateCatalogTabs();
+    // 已經在歌本裡（added=0）就不動那首原本的標籤，只把待練標成已上架。
+    if(Number(r?.added))await applyCatalogAddTags(r.songIds,tagsById,{new:true});else await refresh(true);
+    resolve();
+   }));
   }else await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',tags:it.tags||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});
   await dispatch('settings',{practiceZone:(state.settings?.practiceZone||[]).map(x=>x.id===it.id?{...x,learnedAt:x.learnedAt||new Date().toISOString(),published:true}:x)});
+  Promise.resolve().then(()=>broadcasts.suggest('📢 '+hostName()+'學會新歌啦！《'+it.title+'》已經上架，快來點歌吧 🎤'));
  },
  getLangs:()=>{try{const l=visibleLanguages().map(x=>x.name).filter(Boolean);return l.length?l:['華語','台語','粵語','日語','韓語','英語','其他'];}catch{return ['華語','台語','其他'];}},getTags:()=>(state.settings?.tags||[]).filter(x=>x&&x!=='新練'),});
 function renderAdmin(){if(tab==='events')tab='queue';if(tab==='platform'){if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}if(!isSuperAdmin()){tab='queue';}else{$('#app').innerHTML=button('返回主播管理','adminTab','queue')+platformDirectory.html();platformDirectory.bind($('#app'));const p=platformDirectory.state();if(!p.loaded&&!p.loading&&!p.error)void platformDirectory.load();return;}}if(tab==='dashboard')tab='queue';let body='';
@@ -1229,7 +1236,7 @@ case 'deleteTag':if(confirm('刪除標籤「'+id+'」並從歌曲移除？'))awa
 case 'addTag':modal('新增標籤',field('tag','標籤名稱'),async f=>dispatch('tag',{tag:f.get('tag')}));break;
 case 'editCrown':editCrown(id);break;case 'deleteCrown':if(confirm('刪除冠歌？')){await dispatch('crown',{id,remove:true});$('#dialog').close();}break;
 case 'cardMedia':{const c=state.cards.find(c=>c.id===id);if(c)modal(c.description||'查看卡片',c.mediaType==='video'?'<video '+(route==='home'&&$('#photo-carousel')?'data-home-card-video="1" ':'')+'class="card-full-media" controls playsinline preload="none" src="'+h(c.url)+'"></video>':'<img class="card-full-media" src="'+h(c.url)+'" alt="'+h(c.description||'卡片')+'">');break;}case 'cardMove':await dispatch('card',{id,operation:'move',direction:Number(b.dataset.direction)});break;case 'editCard':editCard(id);break;case 'deleteCard':if(confirm('刪除這張照片卡片？'))await dispatch('card',{id,remove:true});break;
-case 'editWish':editWish(id);break;case 'wishStatus':await setWishStatus(id,b.dataset.status);break;case 'wishReply':replyWish(id);break;case 'wishTab':wishTab=id;wishTabChosen=true;pages.wishes=1;render();break;case 'wishFilter':wishFilter=id;pages.wishes=1;render();break;case 'wishChat':await chat.open();break;case 'myWishes':subtab='wishes';await go('center');break;case 'relationPractice':{const rows=[...(catalogView.versionRows||new Map()).values()].filter(r=>!r.alreadyAdded).map(r=>({variantId:String(r.variantId||r.id),title:r.title,artist:r.artist,lang:r.language||'華語'}));if(await practiceZone.addMany(rows)){catalogView.versionSelected.clear();catalogView.versionRows.clear();render();}break;}case 'catalogPractice':{const rows=[...(sharedBrowse.selectedRows||new Map()).values()].filter(r=>!r.alreadyAdded).map(r=>({variantId:String(r.variantId||r.id),title:r.title,artist:r.artist,lang:r.language||'華語'}));if(await practiceZone.addMany(rows)){sharedBrowse.selected.clear();sharedBrowse.selectedRows.clear();render();}break;}case 'pzFromCatalog':{const r=sharedBrowse.items.find(x=>String(x.variantId||x.id)===id);if(r)practiceZone.addFromCatalog({variantId:id,title:r.title,artist:r.artist,lang:r.language||'華語'});break;}case 'deleteWish':{const w=state.wishes.find(w=>w.id===id);if(w&&confirm('刪除這筆許願？刪除後無法復原。'))await dispatch('wishAdmin',{id,remove:true});break;}case 'editVenue':editVenue();break;case 'editSettings':editSettings();break;case 'editPlans':editPrices('plans');break;case 'editTiers':editPrices('tiers');break;
+case 'editWish':editWish(id);break;case 'wishStatus':await setWishStatus(id,b.dataset.status);break;case 'wishReply':replyWish(id);break;case 'wishTab':wishTab=id;wishTabChosen=true;pages.wishes=1;render();break;case 'wishFilter':wishFilter=id;pages.wishes=1;render();break;case 'wishChat':await chat.open();break;case 'myWishes':subtab='wishes';await go('center');break;case 'relationPractice':{const rows=[...(catalogView.versionRows||new Map()).values()].filter(r=>!r.alreadyAdded).map(r=>({variantId:String(r.variantId||r.id),title:r.title,artist:r.artist,lang:r.language||'華語',suggestedTags:Array.isArray(r.suggestedTags)?r.suggestedTags:[]}));if(await practiceZone.addMany(rows)){catalogView.versionSelected.clear();catalogView.versionRows.clear();render();}break;}case 'catalogPractice':{const rows=[...(sharedBrowse.selectedRows||new Map()).values()].filter(r=>!r.alreadyAdded).map(r=>({variantId:String(r.variantId||r.id),title:r.title,artist:r.artist,lang:r.language||'華語',suggestedTags:Array.isArray(r.suggestedTags)?r.suggestedTags:[]}));if(await practiceZone.addMany(rows)){sharedBrowse.selected.clear();sharedBrowse.selectedRows.clear();render();}break;}case 'pzFromCatalog':{const r=sharedBrowse.items.find(x=>String(x.variantId||x.id)===id);if(r)practiceZone.addFromCatalog({variantId:id,title:r.title,artist:r.artist,lang:r.language||'華語',suggestedTags:Array.isArray(r.suggestedTags)?r.suggestedTags:[]});break;}case 'deleteWish':{const w=state.wishes.find(w=>w.id===id);if(w&&confirm('刪除這筆許願？刪除後無法復原。'))await dispatch('wishAdmin',{id,remove:true});break;}case 'editVenue':editVenue();break;case 'editSettings':editSettings();break;case 'editPlans':editPrices('plans');break;case 'editTiers':editPrices('tiers');break;
 case 'import':importDialog(id);break;case 'previewImport':await preview();installImportReportButtons();break;case 'catalogImportReport':reportImportCandidate(Number(id));break;case 'selectAllImportMatches':document.querySelectorAll('[data-import-link]').forEach(x=>x.checked=true);break;case 'applyImport':await executeImport();invalidateCatalogTabs();break;
 case 'backup':backup(draft?.state||full||(await api({op:'backup'})).backup);break;
 case 'draft':if(!draft){if(demo){const source=structuredClone(full||state);draft={state:source,journal:createRoomDraft(source,streamerSlug),baseRevision:source.revision};}else draft=(await api({op:'draftStart'})).draft;full=draft.state;put('draft',draft);state=publicView(full,actor(),clock(),streamerSlug);appliedReadScope=syncReadIdentity();render();}break;
@@ -1848,14 +1855,14 @@ function selectRelationRows(rows){for(const row of rows){if(row.alreadyAdded)con
 // 12.05-TAGS.2 從共同曲庫加入前先跳視窗選標籤：上面是建議標籤、下面是我的標籤；勾到的建議標籤加入後自動成為我的標籤。
 // 主播完全沒有任何標籤時才預先勾建議標籤。多首時：「我的標籤」一次套用到全部，每首一行列出自己的建議標籤，可一鍵全勾／全不勾。
 // 已開著的視窗（從共同曲庫選歌、新增歌曲）上用覆蓋層顯示，取消就回到原畫面，不會弄丟正在選的內容。
-function catalogAddDialog(rows,{lyrics=false}={},done){
+function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',heading=''}={},done){
  rows=rows.filter(Boolean);if(!rows.length)return;
  const mine=songTagVocabulary().filter(t=>t&&t!==NEW_PRACTICE_TAG),fresh=!mine.length,multi=rows.length>1;
  const vid=r=>String(r.variantId||r.id),sug=r=>(Array.isArray(r.suggestedTags)?r.suggestedTags:[]).filter(t=>typeof t==='string'&&t);
  const chip=(name,t,on,note='')=>'<label class="check-row"><input type="checkbox" name="'+h(name)+'" value="'+h(t)+'" '+(on?'checked':'')+'>'+h(t)+(note?'<small class="cat-add-note">'+note+'</small>':'')+'</label>';
- const sugBox=r=>{const tags=sug(r);return tags.length?'<div class="chips cat-add-sug">'+tags.map(t=>chip('sug:'+vid(r),t,fresh,mine.includes(t)?'已有':'')).join('')+'</div>':'<small class="muted">這首還沒有建議標籤</small>';};
+ const sugBox=r=>{const tags=sug(r);return tags.length?'<div class="chips cat-add-sug">'+tags.map(t=>chip('sug:'+vid(r),t,fresh||preset.includes(t),mine.includes(t)?'已有':'')).join('')+'</div>':'<small class="muted">這首還沒有建議標籤</small>';};
  const oneSug=multi?[]:sug(rows[0]),mineTags=multi?mine:mine.filter(t=>!oneSug.includes(t));
- const mineBox='<div class="chips cat-add-mine">'+(mineTags.length?mineTags.map(t=>chip('mine',t,false)).join(''):'<small class="muted">'+(mine.length?'你的標籤都已列在上面的建議裡':'你還沒有自己的標籤，可以勾建議標籤或在下面輸入')+'</small>')+'</div>';
+ const mineBox='<div class="chips cat-add-mine">'+(mineTags.length?mineTags.map(t=>chip('mine',t,!multi&&preset.includes(t))).join(''):'<small class="muted">'+(mine.length?'你的標籤都已列在上面的建議裡':'你還沒有自己的標籤，可以勾建議標籤或在下面輸入')+'</small>')+'</div>';
  const name=r=>'<b>'+h(r.title||'')+'</b>'+(r.artist?'<small> · '+h(r.artist)+'</small>':'');
  const inner=multi
   ?'<p class="muted">每首至少要有 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
@@ -1865,7 +1872,7 @@ function catalogAddDialog(rows,{lyrics=false}={},done){
    +'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>'
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤</div>'+mineBox+field('customTags','其他標籤（逗號分開）')+'</div>';
  const body='<div class="cat-add-form">'+inner+(lyrics?nativeSelect('lyricsMode','歌詞方式',[['shared','跟隨共同歌詞'],['copy','複製共同歌詞後自訂'],['own','稍後自行輸入']],'shared'):'')+'</div>';
- const title=multi?'加入 '+rows.length+' 首到歌本':'加入歌本';
+ const title=heading||(multi?'加入 '+rows.length+' 首到歌本':'加入歌本');
  const collect=f=>{
   const common=[...f.getAll('mine'),...list(f.get('customTags')||'')].map(t=>String(t).trim()).filter(Boolean),tagsById=new Map();
   for(const r of rows){const tags=[...new Set([...f.getAll('sug:'+vid(r)),...f.getAll('own:'+vid(r)),...common])].filter(t=>t!==NEW_PRACTICE_TAG);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
@@ -1873,21 +1880,21 @@ function catalogAddDialog(rows,{lyrics=false}={},done){
  };
  const bindBulk=root=>{root.addEventListener('change',e=>{const d=e.target.closest('.cat-add-own');if(d){const n=d.querySelectorAll('input:checked').length;d.querySelector('[data-own-count]').textContent=n?'（已選 '+n+'）':'';}});root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(!b)return;e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';});};
  const dlg=$('#dialog');
- if(!dlg?.open){modal(title,body,async f=>{if(demo||draft)throw Error('預覽模式無法加入共同曲庫');await done(collect(f));},'加入');bindBulk(dlg);return;}
+ if(!dlg?.open){modal(title,body,async f=>{if(demo||draft)throw Error('預覽模式無法加入共同曲庫');await done(collect(f));},submitLabel);bindBulk(dlg);return;}
  dlg.querySelector('.cat-add-layer')?.remove();
  const layer=document.createElement('div');layer.className='cat-add-layer';
- layer.innerHTML='<form class="cat-add-layer-form" novalidate><div class="dialog-head"><h2>'+h(title)+'</h2><button type="button" data-cat-layer-close aria-label="關閉">✕</button></div><div class="dialog-body">'+body+'<p class="error" data-cat-layer-error></p></div><div class="actions dialog-actions"><button type="button" data-cat-layer-close>取消</button><button type="submit" class="primary">加入</button></div></form>';
+ layer.innerHTML='<form class="cat-add-layer-form" novalidate><div class="dialog-head"><h2>'+h(title)+'</h2><button type="button" data-cat-layer-close aria-label="關閉">✕</button></div><div class="dialog-body">'+body+'<p class="error" data-cat-layer-error></p></div><div class="actions dialog-actions"><button type="button" data-cat-layer-close>取消</button><button type="submit" class="primary">'+h(submitLabel)+'</button></div></form>';
  dlg.append(layer);bindBulk(layer);
  layer.addEventListener('click',e=>{if(e.target.closest('[data-cat-layer-close]')){e.preventDefault();e.stopPropagation();layer.remove();}});
  const form=layer.querySelector('form'),err=layer.querySelector('[data-cat-layer-error]'),ok=layer.querySelector('button[type=submit]');
  form.addEventListener('submit',async e=>{e.preventDefault();e.stopPropagation();err.textContent='';ok.disabled=true;
   try{if(demo||draft)throw Error('預覽模式無法加入共同曲庫');await done(collect(new FormData(form)));layer.remove();}catch(x){err.textContent=x.message||String(x);ok.disabled=false;}});
 }
-async function applyCatalogAddTags(songIds,tagsById){
+async function applyCatalogAddTags(songIds,tagsById,extra={}){
  if(!songIds?.length)return;await refresh(true);
  const groups=new Map();
  for(const [vid,tags] of tagsById){const s=state.songs.find(x=>songIds.includes(x.songId)&&String(x.catalogVariantId)===vid);if(!s)continue;const key=JSON.stringify(tags);if(!groups.has(key))groups.set(key,{tags,ids:[]});groups.get(key).ids.push(s.songId);}
- for(const g of groups.values())await dispatch('songsBulk',{songIds:g.ids,tagMode:'replace',tags:g.tags});
+ for(const g of groups.values())await dispatch('songsBulk',{songIds:g.ids,tagMode:'replace',tags:g.tags,...extra});
 }
 async function quickAddVariant(id,row,tagsById){if(demo||draft)throw Error('預覽模式無法加入共同曲庫');const r=await api({op:'catalogBatchAdd',variantIds:[String(id)],lyricsMode:'shared',management:true});if(row)row.alreadyAdded=true;invalidateCatalogTabs();if(tagsById)await applyCatalogAddTags(r?.songIds,tagsById);else refresh(true).catch(()=>{});toast(Number(r?.added)?'已加入歌本：《'+(row?.title||'')+'》':'這首已經在歌本裡了');}
 async function addRelationSongs(){sharedBrowse.selected=new Set(catalogView.versionSelected);sharedBrowse.selectedRows=new Map(catalogView.versionRows);sharedBrowse.relationSelection=true;await addSharedSongs();}
