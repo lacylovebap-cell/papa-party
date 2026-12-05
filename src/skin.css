@@ -565,3 +565,4 @@ html body dialog#dialog .cat-add-row:last-child{border-bottom:0}
 html body dialog#dialog .cat-add-row .cat-add-title{font-size:13.5px}
 html body dialog#dialog .cat-add-form .chips>label .cat-add-note{font-size:10px;opacity:.75;margin-left:2px}
 html body dialog#dialog .cat-add-form .chips>label:has(input:checked) .cat-add-note{opacity:.9}
+html body .cf-hidden-chip{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:10.5px;line-height:16px;font-weight:700;border:1px solid currentColor;opacity:.75}
