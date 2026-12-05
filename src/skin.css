@@ -618,3 +618,43 @@ html body dialog.chat-dialog .chat-bubble.notification-target::before{content:"�
 html body dialog.chat-dialog .chat-bubble.notification-target::before{content:none!important;display:none!important}
 html body dialog.chat-dialog .chat-bubble.notification-target{outline:2px solid color-mix(in srgb,var(--home-accent,#c9a6f0) 70%,#fff)!important;outline-offset:3px;border-radius:16px;box-shadow:0 0 14px color-mix(in srgb,var(--home-accent,#c9a6f0) 55%,transparent)!important}
 html body dialog.chat-dialog .chat-sticker-bubble .chat-sticker{margin-top:8px}
+
+/* 12.05-MEDIA.1 私訊附件、回覆、置頂、訊息選單 */
+html body dialog.chat-dialog .chat-compose .chat-attach{all:unset;box-sizing:border-box!important;flex:0 0 34px;width:34px!important;height:34px!important;display:inline-grid!important;place-items:center;border-radius:50%!important;font-size:17px!important;cursor:pointer;margin-bottom:4px;background:color-mix(in srgb,var(--home-text,#fff) 7%,transparent)!important;border:1px solid color-mix(in srgb,var(--home-text,#fff) 12%,transparent)!important}
+html body dialog.chat-dialog .chat-compose .chat-attach:disabled{opacity:.45;cursor:default}
+html body dialog.chat-dialog .chat-compose{gap:6px}
+html body dialog.chat-dialog .chat-replybar{display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:6px 10px;border-radius:12px;border-left:3px solid var(--home-accent,#c9a6f0);background:color-mix(in srgb,var(--home-accent,#c9a6f0) 12%,transparent);font-size:12px}
+html body dialog.chat-dialog .chat-replybar[hidden],html body dialog.chat-dialog .chat-tray[hidden],html body dialog.chat-dialog .chat-pins[hidden]{display:none!important}
+html body dialog.chat-dialog .chat-replybar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body dialog.chat-dialog .chat-replybar button,html body dialog.chat-dialog .chat-pin-x{all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;opacity:.75;font-size:12px}
+html body dialog.chat-dialog .chat-tray{margin:6px 0 0;padding:6px;border-radius:12px;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent)}
+html body dialog.chat-dialog .chat-tray-items{display:flex;gap:6px;overflow-x:auto}
+html body dialog.chat-dialog .chat-tray-item{position:relative;flex:0 0 64px;width:64px;height:64px;border-radius:10px;overflow:hidden;background:#0006}
+html body dialog.chat-dialog .chat-tray-item img,html body dialog.chat-dialog .chat-tray-item video{width:100%;height:100%;object-fit:cover;display:block}
+html body dialog.chat-dialog .chat-tray-x{all:unset;position:absolute;top:2px;right:2px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:#000a;color:#fff;font-size:11px;cursor:pointer}
+html body dialog.chat-dialog .chat-tray-badge{position:absolute;left:3px;bottom:3px;font-size:10px;padding:1px 4px;border-radius:6px;background:#000a;color:#fff}
+html body dialog.chat-dialog .chat-tray-progress{height:4px;margin-top:6px;border-radius:4px;background:#ffffff1a;overflow:hidden}
+html body dialog.chat-dialog .chat-tray-progress i{display:block;height:100%;background:var(--home-accent,#c9a6f0);transition:width .2s}
+html body dialog.chat-dialog .chat-tray-cancel{all:unset;cursor:pointer;margin-top:4px;font-size:11px;opacity:.8;text-decoration:underline}
+html body dialog.chat-dialog .chat-media{display:grid;gap:3px;margin-top:6px;border-radius:12px;overflow:hidden;max-width:240px}
+html body dialog.chat-dialog .chat-media-n2,html body dialog.chat-dialog .chat-media-n3,html body dialog.chat-dialog .chat-media-n4{grid-template-columns:1fr 1fr}
+html body dialog.chat-dialog .chat-media-img{all:unset;cursor:zoom-in;display:block;line-height:0}
+html body dialog.chat-dialog .chat-media-img img{width:100%;height:auto;max-height:240px;object-fit:cover;display:block}
+html body dialog.chat-dialog .chat-media-n2 .chat-media-img img,html body dialog.chat-dialog .chat-media-n3 .chat-media-img img,html body dialog.chat-dialog .chat-media-n4 .chat-media-img img{aspect-ratio:1;height:100%}
+html body dialog.chat-dialog .chat-media-video video{width:100%;max-height:300px;display:block;background:#000;border-radius:12px}
+html body dialog.chat-dialog .chat-media-expired{font-size:12px;opacity:.7;margin:6px 0 0}
+html body dialog.chat-dialog .chat-quote{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;margin:4px 0 2px;padding:4px 8px;border-left:3px solid color-mix(in srgb,var(--home-accent,#c9a6f0) 80%,#fff);border-radius:8px;background:#0000002a;font-size:11.5px;max-width:100%}
+html body dialog.chat-dialog .chat-quote b{font-size:11px;opacity:.85}
+html body dialog.chat-dialog .chat-quote span{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body dialog.chat-dialog .chat-pins{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}
+html body dialog.chat-dialog .chat-pin{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:12px;background:color-mix(in srgb,var(--home-accent,#c9a6f0) 14%,transparent);border:1px solid color-mix(in srgb,var(--home-accent,#c9a6f0) 30%,transparent)}
+html body dialog.chat-dialog .chat-pin-go{all:unset;cursor:pointer;flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 0}
+html body dialog.chat-dialog .chat-pinned-tag{position:absolute;top:4px;right:8px;font-size:11px}
+html body dialog.chat-dialog .chat-bubble{position:relative}
+html body dialog.chat-dialog .chat-menu{display:flex;gap:6px;margin:-2px 0 8px;flex-wrap:wrap}
+html body dialog.chat-dialog .chat-bubble.own+.chat-menu{justify-content:flex-end}
+html body dialog.chat-dialog .chat-menu button{all:unset;cursor:pointer;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:var(--home-panel,#1c1626);border:1px solid color-mix(in srgb,var(--home-accent,#c9a6f0) 45%,transparent)}
+html body dialog.chat-dialog .chat-bubble.chat-flash{box-shadow:0 0 0 2px var(--home-accent,#c9a6f0),0 0 16px color-mix(in srgb,var(--home-accent,#c9a6f0) 60%,transparent)!important;transition:box-shadow .3s}
+html body dialog.chat-dialog .chat-lightbox{position:fixed;inset:0;z-index:50;background:#000d;display:grid;place-items:center;cursor:zoom-out}
+html body dialog.chat-dialog .chat-lightbox img{max-width:96vw;max-height:90dvh;object-fit:contain}
+html body dialog.chat-dialog .chat-lightbox button{all:unset;position:absolute;top:14px;right:14px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#fff2;color:#fff;font-size:16px;cursor:pointer}

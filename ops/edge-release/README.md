@@ -78,3 +78,5 @@ Rollback: `party-api-10.31-PUSH.2.js` at commit `2d6f31e63afb90e999c3196e0080bdc
 (one list for every streamer of their Space). Needs migration `20261031170000_player_notice_space_scope.sql` first
 (rollback `ops/player-notice-space-scope-rollback-20261031.sql`, identical to the production function before it).
 Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11dc94354deadb77` (v80).
+
+12.05-MEDIA.1 = TAGS.1 + 私訊附件／回覆／置頂（chatMediaSign、chatPin、chatSend attachments/replySeq、chatMessages withPins）。此版改由原始碼以 bun 重新建置（格式與先前逐版修補的檔案不同，語意相同）。Rollback: `party-api-12.05-TAGS.1.js` at commit `d1b18f6e0d36e7a04a912ca5dcb54da00434f3bd`.
