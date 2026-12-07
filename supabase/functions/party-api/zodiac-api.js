@@ -6,7 +6,7 @@ import {SIGN_NAMES,signByName,signFromBirthday,taipeiDay,buildPrompt,normalizeSi
 const enc=encodeURIComponent;
 const MODEL_OK=/^[a-z0-9][a-z0-9.\-]{0,60}$/i;
 
-export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetch,now=()=>Date.now()}){
+export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetch,now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
  // 生日只讀玩家自己的資料（與歡迎視窗、玩家中心填的是同一個欄位）。
  // 舊空間（space-001）的玩家資料 space_id 是空的，所以不能用 space_id=space-001 篩；查不到時再用帳號綁定的舊玩家資料補找。
  const birthdayOf=rows=>{for(const r of Array.isArray(rows)?rows:[]){const sign=signFromBirthday(r?.birthday);if(sign)return sign;}return null;};
@@ -33,19 +33,21 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
  async function callGemini(day,sign,vocabulary){
   const key=env('GEMINI_API_KEY'),custom=env('GEMINI_MODEL')||'';
   if(env('ZODIAC_AI_DISABLED')==='true'||!key)throw Error('AI_UNAVAILABLE');
-  const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))];
-  for(const model of list){
+  const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))],busyRetried=new Set();let lastBusy=0;
+  for(let i=0;i<list.length;i++){const model=list[i];
    const generationConfig={responseMimeType:'application/json',temperature:1,maxOutputTokens:8192};
    if(/^gemini-2\.5-flash/.test(model))generationConfig.thinkingConfig={thinkingBudget:0};
    const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:buildPrompt(day,sign,vocabulary)}]}],generationConfig})});
    if(response.status===404){if(workingModel===model)workingModel='';continue;}
+   // 503／500 等是 Google 那邊暫時忙線：等一下再試同一個型號，還不行就換下一個型號。
+   if(response.status>=500||response.status===408){lastBusy=response.status;if(!busyRetried.has(model)){busyRetried.add(model);await sleep(1500);list.splice(list.indexOf(model)+1,0,model);}continue;}
    if(!response.ok)throw Error('AI_HTTP_'+response.status);
    workingModel=model;
    const body=await response.json(),text=body?.candidates?.[0]?.content?.parts?.filter(p=>!p?.thought).map(p=>p?.text||'').join('')||'';
    if(!text)throw Error('AI_EMPTY');
    return text;
   }
-  throw Error('AI_NO_MODEL');
+  throw Error(lastBusy?'AI_HTTP_'+lastBusy:'AI_NO_MODEL');
  }
  async function ensure(day,sign){
   const claim=await api('/rest/v1/rpc/papa_zodiac_claim',{p_day:day,p_sign:sign});

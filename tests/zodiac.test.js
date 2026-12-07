@@ -69,7 +69,7 @@ function edge({linked=false,birthday='08-01',key='K',gemini=async()=>({ok:true,j
   if(path.startsWith('/rest/v1/papa_account_legacy_players'))return linked?[{legacy_player_id:'LEG1'}]:[];
   throw Error('unexpected '+path);};
  const fetchImpl=async(url,init)=>{fetched.push({url,init});return gemini(url,init);};
- const zodiac=createZodiacApi({api,env:k=>({GEMINI_API_KEY:key}[k]),fetchImpl,now:()=>now});
+ const zodiac=createZodiacApi({api,env:k=>({GEMINI_API_KEY:key}[k]),fetchImpl,now:()=>now,sleep:async()=>{}});
  return {zodiac,db,log,fetched};
 }
 const player={role:'player',playerId:'P1',spaceId:'space-001'},manager={role:'streamer_admin',streamer_id:'papa',spaceId:'space-001'};
@@ -202,4 +202,16 @@ test('生日讀取：舊空間玩家 space_id 為空也找得到；自己那筆�
  assert.equal(r.status,'ready');assert.equal(r.sign,'獅子座');
  const none=edge({birthday:null,linked:true});
  assert.equal((await none.zodiac.get({role:'player',playerId:'P9',spaceId:'space-001',accountId:'A1'},{})).status,'needBirthday');
+});
+
+test('Google 忙線（503）：同一型號等一下再試一次，還不行換下一個型號',async()=>{
+ const ok={ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(fortune('獅子座'))}]}}]})};
+ let n=0;const once=edge({gemini:async()=>++n===1?{ok:false,status:503}:ok});
+ assert.equal((await once.zodiac.get(manager,{sign:'獅子座'})).status,'ready');
+ assert.deepEqual(once.fetched.map(f=>f.url.match(/models\/([^:]+)/)[1]),['gemini-3.5-flash-lite','gemini-3.5-flash-lite']);
+ const lite=edge({gemini:async u=>/3\.5-flash-lite/.test(u)?{ok:false,status:503}:ok});
+ assert.equal((await lite.zodiac.get(manager,{sign:'獅子座'})).status,'ready');
+ assert.deepEqual(lite.fetched.map(f=>f.url.match(/models\/([^:]+)/)[1]),['gemini-3.5-flash-lite','gemini-3.5-flash-lite','gemini-3.8-flash']);
+ const down=edge({gemini:async()=>({ok:false,status:503})});
+ assert.equal((await down.zodiac.get(manager,{sign:'獅子座'})).status,'unavailable');assert.equal(down.fetched.length,6);
 });
