@@ -15,3 +15,6 @@ begin
  end if;
  return jsonb_build_object('action','failed');
 end $function$;
+
+alter table public.papa_zodiac_daily drop constraint papa_zodiac_daily_attempts_check;
+alter table public.papa_zodiac_daily add constraint papa_zodiac_daily_attempts_check check (attempts between 1 and 6);
