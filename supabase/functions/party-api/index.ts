@@ -1160,6 +1160,8 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
    if(comm){const room=scopeState(comm,b.streamer||'papa').currentStreamer;requireRoom(who,room.id);if(!room.active&&!isManager(who))throw Error('主播頁暫未開放');return respond({state:{},now:t,ready:true});}
   }
  }
+ // 12.09-STATS.1 每月統計：MEDIA.1 從原始碼重建時遺漏此 op，補回（與 11.03-STATS.1 相同）。
+ if(b.op==='accountingMonth'){const room=await managerRoom(who,b.streamer||'papa');if(typeof b.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month))throw Error('統計月份不正確');const month=await api('/rest/v1/rpc/papa_accounting_month',{requested_space:room.spaceId||'space-001',requested_room:room.id,requested_month:b.month,force_refresh:b.refresh===true});if(!month||month.scope?.roomId!==room.id||month.scope?.spaceId!==(room.spaceId||'space-001')||month.month!==b.month||typeof month.complete!=='boolean'||!Array.isArray(month.days))throw Error('月統計範圍不正確');return respond({month:{month:month.month,rolloverHour:month.rolloverHour,complete:month.complete,days:month.days.map((x:any)=>({day:x.day,received:Number(x.received)||0,sung:Number(x.sung)||0}))}});}
  if(b.op==='accountingSummary'){
   const room=await managerRoom(who,b.streamer||'papa');
   if(typeof b.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.day))throw Error('帳務日期不正確');
