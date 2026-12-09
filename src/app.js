@@ -897,22 +897,23 @@ const practiceZone=createPracticeZone({h,modal,field,select,area,toast,render:()
  save:items=>dispatch('settings',{practiceZone:items}),
  publish:async it=>{
   // 12.05-TAGS.5 共同曲庫來的待練歌：上架前一樣先選標籤（建議標籤＋我的標籤），上架後詢問是否群發新歌通知。
+  const types=await catalogTemplateChoices('performerTypes','',['女歌手','男歌手','團體','合唱','其他']);
   if(it.source==='catalog'){
    if(!it.variantId)throw Error('這首待練歌缺少共同版本，請重新從共同曲庫選擇版本再上架');
    let sug=Array.isArray(it.suggestedTags)?it.suggestedTags:null;
    if(!sug){try{const r=await api({op:'catalogSearch',q:it.title,limit:20,offset:0,membership:'all',management:true});sug=((r?.items||[]).find(x=>String(x.variantId||x.id)===String(it.variantId))||{}).suggestedTags||[];}catch{sug=[];}}
-   await new Promise(resolve=>catalogAddDialog([{variantId:it.variantId,title:it.title,artist:it.artist,suggestedTags:sug}],{preset:it.tags||[],submitLabel:'上架',heading:'上架到歌本'},async({tagsById})=>{
+   await new Promise(resolve=>catalogAddDialog([{variantId:it.variantId,title:it.title,artist:it.artist,suggestedTags:sug}],{preset:it.tags||[],submitLabel:'上架',heading:'上架到歌本',artistTypes:types},async({tagsById,artistType})=>{
     const r=await api({op:'catalogBatchAdd',variantIds:[it.variantId],lyricsMode:'shared',management:true});
     invalidateCatalogTabs();
     // 已經在歌本裡（added=0）就不動那首原本的標籤，只把待練標成已上架。
-    if(Number(r?.added))await applyCatalogAddTags(r.songIds,tagsById,{new:true});else await refresh(true);
+    if(Number(r?.added))await applyCatalogAddTags(r.songIds,tagsById,{new:true,artistType});else await refresh(true);
     resolve();
    }));
   }else{
    // 自行新增的待練歌：上架前一樣先勾自己的標籤（沒有建議標籤）。
    const key='pz-'+it.id;
-   await new Promise(resolve=>catalogAddDialog([{variantId:key,title:it.title,artist:it.artist}],{preset:it.tags||[],noSuggest:true,submitLabel:'上架',heading:'上架到歌本'},async({tagsById})=>{
-    await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',tags:tagsById.get(key)||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});resolve();
+   await new Promise(resolve=>catalogAddDialog([{variantId:key,title:it.title,artist:it.artist}],{preset:it.tags||[],noSuggest:true,submitLabel:'上架',heading:'上架到歌本',artistTypes:types},async({tagsById,artistType})=>{
+    await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',artistType,tags:tagsById.get(key)||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});resolve();
    }));
   }
   await dispatch('settings',{practiceZone:(state.settings?.practiceZone||[]).map(x=>x.id===it.id?{...x,learnedAt:x.learnedAt||new Date().toISOString(),published:true}:x)});
@@ -1875,7 +1876,7 @@ function selectRelationRows(rows){for(const row of rows){if(row.alreadyAdded)con
 // 12.05-TAGS.2 從共同曲庫加入前先跳視窗選標籤：上面是建議標籤、下面是我的標籤；勾到的建議標籤加入後自動成為我的標籤。
 // 主播完全沒有任何標籤時才預先勾建議標籤。多首時：「我的標籤」一次套用到全部，每首一行列出自己的建議標籤，可一鍵全勾／全不勾。
 // 已開著的視窗（從共同曲庫選歌、新增歌曲）上用覆蓋層顯示，取消就回到原畫面，不會弄丟正在選的內容。
-function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',heading='',noSuggest=false}={},done){
+function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',heading='',noSuggest=false,artistTypes=null}={},done){
  rows=rows.filter(Boolean);if(!rows.length)return;
  const mine=songTagVocabulary().filter(t=>t&&t!==NEW_PRACTICE_TAG),fresh=!mine.length,multi=rows.length>1;
  const vid=r=>String(r.variantId||r.id),sug=r=>(Array.isArray(r.suggestedTags)?r.suggestedTags:[]).filter(t=>typeof t==='string'&&t);
@@ -1891,12 +1892,15 @@ function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',head
   :'<div class="cat-add-title">'+name(rows[0])+'</div><p class="muted">'+(noSuggest?'至少選 1 個標籤。':'至少選 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。')+'</p>'
    +(noSuggest?'':'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>')
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤</div>'+mineBox+field('customTags','其他標籤（逗號分開）')+'</div>';
- const body='<div class="cat-add-form">'+inner+(lyrics?nativeSelect('lyricsMode','歌詞方式',[['shared','跟隨共同歌詞'],['copy','複製共同歌詞後自訂'],['own','稍後自行輸入']],'shared'):'')+'</div>';
+ // 12.09-PZ.1 待練區上架：歌手分類（男／女歌手…）必選，不預設，避免直接落到「其他」。
+ const typeBox=artistTypes?'<div class="cat-add-sec"><div class="cat-add-h">歌手分類<small>必選</small></div><select name="artistType" required><option value="" selected disabled>請選擇歌手分類</option>'+artistTypes.map(t=>{const [v,l]=Array.isArray(t)?t:[t,t];return '<option value="'+h(v)+'">'+h(l)+'</option>';}).join('')+'</select></div>':'';
+ const body='<div class="cat-add-form">'+inner+typeBox+(lyrics?nativeSelect('lyricsMode','歌詞方式',[['shared','跟隨共同歌詞'],['copy','複製共同歌詞後自訂'],['own','稍後自行輸入']],'shared'):'')+'</div>';
  const title=heading||(multi?'加入 '+rows.length+' 首到歌本':'加入歌本');
  const collect=f=>{
   const common=[...f.getAll('mine'),...list(f.get('customTags')||'')].map(t=>String(t).trim()).filter(Boolean),tagsById=new Map();
   for(const r of rows){const tags=[...new Set([...f.getAll('sug:'+vid(r)),...f.getAll('own:'+vid(r)),...common])].filter(t=>t!==NEW_PRACTICE_TAG);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
-  return {tagsById,lyricsMode:lyrics?f.get('lyricsMode')||'shared':'shared'};
+  const artistType=artistTypes?String(f.get('artistType')||''):undefined;if(artistTypes&&!artistType)throw Error('請選擇歌手分類（男歌手／女歌手…）');
+  return {tagsById,artistType,lyricsMode:lyrics?f.get('lyricsMode')||'shared':'shared'};
  };
  const bindBulk=root=>{root.addEventListener('change',e=>{const d=e.target.closest('.cat-add-own');if(d){const n=d.querySelectorAll('input:checked').length;d.querySelector('[data-own-count]').textContent=n?'（已選 '+n+'）':'';}});root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(!b)return;e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';});};
  const dlg=$('#dialog');
