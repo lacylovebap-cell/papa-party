@@ -25,7 +25,7 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   const kept=await api('/rest/v1/rpc/papa_abi_cache_put',{p_key:key,p_day:day,p_value:{rows:found.rows}});
   const rows=Array.isArray(kept?.rows)&&kept.rows.length?kept.rows:found.rows;return {rows,total:rows.length};
  }
- const foundReply=(label,n)=>label?pick(['喵～「'+label+'」的歌，我挑了這幾首給你：','找到了喵！「'+label+'」先聽聽看這幾首：','我去歌本翻了一下，「'+label+'」有這些：']):pick(['喵～我挑了這幾首給你：','這幾首給你參考喵：']);
+ const foundReply=(label,n)=>label?pick(['喵～「'+label+'」的歌，我挑了這幾首給你：','哼，「'+label+'」還難不倒我喵：','找到了喵！「'+label+'」先聽聽看這幾首：','我去歌本翻了一下，「'+label+'」有這些：']):pick(['喵～我挑了這幾首給你：','才不是特地幫你挑的喵，拿去：','這幾首給你參考喵：']);
  const noneReply=(label,manager)=>(label?'歌本裡找不到「'+label+'」的歌喵……':'歌本裡找不到剛好符合的歌喵……')+(manager?'換個說法試試看？':'換個說法試試，或是到許願池許願，請主播學這首。');
 
  async function chat(who,room,b){
@@ -35,7 +35,7 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   if(b.text!==undefined&&typeof b.text!=='string'||b.more!==undefined&&(b.more===null||typeof b.more!=='object'))throw Error('內容不正確');
   if(b.more){
    const want=normalizeWant(b.more.want),found=songs(await match(room,want,{exclude:idList(b.more.exclude),shuffle:emptyWant(want)}));
-   return {reply:found.rows.length?pick(['再來幾首喵：','還有這些喵：']):'符合的歌都給你看過了喵，換個心情試試？',...found,want,by:'rule'};
+   return {reply:found.rows.length?pick(['再來幾首喵：','還要？真拿你沒辦法喵：','還有這些喵：']):'符合的歌都給你看過了喵，換個心情試試？',...found,want,by:'rule'};
   }
   const text=cleanText(b.text);if(!text)throw Error('跟阿碧說點什麼吧');
   const p=parseWish(text);

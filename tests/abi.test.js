@@ -127,7 +127,8 @@ test('省流量：回應不重複送歌名歌手；喵聲玩家預設開、主�
  const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="阿碧的喵聲"/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="阿碧的喵聲"/);
 });
 test('基本問答直接回，不叫 AI，也不會搶走找歌的句子',async()=>{
- const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/問怕怕/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
+ const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/11 歲/],['你是男生還是女生',/公/],['你生日是哪天',/11 月 23 日/],['你以前叫什麼',/雪碧/],['為什麼叫阿碧',/雪碧|碧/],['你怎麼來到怕怕家的',/怕怕/],['說說你的故事',/怕怕/],['你怎麼那麼瘦',/甲狀腺/],['阿碧身體還好嗎',/甲狀腺/],['你喜歡男生還是女生',/男生/],['你愛吃什麼',/喵/],['怕怕幾歲',/喵/],['主播有沒有男朋友',/喵/],['怕怕住哪裡',/喵/],['你喜歡哪個主播',/喵/],['誰唱得最好聽',/喵|主播/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/],['你會咬人嗎',/不咬人|乖貓咪/],['你的個性怎樣',/脾氣好|傲嬌/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
+ for(const q of ['怕怕幾歲','怕怕生日哪天','主播的生日','主播本名是什麼','她住哪'])for(let i=0;i<12;i++){const r=await e.abi.chat(player,room,{text:q});assert.doesNotMatch(r.reply,/\d|歲以上|雪碧/,q);}
  assert.equal(e.asked.length+e.calls.length,0);
- for(const q of ['想聽生日快樂歌','有沒有媽媽的歌','推薦可愛的歌','想聽男生唱的歌','適合睡前聽的歌','歌詞裡有主人的歌'])assert.equal(parseWish(q).kind,'find',q);
+ for(const q of ['以前的老歌','我肚子好餓','我生病了好難過','想聽流浪的歌','主播唱的情歌','有故事的歌','想聽生日快樂歌','有沒有媽媽的歌','推薦可愛的歌','想聽男生唱的歌','適合睡前聽的歌','歌詞裡有主人的歌'])assert.equal(parseWish(q).kind,'find',q);
 });
