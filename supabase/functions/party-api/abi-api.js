@@ -8,7 +8,11 @@ export const AI_PER_PERSON=25,AI_PER_DAY=300,ROWS=5;
 export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),random=Math.random}){
  const pick=a=>a[Math.floor(random()*a.length)%a.length];
  const match=(room,want,{exclude=[],shuffle=false}={})=>api('/rest/v1/rpc/papa_song_mood_match',{requested_space:room.spaceId||'space-001',requested_room:room.id,want,page_limit:ROWS,exclude_ids:exclude,random_choice:shuffle});
- const songs=res=>({rows:Array.isArray(res?.rows)?res.rows:[],total:Number(res?.total)||0});
+ // 歌名、價格、搭配等資料前端歌本本來就有，只回傳編號與「為什麼推薦」，省流量。
+ const slim=r=>({songId:r.songId,title:r.title,artist:r.artist,theme:r.theme||'',moods:(r.moods||[]).slice(0,2),hit:r.hit||'',hitWord:r.hitWord||''});
+ const full=res=>({rows:Array.isArray(res?.rows)?res.rows:[],total:Number(res?.total)||0});
+ const songs=res=>{const f=full(res);return {rows:f.rows.map(slim),total:f.total};};
+ const send=out=>({...out,rows:(out.rows||[]).map(({title,artist,...r})=>r)});
  const idList=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x&&x.length<=128).slice(-60);
 
  async function today(room){
@@ -66,6 +70,6 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   return {reply:f.rows.length?ai.reply:noneReply(wantLabel(want),manager),...f,want,by:'ai'};
  }
  // 星座抽歌等：直接用條件從單一主播歌本抽一首。
- async function draw(room,b){const want=normalizeWant(b.want);if(!want.moods.length)throw Error('抽歌條件不正確');const f=songs(await match(room,want,{exclude:idList(b.exclude),shuffle:true}));return {rows:f.rows.slice(0,1),total:f.total};}
- return {chat,draw};
+ async function draw(room,b){const want=normalizeWant(b.want);if(!want.moods.length)throw Error('抽歌條件不正確');const f=full(await match(room,want,{exclude:idList(b.exclude),shuffle:true}));return {rows:f.rows.slice(0,1),total:f.total};}
+ return {chat:async(who,room,b)=>send(await chat(who,room,b)),draw};
 }

@@ -118,7 +118,11 @@ test('接線：整合在 Edge 與前端，資料表只給後端',()=>{
 });
 test('阿碧動作：每一格都在圖裡，開頭播一次後在範圍內來回，換表情會從頭開始',()=>{
  for(const [name,c] of Object.entries(CLIPS)){const p=catPlayer(name);const seen=[];for(let i=0;i<200;i++)seen.push(p.step());
-  for(const f of seen){assert.ok(f%2===1&&f>=5&&f<=219,name+f);const k=cellOf(f);assert.ok(k.x<CELL.cols*CELL.w&&k.y<7*CELL.h);}
+  for(const f of seen){assert.ok(f%2===1&&f>=5&&f<=219,name+f);const k=cellOf(f);assert.ok(k.x<CELL.cols*CELL.w&&k.y<7*CELL.h&&Number.isInteger(k.x/CELL.w));}
   assert.ok(seen.slice(60).every(f=>f>=c.loop[0]&&f<=c.loop[1]),name);assert.ok(new Set(seen.slice(60)).size>2,name);}
  const p=catPlayer('idle');p.step();p.play('think');assert.equal(p.frame(),73);p.play('think');p.step();assert.equal(p.frame(),75);
+});
+test('省流量：回應不重複送歌名歌手；喵聲玩家預設開、主播預設關',async()=>{
+ const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});assert.equal('title' in r.rows[0],false);assert.equal('pairOptions' in r.rows[0],false);assert.equal(r.rows[0].songId,'s1');
+ const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="阿碧的喵聲"/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="阿碧的喵聲"/);
 });

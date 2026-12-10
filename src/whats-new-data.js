@@ -4,6 +4,13 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
+ // ── 12/11 AI 小阿碧 ──
+ {id:'2026-12-11-abi-player',date:'2026-12-11',aud:'player',title:'🐱 AI 小阿碧報到！',parts:[
+  {sub:'喵～今天想聽什麼？',text:'戳戳右下角的泡泡，說「想聽失戀的歌」「歌裡有太陽」，阿碧馬上幫你翻歌本！喜歡就直接點 ♡',by:PAPA},
+ ]},
+ {id:'2026-12-11-abi-streamer',date:'2026-12-11',aud:'streamer',title:'🐱 AI 小阿碧報到！',parts:[
+  {sub:'不知道唱什麼？問牠！',text:'戳戳右下角的泡泡，阿碧幫你從歌本挑歌，一鍵加進待播喵～',by:PAPA},
+ ]},
  // ── 12/06 每日星座運勢 × 音樂指南 ──
  {id:'2026-12-06-zodiac-player',date:'2026-12-06',aud:'player',title:'🔮 每日星座運勢 × 音樂指南',parts:[
   {sub:'看自己的星座運勢',text:'首頁主視覺右下角有一閃一閃的「🔮 今日星座運勢」，訊息泡泡的「動態」裡也能打開。會依你填的生日顯示今天的運勢：整體、愛情、工作、財運、人際、情緒小解讀、注意事項、建議，還有幸運色和幸運數字。僅供娛樂參考。',by:PAPA},
