@@ -33,6 +33,8 @@ export function signFromBirthday(md){
 // 日期一律以台灣時區為準（UTC+8，無日光節約）。
 export const taipeiDay=(t=Date.now())=>new Date(t+8*36e5).toISOString().slice(0,10);
 
+// 與歌曲情緒資料共用的固定用語（papa_catalog_moods）。
+export const SONG_MOODS=['失戀','悲傷','思念','開心','甜蜜','浪漫','懷舊','搞笑','孤單','宣洩','療癒','釋懷','勵志','熱血','平靜','曖昧'],SONG_TEMPOS=['慢板','中慢','中板','中快','快板'];
 const clip=(v,max)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const stars=v=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>=1&&n<=5?n:null;};
 const FACETS=[['overall','今日整體運勢'],['love','愛情運勢'],['work','工作／學業運勢'],['money','財運'],['social','人際關係']];
@@ -56,10 +58,11 @@ export function buildPrompt(day,signName,vocabulary=[]){
 - 根據今天的運勢推導適合的音樂：mood（情緒，2～8 字）、atmosphere（氛圍，4～20 字）、genres（曲風 1～4 個）、tempo（節奏，例如「慢板」「中速」「輕快」「強節奏」）。
 - prefer 是「優先匹配的歌曲標籤」，exclude 是「不優先或排除的標籤」。兩者都只能從下面的現有標籤清單中挑選，不可自創；prefer 挑 2～5 個，依重要度排序；exclude 挑 0～3 個。
 - 現有標籤清單：${tags||'（目前沒有標籤，prefer 與 exclude 請回傳空陣列）'}
+- songMoods 從這 16 個詞挑 1～3 個最適合今天的歌曲心情，依重要度排序，不可自創：${SONG_MOODS.join('、')}。songTempos 從「${SONG_TEMPOS.join('、')}」挑 1～3 個。
 - why 用 30～80 字說明為什麼今天適合這些音樂。
 
 只輸出 JSON，不要任何說明文字。格式：
-{"sign":"${sign.name}","headline":"","overall":{"stars":3,"text":""},"love":{"stars":3,"text":""},"work":{"stars":3,"text":""},"money":{"stars":3,"text":""},"social":{"stars":3,"text":""},"mood":"","caution":"","advice":"","luckyColor":"","luckyNumber":7,"music":{"mood":"","atmosphere":"","genres":[""],"tempo":"","prefer":[""],"exclude":[""],"why":""}}`;
+{"sign":"${sign.name}","headline":"","overall":{"stars":3,"text":""},"love":{"stars":3,"text":""},"work":{"stars":3,"text":""},"money":{"stars":3,"text":""},"social":{"stars":3,"text":""},"mood":"","caution":"","advice":"","luckyColor":"","luckyNumber":7,"music":{"mood":"","atmosphere":"","genres":[""],"tempo":"","prefer":[""],"exclude":[""],"songMoods":[""],"songTempos":[""],"why":""}}`;
 }
 
 // 驗證並整理 AI 回傳的單一星座；不合格就拒絕（不快取壞資料）。
@@ -73,7 +76,7 @@ export function normalizeSign(raw,signName,vocabulary=[]){
  if(out.headline.length<4||out.mood.length<12||out.caution.length<8||out.advice.length<8||!out.luckyColor||!(out.luckyNumber>=1&&out.luckyNumber<=99))throw Error('運勢欄位不完整');
  const m=item.music||{},list=(v,max,n)=>(Array.isArray(v)?v:[]).map(x=>clip(x,max)).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).slice(0,n);
  const prefer=list(m.prefer,50,8).filter(t=>vocab.has(t)).slice(0,5),exclude=list(m.exclude,50,8).filter(t=>vocab.has(t)&&!prefer.includes(t)).slice(0,3);
- const music={mood:clip(m.mood,20),atmosphere:clip(m.atmosphere,40),genres:list(m.genres,20,4),tempo:clip(m.tempo,20),prefer,exclude,why:clip(m.why,200)};
+ const music={mood:clip(m.mood,20),atmosphere:clip(m.atmosphere,40),genres:list(m.genres,20,4),tempo:clip(m.tempo,20),prefer,exclude,songMoods:list(m.songMoods,4,6).filter(x=>SONG_MOODS.includes(x)).slice(0,3),songTempos:list(m.songTempos,4,5).filter(x=>SONG_TEMPOS.includes(x)).slice(0,3),why:clip(m.why,200)};
  if(!music.mood||!music.atmosphere||!music.tempo||music.why.length<12||!music.genres.length)throw Error('音樂指南不完整');
  if(vocab.size&&!prefer.length)throw Error('音樂指南沒有可用的標籤');
  return {sign:sign.name,symbol:sign.symbol,...out,music};

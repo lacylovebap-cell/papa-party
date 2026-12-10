@@ -1,7 +1,7 @@
 // 12.06-ZODIAC.2 每日星座運勢 × 音樂指南 × 各主播獨立抽歌。
 // 玩家：只看自己的星座（伺服器用登入者的生日換算，前端沒有星座選擇器）。
 // 主播：十二星座總覽，點哪個才算哪個。抽歌／點歌／提歌全部沿用既有的跨主播 API（不另建流程）。
-import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.06-ZODIAC.2';
+import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.11-ABI.1';
 import {birthdayValue} from './welcome.js?v=12.06-WELCOME.1';
 
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -160,7 +160,18 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
  }
 
  /* ───────── 抽歌（每位主播獨立；沿用既有的 playerSongChoices 骰子） ───────── */
+ // 12.11：先用歌曲情緒資料挑（AI 判讀的心情＋節奏）；沒有情緒方向、找不到或舊後端時，沿用原本的標籤抽法。
+ async function drawByMood(room,previousId){
+  const m=view.fortune.music;if(!m.songMoods?.length)return null;
+  try{const res=await api({op:'playerSongMatch',streamer:room.slug,want:{moods:m.songMoods,tempos:m.songTempos||[]},exclude:previousId?[previousId]:[]});
+   const row=Array.isArray(res.rows)?res.rows[0]:null;if(!row)return null;
+   const hit=[...new Set([...(row.moods||[]).filter(x=>m.songMoods.includes(x)),...(row.tags||[]).filter(x=>m.songMoods.some(y=>String(x).includes(y)))])];
+   if((row.tags||[]).some(t=>(m.exclude||[]).includes(t)))return null;
+   return {row,matched:hit.length?hit:m.songMoods.slice(0,1),relaxed:false,reason:recommendReason(m,hit)};
+  }catch{return null;}
+ }
  async function drawFor(room,previousId){
+  const byMood=await drawByMood(room,previousId);if(byMood)return byMood;
   const m=view.fortune.music,sets=relaxedTagSets(m.prefer),avoid=new Set(m.exclude||[]);let calls=0;
   for(const [index,tags] of sets.entries()){
    for(let again=0;again<2&&calls<DRAW_CALLS;again++){

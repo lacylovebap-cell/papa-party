@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,hitLabel,helpFor,wantLabel,CARE_REPLY} from '../src/abi-core.js';
+import {createAbiApi,AI_PER_PERSON,AI_PER_DAY} from '../supabase/functions/party-api/abi-api.js';
+import {createAbi} from '../src/abi.js';
+
+test('簡單的話直接聽懂，不需要 AI',()=>{
+ for(const t of ['我想聽失戀的歌','我想要聽 跟失戀有關的歌']){const p=parseWish(t);assert.equal(p.sure,true,t);assert.deepEqual(p.want.moods,['失戀']);}
+ const sun=parseWish('歌詞裡面有太陽的歌');assert.equal(sun.sure,true);assert.ok(sun.want.words.includes('太陽')&&sun.want.words.includes('陽光'));
+ assert.deepEqual(parseWish('歌詞裡有蘋果的歌').want.words,['蘋果']);
+ assert.deepEqual(parseWish('想聽搞笑的快歌').want.tempos,['中快','快板']);
+ const no=parseWish('不要悲傷的慢歌');assert.deepEqual([no.want.avoid,no.want.moods],[['悲傷'],[]]);
+ assert.equal(parseWish('來點台語老歌').want.language,'台語');assert.equal(parseWish('女歌手的甜歌').want.performer,'女');
+ for(const t of ['今天推什麼','問他今天推的','今日推薦'])assert.equal(parseWish(t).kind,'today',t);
+ assert.equal(parseWish('今天工作好累喔').sure,false);assert.equal(parseWish('').kind,'empty');
+});
+test('有危險訊號時只給關心與專線，不推歌、不叫 AI',async()=>{
+ assert.equal(parseWish('我不想活了').kind,'care');assert.equal(parseWish('愛你愛到死').kind,'find');
+ const e=edge();const r=await e.abi.chat(player,room,{text:'我不想活了'});
+ assert.equal(r.reply,CARE_REPLY);assert.match(r.reply,/1925/);assert.deepEqual(r.rows,[]);assert.equal(e.asked.length,0);assert.equal(e.calls.length,0);
+});
+test('條件只留固定清單，長度有上限',()=>{
+ const w=normalizeWant({moods:['失戀','亂寫','開心'],avoid:['失戀','悲傷'],tempos:['慢板','超快'],words:['x'.repeat(99),'海'],language:'火星語',performer:'女',evil:1});
+ assert.deepEqual(w.moods,['失戀','開心']);assert.deepEqual(w.avoid,['悲傷']);assert.deepEqual(w.tempos,['慢板']);assert.equal(w.words[0].length,20);assert.equal(w.language,'');assert.equal(w.performer,'女');assert.equal('evil' in w,false);
+ assert.equal(emptyWant(normalizeWant(null)),true);assert.equal(emptyWant(w),false);assert.equal(wantLabel(normalizeWant({moods:['失戀'],tempos:['慢板']})),'失戀＋慢歌');
+});
+test('AI 回傳：不能自己報歌名，亂寫的條件會被拿掉',()=>{
+ const a=normalizeAbi('```json\n{"reply":"推薦你《某首歌》喵，辛苦了","find":true,"moods":["療癒","暴怒"],"words":["海"]}\n```','好累');
+ assert.doesNotMatch(a.reply,/某首歌|《/);assert.deepEqual(a.want.moods,['療癒']);assert.ok(a.want.words.includes('海'));
+ assert.deepEqual(normalizeAbi({care:true},'x'),{care:true});
+ for(const bad of ['不是 JSON','[]','{}','{"reply":""}'])assert.throws(()=>normalizeAbi(bad,'x'));
+});
+test('提示詞：有平台說明與對話，沒有帳號資料',()=>{
+ const p=buildAbiPrompt({text:'好累',history:[{me:true,text:'嗨'},{text:'喵'}],host:'怕怕'});
+ assert.match(p,/對方：嗨\n阿碧：喵/);assert.match(p,/絕對不能說出任何歌名/);assert.match(p,/每小時|提歌額度/);assert.doesNotMatch(p,/playerId|accountId|acc-1/);
+ assert.equal(helpFor('怎麼提歌',false).aud,'p');assert.equal(helpFor('怎麼提歌',true),null);
+});
+test('找到的原因要講清楚：歌詞真的有、還是 AI 印象',()=>{
+ assert.equal(hitLabel({hit:'lyric',hitWord:'太陽'}),'歌詞有「太陽」');assert.equal(hitLabel({hit:'image',hitWord:'太陽'}),'AI 印象中有「太陽」');
+ assert.equal(hitLabel({hit:'title',hitWord:'雨'}),'歌名有「雨」');assert.equal(hitLabel({hit:'',moods:['失戀','悲傷','思念']}),'失戀・悲傷');
+});
+
+/* ── Edge ── */
+const player={role:'player',accountId:'acc-1',playerId:'P1'},manager={role:'streamer_admin',accountId:'acc-9',streamer_id:'papa'},room={id:'papa',spaceId:'space-001',display_name:'怕怕'};
+const row=(id,title='歌',artist='人')=>({songId:id,title,artist,moods:['失戀'],hit:''});
+function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false}={}){
+ const calls=[],asked=[],cache=new Map();let used=0;
+ const api=async(path,body)=>{calls.push({path,body});
+  if(path.endsWith('papa_song_mood_match')){const rows=find(body);return {rows,total:rows.length};}
+  if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
+  if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
+  if(path.endsWith('papa_abi_take')){used++;return take;}
+  throw Error('unexpected '+path);};
+ const abi=createAbiApi({api,ask:async p=>{asked.push(p);if(ai instanceof Error)throw ai;return JSON.stringify(ai);},env:k=>k==='ABI_AI_DISABLED'&&off?'true':undefined,now:()=>Date.parse('2026-12-11T04:00:00Z'),random:()=>0});
+ return {abi,calls,asked,used:()=>used,matches:()=>calls.filter(c=>c.path.endsWith('mood_match'))};
+}
+test('看得懂的話不花 AI 額度，只查這位主播的歌本',async()=>{
+ const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});
+ assert.equal(r.rows.length,1);assert.match(r.reply,/失戀/);assert.equal(e.asked.length,0);assert.equal(e.used(),0);
+ assert.equal(e.matches()[0].body.requested_room,'papa');assert.equal(e.matches()[0].body.requested_space,'space-001');
+});
+test('直接說歌手或歌名：查得到就不叫 AI',async()=>{
+ const e=edge({find:b=>b.want.said?[row('s2','千里之外','周杰倫')]:[]});
+ assert.equal((await e.abi.chat(player,room,{text:'我想聽周杰倫的歌'})).rows[0].songId,'s2');assert.equal(e.asked.length,0);
+});
+test('難懂的話才叫 AI；沒額度、AI 壞掉或關閉時退回規則',async()=>{
+ const none={find:b=>b.want.moods.length?[row('s3')]:[]};
+ const e=edge(none);const r=await e.abi.chat(player,room,{text:'今天被老闆罵了一整天'});
+ assert.equal(e.asked.length,1);assert.equal(r.by,'ai');assert.equal(r.rows[0].songId,'s3');assert.doesNotMatch(e.asked[0],/acc-1|P1/);
+ for(const opt of [{take:false},{ai:Error('AI_HTTP_429')},{off:true}]){const x=edge({...none,...opt});const y=await x.abi.chat(player,room,{text:'今天被老闆罵了一整天'});assert.equal(y.by,'rule');assert.deepEqual(y.rows,[]);assert.match(y.reply,/聽不太懂/);}
+ const part=edge({...none,off:true});assert.equal((await part.abi.chat(player,room,{text:'今天工作好累喔'})).rows[0].songId,'s3');
+ const limit=edge(none);await limit.abi.chat(player,room,{text:'今天被老闆罵了一整天'});const t=limit.calls.find(c=>c.path.endsWith('abi_take')).body;assert.equal(t.p_mine,AI_PER_PERSON);assert.equal(t.p_all,AI_PER_DAY);
+});
+test('今天推的：同一天同一位主播，每個人看到一樣',async()=>{
+ let n=0;const e=edge({find:()=>[row('t'+(++n))]});
+ const a=await e.abi.chat(player,room,{text:'今天推什麼'}),b=await e.abi.chat(manager,room,{text:'今天推什麼'});
+ assert.equal(a.rows[0].songId,b.rows[0].songId);assert.equal(e.matches().length,1);assert.equal(e.asked.length,0);
+});
+test('再來幾首會避開看過的；找不到會建議許願；沒登入不能用',async()=>{
+ const e=edge({find:b=>b.exclude_ids.includes('s1')?[]:[row('s1')]});
+ const r=await e.abi.chat(player,room,{more:{want:{moods:['失戀']},exclude:['s1']}});assert.deepEqual(r.rows,[]);assert.deepEqual(e.matches()[0].body.exclude_ids,['s1']);
+ const no=edge({find:()=>[]});assert.match((await no.abi.chat(player,room,{text:'歌詞裡有蘋果的歌'})).reply,/許願/);assert.doesNotMatch((await no.abi.chat(manager,room,{text:'歌詞裡有蘋果的歌'})).reply,/許願/);
+ await assert.rejects(e.abi.chat(null,room,{text:'嗨'}),/登入/);await assert.rejects(e.abi.chat({role:'guest'},room,{text:'嗨'}),/登入/);await assert.rejects(e.abi.chat(player,room,{text:5}),/不正確/);await assert.rejects(e.abi.chat(player,room,{text:'  '}),/說點什麼/);
+ await assert.rejects(e.abi.draw(room,{want:{}}),/條件/);assert.equal((await e.abi.draw(room,{want:{moods:['開心']}})).rows.length,1);
+});
+
+/* ── 前端 ── */
+function dom(){
+ const make=()=>{const l={};return {listeners:l,style:{setProperty(){}},className:'',innerHTML:'',hidden:false,setAttribute(){},append(){},focus(){},addEventListener:(t,f)=>l[t]=f,querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0,width:60})};};
+ const made=[];return {made,document:{createElement:()=>{const e=make();made.push(e);return e;},head:{append(){}},body:{append(){}},documentElement:{classList:{add(){},remove(){}}}}};
+}
+function ui({ctx={},songs={},reply=async()=>({reply:'喵',rows:[]})}={}){
+ const d=dom(),calls=[],toasts=[],added=[],c={loggedIn:true,manager:false,hostName:'怕怕',identity:'a',...ctx};
+ const abi=createAbi({document:d.document,window:{innerWidth:390,innerHeight:800},api:async b=>{calls.push(b);return reply(b);},toast:t=>toasts.push(t),song:id=>songs[id]||null,addToQueue:id=>added.push(id),context:()=>c});
+ abi.sync();return {abi,c,calls,toasts,added,html:()=>d.made[2].innerHTML,click:data=>d.made[2].listeners.click({target:{closest:()=>({dataset:data})}})};
+}
+const songs={s1:{title:'<b>甲</b>',artist:'歌手'},s2:{title:'乙',artist:''}};
+test('玩家看到提歌／現點，主播看到加入待播；歌本沒有的歌不顯示',async()=>{
+ const reply=async()=>({reply:'找到了',rows:[{songId:'s1',hit:'image',hitWord:'太陽'},{songId:'gone'}],total:9,want:{moods:['失戀']}});
+ const p=ui({songs,reply});p.abi.open();await p.abi.say('太陽');
+ assert.match(p.html(),/data-act="request" data-id="s1" data-kind="saved"/);assert.match(p.html(),/data-kind="live"/);assert.doesNotMatch(p.html(),/gone|data-abi="add"|<b>甲<\/b><\/b>/);assert.match(p.html(),/&lt;b&gt;甲/);assert.match(p.html(),/AI 印象中有/);assert.match(p.html(),/再來幾首/);
+ await p.click({abi:'more'});assert.deepEqual(p.calls[1].more.exclude,['s1']);
+ const m=ui({songs,reply,ctx:{manager:true}});m.abi.open();await m.abi.say('太陽');assert.match(m.html(),/data-abi="add"/);assert.doesNotMatch(m.html(),/data-act="request"/);assert.equal(m.calls[0].management,true);m.click({abi:'add',id:'s1'});assert.deepEqual(m.added,['s1']);
+});
+test('沒登入請他登入；換主播就清掉對話；出錯不會卡住；舊回應不會蓋掉新畫面',async()=>{
+ const g=ui({ctx:{loggedIn:false}});g.abi.open();assert.match(g.html(),/玩家登入/);assert.doesNotMatch(g.html(),/data-abi-input/);
+ const x=ui({reply:async()=>{throw Error('斷線');}});x.abi.open();await x.abi.say('嗨');assert.equal(x.abi.state().busy,false);assert.match(x.html(),/斷線/);
+ x.c.identity='b';x.abi.sync();assert.equal(x.abi.state().log.length,0);
+ let done;const slow=ui({reply:()=>new Promise(r=>done=r)});slow.abi.open();const w=slow.abi.say('嗨');slow.c.identity='b';slow.abi.sync();done({reply:'舊的',rows:[]});await w;assert.equal(slow.abi.state().log.length,0);
+ const demo=ui({ctx:{demo:true}});demo.abi.open();assert.equal(demo.toasts.length,1);assert.equal(demo.abi.state().open,false);
+});
+test('接線：整合在 Edge 與前端，資料表只給後端',()=>{
+ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
+ assert.match(read('supabase/functions/party-api/index.ts'),/b\.op==='abiChat'/);assert.match(read('src/app.js'),/createAbi\(/);
+ for(const f of ['202612110001_catalog_moods.sql','202612110002_abi_chat.sql']){const s=read('supabase/migrations/'+f);assert.match(s,/enable row level security/);assert.match(s,/from public,anon,authenticated/);assert.doesNotMatch(s,/to anon|to authenticated/);}
+});
