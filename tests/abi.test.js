@@ -126,3 +126,8 @@ test('省流量：回應不重複送歌名歌手；喵聲玩家預設開、主�
  const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});assert.equal('title' in r.rows[0],false);assert.equal('pairOptions' in r.rows[0],false);assert.equal(r.rows[0].songId,'s1');
  const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="阿碧的喵聲"/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="阿碧的喵聲"/);
 });
+test('基本問答直接回，不叫 AI，也不會搶走找歌的句子',async()=>{
+ const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/問怕怕/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
+ assert.equal(e.asked.length+e.calls.length,0);
+ for(const q of ['想聽生日快樂歌','有沒有媽媽的歌','推薦可愛的歌','想聽男生唱的歌','適合睡前聽的歌','歌詞裡有主人的歌'])assert.equal(parseWish(q).kind,'find',q);
+});

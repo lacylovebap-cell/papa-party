@@ -1,7 +1,7 @@
 // 12.11-ABI.1 AI 小阿碧（Edge Function 端）。
 // 簡單的話用規則查（不叫 AI）；比較難懂的才用 Gemini，每人每天與全站每天都有上限，用完自動改回規則。
 // 只把「這句話＋最近幾句對話」送給 Gemini，不送帳號、玩家編號、存歌等資料；資料庫也不留對話內容。
-import {parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,CARE_REPLY} from '../../../src/abi-core.js';
+import {parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,CARE_REPLY} from '../../../src/abi-core.js';
 import {taipeiDay} from '../../../src/zodiac-core.js';
 
 export const AI_PER_PERSON=25,AI_PER_DAY=300,ROWS=5;
@@ -42,6 +42,7 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   if(p.kind==='care')return {reply:CARE_REPLY,rows:[],total:0,by:'care'};
   if(p.kind==='hello')return {reply:manager?'喵～我是阿碧！想找什麼歌來唱？跟我說心情或主題就可以。':'喵～我是阿碧！今天想聽什麼歌？跟我說心情，或是歌裡要有什麼都可以。',rows:[],total:0,by:'rule'};
   if(p.kind==='who')return {reply:'我是阿碧，PA Party 的 AI 小貓喵。你可以說「想聽失戀的歌」「歌詞裡有太陽的歌」「今天推什麼」，也可以問我平台怎麼用。我是 AI，偶爾會聽錯，請多包涵。',rows:[],total:0,by:'rule'};
+  if(p.kind==='about')return {reply:sayOne(p.reply,random),rows:[],total:0,by:'rule'};
   if(p.kind==='today'){const t=await today(room);return {reply:t.rows.length?'喵～今天阿碧推這幾首：':'歌本裡還沒有歌可以推喵。',...t,by:'rule'};}
   if(p.kind==='random'){const f=songs(await match(room,normalizeWant({}),{shuffle:true}));return {reply:f.rows.length?'那就交給我喵！這幾首怎麼樣：':'歌本裡還沒有歌喵。',...f,want:normalizeWant({}),by:'rule'};}
   const help=helpFor(text,manager);if(help&&!p.sure)return {reply:help.a,rows:[],total:0,act:help.act||'',by:'help'};

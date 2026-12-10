@@ -551,6 +551,21 @@
   "file": "P14.json"
  },
  {
+  "id": "P15",
+  "title": "AI 小阿碧：說一句話就幫你找歌",
+  "category": "探索與互動",
+  "keywords": [
+   "阿碧",
+   "AI",
+   "找歌",
+   "推薦",
+   "聊天"
+  ],
+  "audience": "player",
+  "status": "published",
+  "file": "P15.json"
+ },
+ {
   "id": "S24",
   "title": "圖片歌單設定：每張幾首、顏色與底圖",
   "category": "設計與通知",
@@ -566,5 +581,20 @@
   "audience": "streamer",
   "status": "published",
   "file": "S24.json"
+ },
+ {
+  "id": "S25",
+  "title": "AI 小阿碧：幫你挑歌加進待播",
+  "category": "點歌管理",
+  "keywords": [
+   "阿碧",
+   "AI",
+   "找歌",
+   "推薦",
+   "聊天"
+  ],
+  "audience": "streamer",
+  "status": "published",
+  "file": "S25.json"
  }
 ]

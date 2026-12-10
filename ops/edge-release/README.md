@@ -94,3 +94,5 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.08-ZODIAC.5 = NOTIFY.1 + Gemini 忙線（5xx／408）時同型號等 1.5 秒重試一次、再換下一個型號（原本 503 直接失敗）。搭配 migration `202612080001_zodiac_retry_faster.sql`（失敗 1 分鐘後可再試、每天最多 6 次）。Rollback: `party-api-12.06-NOTIFY.1.js` at commit `f9885d85a77b764824213c8057ac54fdc908cc66`.
 
 12.09-STATS.1 = ZODIAC.5 + 補回每月統計 op `accountingMonth`（12.05-MEDIA.1 從原始碼重建時遺漏，導致「統計」月曆顯示「資料剛更新…」錯誤）。原始碼 index.ts 也已補上。無資料庫變更。Rollback: `party-api-12.08-ZODIAC.5.js` at commit `907dc61c7d9cb7abf81e2c8fb82b6363db91c0af`.
+
+12.11-ABI.1 = STATS.1 + AI 小阿碧（op `abiChat`）與依歌曲情緒抽歌（op `playerSongMatch`，星座抽歌用）。需要 migration `202612110001_catalog_moods.sql`、`202612110002_abi_chat.sql`。`ABI_AI_DISABLED=true` 可只關掉小阿碧的 AI。Rollback: `party-api-12.09-STATS.1.js` at commit `7d2cb002ffd9216e2190ed8762e8131a581f4cca`，資料庫用 `ops/*-rollback-20261211.sql`。
