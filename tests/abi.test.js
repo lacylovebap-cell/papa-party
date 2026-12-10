@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,hitLabel,helpFor,wantLabel,CARE_REPLY} from '../src/abi-core.js';
 import {createAbiApi,AI_PER_PERSON,AI_PER_DAY} from '../supabase/functions/party-api/abi-api.js';
 import {createAbi} from '../src/abi.js';
+import {CLIPS,CELL,cellOf,player as catPlayer} from '../src/abi-cat.js';
 
 test('簡單的話直接聽懂，不需要 AI',()=>{
  for(const t of ['我想聽失戀的歌','我想要聽 跟失戀有關的歌']){const p=parseWish(t);assert.equal(p.sure,true,t);assert.deepEqual(p.want.moods,['失戀']);}
@@ -114,4 +115,10 @@ test('接線：整合在 Edge 與前端，資料表只給後端',()=>{
  const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
  assert.match(read('supabase/functions/party-api/index.ts'),/b\.op==='abiChat'/);assert.match(read('src/app.js'),/createAbi\(/);
  for(const f of ['202612110001_catalog_moods.sql','202612110002_abi_chat.sql']){const s=read('supabase/migrations/'+f);assert.match(s,/enable row level security/);assert.match(s,/from public,anon,authenticated/);assert.doesNotMatch(s,/to anon|to authenticated/);}
+});
+test('阿碧動作：每一格都在圖裡，開頭播一次後在範圍內來回，換表情會從頭開始',()=>{
+ for(const [name,c] of Object.entries(CLIPS)){const p=catPlayer(name);const seen=[];for(let i=0;i<200;i++)seen.push(p.step());
+  for(const f of seen){assert.ok(f%2===1&&f>=5&&f<=219,name+f);const k=cellOf(f);assert.ok(k.x<CELL.cols*CELL.w&&k.y<7*CELL.h);}
+  assert.ok(seen.slice(60).every(f=>f>=c.loop[0]&&f<=c.loop[1]),name);assert.ok(new Set(seen.slice(60)).size>2,name);}
+ const p=catPlayer('idle');p.step();p.play('think');assert.equal(p.frame(),73);p.play('think');p.step();assert.equal(p.frame(),75);
 });

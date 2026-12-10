@@ -2,13 +2,13 @@
 // 問歌 → 伺服器回歌曲編號 → 這裡只顯示目前歌本真的有的歌；點歌／提歌／加入待播全部沿用原本流程。
 // 對話只留在這一頁的記憶體，重新整理、換主播、換帳號就清掉；不輪詢、不存資料庫。
 import {hitLabel} from './abi-core.js?v=12.11-ABI.1';
-import {catHtml} from './abi-cat.js?v=12.11-ABI.1';
+import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
-const KEY='pa-abi-pos',SIZE=60;
+const KEY='pa-abi-pos',SIZE=58;
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{}}){
  const mini=catHtml({part:'head',cls:'still'});
- let fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,mood='idle',moodTimer=0;
+ let fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,moodTimer=0;
  const ctx=()=>context()||{};
  const isOpen=()=>!!panel&&!panel.hidden;
  const ACT={wish:'＋ 許願這首歌',prices:'看價格表',crownHelp:'如何冠歌？'};
@@ -16,7 +16,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
  function mount(){
   if(fab)return;
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./abi.css?v=12.11-ABI.1',import.meta.url).href;document.head.append(css);
-  fab=document.createElement('button');fab.type='button';fab.className='abi-fab';fab.setAttribute('aria-label','和 AI 小阿碧聊天、找歌');fab.innerHTML=catHtml({part:'head'})+'<span aria-hidden="true">AI</span>';document.body.append(fab);
+  fab=document.createElement('button');fab.type='button';fab.className='abi-fab';fab.setAttribute('aria-label','和 AI 小阿碧聊天、找歌');fab.innerHTML='<span class="abi-orb" aria-hidden="true">'+catHtml({part:'head'})+'<i></i><i></i><i></i></span><span class="abi-tag" aria-hidden="true">AI</span>';document.body.append(fab);
   panel=document.createElement('section');panel.className='abi-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','AI 小阿碧');document.body.append(panel);
   try{const p=JSON.parse(window.localStorage.getItem(KEY)||'null');if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))place(p.x,p.y);}catch{}
   fab.addEventListener('pointerdown',e=>{const r=fab.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY};moved=false;try{fab.setPointerCapture(e.pointerId);}catch{}});
@@ -26,6 +26,8 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   fab.addEventListener('click',()=>{if(moved){moved=false;return;}open();});
   panel.addEventListener('click',onClick);
   panel.addEventListener('submit',e=>{e.preventDefault();const i=panel.querySelector('[data-abi-input]'),t=i?.value.trim();if(t)say(t);});
+  // 對方在打字時，阿碧豎起耳朵聽。
+  panel.addEventListener('input',e=>{if(!busy&&e.target.matches?.('[data-abi-input]')&&e.target.value.trim())feel('listen',2500);});
   panel.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
   window.addEventListener?.('resize',()=>{if(fab.style.left)snap();fit();});
   window.visualViewport?.addEventListener?.('resize',fit);window.visualViewport?.addEventListener?.('scroll',fit);
@@ -42,7 +44,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   if(who!==String(c.identity||'')){who=String(c.identity||'');log=[];turn++;busy=false;if(isOpen())paint();}
  }
  // 表情：think 想事情、talk 說話、happy 找到歌、care 關心；說完話回到平常的樣子。
- function feel(next,back=0){mood=next;clearTimeout(moodTimer);for(const c of panel?.querySelectorAll?.('.abi-top .abi-cat')||[])c.dataset.mood=next;if(back)moodTimer=setTimeout(()=>feel('idle'),back);}
+ function feel(next,back=0){clearTimeout(moodTimer);cat?.play(next);if(back)moodTimer=setTimeout(()=>feel('idle'),back);}
  const chips=c=>c.manager?['今天推什麼','適合開場的熱血歌','想唱搞笑的歌','療癒一點的慢歌','歌詞裡有太陽的歌']:['今天推什麼','想聽失戀的歌','想聽開心的快歌','歌詞裡有太陽的歌','怎麼提歌？'];
  function songCard(r,c){
   const s=song(r.songId);if(!s)return '';
@@ -61,7 +63,8 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
  function paint(){
   if(!panel)return;const c=ctx(),draft=panel.querySelector('[data-abi-input]')?.value||'';
   const intro='<div class="abi-hello"><p>'+(c.loggedIn||c.manager?'喵～我是阿碧！<br>'+(c.manager?'想唱什麼？跟我說心情或主題，我從你的歌本找。':'想聽什麼歌？跟我說心情、歌裡要有什麼，或問我怎麼用 PA Party。'):'喵～登入之後就可以跟我聊天、請我找歌喔！')+'</p></div>';
-  if(!panel.querySelector('.abi-top'))panel.innerHTML='<button type="button" class="abi-top" data-abi="pet" aria-label="摸摸阿碧">'+catHtml({mood})+'</button><div class="abi-box"></div>';
+  if(!panel.querySelector('.abi-top'))panel.innerHTML='<button type="button" class="abi-top" data-abi="pet" aria-label="摸摸阿碧">'+catHtml()+'</button><div class="abi-box"></div>';
+  cat||=animate(panel,window,isOpen);
   (panel.querySelector('.abi-box')||panel).innerHTML='<header>'+mini+'<div><b>小阿碧</b><small>AI 小貓・'+h(c.hostName||'主播')+'的歌本</small></div><button type="button" data-abi="close" aria-label="關閉">✕</button></header>'+
    '<div class="abi-log" role="log" aria-live="polite">'+intro+log.map((m,i)=>bubble(m,c,i===log.length-1)).join('')+(busy?'<div class="abi-msg">'+mini+'<div><p class="abi-wait" aria-label="阿碧正在想"><i></i><i></i><i></i></p></div></div>':'')+'</div>'+
    (c.loggedIn||c.manager?'<div class="abi-chips">'+chips(c).map(t=>'<button type="button" class="abi-chip" data-abi="ask" data-text="'+h(t)+'" '+(busy?'disabled':'')+'>'+h(t)+'</button>').join('')+'</div>'+
@@ -73,7 +76,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   const all=l.querySelectorAll?.('.abi-msg')||[],asked=all[all.length-2];
   l.scrollTop=!log.length&&!busy?0:!busy&&log.at(-1)?.rows?.length&&asked?asked.offsetTop-l.offsetTop-8:l.scrollHeight;
  }
- function open(){const c=ctx();if(c.hidden)return;if(c.demo)return toast('預覽模式不能跟阿碧聊天');mount();panel.hidden=false;document.documentElement.classList.add('abi-open');paint();feel(log.length?'idle':'hello',2600);fit();if(window.matchMedia?.('(hover:hover)').matches)panel.querySelector('[data-abi-input]')?.focus();}
+ function open(){const c=ctx();if(c.hidden)return;if(c.demo)return toast('預覽模式不能跟阿碧聊天');mount();panel.hidden=false;document.documentElement.classList.add('abi-open');paint();cat?.start();feel(log.length?'idle':'hello',2600);fit();if(window.matchMedia?.('(hover:hover)').matches)panel.querySelector('[data-abi-input]')?.focus();}
  function close(){if(!panel||panel.hidden)return;panel.hidden=true;document.documentElement.classList.remove('abi-open');fab?.focus?.({preventScroll:true});}
  async function send(payload,after){
   const c=ctx(),mine=++turn;busy=true;paint();feel('think');
@@ -82,7 +85,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
    if(mine!==turn)return;
    const rows=(Array.isArray(res.rows)?res.rows:[]).filter(r=>r&&song(r.songId));
    log.push({text:rows.length||!res.rows?.length?String(res.reply||'喵？'):'剛剛找到的歌現在都不能點了喵，換個條件試試？',rows,want:res.want||null,total:Number(res.total)||0,act:res.act||(!rows.length&&res.want?'wish':''),shown:(after?.shown||0)+rows.length,seen:[...(after?.seen||[]),...rows.map(r=>r.songId)]});
-   feel(res.by==='care'?'care':rows.length?'happy':'talk',res.by==='care'?0:rows.length?3600:2600);
+   feel(res.by==='care'?'care':rows.length?'happy':res.want?'care':'talk',res.by==='care'?0:rows.length?3600:2600);
   }catch(error){if(mine!==turn)return;feel('talk',2000);log.push({text:'阿碧剛剛恍神了喵，請再說一次。'+(/[\u4e00-\u9fff]/.test(error?.message||'')?'（'+error.message+'）':'')});}
   finally{if(mine===turn){busy=false;log=log.slice(-40);paint();}}
  }

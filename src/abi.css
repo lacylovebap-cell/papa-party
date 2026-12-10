@@ -1,17 +1,27 @@
 /* 12.11-ABI.1 AI 小阿碧。顏色全部跟主播主題（--home-panel／--home-text／--home-accent），深淺色都適用。 */
-.abi-fab{position:fixed;right:14px;bottom:88px;z-index:900;width:60px;height:60px;min-height:0!important;padding:0!important;border-radius:50%!important;border:2px solid var(--home-accent,#b69cf0)!important;
- background:color-mix(in srgb,var(--home-panel,#1c1626) 88%,var(--home-accent,#b69cf0))!important;box-shadow:0 8px 22px -6px #0009!important;cursor:pointer;touch-action:none;display:grid!important;place-items:center;overflow:visible}
+.abi-fab{--o:var(--home-accent,#b69cf0);position:fixed;right:15px;bottom:88px;z-index:900;width:58px;height:58px;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;box-shadow:none!important;
+ cursor:pointer;touch-action:none;display:block!important;overflow:visible;-webkit-tap-highlight-color:transparent}
 .abi-fab[hidden],.abi-panel[hidden]{display:none!important}
-.abi-fab .abi-face{width:54px;height:54px;pointer-events:none;margin-top:-5px}
-.abi-fab span{position:absolute;right:-5px;bottom:-3px;padding:1px 6px;border-radius:9px;font:800 10px/14px system-ui,sans-serif;background:var(--home-accent,#b69cf0);color:var(--home-panel,#1c1626)}
-.abi-fab:active{transform:scale(1.06)}.abi-fab:focus-visible{outline:3px solid var(--home-text,#fff);outline-offset:2px}
+/* 玻璃泡泡：透光的底、珠光邊、左上反光、右下回光，慢慢浮動 */
+.abi-orb{position:absolute;inset:0;display:block;border-radius:50%;animation:abi-float 4.8s ease-in-out infinite;
+ background:radial-gradient(circle at 50% 42%,color-mix(in srgb,#fff 34%,transparent) 0,transparent 58%),radial-gradient(circle at 50% 120%,color-mix(in srgb,var(--o) 70%,#fff) 0,transparent 62%),color-mix(in srgb,var(--home-panel,#1c1626) 46%,color-mix(in srgb,var(--o) 60%,#fff));
+ box-shadow:0 10px 24px -8px color-mix(in srgb,var(--o) 60%,#000c),0 0 18px -4px color-mix(in srgb,var(--o) 70%,transparent),inset 0 0 12px color-mix(in srgb,#fff 42%,transparent),inset 0 -7px 14px color-mix(in srgb,var(--o) 48%,transparent)}
+.abi-orb::before{content:'';position:absolute;inset:0;z-index:2;border-radius:50%;padding:1.6px;background:conic-gradient(from 210deg,#fff,#ffd1ec 14%,#cdb8ff 30%,#a9e4ff 46%,#fff6d6 60%,#ffc4e4 76%,#fff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
+.abi-orb::after{content:'';position:absolute;z-index:2;left:15%;top:8%;width:34%;height:19%;border-radius:50%;transform:rotate(-32deg);background:linear-gradient(#fffd,#fff0);filter:blur(.6px);pointer-events:none}
+.abi-orb .abi-face{position:absolute;left:10px;top:11px;width:38px;height:40px;pointer-events:none}
+.abi-orb i{position:absolute;z-index:3;width:7px;height:7px;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:abi-star 3.2s ease-in-out infinite;pointer-events:none}
+.abi-orb i:nth-of-type(1){right:3px;top:4px}.abi-orb i:nth-of-type(2){left:1px;bottom:12px;width:5px;height:5px;animation-delay:1.1s}.abi-orb i:nth-of-type(3){right:12px;top:-3px;width:4px;height:4px;animation-delay:2s}
+.abi-tag{position:absolute;z-index:4;left:50%;bottom:-5px;transform:translateX(-50%);padding:0 7px;border-radius:9px;font:800 9px/14px system-ui,sans-serif;letter-spacing:.08em;color:#4a3570;background:linear-gradient(#fff,#f1e6ff);box-shadow:0 2px 6px #0005}
+.abi-fab:active .abi-orb{transform:scale(1.06)}.abi-fab:focus-visible{outline:3px solid var(--home-text,#fff);outline-offset:4px}
+@keyframes abi-float{50%{transform:translateY(-3px)}}
+@keyframes abi-star{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 html.abi-open .abi-fab,html.abi-open .pm-fab{visibility:hidden}
 .abi-panel{--abi-text:var(--home-text,#f3eef8);--abi-acc:var(--home-accent,#b69cf0);--abi-bg:var(--home-panel,#1c1626);--abi-line:color-mix(in srgb,var(--abi-text) 14%,transparent);--abi-soft:color-mix(in srgb,var(--abi-text) 72%,var(--abi-bg));
  position:fixed;right:12px;bottom:calc(12px + var(--abi-lift,0px));z-index:902;width:min(400px,calc(100vw - 24px));height:min(720px,calc(var(--abi-vh,100dvh) - 20px));display:flex;flex-direction:column;color:var(--abi-text);font-size:14px;line-height:1.55;pointer-events:none}
 .abi-box{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;border-radius:24px;border:1px solid color-mix(in srgb,var(--abi-acc) 36%,transparent);background:var(--abi-bg);box-shadow:0 24px 60px -18px #000c}
 /* 阿碧坐在視窗上緣 */
-.abi-panel .abi-top{flex:none;position:relative;z-index:1;align-self:flex-end;width:104px;height:131px;min-height:0!important;margin:0 30px -9px 0;padding:0!important;border:0!important;background:none!important;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.abi-top .abi-cat{width:100%;height:100%;filter:drop-shadow(0 0 1px color-mix(in srgb,var(--abi-text) 55%,transparent))}
+.abi-panel .abi-top{flex:none;position:relative;z-index:1;align-self:flex-end;width:100px;height:126px;min-height:0!important;margin:0 14px -5px 0;padding:0!important;border:0!important;background:none!important;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.abi-top .abi-cat{width:100%;height:100%}
 @media(max-height:520px){.abi-panel .abi-top{display:none}}
 .abi-panel button{font-family:inherit;box-shadow:none!important}
 .abi-box>header{position:static!important;display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0;background:color-mix(in srgb,var(--abi-acc) 14%,var(--abi-bg))!important;border-bottom:1px solid var(--abi-line)}
@@ -43,29 +53,12 @@ html.abi-open .abi-fab,html.abi-open .pm-fab{visibility:hidden}
 .abi-panel :is(button,input):focus-visible{outline:2px solid var(--abi-acc);outline-offset:2px}
 .abi-wait{display:flex;gap:5px;min-height:22px;align-items:center}.abi-wait i{width:7px;height:7px;border-radius:50%;background:var(--abi-soft);animation:abi-dot 1s infinite}.abi-wait i:nth-child(2){animation-delay:.15s}.abi-wait i:nth-child(3){animation-delay:.3s}
 @keyframes abi-dot{40%{transform:translateY(-4px);opacity:.5}}
-/* ── 會動的阿碧（全部用怕怕的原圖） ── */
-.abi-cat,.abi-cat .ac-front,.abi-cat .ac-head{display:block;position:absolute;inset:0}.abi-cat{position:relative;inset:auto}
-.abi-cat img{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;pointer-events:none;user-select:none}
-.abi-cat .ac-front,.abi-cat .ac-pose{transition:opacity .16s ease}.abi-cat .ac-pose{opacity:0;transform-origin:50% 97%}
-.ac-front .ac-tail{transform-origin:24% 91%;animation:ac-tail 2.6s ease-in-out infinite alternate}
-.ac-front .ac-body{transform-origin:50% 97%;animation:ac-breathe 3.4s ease-in-out infinite}
-.abi-cat .ac-head{transform-origin:50% 50%;animation:ac-sway 5.4s ease-in-out infinite}
-.abi-cat .ac-blink,.abi-cat .ac-talk{opacity:0}.abi-cat .ac-blink{animation:ac-blink 4.6s step-end infinite}
-@keyframes ac-tail{from{transform:rotate(-6deg)}to{transform:rotate(10deg)}}
-@keyframes ac-breathe{50%{transform:scaleY(1.012)}}
+/* ── 會動的阿碧（動作取自怕怕的影片） ── */
+.abi-cat{display:block;position:relative}.abi-cat img,.abi-cat canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;pointer-events:none;user-select:none}
+.abi-cat canvas{opacity:0}.abi-cat.on canvas{opacity:1}.abi-cat.on .ac-sit{opacity:0}
 @keyframes ac-sway{0%,100%{transform:rotate(-1.4deg)}50%{transform:rotate(1.6deg) translateY(.6%)}}
 @keyframes ac-blink{0%,92%{opacity:0}93%{opacity:1}96.5%,100%{opacity:0}}
-.abi-cat:is([data-mood=hello],[data-mood=think],[data-mood=care],[data-mood=happy],[data-mood=smile]) .ac-front{opacity:0}
-.abi-cat[data-mood=hello] .ac-hello,.abi-cat:is([data-mood=think],[data-mood=care]) .ac-think,.abi-cat[data-mood=happy] .ac-happy,.abi-cat[data-mood=smile] .ac-smile{opacity:1}
-.abi-cat[data-mood=hello] .ac-hello{animation:ac-bounce .55s ease-in-out 4}
-.abi-cat[data-mood=think] .ac-think{animation:ac-ponder 1.5s ease-in-out infinite alternate}
-.abi-cat[data-mood=happy] .ac-happy{animation:ac-bounce .48s ease-in-out 6}
-.abi-cat[data-mood=smile] .ac-smile{animation:ac-ponder .8s ease-in-out infinite alternate}
-.abi-cat[data-mood=talk] .ac-talk{animation:ac-talk .42s step-end infinite}.abi-cat[data-mood=talk] .ac-blink{animation:none}.abi-cat[data-mood=talk] .ac-head{animation:ac-nod .84s ease-in-out infinite alternate}
-@keyframes ac-bounce{0%,100%{transform:none}35%{transform:translateY(-5%) scale(.99,1.02)}75%{transform:scale(1.02,.98)}}
-@keyframes ac-ponder{from{transform:rotate(-1.5deg)}to{transform:rotate(1.8deg)}}
-@keyframes ac-talk{0%{opacity:1}50%{opacity:0}}@keyframes ac-nod{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg) translateY(1%)}}
 .abi-face{display:block;position:relative;animation:ac-sway 5.4s ease-in-out infinite}.abi-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:0;pointer-events:none}
 .abi-face .af-blink{opacity:0;animation:ac-blink 4.6s step-end infinite}.abi-face.still{animation:none}
-@media(prefers-reduced-motion:reduce){.abi-wait i,.abi-face,.abi-face *,.abi-cat *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.abi-wait i,.abi-orb,.abi-orb i,.abi-face,.abi-face *{animation:none!important}}
 @media print{.abi-fab,.abi-panel{display:none!important}}
