@@ -638,7 +638,9 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(b.op==='abiChat'||b.op==='playerSongMatch'){
   if(!who||b.op==='playerSongMatch'&&who.role!=='player')throw Error('請先登入');
   const room=await catalogRoom(who,b.streamer||who.streamer_id||'papa');if((room.spaceId||'space-001')!=='space-001')throw Error('此 Space 的資料頁尚未開放');
-  return respond(b.op==='abiChat'?await abiApi.chat(who,room,b):await abiApi.draw(room,b));
+  if(b.op==='playerSongMatch')return respond(await abiApi.draw(room,b));
+  const everyone=(await api('/rest/v1/rpc/papa_streamer_directory',{})).filter((r:any)=>r.active&&(r.spaceId||'space-001')==='space-001');
+  return respond(await abiApi.chat(who,room,b,everyone));
  }
  if(b.op==='themeAccess')return respond(await themeApi.access(who,b));
  if(b.op==='themeUpload')return respond(await themeApi.upload(who,b));

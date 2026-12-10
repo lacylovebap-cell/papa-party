@@ -45,21 +45,24 @@ test('找到的原因要講清楚：歌詞真的有、還是 AI 印象',()=>{
 /* ── Edge ── */
 const player={role:'player',accountId:'acc-1',playerId:'P1'},manager={role:'streamer_admin',accountId:'acc-9',streamer_id:'papa'},room={id:'papa',spaceId:'space-001',display_name:'怕怕'};
 const row=(id,title='歌',artist='人')=>({songId:id,title,artist,moods:['失戀'],hit:''});
-function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false}={}){
+function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={}}={}){
+ const notes=[],taught=[];
  const calls=[],asked=[],cache=new Map();let used=0;
  const api=async(path,body)=>{calls.push({path,body});
   if(path.endsWith('papa_song_mood_match')){const rows=find(body);return {rows,total:rows.length};}
+  if(path.endsWith('papa_abi_match_rooms'))return Object.fromEntries(body.rooms.map(id=>{const rows=find({...body,requested_room:id});return [id,{rows,total:rows.length}];}));
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
-  if(path.endsWith('papa_abi_take')){used++;return take;}
+  if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}
+  if(path.endsWith('papa_abi_learned'))return lessons[body.p_key]||null;if(path.endsWith('papa_abi_note')){notes.push(body);return null;}if(path.endsWith('papa_abi_teach')){taught.push(body);return null;}if(path.endsWith('papa_abi_report'))return {unknown:[{body:'會跳舞嗎',times:3,names:['小明','小華'],people:2}],missing:[],lessons:2,chats:8};
   throw Error('unexpected '+path);};
  const abi=createAbiApi({api,ask:async p=>{asked.push(p);if(ai instanceof Error)throw ai;return JSON.stringify(ai);},env:k=>k==='ABI_AI_DISABLED'&&off?'true':undefined,now:()=>Date.parse('2026-12-11T04:00:00Z'),random:()=>0});
- return {abi,calls,asked,used:()=>used,matches:()=>calls.filter(c=>c.path.endsWith('mood_match'))};
+ return {abi,notes,taught,calls:calls,asked,used:()=>used,matches:()=>calls.filter(c=>c.path.endsWith('match_rooms'))};
 }
 test('看得懂的話不花 AI 額度，只查這位主播的歌本',async()=>{
  const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});
  assert.equal(r.rows.length,1);assert.match(r.reply,/失戀/);assert.equal(e.asked.length,0);assert.equal(e.used(),0);
- assert.equal(e.matches()[0].body.requested_room,'papa');assert.equal(e.matches()[0].body.requested_space,'space-001');
+ assert.deepEqual(e.matches()[0].body.rooms,['papa']);assert.equal(e.matches()[0].body.requested_space,'space-001');
 });
 test('直接說歌手或歌名：查得到就不叫 AI',async()=>{
  const e=edge({find:b=>b.want.said?[row('s2','千里之外','周杰倫')]:[]});
@@ -69,7 +72,7 @@ test('難懂的話才叫 AI；沒額度、AI 壞掉或關閉時退回規則',asy
  const none={find:b=>b.want.moods.length?[row('s3')]:[]};
  const e=edge(none);const r=await e.abi.chat(player,room,{text:'今天被老闆罵了一整天'});
  assert.equal(e.asked.length,1);assert.equal(r.by,'ai');assert.equal(r.rows[0].songId,'s3');assert.doesNotMatch(e.asked[0],/acc-1|P1/);
- for(const opt of [{take:false},{ai:Error('AI_HTTP_429')},{off:true}]){const x=edge({...none,...opt});const y=await x.abi.chat(player,room,{text:'今天被老闆罵了一整天'});assert.equal(y.by,'rule');assert.deepEqual(y.rows,[]);assert.match(y.reply,/聽不太懂/);}
+ for(const opt of [{take:false},{ai:Error('AI_HTTP_429')},{off:true}]){const x=edge({...none,...opt});const y=await x.abi.chat(player,room,{text:'今天被老闆罵了一整天'});assert.equal(y.by,opt.take===false?'limit':'rule');assert.deepEqual(y.rows,[]);assert.match(y.reply,opt.take===false?/額度用完/:/聽不太懂/);}
  const part=edge({...none,off:true});assert.equal((await part.abi.chat(player,room,{text:'今天工作好累喔'})).rows[0].songId,'s3');
  const limit=edge(none);await limit.abi.chat(player,room,{text:'今天被老闆罵了一整天'});const t=limit.calls.find(c=>c.path.endsWith('abi_take')).body;assert.equal(t.p_mine,AI_PER_PERSON);assert.equal(t.p_all,AI_PER_DAY);
 });
@@ -123,12 +126,47 @@ test('阿碧動作：每一格都在圖裡，開頭播一次後在範圍內來�
  const p=catPlayer('idle');p.step();p.play('think');assert.equal(p.frame(),73);p.play('think');p.step();assert.equal(p.frame(),75);
 });
 test('省流量：回應不重複送歌名歌手；喵聲玩家預設開、主播預設關',async()=>{
- const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});assert.equal('title' in r.rows[0],false);assert.equal('pairOptions' in r.rows[0],false);assert.equal(r.rows[0].songId,'s1');
+ const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});assert.equal('tags' in r.rows[0],false);assert.equal('pairOptions' in r.rows[0],false);assert.equal(r.rows[0].songId,'s1');
  const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="阿碧的喵聲"/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="阿碧的喵聲"/);
 });
 test('基本問答直接回，不叫 AI，也不會搶走找歌的句子',async()=>{
- const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/11 歲/],['你是男生還是女生',/公/],['你生日是哪天',/11 月 23 日/],['你以前叫什麼',/雪碧/],['為什麼叫阿碧',/雪碧|碧/],['你怎麼來到怕怕家的',/怕怕/],['說說你的故事',/怕怕/],['你怎麼那麼瘦',/甲狀腺/],['阿碧身體還好嗎',/甲狀腺/],['你喜歡男生還是女生',/男生/],['你愛吃什麼',/喵/],['怕怕幾歲',/喵/],['主播有沒有男朋友',/喵/],['怕怕住哪裡',/喵/],['你喜歡哪個主播',/喵/],['誰唱得最好聽',/喵|主播/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/],['你會咬人嗎',/不咬人|乖貓咪/],['你的個性怎樣',/脾氣好|傲嬌/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
+ const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/11 歲/],['你是男生還是女生',/公/],['你生日是哪天',/11 月 23 日/],['你以前叫什麼',/雪碧/],['為什麼叫阿碧',/雪碧|碧/],['你怎麼來到怕怕家的',/怕怕/],['說說你的故事',/怕怕/],['你怎麼那麼瘦',/甲狀腺/],['你喜歡別的貓嗎',/人類/],['阿碧身體還好嗎',/甲狀腺/],['你喜歡男生還是女生',/男生/],['你愛吃什麼',/喵/],['怕怕幾歲',/喵/],['主播有沒有男朋友',/喵/],['怕怕住哪裡',/喵/],['你喜歡哪個主播',/喵/],['誰唱得最好聽',/喵|主播/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/],['你會咬人嗎',/不咬人|乖貓咪/],['你的個性怎樣',/脾氣好|傲嬌/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
  for(const q of ['怕怕幾歲','怕怕生日哪天','主播的生日','主播本名是什麼','她住哪'])for(let i=0;i<12;i++){const r=await e.abi.chat(player,room,{text:q});assert.doesNotMatch(r.reply,/\d|歲以上|雪碧/,q);}
  assert.equal(e.asked.length+e.calls.length,0);
  for(const q of ['以前的老歌','我肚子好餓','我生病了好難過','想聽流浪的歌','主播唱的情歌','有故事的歌','想聽生日快樂歌','有沒有媽媽的歌','推薦可愛的歌','想聽男生唱的歌','適合睡前聽的歌','歌詞裡有主人的歌'])assert.equal(parseWish(q).kind,'find',q);
+});
+const others=[{id:'papa',slug:'papa',display_name:'怕怕'},{id:'r2',slug:'michelle',display_name:'米雪'},{id:'r3',slug:'tree',display_name:'樹兒'},{id:'r9',slug:'bb',display_name:'阿碧'}];
+const here={...room,slug:'papa'};
+test('跨主播：玩家不管停在哪頁都問全部；點名就只找那位；主播預設自己的歌本',async()=>{
+ const find=b=>[row(b.requested_room+'-1')],ask=async(text,who=player,at=here)=>{const e=edge({find});return {r:await e.abi.chat(who,at,{text},others),e};};
+ let {r,e}=await ask('我想聽失戀的歌');assert.deepEqual(e.matches()[0].body.rooms,['papa','r2','r3']);assert.deepEqual(r.rooms.map(x=>x.name),['怕怕','米雪','樹兒']);assert.deepEqual(r.rows.map(x=>x.room),['papa','michelle','tree']);assert.equal(r.scope,'');assert.equal(e.asked.length,0);
+ ({r,e}=await ask('我想聽失戀的歌',player,{id:'r2',slug:'michelle',display_name:'米雪',spaceId:'space-001'}));assert.equal(r.rows[0].room,'michelle');
+ ({r,e}=await ask('米雪的失戀歌'));assert.deepEqual(e.matches()[0].body.rooms,['r2']);assert.equal(r.scope,'michelle');assert.deepEqual(e.matches()[0].body.want.moods,['失戀']);
+ ({r,e}=await ask('想聽樹兒的歌'));assert.deepEqual(e.matches()[0].body.rooms,['r3']);
+ ({r,e}=await ask('這位主播有失戀的歌嗎'));assert.deepEqual(e.matches()[0].body.rooms,['papa']);
+ ({r,e}=await ask('我想聽失戀的歌',manager));assert.deepEqual(e.matches()[0].body.rooms,['papa']);
+ ({r,e}=await ask('怕怕幾歲'));assert.equal(e.calls.length,0);
+ ({r,e}=await ask('今天推什麼'));assert.deepEqual(r.rows.map(x=>x.room),['papa','michelle','tree']);
+ const x=edge({find});const only=await x.abi.chat(player,here,{more:{want:{moods:['失戀']},room:'tree'}},others);assert.deepEqual(only.rows.map(q=>q.room),['tree']);await assert.rejects(x.abi.chat(player,here,{more:{want:{},room:'nope'}},others),/找不到主播/);
+});
+test('跨主播畫面：分主播列出，別人的歌帶去那位主播的頁面確認；主播端不給別人的歌加待播',async()=>{
+ const reply=async()=>({reply:'喵',want:{moods:['失戀']},total:9,rooms:[{slug:'papa',name:'怕怕',total:5},{slug:'michelle',name:'米雪',total:4}],rows:[{songId:'s1',room:'papa'},{songId:'m1',room:'michelle',title:'別頁的歌',artist:'某人'}]});
+ const p=ui({songs,reply,ctx:{slug:'papa'}});p.abi.open();await p.abi.say('失戀');const t=p.html();
+ assert.match(t,/🎤 怕怕.*這一頁.*🎤 米雪/s);assert.match(t,/data-act="commonRequest" data-slug="michelle" data-id="m1" data-kind="saved"/);assert.match(t,/data-act="request" data-id="s1"/);assert.match(t,/只看米雪/);
+ await p.click({abi:'only',room:'michelle',name:'米雪'});assert.equal(p.calls[1].more.room,'michelle');
+ const m=ui({songs,reply,ctx:{slug:'papa',manager:true}});m.abi.open();await m.abi.say('失戀');assert.doesNotMatch(m.html(),/data-abi="add" data-id="m1"|commonRequest/);
+});
+const boss={role:'super_admin',accountId:'acc-0'};
+test('只有要叫 AI 的句子才扣每天 10 次；簡單的不限；用完還能簡單找歌',async()=>{
+ const e=edge({take:false});for(const t of ['哈囉','你幾歲','我想聽失戀的歌','今天推什麼','怎麼提歌'])assert.notEqual((await e.abi.chat(player,here,{text:t},others)).by,'limit',t);assert.equal(e.used(),0);
+ const n=edge({take:false,find:()=>[]});const r=await n.abi.chat(player,here,{text:'幫我想個開場白'},others);assert.equal(r.by,'limit');assert.equal(r.left,0);
+ const k=edge({find:()=>[]});await k.abi.chat(player,here,{text:'幫我想個開場白'},others);const t=k.calls.find(c=>c.path.endsWith('abi_take')).body;assert.equal(t.p_mine,10);assert.equal(t.p_pool,'ai');
+});
+test('學習：總裁能教、能看報告；玩家不能教；聽不懂的記下是誰問的，私事與號碼不記',async()=>{
+ const e=edge({off:true,find:()=>[]});let r=await e.abi.chat(boss,here,{text:'教你 你最怕什麼＝吸塵器！／才沒有喵'},others);assert.deepEqual(e.taught[0],{p_key:'最怕什麼',p_question:'你最怕什麼',p_answers:['吸塵器！','才沒有喵']});assert.match(r.reply,/學會了/);
+ r=await e.abi.chat(boss,here,{text:'報告'},others);assert.match(r.reply,/會跳舞嗎｜小明、小華（3 次）/);r=await e.abi.chat(boss,here,{text:'忘記 你最怕什麼'},others);assert.equal(e.taught[1].p_answers,null);
+ await e.abi.chat(player,here,{text:'教你 主人是誰＝壞人'},others);await e.abi.chat(manager,here,{text:'教你 主人是誰＝壞人'},others);assert.equal(e.taught.length,2);
+ const k=edge({off:true,find:()=>[],lessons:{'最怕什麼':['吸塵器！']}});assert.equal((await k.abi.chat(player,here,{text:'阿碧你最怕什麼呢？'},others)).reply,'吸塵器！');
+ const n=edge({off:true,find:()=>[]});for(const t of ['阿碧會翻跟斗嗎','我男友會打我怎麼辦','打給 0912345678 可以嗎'])await n.abi.chat(player,here,{text:t},others);assert.deepEqual(n.notes.map(x=>x.p_body),['阿碧會翻跟斗嗎']);assert.equal(n.notes[0].p_who,'P1');
+ await n.abi.chat(player,here,{text:'歌詞裡有鯨魚的歌'},others);assert.deepEqual([n.notes[1].p_kind,n.notes[1].p_body],['missing','鯨魚']);
 });

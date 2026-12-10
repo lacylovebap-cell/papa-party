@@ -62,3 +62,6 @@ html.abi-open .abi-fab,html.abi-open .pm-fab{visibility:hidden}
 .abi-face .af-blink{opacity:0;animation:ac-blink 4.6s step-end infinite}.abi-face.still{animation:none}
 @media(prefers-reduced-motion:reduce){.abi-wait i,.abi-orb,.abi-orb i,.abi-face,.abi-face *{animation:none!important}}
 @media print{.abi-fab,.abi-panel{display:none!important}}
+/* 跨主播結果：每位主播一個小標題 */
+.abi-msg li.abi-who{padding:7px 12px;justify-content:space-between;background:color-mix(in srgb,var(--abi-acc) 13%,var(--abi-bg));font-size:13px}.abi-msg li.abi-who small{color:var(--abi-soft);font-size:11.5px}
+.abi-msg>div>p{white-space:pre-line}

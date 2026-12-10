@@ -1,14 +1,14 @@
 // 12.11-ABI.1 AI 小阿碧：首頁、歌本、主播待播等頁面隨時都在的浮動小貓。
 // 問歌 → 伺服器回歌曲編號 → 這裡只顯示目前歌本真的有的歌；點歌／提歌／加入待播全部沿用原本流程。
-// 對話只留在這一頁的記憶體，重新整理、換主播、換帳號就清掉；不輪詢、不存資料庫。
+// 對話只留在這個分頁，關掉分頁、換帳號就清掉；不輪詢、不存資料庫。
 import {hitLabel} from './abi-core.js?v=12.11-ABI.1';
 import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
-const KEY='pa-abi-pos',SOUND='pa-abi-sound',SIZE=58;
+const KEY='pa-abi-pos',SOUND='pa-abi-sound',LOG='pa-abi-log',SIZE=58;
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{}}){
  const mini=catHtml({part:'head',cls:'still'});
- let fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,moodTimer=0,lastMeow=0;const voices={};
+ let fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,left=null,moodTimer=0,lastMeow=0;const voices={};
  const ctx=()=>context()||{};
  const isOpen=()=>!!panel&&!panel.hidden;
  const ACT={wish:'＋ 許願這首歌',prices:'看價格表',crownHelp:'如何冠歌？'};
@@ -41,7 +41,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   const c=ctx(),show=!c.hidden;
   if(!show){if(fab){fab.hidden=true;close();}return;}
   mount();fab.hidden=false;
-  if(who!==String(c.identity||'')){who=String(c.identity||'');log=[];turn++;busy=false;if(isOpen())paint();}
+  if(who!==String(c.identity||'')){who=String(c.identity||'');log=saved();left=null;turn++;busy=false;if(isOpen())paint();}
  }
  // 表情：think 想事情、talk 說話、happy 找到歌、care 關心；說完話回到平常的樣子。
  function feel(next,back=0){clearTimeout(moodTimer);cat?.play(next);if(back)moodTimer=setTimeout(()=>feel('idle'),back);}
@@ -49,30 +49,38 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
  const soundKey=()=>SOUND+(ctx().manager?'-m':'');
  const soundOn=()=>{let v=null;try{v=window.localStorage.getItem(soundKey());}catch{}return v===null?!ctx().manager:v==='1';};
  function meow(name,force=false){if(!soundOn()||!window.Audio||!force&&Date.now()-lastMeow<5000)return;lastMeow=Date.now();try{const a=voices[name]||=new window.Audio(new URL('../assets/abi/'+name+'.m4a?v=1',import.meta.url).href);a.currentTime=0;a.play()?.catch?.(()=>{});}catch{}}
- const chips=c=>c.manager?['今天推什麼','適合開場的熱血歌','想唱搞笑的歌','療癒一點的慢歌','歌詞裡有太陽的歌']:['今天推什麼','想聽失戀的歌','想聽開心的快歌','歌詞裡有太陽的歌','怎麼提歌？'];
+ // 換主播頁面時對話接著聊：只放在這個分頁（sessionStorage），關掉分頁或換帳號就沒了。
+ function keep(){try{window.sessionStorage.setItem(LOG,JSON.stringify({who,log:log.slice(-20)}));}catch{}}
+ function saved(){try{const v=JSON.parse(window.sessionStorage.getItem(LOG)||'null');if(v?.who===who&&Array.isArray(v.log))return v.log.filter(m=>m&&typeof m.text==='string');window.sessionStorage.removeItem(LOG);}catch{}return [];}
+ const chips=c=>c.manager?[...(c.owner?['報告']:[]),'今天推什麼','適合開場的熱血歌','想唱搞笑的歌','療癒一點的慢歌','歌詞裡有太陽的歌']:['今天推什麼','想聽失戀的歌','想聽開心的快歌','歌詞裡有太陽的歌','怎麼提歌？'];
+ // 目前這頁的歌看得到即時狀態；別位主播的歌用伺服器給的歌名，按下去會帶到那位主播的頁面確認。
+ const here=r=>!r.room||r.room===ctx().slug;
+ const info=r=>here(r)?song(r.songId):r.title?{title:r.title,artist:r.artist}:null;
  function songCard(r,c){
-  const s=song(r.songId);if(!s)return '';
+  const s=info(r);if(!s)return '';const jump=here(r)?'data-act="request"':'data-act="commonRequest" data-slug="'+h(r.room)+'"';
   const tag=hitLabel(r),crown=r.theme?'<p>'+h(String(r.theme).replace('（推測）',''))+'</p>':'';
-  const act=c.manager?'<button type="button" class="abi-do" data-abi="add" data-id="'+h(r.songId)+'">加入待播</button>':
-   '<button type="button" class="abi-do" data-act="request" data-id="'+h(r.songId)+'" data-kind="saved">提歌</button><button type="button" class="abi-do" data-act="request" data-id="'+h(r.songId)+'" data-kind="live">現點</button>';
+  const act=c.manager&&!here(r)?'':c.manager?'<button type="button" class="abi-do" data-abi="add" data-id="'+h(r.songId)+'">加入待播</button>':
+   '<button type="button" class="abi-do" '+jump+' data-id="'+h(r.songId)+'" data-kind="saved">提歌</button><button type="button" class="abi-do" '+jump+' data-id="'+h(r.songId)+'" data-kind="live">現點</button>';
   return '<li><div class="abi-song"><b>'+h(s.title)+'</b><small>'+h(s.artist||'')+'</small>'+crown+(tag?'<em>'+h(tag)+'</em>':'')+'</div><div class="abi-acts">'+act+'</div></li>';
  }
  function bubble(m,c,last){
   if(m.me)return '<div class="abi-msg me"><p>'+h(m.text)+'</p></div>';
-  const rows=(m.rows||[]).map(r=>songCard(r,c)).filter(Boolean).join('');
+  const names=new Map((m.rooms||[]).map(r=>[r.slug,r])),many=names.size>1||!!(m.rows||[]).some(r=>!here(r));let seat='';
+  const rows=(m.rows||[]).map(r=>{const card=songCard(r,c);if(!card||!many||r.room===seat)return card;seat=r.room;return '<li class="abi-who"><b>🎤 '+h(names.get(r.room)?.name||'')+'</b>'+(here(r)?'<small>這一頁</small>':'')+'</li>'+card;}).filter(Boolean).join('');
+  const pick=last&&names.size>1&&m.want?[...names.values()].filter(r=>r.total>0).map(r=>'<button type="button" class="abi-chip" data-abi="only" data-room="'+h(r.slug)+'" data-name="'+h(r.name)+'">只看'+h(r.name)+'</button>').join(''):'';
   const more=last&&rows&&m.want&&m.total>(m.shown||0)?'<button type="button" class="abi-chip" data-abi="more">再來幾首</button>':'';
   const act=m.act&&!c.manager&&ACT[m.act]?'<button type="button" class="abi-chip" data-act="'+m.act+'">'+ACT[m.act]+'</button>':'';
-  return '<div class="abi-msg">'+mini+'<div><p>'+h(m.text)+'</p>'+(rows?'<ul>'+rows+'</ul>':'')+(more||act?'<div class="abi-more">'+more+act+'</div>':'')+'</div></div>';
+  return '<div class="abi-msg">'+mini+'<div><p>'+h(m.text)+'</p>'+(rows?'<ul>'+rows+'</ul>':'')+(more||act||pick?'<div class="abi-more">'+more+pick+act+'</div>':'')+'</div></div>';
  }
  function paint(){
   if(!panel)return;const c=ctx(),draft=panel.querySelector('[data-abi-input]')?.value||'';
-  const intro='<div class="abi-hello"><p>'+(c.loggedIn||c.manager?'喵～我是阿碧！<br>'+(c.manager?'想唱什麼？跟我說心情或主題，我從你的歌本找。':'想聽什麼歌？跟我說心情、歌裡要有什麼，或問我怎麼用 PA Party。'):'喵～登入之後就可以跟我聊天、請我找歌喔！')+'</p></div>';
+  const intro='<div class="abi-hello"><p>'+(c.loggedIn||c.manager?'喵～我是阿碧！<br>'+(c.manager?'想唱什麼？跟我說心情或主題，我從你的歌本找。':'想聽什麼歌？每位主播的歌本我都能翻。說「想聽失戀的歌」全部列給你，說「怕怕的快歌」就只找怕怕。'):'喵～登入之後就可以跟我聊天、請我找歌喔！')+'</p></div>';
   if(!panel.querySelector('.abi-top'))panel.innerHTML='<button type="button" class="abi-top" data-abi="pet" aria-label="摸摸阿碧">'+catHtml()+'</button><div class="abi-box"></div>';
   cat||=animate(panel,window,isOpen);
-  (panel.querySelector('.abi-box')||panel).innerHTML='<header>'+mini+'<div><b>小阿碧</b><small>AI 小貓・'+h(c.hostName||'主播')+'的歌本</small></div><button type="button" data-abi="sound" aria-pressed="'+soundOn()+'" aria-label="阿碧的喵聲">'+(soundOn()?'🔈':'🔇')+'</button><button type="button" data-abi="close" aria-label="關閉">✕</button></header>'+
+  (panel.querySelector('.abi-box')||panel).innerHTML='<header>'+mini+'<div><b>小阿碧</b><small>AI 小貓・'+(c.manager?h(c.hostName||'主播')+'的歌本':'每位主播的歌都能問')+'</small></div><button type="button" data-abi="sound" aria-pressed="'+soundOn()+'" aria-label="阿碧的喵聲">'+(soundOn()?'🔈':'🔇')+'</button><button type="button" data-abi="close" aria-label="關閉">✕</button></header>'+
    '<div class="abi-log" role="log" aria-live="polite">'+intro+log.map((m,i)=>bubble(m,c,i===log.length-1)).join('')+(busy?'<div class="abi-msg">'+mini+'<div><p class="abi-wait" aria-label="阿碧正在想"><i></i><i></i><i></i></p></div></div>':'')+'</div>'+
    (c.loggedIn||c.manager?'<div class="abi-chips">'+chips(c).map(t=>'<button type="button" class="abi-chip" data-abi="ask" data-text="'+h(t)+'" '+(busy?'disabled':'')+'>'+h(t)+'</button>').join('')+'</div>'+
-    '<form><input data-abi-input type="text" maxlength="120" enterkeyhint="send" autocomplete="off" placeholder="跟阿碧說…" aria-label="跟阿碧說"><button type="submit" '+(busy?'disabled':'')+'>送出</button></form><small class="abi-note">阿碧是 AI，會聽錯；請不要輸入密碼或個人資料。</small>'
+    '<form><input data-abi-input type="text" maxlength="'+(c.manager?400:120)+'" enterkeyhint="send" autocomplete="off" placeholder="跟阿碧說…" aria-label="跟阿碧說"><button type="submit" '+(busy?'disabled':'')+'>送出</button></form><small class="abi-note">'+(left===null?'':'今天還能動腦 '+left+' 次・')+'阿碧是 AI，會聽錯；聽不懂的問題會連同名字給總裁看，用來教牠。請不要輸入個人資料。</small>'
     :'<div class="abi-login"><button type="button" data-abi="login">玩家登入</button></div>');
   const i=panel.querySelector('[data-abi-input]');if(i)i.value=draft;
   const l=panel.querySelector('.abi-log');if(!l)return;
@@ -87,11 +95,12 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   try{
    const res=await api({op:'abiChat',...payload,...(c.manager?{management:true}:{})});
    if(mine!==turn)return;
-   const rows=(Array.isArray(res.rows)?res.rows:[]).filter(r=>r&&song(r.songId));
-   log.push({text:rows.length||!res.rows?.length?String(res.reply||'喵？'):'剛剛找到的歌現在都不能點了喵，換個條件試試？',rows,want:res.want||null,total:Number(res.total)||0,act:res.act||(!rows.length&&res.want?'wish':''),shown:(after?.shown||0)+rows.length,seen:[...(after?.seen||[]),...rows.map(r=>r.songId)]});
+   if(Number.isInteger(res.left))left=res.left;
+   const rows=(Array.isArray(res.rows)?res.rows:[]).filter(r=>r&&info(r));
+   log.push({text:rows.length||!res.rows?.length?String(res.reply||'喵？'):'剛剛找到的歌現在都不能點了喵，換個條件試試？',rows,want:res.want||null,rooms:Array.isArray(res.rooms)?res.rooms:[],scope:res.scope||'',total:Number(res.total)||0,act:res.act||(!rows.length&&res.want?'wish':''),shown:(after?.shown||0)+rows.length,seen:[...(after?.seen||[]),...rows.map(r=>r.songId)]});
    feel(res.by==='care'?'care':rows.length?'happy':res.want?'care':'talk',res.by==='care'?0:rows.length?3600:2600);
   }catch(error){if(mine!==turn)return;feel('talk',2000);log.push({text:'阿碧剛剛恍神了喵，請再說一次。'+(/[\u4e00-\u9fff]/.test(error?.message||'')?'（'+error.message+'）':'')});}
-  finally{if(mine===turn){busy=false;log=log.slice(-40);paint();}}
+  finally{if(mine===turn){busy=false;log=log.slice(-40);keep();paint();}}
  }
  function say(text){
   if(busy)return;const history=log.slice(-4).map(m=>({me:!!m.me,text:m.text}));
@@ -106,7 +115,8 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   if(a==='login'){close();return ctx().login?.();}
   if(a==='ask')return say(b.dataset.text);
   if(a==='add')return addToQueue(b.dataset.id);
-  if(a==='more'){const m=log.at(-1);if(busy||!m?.want)return;log.push({me:true,text:'再來幾首'});return send({more:{want:m.want,exclude:m.seen}},m);}
+  if(a==='more'){const m=log.at(-1);if(busy||!m?.want)return;log.push({me:true,text:'再來幾首'});return send({more:{want:m.want,exclude:m.seen,...(m.scope?{room:m.scope}:{})}},m);}
+  if(a==='only'){const m=log.at(-1);if(busy||!m?.want)return;log.push({me:true,text:'只看'+b.dataset.name});return send({more:{want:m.want,exclude:[],room:b.dataset.room}});}
  }
  return {sync,open,close,say,state:()=>({log,busy,open:isOpen()})};
 }
