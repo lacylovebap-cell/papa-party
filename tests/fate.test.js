@@ -21,11 +21,12 @@ test('all and fate include untagged songs; absent tags/rooms cannot use stale ca
  assert.deepEqual(fateCategories({},songs),[]);
 });
 
-test('骰子優先骰最近沒唱過的歌；能選的太少時才放寬',async()=>{
+test('骰子 8 成骰最近沒唱過、沒骰過的歌，2 成才會骰到唱過的',async()=>{
  const {drawSong:d}=await import('../src/fate.js');
  const songs=Array.from({length:20},(_,i)=>({songId:'s'+i,tags:[]}));
  const sung=songs.slice(0,10).map(s=>s.songId);
- for(let k=0;k<30;k++){const r=d(songs,'all',[],null,Math.random,sung);assert.ok(!sung.includes(r.song.songId));}
- const almost=songs.slice(0,19).map(s=>s.songId);
- const r=d(songs.slice(0,3),'all',[],null,()=>0,almost);assert.ok(r.song);
+ let hit=0;for(let k=0;k<2000;k++){const r=d(songs,'all',[],null,Math.random,sung);if(sung.includes(r.song.songId))hit++;}
+ assert.ok(hit>250&&hit<550,'約 20% 會抽到唱過的歌：'+hit);
+ assert.ok(sung.includes(d(songs,'all',[],null,()=>0.1,sung).song.songId));
+ assert.ok(!sung.includes(d(songs,'all',[],null,()=>0.5,sung).song.songId));
 });

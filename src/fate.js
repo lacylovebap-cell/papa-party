@@ -15,10 +15,9 @@ export function drawSong(songs,category,seen=[],previous=null,random=Math.random
  if(!candidates.length)return {song:null,seen:[]};
  let history=seen.filter(id=>candidates.some(s=>s.songId===id)),pool=candidates.filter(s=>!history.includes(s.songId));
  if(!pool.length){history=[];pool=candidates.filter(s=>s.songId!==previous);if(!pool.length)pool=candidates;}
- // Prefer songs not drawn in 3 days and not sung lately, as long as enough stay in the pool.
- const skip=new Set([...recent,...(avoid||[])]),fresh=pool.filter(s=>!skip.has(s.songId));
- if(fresh.length>=Math.max(1,Math.ceil(pool.length*.15)))pool=fresh;
- else{const notDrawn=pool.filter(s=>!recent.includes(s.songId));if(notDrawn.length)pool=notDrawn;}
+ // 80% 從最近沒唱過、沒骰過的歌抽；20% 才可能抽到最近唱過或骰過的歌。
+ const skip=new Set([...recent,...(avoid||[])]),fresh=pool.filter(s=>!skip.has(s.songId)),used=pool.filter(s=>skip.has(s.songId));
+ if(fresh.length&&used.length)pool=Math.max(0,random())<0.2?used:fresh;
  const song=pool[Math.min(pool.length-1,Math.floor(Math.max(0,random())*pool.length))];
  recentNote(song.songId);
  return {song,seen:[...history,song.songId]};
