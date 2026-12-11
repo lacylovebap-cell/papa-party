@@ -20,3 +20,12 @@ test('all and fate include untagged songs; absent tags/rooms cannot use stale ca
  assert.equal(drawSong(songs,'tag:舊分類',['old']).song,null);assert.equal(drawSong([],'all').song,null);
  assert.deepEqual(fateCategories({},songs),[]);
 });
+
+test('骰子優先骰最近沒唱過的歌；能選的太少時才放寬',async()=>{
+ const {drawSong:d}=await import('../src/fate.js');
+ const songs=Array.from({length:20},(_,i)=>({songId:'s'+i,tags:[]}));
+ const sung=songs.slice(0,10).map(s=>s.songId);
+ for(let k=0;k<30;k++){const r=d(songs,'all',[],null,Math.random,sung);assert.ok(!sung.includes(r.song.songId));}
+ const almost=songs.slice(0,19).map(s=>s.songId);
+ const r=d(songs.slice(0,3),'all',[],null,()=>0,almost);assert.ok(r.song);
+});
