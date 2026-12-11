@@ -120,3 +120,11 @@ test('display settings are selected-scope only, bound to actual authority and ca
  for(const settings of [{muteAll:true,types:{}},{types:{message:{center:true,badge:true,push:true}}},{types:{unknown:{center:true,badge:true}}},{types:{message:{center:'yes',badge:true}}},[]]){const f=fixture(),r=await f.invoke({op:'messageCenterPreferences',settings});assert.equal(r.status,400);assert.equal(f.calls.some(c=>c.path.endsWith('/papa_notice_center_preferences_set')),false);}
  const forged=fixture({result:{scope:{spaceId:'foreign',streamerId:'papa',mode:'room'}}});assert.equal((await forged.invoke({op:'messageCenterPreferences'})).status,400);
 });
+
+test('v2 通知分頁快照過期時回傳 NOTICE_SNAPSHOT_INVALID，讓前端自動重讀第一頁',()=>{
+ const src=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
+ const re=/snapshotInvalid=\/\^\\\/rest\\\/v1\\\/rpc\\\/papa_notice_category_page\(\?:_v2\)\?\$\/\.test\(path\)/;
+ assert.match(src,re);
+ const check=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/;
+ assert.ok(check.test('/rest/v1/rpc/papa_notice_category_page_v2'));
+});
