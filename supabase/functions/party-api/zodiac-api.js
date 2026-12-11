@@ -58,7 +58,7 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
   if(claim?.action!=='generate')return {status:'unavailable',day,sign};
   try{
    const vocabulary=usableTags(await api('/rest/v1/rpc/papa_zodiac_tag_vocabulary',{p_limit:80}));
-   const fortune=normalizeSign(await callGemini(day,sign,vocabulary),sign,vocabulary);
+   let fortune;for(let attempt=0;;attempt++){try{fortune=normalizeSign(await callGemini(day,sign,vocabulary),sign,vocabulary);break;}catch(e){const m=String(e?.message||e);if(attempt>=2||/^AI_|未知的星座/.test(m))throw e;console.warn('zodiac retry',sign,attempt+1,m.slice(0,60));}}
    await api('/rest/v1/rpc/papa_zodiac_finish',{p_day:day,p_sign:sign,p_fortune:fortune});
    return {status:'ready',day,sign,fortune};
   }catch(error){

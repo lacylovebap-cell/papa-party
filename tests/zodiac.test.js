@@ -215,3 +215,10 @@ test('Google 忙線（503）：同一型號等一下再試一次，還不行換�
  const down=edge({gemini:async()=>({ok:false,status:503})});
  assert.equal((await down.zodiac.get(manager,{sign:'獅子座'})).status,'unavailable');assert.equal(down.fetched.length,6);
 });
+
+test('zodiac AI JSON tolerant parsing',async()=>{
+ const {normalizeSign:n,parseAiJson}=await import('../src/zodiac-core.js');
+ assert.deepEqual(parseAiJson('好的，以下是結果：\n```json\n{"a":1,}\n```\n祝你愉快'),{a:1});
+ assert.deepEqual(parseAiJson('[{"a":2}]'),{a:2});
+ assert.throws(()=>parseAiJson('{"a":'),/格式/);
+});

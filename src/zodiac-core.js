@@ -66,8 +66,15 @@ export function buildPrompt(day,signName,vocabulary=[]){
 }
 
 // 驗證並整理 AI 回傳的單一星座；不合格就拒絕（不快取壞資料）。
+export function parseAiJson(raw){
+ const t=String(raw??'').replace(/^\uFEFF/,'').replace(/```(?:json)?/gi,'').trim();
+ const tries=[t];const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a)tries.push(t.slice(a,b+1));
+ for(const c of [...tries])tries.push(c.replace(/,\s*([}\]])/g,'$1'));
+ for(const c of tries){try{const v=JSON.parse(c);if(Array.isArray(v)&&v.length===1&&v[0]&&typeof v[0]==='object')return v[0];return v;}catch{}}
+ throw Error('AI 回傳格式不正確');
+}
 export function normalizeSign(raw,signName,vocabulary=[]){
- let item=raw;if(typeof raw==='string'){try{item=JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g,''));}catch{throw Error('AI 回傳格式不正確');}}
+ let item=raw;if(typeof raw==='string')item=parseAiJson(raw);
  const sign=signByName(signName);if(!sign)throw Error('未知的星座');
  if(!item||typeof item!=='object'||clip(item.sign,10)!==sign.name)throw Error('AI 回傳的星座不符');
  const vocab=new Set(vocabulary);
