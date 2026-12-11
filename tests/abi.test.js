@@ -127,7 +127,7 @@ test('阿碧動作：每一格都在圖裡，開頭播一次後在範圍內來�
 });
 test('省流量：回應不重複送歌名歌手；喵聲玩家預設開、主播預設關',async()=>{
  const e=edge();const r=await e.abi.chat(player,room,{text:'我想聽失戀的歌'});assert.equal('tags' in r.rows[0],false);assert.equal('pairOptions' in r.rows[0],false);assert.equal(r.rows[0].songId,'s1');
- const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="阿碧的喵聲"/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="阿碧的喵聲"/);
+ const p=ui();p.abi.open();assert.match(p.html(),/aria-pressed="true" aria-label="關掉阿碧的聲音"[^>]*><span aria-hidden="true">🔈<\/span><em aria-hidden="true">阿碧聲音開著/);const m=ui({ctx:{manager:true}});m.abi.open();assert.match(m.html(),/aria-pressed="false" aria-label="打開會有阿碧的聲音哦"[^>]*><span aria-hidden="true">🔇<\/span><em aria-hidden="true">打開會有阿碧的聲音哦/);
 });
 test('基本問答直接回，不叫 AI，也不會搶走找歌的句子',async()=>{
  const e=edge();for(const [q,a] of [['你的主人是誰？',/怕怕/],['你是真的貓嗎',/AI 小分身/],['你幾歲',/11 歲/],['你是男生還是女生',/公/],['你生日是哪天',/11 月 23 日/],['你以前叫什麼',/雪碧/],['為什麼叫阿碧',/雪碧|碧/],['你怎麼來到怕怕家的',/怕怕/],['說說你的故事',/怕怕/],['你怎麼那麼瘦',/甲狀腺/],['你喜歡別的貓嗎',/人類/],['阿碧身體還好嗎',/甲狀腺/],['你喜歡男生還是女生',/男生/],['你愛吃什麼',/喵/],['怕怕幾歲',/喵/],['主播有沒有男朋友',/喵/],['怕怕住哪裡',/喵/],['你喜歡哪個主播',/喵/],['誰唱得最好聽',/喵|主播/],['你是什麼貓',/虎斑/],['PA Party 是誰做的',/怕怕做的/],['阿碧你好可愛',/尾巴/],['你會唱歌嗎',/主播/],['謝謝你',/不客氣/],['晚安',/晚安/],['你會咬人嗎',/不咬人|乖貓咪/],['你的個性怎樣',/脾氣好|傲嬌/]]){const r=await e.abi.chat(player,room,{text:q});assert.match(r.reply,a,q);}
@@ -169,4 +169,9 @@ test('學習：總裁能教、能看報告；玩家不能教；聽不懂的記�
  const k=edge({off:true,find:()=>[],lessons:{'最怕什麼':['吸塵器！']}});assert.equal((await k.abi.chat(player,here,{text:'阿碧你最怕什麼呢？'},others)).reply,'吸塵器！');
  const n=edge({off:true,find:()=>[]});for(const t of ['阿碧會翻跟斗嗎','我男友會打我怎麼辦','打給 0912345678 可以嗎'])await n.abi.chat(player,here,{text:t},others);assert.deepEqual(n.notes.map(x=>x.p_body),['阿碧會翻跟斗嗎']);assert.equal(n.notes[0].p_who,'P1');
  await n.abi.chat(player,here,{text:'歌詞裡有鯨魚的歌'},others);assert.deepEqual([n.notes[1].p_kind,n.notes[1].p_body],['missing','鯨魚']);
+});
+
+test('點面板外面空白處會關掉小阿碧；點面板裡面不會',()=>{
+ const src=fs.readFileSync(new URL('../src/abi.js',import.meta.url),'utf8');
+ assert.match(src,/addEventListener\?\.\('pointerdown',e=>\{if\(!panel\|\|panel\.hidden\)return;const path=e\.composedPath\?\.\(\)\|\|\[e\.target\];if\(path\.includes\(panel\)\|\|path\.includes\(fab\)\)return;close\(\);\},true\)/);
 });
