@@ -257,3 +257,13 @@ dialog.chat-dialog .dialog-head{gap:8px}
 .chat-filters{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chat-filters button{min-height:28px!important;padding:0 12px!important;border-radius:999px!important;font-size:12.5px!important}
 .chat-filters button[aria-pressed="true"]{color:#fff!important;border-color:transparent!important;background:linear-gradient(135deg,var(--pm-acc),color-mix(in srgb,var(--pm-acc) 62%,#000))!important}
+/* 12.11-DM.2：私訊列表改成一張張分開的卡片，避免擠在一起點錯人。 */
+.chat-dialog [data-chat-threads]{gap:8px;padding:2px 4px 2px 0}
+.chat-dialog .chat-thread{flex:none!important;margin:0!important;gap:4px 10px;padding:12px 14px!important;border:1px solid color-mix(in srgb,var(--home-text,#fff) 10%,transparent)!important;border-radius:14px!important;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent)!important;transition:background .15s,border-color .15s}
+.chat-dialog .chat-thread:hover,.chat-dialog .chat-thread:focus-visible{background:color-mix(in srgb,var(--home-accent,#b69cf0) 14%,transparent)!important;border-color:color-mix(in srgb,var(--home-accent,#b69cf0) 45%,transparent)!important}
+.chat-dialog .chat-thread:active{transform:scale(.99)}
+.chat-dialog .chat-thread b{font-size:15px;line-height:1.35}
+.chat-dialog .chat-thread span{font-size:13px;line-height:1.4;align-self:center}
+.chat-dialog .chat-thread small{align-self:center;white-space:nowrap}
+.chat-dialog [data-chat-threads]>.tiny{flex:none;align-self:flex-start}
+@media(max-width:420px){.chat-dialog .chat-thread{grid-template-columns:1fr}.chat-dialog .chat-thread small{justify-self:start}}
