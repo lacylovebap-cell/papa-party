@@ -30,3 +30,10 @@ test('骰子 8 成骰最近沒唱過、沒骰過的歌，2 成才會骰到唱過
  assert.ok(sung.includes(d(songs,'all',[],null,()=>0.1,sung).song.songId));
  assert.ok(!sung.includes(d(songs,'all',[],null,()=>0.5,sung).song.songId));
 });
+
+test('3 天內唱過的完全不骰；全部都唱過才放行',async()=>{
+ const {drawSong:d}=await import('../src/fate.js');
+ const songs=Array.from({length:10},(_,i)=>({songId:'s'+i,tags:[]})),block=['s0','s1','s2'];
+ for(let k=0;k<300;k++){const r=d(songs,'all',[],null,Math.random,block,block);assert.ok(!block.includes(r.song.songId));}
+ assert.ok(d(songs.slice(0,2),'all',[],null,Math.random,[],['s0','s1']).song);
+});
