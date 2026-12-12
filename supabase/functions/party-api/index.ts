@@ -618,7 +618,8 @@ const publicAppHomes=createPublicAppHomes({api});
 const zodiacApi=createZodiacApi({api:(path:string,body?:unknown)=>api(path,body),env:(k:string)=>Deno.env.get(k)});
 const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.8,maxOutputTokens:1024}),env:(k:string)=>Deno.env.get(k)});
 let practiceApiInstance:any=null;
-const practiceApi=()=>practiceApiInstance||=createPracticeApi({api:(path:string,body?:unknown)=>api(path,body),isManager,catalogRoom:(who:any,s:any,inactive?:boolean)=>catalogRoom(who,s,inactive),directory:()=>api('/rest/v1/rpc/papa_streamer_directory',{})});
+const practiceApi=()=>practiceApiInstance||=createPracticeApi({api:(path:string,body?:unknown)=>api(path,body),isManager,catalogRoom:(who:any,s:any,inactive?:boolean)=>catalogRoom(who,s,inactive),directory:()=>api('/rest/v1/rpc/papa_streamer_directory',{}),storageBase:SB_URL,
+ storage:(path:string,init:any)=>fetch(SB_URL+path,{...init,headers:{apikey:KEY,Authorization:'Bearer '+KEY,...(init.headers||{})}})});
 // Created on first platform use so isolated handler harnesses need no extra globals.
 let spacePricingInstance:any=null;
 const spacePricing=()=>spacePricingInstance||=createSpacePricing({api:(path:string,body?:unknown)=>api(path,body),log:(message:string)=>console.warn(message)});

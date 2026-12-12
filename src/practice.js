@@ -1,8 +1,8 @@
-// 12.12-PRACTICE.3 歌詞／練歌筆記視窗（共同曲庫 2.0 第一批）。
+// 12.12-PHOTO.1 歌詞／練歌筆記視窗（共同曲庫 2.0 第一批）。
 // 只給主播後台；筆記預設私人，分享要主播自己打開。顏色全部跟主播主題（--home-*），深淺色都適用。
-import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PRACTICE.3';
-import {zhuyin} from './practice-zhuyin.js?v=12.12-PRACTICE.3';
-const V='12.12-PRACTICE.3';
+import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PHOTO.1';
+import {zhuyin} from './practice-zhuyin.js?v=12.12-PHOTO.1';
+const V='12.12-PHOTO.1';
 const PINYIN_URL=new URL('./vendor/pinyin-pro.js?v=3.26.0-2',import.meta.url).href;
 const COLORS=['#e5487a','#f08a24','#d7a800','#2fa37a','#2b8fd6','#7a5cf0','#c04fd0','#6b7280'];
 const CUSTOM_PICKS=['💧','😊','🔥','🎯','💪','👂','🫁','🎤','✨','⚡','🌙','❗'];
@@ -144,7 +144,7 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
   for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==S.tab;
   const panel=root.querySelector('[data-panel='+S.tab+']');
   if(S.tab==='notes')panel.innerHTML=S.data.error?'':prof()+marksBox()+notesBox()+peersBox();
-  if(S.tab==='photos')panel.innerHTML='<section class="pt-card"><b>📷 實體筆記照片</b><p class="muted">下一批開放：拍下紙本筆記、在照片上畫重點，每位主播 50 MB，預設私人。</p></section>';
+  if(S.tab==='photos'&&!S.photos){S.photos=true;panel.innerHTML='<p class="pt-hint">讀取中…</p>';import('./practice-photo.js?v=12.12-PHOTO.1').then(m=>m.mountPhotos(panel,{api,songId,toast,dialog,offline})).catch(()=>{S.photos=false;panel.innerHTML='<p class="pt-warn">照片功能載入失敗，請重新整理</p>';});}
   if(S.tab==='ai')panel.innerHTML=aiPanel();
   if(S.tab==='lyrics')syncLyricForm();
   if(scroller)scroller.scrollTop=top;
