@@ -1,4 +1,4 @@
-/* 12.12-PRACTICE.2 歌詞／練歌筆記：手機優先，簡單乾淨。
+/* 12.12-PRACTICE.3 歌詞／練歌筆記：手機優先，簡單乾淨。
    對話框在所有主題都是深色底（skin.css 固定），所以字色跟對話框走，只拿主題的強調色。 */
 .pt-root,.pt-quick{--pt-text:currentColor;--pt-acc:color-mix(in srgb,var(--home-accent,#b58cff) 82%,#fff);--pt-bg:#1e1531;--pt-sheet:#261b3b;
  --pt-fill:color-mix(in srgb,var(--pt-text) 6%,transparent);--pt-fill2:color-mix(in srgb,var(--pt-text) 11%,transparent);--pt-line:color-mix(in srgb,var(--pt-text) 12%,transparent);--pt-soft:color-mix(in srgb,var(--pt-text) 58%,transparent);
@@ -30,7 +30,7 @@ dialog#dialog #pt-root .pt-pill{min-height:30px!important;padding:0 10px!importa
 dialog#dialog #pt-root .pt-pill.is-shared{background:color-mix(in srgb,#7fb8ff 22%,transparent)!important;color:var(--c-blue)!important}
 
 /* 分頁：滿版四格，貼在上方 */
-dialog#dialog #pt-root .pt-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;margin:0 0 12px;border-radius:14px;background:var(--pt-bg);box-shadow:inset 0 0 0 1px var(--pt-line),0 -30px 0 0 var(--pt-bg),-12px -30px 0 0 var(--pt-bg),12px -30px 0 0 var(--pt-bg);position:sticky;top:0;z-index:4}
+dialog#dialog #pt-root .pt-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;margin:0 0 12px;border-radius:14px;background:var(--pt-bg);box-shadow:inset 0 0 0 1px var(--pt-line),0 -30px 0 0 var(--pt-bg),-12px -30px 0 0 var(--pt-bg),12px -30px 0 0 var(--pt-bg);position:sticky;top:-14px;z-index:4}
 dialog#dialog #pt-root .pt-tabs button{min-height:36px!important;background:transparent!important;padding:0!important;border-radius:11px!important}
 dialog#dialog #pt-root .pt-tabs button.active{background:var(--pt-acc)!important}
 
@@ -84,7 +84,7 @@ dialog#dialog #pt-root .pt-sing-tools button{min-height:34px!important;padding:0
 dialog#dialog #pt-root .pt-sing-tools button.active{background:color-mix(in srgb,var(--pt-acc) 24%,transparent)!important;color:var(--pt-acc)!important}
 
 /* 標記工具列：在歌詞下方、貼著視窗底部，一次一組 */
-dialog#dialog #pt-root .pt-tb{position:sticky;bottom:0;z-index:3;margin:12px -14px -14px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--pt-sheet);border-radius:18px 18px 16px 16px;box-shadow:0 -12px 24px -16px #000;display:grid;gap:8px;max-height:60dvh;overflow:auto}
+dialog#dialog #pt-root .pt-tb{position:sticky;bottom:-18px;z-index:3;margin:12px -14px -14px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--pt-sheet);border-radius:18px 18px 16px 16px;box-shadow:0 -12px 24px -16px #000;display:grid;gap:8px;max-height:60dvh;overflow:auto}
 .pt-root .pt-tb-head{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--pt-soft)}
 .pt-root .pt-tb-head>span{flex:1}.pt-root .pt-tb-head b{color:var(--pt-text)}
 dialog#dialog #pt-root .pt-tb-head button{min-height:32px!important;padding:0 12px!important;font-size:13px!important}

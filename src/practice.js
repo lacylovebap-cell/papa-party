@@ -1,8 +1,8 @@
-// 12.12-PRACTICE.2 歌詞／練歌筆記視窗（共同曲庫 2.0 第一批）。
+// 12.12-PRACTICE.3 歌詞／練歌筆記視窗（共同曲庫 2.0 第一批）。
 // 只給主播後台；筆記預設私人，分享要主播自己打開。顏色全部跟主播主題（--home-*），深淺色都適用。
-import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PRACTICE.2';
-import {zhuyin} from './practice-zhuyin.js?v=12.12-PRACTICE.2';
-const V='12.12-PRACTICE.2';
+import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PRACTICE.3';
+import {zhuyin} from './practice-zhuyin.js?v=12.12-PRACTICE.3';
+const V='12.12-PRACTICE.3';
 const PINYIN_URL=new URL('./vendor/pinyin-pro.js?v=3.26.0-2',import.meta.url).href;
 const COLORS=['#e5487a','#f08a24','#d7a800','#2fa37a','#2b8fd6','#7a5cf0','#c04fd0','#6b7280'];
 const CUSTOM_PICKS=['💧','😊','🔥','🎯','💪','👂','🫁','🎤','✨','⚡','🌙','❗'];

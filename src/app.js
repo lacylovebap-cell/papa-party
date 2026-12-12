@@ -1941,9 +1941,9 @@ async function addSharedSongs(){
   toast(`已加入 ${added} 首，標籤已套用`);
  });
 }
-// 12.12-PRACTICE.2：歌詞／練歌筆記視窗（歌詞、我的練歌筆記、照片、AI 分析）。程式碼只在打開時才載入。
+// 12.12-PRACTICE.3：歌詞／練歌筆記視窗（歌詞、我的練歌筆記、照片、AI 分析）。程式碼只在打開時才載入。
 const practiceCtx=()=>({api,modal,toast,song,nativeSelect,area,field,dispatch,refresh,demo,draft});
-const practiceModule=()=>import('./practice.js?v=12.12-PRACTICE.2');
+const practiceModule=()=>import('./practice.js?v=12.12-PRACTICE.3');
 async function editStreamerLyrics(songId,tab){
  if(!song(songId)||!isAdmin())return;
  const {openPractice}=await practiceModule();await openPractice(practiceCtx(),songId,tab);
