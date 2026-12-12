@@ -4,6 +4,8 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
+ // ── 12/12 待練區練歌筆記 ──
+ {id:'2026-12-12-practice-streamer',date:'2026-12-12',aud:'streamer',title:'🎵 待練區加了練歌筆記',parts:[{sub:'標記、唱歌時放大看',text:'每首待練歌可以在歌詞上標換氣、高音、延音、讀音，唱歌時可以放大看。',by:PAPA},{sub:'紙本筆記拍照畫重點',text:'還能拍紙本筆記的照片、直接在照片上畫重點。',by:PAPA},{sub:'上架後跟著走',text:'上架到歌本後，筆記會跟著過去。預設只有你看得到。',by:PAPA}]},
  // ── 12/11 AI 小阿碧 ──
  {id:'2026-12-11-abi-player',date:'2026-12-11',aud:'player',title:'🐱 AI 小阿碧報到！',parts:[
   {sub:'喵～今天想聽什麼？',text:'戳戳右下角的泡泡，說「想聽失戀的歌」「歌裡有太陽」，阿碧馬上幫你翻歌本！喜歡就直接點 ♡',by:PAPA},
