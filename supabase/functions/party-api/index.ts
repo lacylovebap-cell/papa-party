@@ -17,6 +17,7 @@ import {createThemeApi} from './theme-api.js';
 import {createZodiacApi} from './zodiac-api.js';
 import {createAbiApi} from './abi-api.js';
 import {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES} from './practice-api.js';
+import {createSongAnalysisApi} from './song-analysis-api.js';
 import {createSpacePricing} from './space-pricing.js';
 // No browser access to tables or VAPID secrets. All recipient keys come from actor().
 import webpush from 'npm:web-push@3.6.7';
@@ -617,6 +618,8 @@ const themeApi=createThemeApi({api,publicBase:SB_URL,isSuper,isManager,managerRo
 const publicAppHomes=createPublicAppHomes({api});
 const zodiacApi=createZodiacApi({api:(path:string,body?:unknown)=>api(path,body),env:(k:string)=>Deno.env.get(k)});
 const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.8,maxOutputTokens:1024}),env:(k:string)=>Deno.env.get(k)});
+let songAnalysisInstance:any=null;
+const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048}),env:(k:string)=>Deno.env.get(k)});
 let practiceApiInstance:any=null;
 const practiceApi=()=>practiceApiInstance||=createPracticeApi({api:(path:string,body?:unknown)=>api(path,body),isManager,catalogRoom:(who:any,s:any,inactive?:boolean)=>catalogRoom(who,s,inactive),directory:()=>api('/rest/v1/rpc/papa_streamer_directory',{}),storageBase:SB_URL,
  storage:(path:string,init:any)=>fetch(SB_URL+path,{...init,headers:{apikey:KEY,Authorization:'Bearer '+KEY,...(init.headers||{})}})});
@@ -1154,6 +1157,8 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   return respond(await api('/rest/v1/rpc/papa_player_management_page_v3',{requested_space:room.spaceId||'space-001',requested_room:room.id,list_mode:b.mode,query_text:query.trim(),page_limit:limit,page_offset:page*limit,archived_filter:b.archived===true,sort_order:checkedListSort(b.sort)}));
  }
  if(b.op==='events'){if(!isManager(who))throw new Error('請先登入管理');const room=await catalogRoom(who,b.streamer||'papa',true),total=await eventTotal(room,isSuper(who)),page=Math.max(0,Math.min(Math.max(0,Math.ceil(total/50)-1),100000,Math.floor(Number(b.page)||0))),result=await api('/rest/v1/rpc/papa_event_page_v2',{room_id:room.id,page_number:page,include_global:isSuper(who),module_filter:null,page_limit:50,page_offset:page*50});return respond({...result,total,page,hasMore:(page+1)*50<total});}
+ if(b.op==='songAnalysisPreview'){if(!isSuper(who))throw Error('只有總裁可以試跑');return respond(await songAnalysisApi().preview(b.variantId));}
+ if(b.op==='songAnalysisWorker'){const [config]=await api('/rest/v1/papa_notice_config?id=eq.worker');if(!b.secret||await hash(b.secret)!==await hash(config?.value?.secret||''))throw Error('驗證失敗');return respond(await songAnalysisApi().run());}
  if(b.op==='pushWorker'){const [config]=await api('/rest/v1/papa_notice_config?id=eq.worker');if(!b.secret||await hash(b.secret)!==await hash(config?.value?.secret||''))throw Error('驗證失敗');await deliverPush();return respond({ok:true});}
  if(CATALOG_OPS.has(b.op))return respond(await catalogOperation(b,who));
  if(typeof CAST_OPS!=='undefined'&&CAST_OPS.includes(b.op))return respond(await broadcastOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
