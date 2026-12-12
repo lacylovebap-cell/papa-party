@@ -646,7 +646,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   const everyone=(await api('/rest/v1/rpc/papa_streamer_directory',{})).filter((r:any)=>r.active&&(r.spaceId||'space-001')==='space-001');
   return respond(await abiApi.chat(who,room,b,everyone));
  }
- if(typeof b.op==='string'&&b.op.startsWith('practice'))return respond(await practiceApi().handle(who,b));
+ if(typeof PRACTICE_OPS!=='undefined'&&PRACTICE_OPS.has(b.op))return respond(await practiceApi().handle(who,b));
  if(b.op==='themeAccess')return respond(await themeApi.access(who,b));
  if(b.op==='themeUpload')return respond(await themeApi.upload(who,b));
  if(b.op==='themeCleanup')return respond(await themeApi.cleanup(who,b));
