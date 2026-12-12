@@ -11,7 +11,7 @@ export function managerPermissionRequirement(body){
  const op=body?.op;
  if(accountOnly.has(op)||typeof op==='string'&&/^(chat|board|notice|notification)/i.test(op))return null;
  if(op==='publicRouteSettings'||op==='publicRouteCheck'||op==='publicRouteSave')return 'all';
- if(songs.has(op)||typeof op==='string'&&op.startsWith('catalog'))return 'songs';
+ if(songs.has(op)||typeof op==='string'&&(op.startsWith('catalog')||op.startsWith('practice')))return 'songs';
  if(reports.has(op))return 'reports';
  if(op==='achievementCollection')return null;
  if(typeof op==='string'&&/^(achievement|medal)/.test(op))return 'players';

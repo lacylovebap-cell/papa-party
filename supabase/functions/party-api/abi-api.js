@@ -53,6 +53,24 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   if(hit.length)return {scope:hit,text:hit.reduce((t,r)=>t.split(r.name).join(''),text).trim()};
   const here=/(這|这)(一)?(位|個|个)?(主播|邊|裡|頁)|這裡的/;return here.test(text)?{scope:[room],text:text.replace(here,'').trim()}:null;
  }
+ // 練歌筆記：只讀「正在問的這位主播」自己的資料；總裁看的是目前這間。
+ const PRACTICE_ASK=/(該|要|可以)練(什麼|哪)|練唱中|還不熟|好久沒(練|唱)|熟練度|練歌筆記|我的筆記|的筆記|拿手歌|新挑戰/;
+ const STATUS_NAME={new:'新挑戰',practicing:'練唱中',learned:'已會',signature:'拿手',paused:'暫停'};
+ async function practice(room,text){
+  if(/筆記/.test(text)){
+   const found=await api('/rest/v1/rpc/papa_practice_find',{room_id:room.id,said:text}).catch(()=>null);
+   const songs=Array.isArray(found)?found:[];
+   if(!songs.length)return {reply:'說歌名加「的筆記」我就幫你翻，例如「小幸運的筆記」喵。（只會看你自己的筆記）',rows:[],total:0,by:'practice'};
+   const lines=songs.map(s=>'《'+s.title+'》'+(s.notes.length?'\n'+s.notes.slice(0,5).map(n=>'・'+(n.section?'['+n.section+'] ':'')+String(n.title||n.body).replace(/\s+/g,' ').slice(0,60)).join('\n'):'：還沒有筆記'));
+   return {reply:'你的筆記喵：\n'+lines.join('\n'),rows:[],total:0,by:'practice'};
+  }
+  const status=/拿手/.test(text)?'signature':/新挑戰/.test(text)?'new':/練唱中/.test(text)?'practicing':'';
+  const list=await api('/rest/v1/rpc/papa_practice_list',{room_id:room.id,p_status:status,max_stars:/還不熟|該練|要練|可以練/.test(text)?3:5,stale_days:/好久沒/.test(text)?14:0,page_limit:8}).catch(()=>null);
+  const rows=Array.isArray(list?.rows)?list.rows:[];
+  if(!rows.length)return {reply:'還沒有符合的練唱紀錄喵。在「歌詞／練歌筆記」幫歌打星星、設練唱狀態，我就能幫你挑。',rows:[],total:0,by:'practice'};
+  const day=d=>d?String(d).slice(5).replace('-','/'):'還沒練過';
+  return {reply:'可以先練這幾首喵：\n'+rows.map(r=>'・《'+r.title+'》'+(r.stars?' '+'★'.repeat(r.stars):'')+(r.status?' '+(STATUS_NAME[r.status]||''):'')+'（上次 '+day(r.lastPracticed)+'）').join('\n'),rows:[],total:0,by:'practice'};
+ }
  async function chat(who,room,b,directory=[]){
   if(!who)throw Error('請先登入');
   const manager=who.role==='streamer_admin'||who.role==='super_admin';
@@ -74,6 +92,7 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   const who1=['care','hello','who','about'].includes(p.kind)?null:named(text,rooms,room);
   if(who1){scope=who1.scope;text=who1.text;p=/^(我|想|要|聽|唱|的|歌|來|點|首|幾|找|幫|給|有|什麼|[\s，。!！?？])*$/.test(text)?{kind:'random'}:parseWish(text);if(p.kind==='about'||p.kind==='hello')p={kind:'random'};}
   if(p.kind==='care')return {reply:CARE_REPLY,rows:[],total:0,by:'care'};
+  if(manager&&!who1&&PRACTICE_ASK.test(text))return practice(room,text);
   return answer(who,room,b,{rooms,scope,text,p,manager});
  }
  async function answer(who,room,b,{rooms,scope,text,p,manager}){

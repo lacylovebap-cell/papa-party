@@ -54,7 +54,7 @@ function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',f
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
   if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}
-  if(path.endsWith('papa_abi_learned'))return lessons[body.p_key]||null;if(path.endsWith('papa_abi_note')){notes.push(body);return null;}if(path.endsWith('papa_abi_teach')){taught.push(body);return null;}if(path.endsWith('papa_abi_report'))return {unknown:[{body:'會跳舞嗎',times:3,names:['小明','小華'],people:2}],missing:[],lessons:2,chats:8};
+  if(path.endsWith('papa_abi_learned'))return lessons[body.p_key]||null;if(path.endsWith('papa_abi_note')){notes.push(body);return null;}if(path.endsWith('papa_abi_teach')){taught.push(body);return null;}if(path.endsWith('papa_practice_list'))return {rows:[{songId:'s1',title:'小幸運',stars:2,status:'practicing',lastPracticed:'2026-12-01'}]};if(path.endsWith('papa_practice_find'))return body.room_id==='papa'?[{songId:'s1',title:'小幸運',notes:[{kind:'section',section:'副歌',title:'',body:'副歌要輕'}]}]:[];if(path.endsWith('papa_abi_report'))return {unknown:[{body:'會跳舞嗎',times:3,names:['小明','小華'],people:2}],missing:[],lessons:2,chats:8};
   throw Error('unexpected '+path);};
  const abi=createAbiApi({api,ask:async p=>{asked.push(p);if(ai instanceof Error)throw ai;return JSON.stringify(ai);},env:k=>k==='ABI_AI_DISABLED'&&off?'true':undefined,now:()=>Date.parse('2026-12-11T04:00:00Z'),random:()=>0});
  return {abi,notes,taught,calls:calls,asked,used:()=>used,matches:()=>calls.filter(c=>c.path.endsWith('match_rooms'))};
@@ -174,4 +174,15 @@ test('學習：總裁能教、能看報告；玩家不能教；聽不懂的記�
 test('點面板外面空白處會關掉小阿碧；點面板裡面不會',()=>{
  const src=fs.readFileSync(new URL('../src/abi.js',import.meta.url),'utf8');
  assert.match(src,/addEventListener\?\.\('pointerdown',e=>\{if\(!panel\|\|panel\.hidden\)return;const path=e\.composedPath\?\.\(\)\|\|\[e\.target\];if\(path\.includes\(panel\)\|\|path\.includes\(fab\)\)return;close\(\);\},true\)/);
+});
+
+test('主播問練歌：只查自己的練唱狀態與筆記，玩家問不到',async()=>{
+ const e=edge();
+ const r=await e.abi.chat(manager,room,{text:'我今天該練什麼'});
+ assert.equal(r.by,'practice');assert.match(r.reply,/小幸運/);assert.match(r.reply,/練唱中/);assert.equal(e.used(),0);
+ const list=e.calls.find(c=>c.path.endsWith('papa_practice_list'));assert.equal(list.body.room_id,'papa');assert.equal(list.body.max_stars,3);
+ const n=await e.abi.chat(manager,room,{text:'小幸運的筆記'});
+ assert.match(n.reply,/副歌要輕/);assert.equal(e.calls.find(c=>c.path.endsWith('papa_practice_find')).body.room_id,'papa');
+ const p=edge();const pr=await p.abi.chat(player,room,{text:'小幸運的筆記'});
+ assert.notEqual(pr.by,'practice');assert.equal(p.calls.some(c=>/papa_practice/.test(c.path)),false);
 });
