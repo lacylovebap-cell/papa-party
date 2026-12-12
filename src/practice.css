@@ -1,4 +1,4 @@
-/* 12.11-PRACTICE.1 歌詞／練歌筆記。顏色只用主播主題（--home-panel／--home-text／--home-accent），深淺色都適用。 */
+/* 12.12-PRACTICE.1 歌詞／練歌筆記。顏色只用主播主題（--home-panel／--home-text／--home-accent），深淺色都適用。 */
 /* 對話框在所有主題都是深色底（skin.css），所以字色跟對話框走，只拿主題的強調色。 */
 .pt-root,.pt-quick{--pt-text:currentColor;--pt-acc:color-mix(in srgb,var(--home-accent,#b58cff) 80%,#fff);--pt-bg:#1e1531;
  --pt-line:color-mix(in srgb,var(--pt-text) 16%,transparent);--pt-fill:color-mix(in srgb,var(--pt-text) 6%,transparent);--pt-soft:color-mix(in srgb,var(--pt-text) 65%,transparent);
