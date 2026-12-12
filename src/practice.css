@@ -1,4 +1,4 @@
-/* 12.12-PHOTO.1 歌詞／練歌筆記：手機優先，簡單乾淨。
+/* 12.12-PHOTO.2 歌詞／練歌筆記：手機優先，簡單乾淨。
    對話框在所有主題都是深色底（skin.css 固定），所以字色跟對話框走，只拿主題的強調色。 */
 .pt-root,.pt-quick{--pt-text:currentColor;--pt-acc:color-mix(in srgb,var(--home-accent,#b58cff) 82%,#fff);--pt-bg:#1e1531;--pt-sheet:#261b3b;
  --pt-fill:color-mix(in srgb,var(--pt-text) 6%,transparent);--pt-fill2:color-mix(in srgb,var(--pt-text) 11%,transparent);--pt-line:color-mix(in srgb,var(--pt-text) 12%,transparent);--pt-soft:color-mix(in srgb,var(--pt-text) 58%,transparent);
@@ -195,3 +195,6 @@ dialog#dialog #pt-root .pp-tools small{font-size:10px;font-weight:600}
 .pt-root .pp-opts input[type=range]{flex:1}
 dialog#dialog #pt-root .pp-text{width:100%;box-sizing:border-box;border-radius:12px;font-size:16px}
 .pt-root.pp-editing .pt-tabs{display:none!important}
+dialog#dialog #pt-root .pt-tabs.pt-tabs3{grid-template-columns:repeat(3,1fr)}
+dialog#dialog #pt-root .pt-modes.pt-modes2{grid-template-columns:repeat(2,1fr)}
+.pt-root .pt-sep{flex:0 0 1px;background:var(--pt-line);margin:4px 2px}

@@ -1,4 +1,4 @@
-// PA Party 12.12-PHOTO.1: PRACTICE.1 plus 練歌筆記照片 (practicePhotos/PhotoUrl/PhotoUpload/PhotoSet/PhotoDropVersion/PhotoDelete; private bucket practice-photos, signed URLs 10 min).
+// PA Party 12.12-PHOTO.2: PRACTICE.1 plus 練歌筆記照片 (practicePhotos/PhotoUrl/PhotoUpload/PhotoSet/PhotoDropVersion/PhotoDelete), 待練區 keys pz:<id> with practiceMove on publish, 阿碧 practice list from 待練區.
 // PA Party 12.12-PRACTICE.1: DICE.3 plus 練歌筆記 (practiceGet/Save/NoteSave/NoteDelete/ProfileSave/LyricShare) and 阿碧 practice lookups for the asking streamer only.
 // PA Party 12.11-DICE.3: DICE.2 plus drawAvoid also returns block (songs queued in the last 3 days, never drawn).
 // PA Party 12.11-DICE.2: NOTICE.1 plus drawAvoid (shared dice: room's songs queued in 14 days + anyone's draws in 3 days are skipped).
@@ -1092,29 +1092,15 @@ ${past ? `
       const here = /(這|这)(一)?(位|個|个)?(主播|邊|裡|頁)|這裡的/;
       return here.test(text) ? { scope: [room], text: text.replace(here, "").trim() } : null;
     }
-    const PRACTICE_ASK = /(該|要|可以)練(什麼|哪)|練唱中|還不熟|好久沒(練|唱)|熟練度|練歌筆記|我的筆記|的筆記|拿手歌|新挑戰/;
-    const STATUS_NAME = { new: "新挑戰", practicing: "練唱中", learned: "已會", signature: "拿手", paused: "暫停" };
-    async function practice(room, text) {
-      if (/筆記/.test(text)) {
-        const found = await api("/rest/v1/rpc/papa_practice_find", { room_id: room.id, said: text }).catch(() => null);
-        const songs = Array.isArray(found) ? found : [];
-        if (!songs.length)
-          return { reply: "說歌名加「的筆記」我就幫你翻，例如「小幸運的筆記」喵。（只會看你自己的筆記）", rows: [], total: 0, by: "practice" };
-        const lines = songs.map((s) => "《" + s.title + "》" + (s.notes.length ? `
-` + s.notes.slice(0, 5).map((n) => "・" + (n.section ? "[" + n.section + "] " : "") + String(n.title || n.body).replace(/\s+/g, " ").slice(0, 60)).join(`
-`) : "：還沒有筆記"));
-        return { reply: `你的筆記喵：
-` + lines.join(`
-`), rows: [], total: 0, by: "practice" };
-      }
-      const status = /拿手/.test(text) ? "signature" : /新挑戰/.test(text) ? "new" : /練唱中/.test(text) ? "practicing" : "";
-      const list = await api("/rest/v1/rpc/papa_practice_list", { room_id: room.id, p_status: status, max_stars: /還不熟|該練|要練|可以練/.test(text) ? 3 : 5, stale_days: /好久沒/.test(text) ? 14 : 0, page_limit: 8 }).catch(() => null);
+    const PRACTICE_ASK = /(該|要|可以)練(什麼|哪)|待練|練唱中|還沒學會|練歌清單/;
+    const STAGE_NAME = { sing: "練唱中", listen: "聽熟中", want: "想學" };
+    async function practice(room) {
+      const list = await api("/rest/v1/rpc/papa_practice_list", { room_id: room.id, page_limit: 8 }).catch(() => null);
       const rows = Array.isArray(list?.rows) ? list.rows : [];
       if (!rows.length)
-        return { reply: "還沒有符合的練唱紀錄喵。在「歌詞／練歌筆記」幫歌打星星、設練唱狀態，我就能幫你挑。", rows: [], total: 0, by: "practice" };
-      const day = (d) => d ? String(d).slice(5).replace("-", "/") : "還沒練過";
-      return { reply: `可以先練這幾首喵：
-` + rows.map((r) => "・《" + r.title + "》" + (r.stars ? " " + "★".repeat(r.stars) : "") + (r.status ? " " + (STATUS_NAME[r.status] || "") : "") + "（上次 " + day(r.lastPracticed) + "）").join(`
+        return { reply: "待練區現在是空的喵。想學的歌先丟進「待練區」，我就能幫你排練習順序。", rows: [], total: 0, by: "practice" };
+      return { reply: `先練這幾首喵：
+` + rows.map((r) => "・《" + r.title + "》" + (r.artist ? " " + r.artist : "") + "（" + (STAGE_NAME[r.stage] || "想學") + (r.due ? "，預計 " + r.due + " 上架" : "") + "）").join(`
 `), rows: [], total: 0, by: "practice" };
     }
     async function chat(who, room, b, directory = []) {
@@ -1155,7 +1141,7 @@ ${past ? `
       if (p.kind === "care")
         return { reply: CARE_REPLY, rows: [], total: 0, by: "care" };
       if (manager && !who1 && PRACTICE_ASK.test(text))
-        return practice(room, text);
+        return practice(room);
       return answer(who, room, b, { rooms, scope, text, p, manager });
     }
     async function answer(who, room, b, { rooms, scope, text, p, manager }) {
@@ -1341,7 +1327,8 @@ const { createPracticeApi, PRACTICE_OPS, PRACTICE_MESSAGES } = (() => {
     "practicePhotoUpload",
     "practicePhotoSet",
     "practicePhotoDropVersion",
-    "practicePhotoDelete"
+    "practicePhotoDelete",
+    "practiceMove"
   ]);
   const BUCKET = "practice-photos", UUID = /^[0-9a-f-]{36}$/i, IMG_MAX = 1e6, THUMB_MAX = 80000;
   function webpBytes(b64, max) {
@@ -1460,10 +1447,16 @@ const { createPracticeApi, PRACTICE_OPS, PRACTICE_MESSAGES } = (() => {
         await removeFiles(filesOf(room.id, b.photoId, versions));
         return { ok: true };
       }
+      if (b.op === "practiceMove") {
+        if (typeof b.from !== "string" || !/^pz:[A-Za-z0-9_-]{1,80}$/.test(b.from) || typeof b.to !== "string" || !b.to || b.to.length > 200 || b.to.startsWith("pz:"))
+          throw Error("搬移資料不正確");
+        return await rpc("papa_practice_move", { room_id: room.id, p_from: b.from, p_to: b.to });
+      }
       if (b.op === "practiceGet") {
         const { ids: peers, names } = await peerInfo();
         const data = await rpc("papa_practice_get", { room_id: room.id, p_song: b.songId, peer_rooms: peers });
-        return { ...data, peers: (data.peers || []).map((p) => ({ ...p, name: names.get(p.streamerId) || "主播" })) };
+        const zone = b.songId.startsWith("pz:") ? await rpc("papa_practice_zone_info", { room_id: room.id, p_key: b.songId }) : null;
+        return { ...data, ...zone ? { zone } : {}, peers: (data.peers || []).map((p) => ({ ...p, name: names.get(p.streamerId) || "主播" })) };
       }
       if (b.op === "practiceSave")
         return await rpc("papa_practice_save", { room_id: room.id, p_song: b.songId, patch: practicePatch(b.patch) });
@@ -1564,7 +1557,7 @@ const { managerPermissionRequirement } = (() => {
       return null;
     if (op === "publicRouteSettings" || op === "publicRouteCheck" || op === "publicRouteSave")
       return "all";
-    if (songs.has(op) || typeof op === "string" && (op.startsWith("catalog") || /^practice(Get|Save|NoteSave|NoteDelete|ProfileSave|LyricShare)$/.test(op)))
+    if (songs.has(op) || typeof op === "string" && (op.startsWith("catalog") || /^practice(Get|Save|NoteSave|NoteDelete|ProfileSave|LyricShare|Photos|Photo(Url|Upload|Set|DropVersion|Delete)|Move)$/.test(op)))
       return "songs";
     if (reports.has(op))
       return "reports";

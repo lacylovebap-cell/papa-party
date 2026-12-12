@@ -42,7 +42,7 @@ export function practiceNote(n){
  return {id:n.id||'',kind:n.kind,title:n.title||'',section:n.section||'',body:n.body||'',shared:n.shared===true,sort:n.sort||0};
 }
 export const PRACTICE_OPS=new Set(['practiceGet','practiceSave','practiceNoteSave','practiceNoteDelete','practiceProfileSave','practiceLyricShare',
- 'practicePhotos','practicePhotoUrl','practicePhotoUpload','practicePhotoSet','practicePhotoDropVersion','practicePhotoDelete']);
+ 'practicePhotos','practicePhotoUrl','practicePhotoUpload','practicePhotoSet','practicePhotoDropVersion','practicePhotoDelete','practiceMove']);
 const BUCKET='practice-photos',UUID=/^[0-9a-f-]{36}$/i,IMG_MAX=1000000,THUMB_MAX=80000;
 export function webpBytes(b64,max){
  if(typeof b64!=='string'||!b64||b64.length>Math.ceil(max*4/3)+8||!/^[A-Za-z0-9+/]+=*$/.test(b64))throw Error('照片太大或格式不正確，請重新選擇');
@@ -117,10 +117,15 @@ export function createPracticeApi({api,isManager,catalogRoom,directory,storage,s
    const versions=await rpc('papa_practice_photo_remove',{room_id:room.id,p_photo:photoId(b.photoId)});
    await removeFiles(filesOf(room.id,b.photoId,versions));return {ok:true};
   }
+  if(b.op==='practiceMove'){
+   if(typeof b.from!=='string'||!/^pz:[A-Za-z0-9_-]{1,80}$/.test(b.from)||typeof b.to!=='string'||!b.to||b.to.length>200||b.to.startsWith('pz:'))throw Error('搬移資料不正確');
+   return await rpc('papa_practice_move',{room_id:room.id,p_from:b.from,p_to:b.to});
+  }
   if(b.op==='practiceGet'){
    const {ids:peers,names}=await peerInfo();
    const data=await rpc('papa_practice_get',{room_id:room.id,p_song:b.songId,peer_rooms:peers});
-   return {...data,peers:(data.peers||[]).map(p=>({...p,name:names.get(p.streamerId)||'主播'}))};
+   const zone=b.songId.startsWith('pz:')?await rpc('papa_practice_zone_info',{room_id:room.id,p_key:b.songId}):null;
+   return {...data,...(zone?{zone}:{}),peers:(data.peers||[]).map(p=>({...p,name:names.get(p.streamerId)||'主播'}))};
   }
   if(b.op==='practiceSave')return await rpc('papa_practice_save',{room_id:room.id,p_song:b.songId,patch:practicePatch(b.patch)});
   if(b.op==='practiceNoteSave')return await rpc('papa_practice_note_save',{room_id:room.id,p_song:b.songId,note:practiceNote(b.note)});

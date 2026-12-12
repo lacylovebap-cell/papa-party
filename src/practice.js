@@ -1,8 +1,8 @@
-// 12.12-PHOTO.1 歌詞／練歌筆記視窗（共同曲庫 2.0 第一批）。
+// 12.12-PHOTO.2 歌詞／練歌筆記視窗。歌本的歌與待練區的歌（鑰匙 pz:<id>）共用；待練歌上架時整份搬到歌本那首。
 // 只給主播後台；筆記預設私人，分享要主播自己打開。顏色全部跟主播主題（--home-*），深淺色都適用。
-import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PHOTO.1';
-import {zhuyin} from './practice-zhuyin.js?v=12.12-PHOTO.1';
-const V='12.12-PHOTO.1';
+import {POINT,CHAR,DYN,HL,STATUS,SECTIONS,WAYS,chars,lyricHash,reanchor,applyTool,clearRange,lineStart,lineEnd,renderLyrics,legend} from './practice-core.js?v=12.12-PHOTO.2';
+import {zhuyin} from './practice-zhuyin.js?v=12.12-PHOTO.2';
+const V='12.12-PHOTO.2';
 const PINYIN_URL=new URL('./vendor/pinyin-pro.js?v=3.26.0-2',import.meta.url).href;
 const COLORS=['#e5487a','#f08a24','#d7a800','#2fa37a','#2b8fd6','#7a5cf0','#c04fd0','#6b7280'];
 const CUSTOM_PICKS=['💧','😊','🔥','🎯','💪','👂','🫁','🎤','✨','⚡','🌙','❗'];
@@ -13,18 +13,20 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const seg=(name,list,on)=>'<span class="pt-seg">'+list.map(([v,l])=>'<button type="button" data-pt="'+name+'" data-v="'+esc(v)+'" class="'+(String(v)===String(on)?'active':'')+'">'+l+'</button>').join('')+'</span>';
 const day=d=>d?String(d).slice(5,10).replace('-','/'):'還沒練過';
 
-export async function openPractice(ctx,songId,startTab='lyrics'){
- const {api,modal,toast,song}=ctx,chosen=song(songId);if(!chosen)return;
+export async function openPractice(ctx,songId,startTab='lyrics',zoneItem=null){
+ const {api,modal,toast,song}=ctx,zone=String(songId).startsWith('pz:'),chosen=zone?{songId,title:zoneItem?.title||'',artist:zoneItem?.artist||'',lyrics:''}:song(songId);if(!chosen)return;
+ if(zone&&startTab==='lyrics')startTab='notes';
  loadCss();
- modal('歌詞／練歌筆記 · '+chosen.title,'<div id="pt-root" class="pt-root"><p class="muted">讀取中…</p></div>');
+ modal((zone?'練歌筆記 · ':'歌詞／練歌筆記 · ')+chosen.title,'<div id="pt-root" class="pt-root"><p class="muted">讀取中…</p></div>');
  const root=document.getElementById('pt-root'),dialog=root.closest('dialog');
- const S={songId,song:chosen,tab:startTab,mode:'view',group:'char',sel:null,anchor:null,pop:'',undo:[],editing:null,peerOpen:'',lost:0,status:'',timer:0};
+ const S={songId,zone,song:chosen,tab:startTab,mode:'sing',group:'char',sel:null,anchor:null,pop:'',undo:[],editing:null,peerOpen:'',lost:0,status:'',timer:0};
  const offline=ctx.demo||ctx.draft;
  try{
-  const [lyr,data]=await Promise.all([offline?{linked:false,body:chosen.lyrics||'',mode:'own'}:api({op:'catalogLyrics',streamerSongId:songId,management:true}).catch(e=>{if(!chosen.lyrics)throw e;return {linked:false,body:chosen.lyrics,mode:'own'};}),
+  const [lyr,data]=await Promise.all([offline||zone?{linked:false,body:chosen.lyrics||'',mode:'own'}:api({op:'catalogLyrics',streamerSongId:songId,management:true}).catch(e=>{if(!chosen.lyrics)throw e;return {linked:false,body:chosen.lyrics,mode:'own'};}),
    offline?null:api({op:'practiceGet',songId,management:true}).catch(e=>({error:e.message}))]);
   S.lyr=lyr;S.data=data||{doc:{stars:0,status:'',practice_count:0,marks:[]},notes:[],profile:[],peers:[],mood:null,shareLyrics:false};
  }catch(e){root.innerHTML='<p class="error">'+esc(e.message)+'</p>';return;}
+ if(zone&&S.data.zone)S.lyr={linked:false,body:S.data.zone.lyrics||'',mode:'own'};
  S.body=String(S.lyr.body??S.lyr.lyrics??chosen.lyrics??'');
  const doc=S.data.doc||{};S.doc=doc;S.custom=S.data.profile||[];S.notes=S.data.notes||[];
  S.marks=Array.isArray(doc.marks)?doc.marks:[];
@@ -36,7 +38,7 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
  const setMarks=next=>{S.anchor=null;S.undo.push(S.marks);if(S.undo.length>30)S.undo.shift();S.marks=next;saveMarks();paint();};
 
  // ---------- 畫面 ----------
- const tabs=()=>'<div class="pt-tabs" role="tablist">'+[['lyrics','歌詞'],['notes','練歌'],['photos','照片'],['ai','分析']].map(([k,l])=>'<button type="button" role="tab" data-pt="tab" data-v="'+k+'" class="'+(S.tab===k?'active':'')+'">'+l+'</button>').join('')+'</div>';
+ const tabs=()=>'<div class="pt-tabs'+(zone?' pt-tabs3':'')+'" role="tablist">'+(zone?[['notes','標記'],['photos','照片'],['ai','分析']]:[['lyrics','歌詞'],['notes','標記'],['photos','照片'],['ai','分析']]).map(([k,l])=>'<button type="button" role="tab" data-pt="tab" data-v="'+k+'" class="'+(S.tab===k?'active':'')+'">'+l+'</button>').join('')+'</div>';
  // 一顆按鈕切換「私人／已分享」，按一下就換。
  const shareBtn=(name,shared,what='')=>'<button type="button" class="pt-pill'+(shared?' is-shared':'')+'" data-pt="'+name+'" data-v="'+(!shared)+'" data-what="'+what+'">'+(shared?'👥 '+what+'已分享':'🔒 '+what+'只有我')+'</button>';
  function lyricsPanel(){
@@ -48,12 +50,6 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
    +ctx.field('hostNote','📝 主播註記（被點時會彈窗提醒、顯示在待播；只有主播看得到）',S.song.hostNote||'','text','maxlength="60" placeholder="例：升3KEY"')
    +(linked?ctx.area('privateNote','只屬於本主播的演唱註記',S.lyr.privateNote||''):'')
    +'<p class="error" id="pt-lyric-error"></p><div class="actions"><button type="submit" class="primary">儲存歌詞</button></div></form>';
- }
- function prof(){
-  const d=S.doc,stars=d.stars||0;
-  return '<section class="pt-card"><div class="pt-stars" aria-label="熟練度">'+[1,2,3,4,5].map(n=>'<button type="button" data-pt="star" data-v="'+n+'" class="'+(n<=stars?'on':'')+'" aria-label="'+n+' 顆星">★</button>').join('')+'</div>'
-   +'<div class="pt-chips">'+STATUS.map(([v,l])=>'<button type="button" data-pt="status" data-v="'+v+'" class="'+(d.status===v?'active':'')+'">'+l+'</button>').join('')+'</div>'
-   +'<div class="pt-done"><span>上次練 <b>'+day(d.last_practiced)+'</b>　共 <b>'+(d.practice_count||0)+'</b> 天</span><button type="button" class="primary" data-pt="practiced">✓ 今天練過</button></div></section>';
  }
  function toolbar(){
   const btn=(t,i,n,extra='')=>'<button type="button" data-pt="tool" data-t="'+t+'" '+extra+'>'+esc(i)+'<small>'+esc(n)+'</small></button>';
@@ -82,44 +78,24 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
  const legendHtml=()=>{const lg=legend(S.marks,S.custom);return lg.length?'<div class="pt-legend">'+lg.map(([i,n,c,col])=>'<span><b class="'+c+'"'+(col?' style="--mc:'+esc(col)+'"':'')+'>'+esc(i)+'</b>'+esc(n)+'</span>').join('')+'</div>':'';};
  function marksBox(){
   const has=S.body.trim(),sing=S.mode==='sing',view=store.get('sing',{size:20,marks:true,py:true,way:true,sec:true});
-  if(!has)return '<section class="pt-card pt-empty">還沒有歌詞<br><button type="button" class="primary" data-pt="tab" data-v="lyrics">去貼歌詞</button></section>';
+  if(!has)return '<section class="pt-card pt-empty">還沒有歌詞<br>'+(zone?'到待練區按「編輯」貼上歌詞就能做標記':'<button type="button" class="primary" data-pt="tab" data-v="lyrics">去貼歌詞</button>')+'</section>';
   let body='';
   if(sing){
    body='<div class="pt-sing-tools"><button type="button" data-pt="font" data-v="-2" aria-label="字變小">A－</button><button type="button" data-pt="font" data-v="2" aria-label="字變大">A＋</button>'
-    +[['marks','標記'],['py','讀音'],['way','唱法']].map(([k,l])=>'<button type="button" data-pt="singShow" data-v="'+k+'" class="'+(view[k]?'active':'')+'">'+l+'</button>').join('')
-    +'<button type="button" data-pt="full">'+(dialog?.classList.contains('pt-full')?'縮小':'全螢幕')+'</button></div>'
+    +'<button type="button" data-pt="full">'+(dialog?.classList.contains('pt-full')?'縮小':'⛶ 全螢幕')+'</button><i class="pt-sep"></i>'
+    +[['marks','標記'],['py','讀音'],['way','唱法']].map(([k,l])=>'<button type="button" data-pt="singShow" data-v="'+k+'" class="'+(view[k]?'active':'')+'">'+l+'</button>').join('')+'</div>'
     +'<div class="pt-singview" style="--pt-size:'+view.size+'px">'+renderLyrics(S.body,S.marks,{custom:S.custom,show:view})+'</div>'+legendHtml();
-  }else body='<div class="pt-lyricview'+(S.mode==='mark'?' is-marking':'')+'">'+renderLyrics(S.body,S.marks,{custom:S.custom,sel:S.mode==='mark'?S.sel:null})+'</div>'+(S.mode==='mark'?toolbar():legendHtml());
-  return '<section class="pt-card pt-lyrics"><div class="pt-modes">'+[['view','看'],['mark','標記'],['sing','唱歌']].map(([v,l])=>'<button type="button" data-pt="mode" data-v="'+v+'" class="'+(S.mode===v?'active':'')+'">'+l+'</button>').join('')+'</div>'
+  }else body='<div class="pt-lyricview is-marking">'+renderLyrics(S.body,S.marks,{custom:S.custom,sel:S.sel})+'</div>'+toolbar();
+  return '<section class="pt-card pt-lyrics"><div class="pt-modes pt-modes2">'+[['sing','唱歌'],['mark','標記']].map(([v,l])=>'<button type="button" data-pt="mode" data-v="'+v+'" class="'+(S.mode===v?'active':'')+'">'+l+'</button>').join('')+'</div>'
    +'<div class="pt-meta">'+shareBtn('marksShared',S.doc.marks_shared,'標記')+'<span id="pt-save">'+esc(S.status)+'</span></div>'
    +(S.lost?'<p class="pt-warn">歌詞改過，'+S.lost+' 個標記對不上，已先拿掉</p>':'')
    +body+'</section>';
  }
- function noteItem(n){
-  if(S.editing===n.id)return noteEditor(n);
-  return '<div class="pt-note" data-pt="noteEdit" data-v="'+esc(n.id)+'"><div class="pt-note-top">'+(n.section?'<span class="pt-tag">'+esc(n.section)+'</span>':'')+(n.title?'<b>'+esc(n.title)+'</b>':'')+'<span class="pt-note-lock">'+(n.shared?'👥':'🔒')+'</span></div>'
-   +(n.body?'<p>'+esc(n.body)+'</p>':'')+'</div>';
- }
- function noteEditor(n){
-  const secNames=[...new Set([...S.marks.filter(m=>m.t==='sec').map(m=>m.x),...SECTIONS])];
-  return '<div class="pt-editing" data-note="'+esc(n.id||'')+'">'
-   +'<div class="pt-secpick">'+['',...secNames.slice(0,8)].map(s=>'<button type="button" data-pt="notePickSec" data-v="'+esc(s)+'" class="'+((n.section||'')===s?'active':'')+'">'+(s?esc(s):'整首')+'</button>').join('')+'</div>'
-   +'<input data-f="section" type="hidden" value="'+esc(n.section||'')+'">'
-   +'<input data-f="title" maxlength="100" value="'+esc(n.title)+'" placeholder="標題（可不填）">'
-   +'<textarea data-f="body" maxlength="5000" rows="4" placeholder="寫下怎麼唱、進歌時機、KEY…">'+esc(n.body)+'</textarea>'
-   +'<div class="pt-edit-bar">'+shareBtn('noteShared',n.shared)+(n.id?'<button type="button" class="pt-del" data-pt="noteDel" data-v="'+esc(n.id)+'">刪除</button>':'')+'<span></span><button type="button" data-pt="noteCancel">取消</button><button type="button" class="primary" data-pt="noteSave">儲存</button></div></div>';
- }
- function notesBox(){
-  const list=[...S.notes].sort((a,b)=>(a.section?0:1)-(b.section?0:1));
-  const draft=S.editing==='new'?noteEditor({id:'',title:'',section:'',body:'',shared:false}):'';
-  return '<section class="pt-card"><div class="pt-card-head"><b>筆記</b>'+(S.editing==='new'?'':'<button type="button" data-pt="noteNew">＋ 新增</button>')+'</div>'
-   +draft+(list.map(noteItem).join('')||(draft?'':'<p class="pt-hint">點「＋ 新增」寫下這首怎麼唱</p>'))+'</section>';
- }
  function peersBox(){
-  const peers=S.data.peers||[];if(!peers.length)return '';
-  return '<details class="pt-card pt-peers"><summary>其他主播分享（'+peers.length+'）</summary>'+peers.map(p=>'<div class="pt-peer"><div class="pt-note-top"><span class="pt-avatar">'+esc(String(p.name||'?').slice(0,1))+'</span><b>'+esc(p.name)+'</b></div>'
-   +(p.notes||[]).map(n=>'<p>'+(n.section?'<span class="pt-tag">'+esc(n.section)+'</span>':'')+(n.title?'<b>'+esc(n.title)+'</b> ':'')+esc(n.body)+'</p>').join('')
-   +(p.marks&&S.body.trim()?'<button type="button" class="pt-link" data-pt="peerMarks" data-v="'+esc(p.streamerId)+'">'+(S.peerOpen===p.streamerId?'收起標記':'看他的標記')+'</button>'+(S.peerOpen===p.streamerId?'<div class="pt-lyricview">'+renderLyrics(S.body,reanchor(p.marks.marks,S.body).marks,{custom:p.marks.profile||[]})+'</div>':''):'')+'</div>').join('')+'</details>';
+  const peers=(S.data.peers||[]).filter(p=>p.marks);if(!peers.length||!S.body.trim())return '';
+  return '<details class="pt-card pt-peers"><summary>其他主播分享的標記（'+peers.length+'）</summary>'+peers.map(p=>'<div class="pt-peer"><div class="pt-note-top"><span class="pt-avatar">'+esc(String(p.name||'?').slice(0,1))+'</span><b>'+esc(p.name)+'</b>'
+   +'<button type="button" class="pt-link" data-pt="peerMarks" data-v="'+esc(p.streamerId)+'">'+(S.peerOpen===p.streamerId?'收起':'看他的標記')+'</button></div>'
+   +(S.peerOpen===p.streamerId?'<div class="pt-lyricview">'+renderLyrics(S.body,reanchor(p.marks.marks,S.body).marks,{custom:p.marks.profile||[]})+'</div>':'')+'</div>').join('')+'</details>';
  }
  function aiPanel(){
   const m=S.data.mood;
@@ -143,8 +119,8 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
   root.querySelector('.pt-tabs').outerHTML=tabs();
   for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==S.tab;
   const panel=root.querySelector('[data-panel='+S.tab+']');
-  if(S.tab==='notes')panel.innerHTML=S.data.error?'':prof()+marksBox()+notesBox()+peersBox();
-  if(S.tab==='photos'&&!S.photos){S.photos=true;panel.innerHTML='<p class="pt-hint">讀取中…</p>';import('./practice-photo.js?v=12.12-PHOTO.1').then(m=>m.mountPhotos(panel,{api,songId,toast,dialog,offline})).catch(()=>{S.photos=false;panel.innerHTML='<p class="pt-warn">照片功能載入失敗，請重新整理</p>';});}
+  if(S.tab==='notes')panel.innerHTML=S.data.error?'':marksBox()+peersBox();
+  if(S.tab==='photos'&&!S.photos){S.photos=true;panel.innerHTML='<p class="pt-hint">讀取中…</p>';import('./practice-photo.js?v=12.12-PHOTO.2').then(m=>m.mountPhotos(panel,{api,songId,toast,dialog,offline})).catch(()=>{S.photos=false;panel.innerHTML='<p class="pt-warn">照片功能載入失敗，請重新整理</p>';});}
   if(S.tab==='ai')panel.innerHTML=aiPanel();
   if(S.tab==='lyrics')syncLyricForm();
   if(scroller)scroller.scrollTop=top;
@@ -255,12 +231,8 @@ export async function openPractice(ctx,songId,startTab='lyrics'){
 export async function practiceQuick(ctx,songId,body){
  loadCss();
  let d;try{d=await ctx.api({op:'practiceGet',songId,management:true});}catch{return '';}
- const marks=Array.isArray(d?.doc?.marks)?reanchor(d.doc.marks,body).marks:[],notes=(d?.notes||[]).filter(n=>n.kind==='section'||n.title);
- const doc=d?.doc||{},st=STATUS.find(s=>s[0]===doc.status)?.[1];
- if(!marks.length&&!notes.length&&!doc.stars&&!st)return '';
+ const marks=Array.isArray(d?.doc?.marks)&&String(body||'').trim()?reanchor(d.doc.marks,body).marks:[];
+ if(!marks.length)return '';
  const view=store.get('sing',{size:20,marks:true,py:true,way:true,sec:true});
- return '<div class="pt-quick">'+(doc.stars||st?'<p class="muted">'+(doc.stars?'★'.repeat(doc.stars)+' ':'')+(st||'')+'</p>':'')
-  +(marks.length&&String(body||'').trim()?'<div class="pt-singview" style="--pt-size:'+Math.min(view.size,22)+'px">'+renderLyrics(body,marks,{custom:d.profile||[],show:view})+'</div>':'')
-  +(notes.length?'<div class="pt-quick-notes">'+notes.slice(0,6).map(n=>'<p>'+(n.kind==='section'?'<span class="pt-chip">'+esc(n.section||'段落')+'</span> ':'')+(n.title?'<b>'+esc(n.title)+'</b> ':'')+esc(String(n.body).slice(0,200))+'</p>').join('')+'</div>':'')
-  +'</div>';
+ return '<div class="pt-quick"><div class="pt-singview" style="--pt-size:'+Math.min(view.size,22)+'px">'+renderLyrics(body,marks,{custom:d.profile||[],show:view})+'</div></div>';
 }

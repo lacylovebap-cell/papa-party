@@ -66,7 +66,7 @@ const CSS=`
 .pz-undo{position:fixed;left:50%;bottom:max(70px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 28px);padding:10px 14px;border-radius:12px;background:var(--home-panel,#211b27);color:var(--home-text,#fff);border:1px solid var(--home-accent,#9a74d1);font-size:13px}
 .pz-help{margin-top:12px;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.7;opacity:.8;border:1px dashed #ffffff26}
 `;
-export function createPracticeZone({h,modal,field,select,area,toast,render,getItems=()=>[],save=async()=>{},publish=async()=>{},getLangs=()=>LANGS,getTags=()=>[]}){
+export function createPracticeZone({h,modal,field,select,area,toast,render,getItems=()=>[],save=async()=>{},publish=async()=>{},getLangs=()=>LANGS,getTags=()=>[],openNotes=null}){
  let filter='all',style=null;
  const norm=i=>i.stage==='ready'?{...i,stage:'sing'}:i,items=()=>(getItems()||[]).filter(i=>!isLearned(i)).map(norm),learnedItems=()=>(getItems()||[]).filter(isLearned).map(norm);
  const stage=id=>STAGES.find(s=>s.id===id)||STAGES[0];
@@ -89,7 +89,7 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
   <div class="pz-progress"><div class="pz-track"><div class="pz-fill" style="width:${s.pct}%"></div><div class="pz-dots">${STAGES.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</div></div><span class="pz-pct">${s.pct}%</span></div>
   ${it.note?`<p class="pz-note">📝 ${h(it.note)}</p>`:''}${it.due?`<div class="pz-due">🎯 預計上架：${h(it.due)}</div>`:''}
   ${lyr?`<details class="pz-lyr"><summary>📜 歌詞（${lyr.split(/\\n/).filter(Boolean).length} 行）· 點開查看</summary><pre>${h(lyr)}</pre></details>`:'<div class="pz-due">📜 還沒填歌詞</div>'}
-  <div class="pz-actions"><label class="pz-stagesel">階段<select data-pz="stage" data-id="${h(it.id)}">${STAGES.map(x=>`<option value="${x.id}" ${x.id===it.stage?'selected':''}>${x.icon} ${x.name}</option>`).join('')}</select></label><span class="pz-spacer"></span><button type="button" class="pz-done" data-pz="learned" data-id="${h(it.id)}">✅ 已學會</button><button type="button" class="pz-go" data-pz="publish" data-id="${h(it.id)}">🎉 上架到歌本</button><button type="button" data-pz="edit" data-id="${h(it.id)}">編輯</button><button type="button" class="danger" data-pz="remove" data-id="${h(it.id)}">刪除</button></div></article>`;}
+  <div class="pz-actions"><label class="pz-stagesel">階段<select data-pz="stage" data-id="${h(it.id)}">${STAGES.map(x=>`<option value="${x.id}" ${x.id===it.stage?'selected':''}>${x.icon} ${x.name}</option>`).join('')}</select></label><span class="pz-spacer"></span>${openNotes?`<button type="button" data-pz="notes" data-id="${h(it.id)}">🎵 練歌筆記</button>`:''}<button type="button" class="pz-done" data-pz="learned" data-id="${h(it.id)}">✅ 已學會</button><button type="button" class="pz-go" data-pz="publish" data-id="${h(it.id)}">🎉 上架到歌本</button><button type="button" data-pz="edit" data-id="${h(it.id)}">編輯</button><button type="button" class="danger" data-pz="remove" data-id="${h(it.id)}">刪除</button></div></article>`;}
  function stats(){const cur=shownMonth(),act=items(),lr=learnedItems(),thisM=nowMonth();
   const added=all().filter(x=>x.addedAt&&monthOf(x.addedAt)===thisM).length,learnedMonth=lr.filter(x=>x.learnedAt&&monthOf(x.learnedAt)===thisM).length;
   return `<div class="pz-stats" aria-label="學習成果"><div class="pz-stat"><b>${act.length}</b><small>🎵 目前待練</small></div><div class="pz-stat"><b>${added}</b><small>🌱 本月新增待練</small></div><div class="pz-stat"><b>${learnedMonth}</b><small>🏆 本月已學會</small></div><div class="pz-stat"><b>${lr.length}</b><small>⭐ 累計已學會</small></div></div>`;}
@@ -112,6 +112,7 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
  async function run(fn){try{await fn();}catch(err){toast(err.message||'儲存失敗');}}
  function click(e){const b=e.target.closest?.('[data-pz]');if(!b)return;const act=b.dataset.pz,id=b.dataset.id,it=items().find(x=>x.id===id)||(act==='publish'?learnedItems().find(x=>x.id===id&&!x.published):null);
   if(act==='filter'){filter=id;render();}
+  else if(act==='notes'&&it&&openNotes)openNotes(it);
   else if(act==='add')modal('＋ 新增待練歌',form(),async f=>{const v=parse(f);if(!v.title||!v.artist)throw Error('請填歌名與歌手');await persist([{id:uid(),source:'manual',addedAt:new Date().toISOString(),...v},...items()]);toast('已放進待練區');});
   else if(act==='edit'&&it)modal('編輯待練歌',form(it),async f=>{const v=parse(f);if(!v.title||!v.artist)throw Error('請填歌名與歌手');await persist(items().map(x=>x.id===id?{...x,...v}:x));toast('已儲存');});
   else if(act==='learned'&&it)run(async()=>{const before=getItems(),at=new Date().toISOString();await save([...before.map(x=>x.id===id?{...x,learnedAt:at}:x)]);if(confirm('✅ 「'+it.title+'」已學會！\n要現在就上架到歌本嗎？上架後玩家就能點、待播也搜得到。\n（按取消：先留在「已學會」，之後可在那裡按「上架到歌本」）')){await publish({...it,learnedAt:at});toast('已學會並上架到歌本 🎉');}else showUndo('✅ 「'+it.title+'」已學會（'+twTime(at)+'）',()=>save(before));});

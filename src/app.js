@@ -1,6 +1,6 @@
 import {installImeSubmitGuard} from './search-ime.js';
 import {openSongPosterViewer,posterConfig,cleanPosterSettings,POSTER_SIZES} from './song-poster.js?v=11.30-UI.1';
-import {createPracticeZone} from './practice-zone.js?v=11.30-UI.1';
+import {createPracticeZone} from './practice-zone.js?v=12.12-PHOTO.2';
 import {createSongRanking} from './song-ranking.js?v=11.30-UI.1';
 import {createMonthStats} from './month-stats.js?v=11.03-MS.3';
 import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
@@ -918,9 +918,11 @@ const practiceZone=createPracticeZone({h,modal,field,select,area,toast,render:()
     await dispatch('song',{title:it.title,artist:it.artist,cat:it.lang||'華語',artistType,tags:tagsById.get(key)||[],lyrics:it.lyrics||'',murmur:'',new:true,hidden:false});resolve();
    }));
   }
+  await movePracticeNotes(it);
   await dispatch('settings',{practiceZone:(state.settings?.practiceZone||[]).map(x=>x.id===it.id?{...x,learnedAt:x.learnedAt||new Date().toISOString(),published:true}:x)});
   Promise.resolve().then(()=>broadcasts.suggest('📢 '+hostName()+'學會新歌啦！《'+it.title+'》已經上架，快來點歌吧 🎤'));
  },
+ openNotes:it=>editStreamerLyrics('pz:'+it.id,'notes',it),
  getLangs:()=>{try{const l=visibleLanguages().map(x=>x.name).filter(Boolean);return l.length?l:['華語','台語','粵語','日語','韓語','英語','其他'];}catch{return ['華語','台語','其他'];}},getTags:()=>(state.settings?.tags||[]).filter(x=>x&&x!=='新練'),});
 function renderAdmin(){if(tab==='events')tab='queue';if(tab==='platform'){if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=11.30-UI.1',import.meta.url).href;document.head.append(css);}if(!isSuperAdmin()){tab='queue';}else{$('#app').innerHTML=button('返回主播管理','adminTab','queue')+platformDirectory.html();platformDirectory.bind($('#app'));const p=platformDirectory.state();if(!p.loaded&&!p.loading&&!p.error)void platformDirectory.load();return;}}if(tab==='dashboard')tab='queue';let body='';
  if(tab==='queue')body=`<div class="queue-heading"><h2>🎤 待播</h2><div class="queue-live-tools">${venueSwitch()||button('啟用電台','editVenue')}</div></div>${(()=>{const c=carryInfo();return c?'<p class="notice carry-pending-banner" role="status">⏳ 有 '+c.count+' 首歌已跨到這個小時、還沒確認是否過檔。'+(c.totalRemaining<=0?'確認前玩家暫時不能提歌。':'確認前會先保留這個小時的額度。')+'按「完成」時選擇是否過檔就會解除。</p>':'';})()}<div class="queue-toolbar"><div class="queue-add-row">${button('＋ 加入待播','onBehalf','','tiny primary queue-add')}<div class="live-shortcuts">${[['空閒','空閒中','#79d5b0'],['忙碌','忙碌中','#f299ab'],['準備','準備中','#e9b975'],['暫停','暫停點歌','#c4a5ed']].map(([label,value,color])=>button('<span class="queue-status-dot" aria-hidden="true" style="background:'+color+'"></span>'+label,'status',value,state.settings.status===value?'tiny active':'tiny')).join('')}</div></div><div class="tabs">${button('待播','queueMode','active',!queueHistory?'active':'')}${button('歷史','queueMode','history',queueHistory?'active':'')}</div></div><details class="queue-bulk"><summary>批次操作</summary>${button('全選目前列表','selectQueue')}${button('取消選取','clearQueueSelection')}${button('連動所選歌曲','linkSelectedQueue','','tiny')}${button(queueHistory?'封存已選歷史':'取消已選歌曲','deleteSelectedQueue','','tiny danger')}</details>${queueRows(state.queue.filter(q=>queueHistory?!['pending','waiting'].includes(q.status):['pending','waiting'].includes(q.status)),true,true,queueHistory)}<footer class="queue-summary">${(()=>{const totals=currentAccounting();if(!totals)return blank('帳務摘要尚未確認');return `<div class="queue-totals">收到新歌 ${totals.received} 首 ｜ 存歌 ${totals.stored} 首 ｜ 已唱 ${totals.sung} 首</div>`;})()}<small>歌曲 ${state.songs.length} · 玩家 ${state.players.length} · 冠歌 ${state.crowns.length}</small></footer><nav class="queue-shortcuts" aria-label="快速入口">${button('隱藏管理','hideMgrOpen','','tiny qs-btn')}${button('新增存歌','addLedger','','tiny qs-btn')}${button('待練區','adminTab','practice','tiny qs-btn')}${button('圖片歌單','songPosterAll','','tiny qs-btn')}<button type="button" class="tiny qs-btn" data-ann="manage">📌 公告</button><button type="button" class="tiny qs-btn" data-zodiac="manager">🔮 星座運勢</button><button type="button" class="tiny qs-btn" data-bc="open">💬 群發私訊</button>${button('設定','adminTab','settings','tiny qs-btn')}</nav>`;
@@ -1941,12 +1943,19 @@ async function addSharedSongs(){
   toast(`已加入 ${added} 首，標籤已套用`);
  });
 }
-// 12.12-PHOTO.1：歌詞／練歌筆記視窗（歌詞、我的練歌筆記、照片、AI 分析）。程式碼只在打開時才載入。
+// 12.12-PHOTO.2：歌詞／練歌筆記視窗（歌詞、我的練歌筆記、照片、AI 分析）。程式碼只在打開時才載入。
 const practiceCtx=()=>({api,modal,toast,song,nativeSelect,area,field,dispatch,refresh,demo,draft});
-const practiceModule=()=>import('./practice.js?v=12.12-PHOTO.1');
-async function editStreamerLyrics(songId,tab){
- if(!song(songId)||!isAdmin())return;
- const {openPractice}=await practiceModule();await openPractice(practiceCtx(),songId,tab);
+const practiceModule=()=>import('./practice.js?v=12.12-PHOTO.2');
+async function editStreamerLyrics(songId,tab,zoneItem){
+ if(!isAdmin()||!zoneItem&&!song(songId))return;
+ const {openPractice}=await practiceModule();await openPractice(practiceCtx(),songId,tab,zoneItem);
+}
+// 待練歌上架後，把它的練歌標記與照片搬到歌本那首歌（找不到就留在待練區，不影響上架）。
+async function movePracticeNotes(it){
+ const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,'');
+ const target=(state.songs||[]).find(s=>norm(s.title)===norm(it.title)&&norm(s.artist)===norm(it.artist));
+ if(!target||demo||draft)return;
+ try{await api({op:'practiceMove',from:'pz:'+it.id,to:target.songId,management:true});}catch(err){toast('練歌筆記沒有搬到歌本：'+err.message);}
 }
 function catalogVersions(rows){
  const versions=Object.fromEntries(rows.map(row=>[String(row.variantId||row.id||''),row.updatedAt]));
