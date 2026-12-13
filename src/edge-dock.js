@@ -1,7 +1,7 @@
 // 12.13-HOST.2 主播端氣泡收邊：💬、小阿碧、🎙️ 主持氣泡平常收成貼邊的一條，
 // 點一下那條才滑出來；滑出後再點一次才打開。用完幾秒後自動收回。拖到哪一邊就收在哪一邊。
 // 只在主播後台（active() 為真）作用，玩家端不受影響。
-const SELECTOR = '.pm-fab,.abi-fab,.host-fab';
+const SELECTOR = '.pm-fab,.abi-fab'; // 主持氣泡勾選期間一直顯示，不收邊
 const STRIP = 9, PEEK_MS = 4500, AFTER_CLOSE_MS = 2500;
 
 // classList 只在真的要改時才動，避免 MutationObserver 自己觸發自己
