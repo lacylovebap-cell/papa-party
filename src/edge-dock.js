@@ -20,7 +20,7 @@ export function createEdgeDock({document, active}) {
     fab.style.setProperty('--dock-x', (left ? -(r.right - STRIP) : (w - r.left - STRIP)) + 'px');
   }
   function collapse(fab) {
-    if (!active() || fab.hidden || isOpen(fab) || dragging(fab)) return;
+    if (!active() || fab.hidden || isOpen(fab) || dragging(fab) || unread(fab)) return; // 有新訊息就留在外面
     measure(fab); setClass(fab, 'dock-in', true); setClass(fab, 'dock-unread', unread(fab));
   }
   function later(fab, ms) { clearTimeout(timers.get(fab)); timers.set(fab, setTimeout(() => collapse(fab), ms)); }
@@ -45,7 +45,7 @@ export function createEdgeDock({document, active}) {
     new MutationObserver(() => {
       if (!active()) { setClass(fab, 'dock-in', false); setClass(fab, 'dock-unread', false); return; }
       if (isOpen(fab) || dragging(fab)) { clearTimeout(timers.get(fab)); setClass(fab, 'dock-in', false); return; }
-      if (fab.classList.contains('dock-in')) { setClass(fab, 'dock-unread', unread(fab)); return; }
+      if (fab.classList.contains('dock-in')) { if (unread(fab)) setClass(fab, 'dock-in', false); return; }
       later(fab, AFTER_CLOSE_MS);
     }).observe(fab, {attributes: true, attributeFilter: ['class', 'hidden'], subtree: true, childList: true, characterData: true});
     later(fab, 1500);
