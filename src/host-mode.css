@@ -66,3 +66,14 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in::after{content:"";positio
 html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in[data-dock-side=left]::after{right:3px}
 html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in[data-dock-side=right]::after{left:3px}
 html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 0 0 2px #ff3b5c,0 0 12px #ff3b5c99!important}
+/* 12.13-HOST.5 麥序改成一人一行 */
+.host-list{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--home-text,#f1ecf7) 4%,transparent)}
+.host-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:8px;padding:8px 12px;font-size:13px}
+.host-row+.host-row{border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 7%,transparent)}
+.host-row b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.host-row.is-me{background:color-mix(in srgb,var(--home-accent,#9a6bce) 12%,transparent)}
+.host-pulls{display:inline-flex;gap:3px}.host-pulls i{width:9px;height:9px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--home-text,#f1ecf7) 30%,transparent)}
+.host-pulls i.on{background:var(--home-accent,#9a6bce);border-color:var(--home-accent,#9a6bce)}.host-pulls.full i.on{background:#e5577a;border-color:#e5577a}
+.host-live{font-size:12px;opacity:.75;white-space:nowrap}
+.host-paused{margin:6px 2px 0;font-size:12px;opacity:.55}
+.host-row .host-dot{justify-self:start}

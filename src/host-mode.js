@@ -157,15 +157,15 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     return [...opts].map(v => '<option value="' + v + '"' + (v === curTxt ? ' selected' : '') + '>' + v + ' 下播</option>').join('');
   }
 
-  function streamerCard(s) {
+  // 一位主播一行：名字、狀態、提歌圓點（●＝已用）、現點、跨檔
+  function streamerRow(s) {
     const [label, cls] = STATUS[s.status] || [s.status || '—', 'pause'];
-    const pulled = Number(s.pulled) || 0, pct = Math.min(100, pulled / LIMIT * 100), full = pulled >= LIMIT;
-    const rows = (s.rows || []).filter(r => !r.gone).slice(-3).map(r =>
-      '<li><span>' + h(r.t) + '</span>' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : '點') + h(r.songs) + (r.carried ? ' 🔀' : '') + (r.done ? ' ✅' : '') + '</li>').join('');
-    return '<article class="host-st' + (s.id === board.me ? ' is-me' : '') + (cls === 'pause' ? ' is-pause' : '') + '"><header><b>' + h(s.name) + '</b><span class="host-dot ' + cls + '">' + h(label) + '</span></header>' +
-      '<div class="host-bar' + (full ? ' full' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-      '<small>提歌 ' + pulled + '/' + LIMIT + (full ? ' 已滿' : ' · 還可 ' + (LIMIT - pulled)) + ' · 現點 ' + (Number(s.live) || 0) + (s.carried ? ' · 🔀' + s.carried : '') + '</small>' +
-      (rows ? '<ul>' + rows + '</ul>' : '') + '</article>';
+    const pulled = Math.min(LIMIT, Math.ceil(Number(s.pulled) || 0)), full = pulled >= LIMIT;
+    const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulled ? 'on' : '') + '"></i>').join('');
+    return '<div class="host-row' + (s.id === board.me ? ' is-me' : '') + '"><b>' + h(s.name) + '</b><span class="host-dot ' + cls + '">' + h(label) + '</span>' +
+      '<span class="host-pulls' + (full ? ' full' : '') + '" title="提歌 ' + (Number(s.pulled) || 0) + '/' + LIMIT + '">' + dots + '</span>' +
+      '<span class="host-live">' + (full ? '已滿' : '可提 ' + (LIMIT - pulled)) + '</span>' +
+      '<span class="host-live">現點 ' + (Number(s.live) || 0) + '</span>' + '<span class="host-live">' + (s.carried ? '🔀' + s.carried : '') + '</span></div>';
   }
 
   function feedItem(f, fresh) {
@@ -200,7 +200,9 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     panel.innerHTML = '<div class="host-head"><b>🎙️ 主持中</b><select data-host-end data-no-search aria-label="下播時間">' + endOptions() + '</select><button type="button" data-host-close aria-label="關閉">✕</button></div>' +
       '<div class="host-body"><div class="host-sec"><h4>這小時麥序 ' + h(board.hour || '') + '</h4><button type="button" class="host-pick-btn" data-host-pick aria-expanded="' + picking + '">👥 選擇當檔主播 · ' + picked + '</button></div>' +
       (picking ? pickerHtml() : '') +
-      '<div class="host-grid">' + (streamers.map(streamerCard).join('') || '<p class="host-empty">沒有勾選的主播</p>') + '</div>' +
+      (() => { const on = streamers.filter(x => x.status !== '暫停點歌'), off = streamers.filter(x => x.status === '暫停點歌');
+        return '<div class="host-list">' + (on.map(streamerRow).join('') || '<p class="host-empty">沒有開播中的主播</p>') + '</div>' +
+          (off.length ? '<p class="host-paused">暫停：' + off.map(x => h(x.name)).join('、') + '</p>' : ''); })() +
       '<div class="host-sec"><h4>' + startTxt + ' 起的通知</h4></div><ul class="host-feed">' + (main.map(f => feedItem(f, true)).join('') || '<li class="host-empty">這段時間還沒有點歌</li>') + '</ul>' +
       (earlier.length ? '<button type="button" class="host-earlier" data-host-earlier aria-expanded="' + showEarlier + '">' + (showEarlier ? '▲ 收起前一小時' : '▼ 展開前一小時（' + earlier.length + '）') + '</button>' +
         (showEarlier ? '<ul class="host-feed is-earlier">' + earlier.map(f => feedItem(f, false)).join('') + '</ul>' : '') : '') +
