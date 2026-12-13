@@ -1,6 +1,7 @@
 /* 12.14-SHARE.8 公開主持看板：跟隨裝置深淺色，一個畫面看完 */
-:root{--home-background:#f6f2fa;--home-panel:#fffdfe;--home-text:#2f2638;--home-accent:#8a5cc4;--ok:#2a9a6e;--bad:#c23a5a;--warn:#a26a12;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--home-background:#0f0b16;--home-panel:#1c1526;--home-text:#f1ecf7;--home-accent:#9a6bce;--ok:#79d5b0;--bad:#f299ab;--warn:#e9b975;color-scheme:dark}}
+:root{--home-background:#f4f4f4;--home-panel:#ffffff;--home-text:#111111;--home-accent:#111111;--on-accent:#ffffff;--ok:#1f8a5b;--bad:#c23a4a;--warn:#9a6410;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--home-background:#000000;--home-panel:#161616;--home-text:#f2f2f2;--home-accent:#f2f2f2;--on-accent:#000000;--ok:#79d5b0;--bad:#f299ab;--warn:#e9b975;color-scheme:dark}}
+:root[data-theme=dark]{--home-background:#000000;--home-panel:#161616;--home-text:#f2f2f2;--home-accent:#f2f2f2;--on-accent:#000000;--ok:#79d5b0;--bad:#f299ab;--warn:#e9b975;color-scheme:dark}
 html{background:var(--home-background)}
 body{margin:0;min-height:100vh;background:var(--home-background);color:var(--home-text);font:13.5px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%}
 button,input,textarea{font-family:inherit}
@@ -11,7 +12,7 @@ button,input,textarea{font-family:inherit}
 .hc-muted{opacity:.6;font-size:12px;margin:6px 2px}.hc-muted.pad{padding:12px;text-align:center}
 .hc-bar{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:14px;background:var(--home-panel);margin-bottom:8px;border:1px solid color-mix(in srgb,var(--home-text) 10%,transparent)}
 .hc-bar span{flex:1;font-weight:700;white-space:nowrap}
-.hc-b{border:0;border-radius:999px;padding:5px 11px;font-weight:700;font-size:12px;background:var(--home-accent);color:#fff;white-space:nowrap;cursor:pointer}
+.hc-b{border:0;border-radius:999px;padding:5px 11px;font-weight:700;font-size:12px;background:var(--home-accent);color:var(--on-accent);white-space:nowrap;cursor:pointer}
 .hc-b.g{background:transparent;color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent)}
 .hc-b.big-b{padding:10px 20px;font-size:14.5px}
 .hc-link{border:0;background:none;color:var(--home-accent);font-weight:700;font-size:12px;cursor:pointer;padding:2px 4px}
@@ -46,7 +47,7 @@ button,input,textarea{font-family:inherit}
 .pick-list label:has(input:checked){background:color-mix(in srgb,var(--home-accent) 26%,transparent);border-color:var(--home-accent)}
 .pick-list input{margin:0;accent-color:var(--home-accent)}.pick-list small{opacity:.55}
 .pick-act{display:flex;align-items:center;gap:6px;margin-top:8px}.pick-act small{flex:1;opacity:.6}
-.seg{display:flex;gap:4px;margin-bottom:6px}.seg button{border:0;padding:5px 13px;border-radius:999px;font-weight:700;font-size:12.5px;background:color-mix(in srgb,var(--home-text) 6%,transparent);color:inherit;cursor:pointer}.seg .on{background:var(--home-accent);color:#fff}
+.seg{display:flex;gap:4px;margin-bottom:6px}.seg button{border:0;padding:5px 13px;border-radius:999px;font-weight:700;font-size:12.5px;background:color-mix(in srgb,var(--home-text) 6%,transparent);color:inherit;cursor:pointer}.seg .on{background:var(--home-accent);color:var(--on-accent)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}.chip{border:1px solid color-mix(in srgb,var(--home-accent) 40%,transparent);background:color-mix(in srgb,var(--home-accent) 14%,transparent);color:inherit;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer}
 .chip.g{background:transparent;border-style:dashed}.chip b{margin-left:3px;opacity:.7}.sc-new{flex:1 1 160px;margin:0}
 .pad{width:100%;box-sizing:border-box;height:150px;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text) 15%,transparent);background:var(--home-background);color:inherit;padding:8px 10px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
@@ -75,7 +76,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .sch-list p.off{opacity:.45}.sch-list p br{flex-basis:100%;content:''}
 .sch-start{font-size:12.5px;margin-top:6px}.sch-start select{font:inherit;border-radius:8px;padding:2px 6px;background:var(--home-background);color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-text) 25%,transparent)}
 .sch-start.ask{color:var(--warn);font-weight:700}
-.who.guess{background:var(--home-accent);color:#fff;border-color:transparent;font-size:16px}
+.who.guess{background:var(--home-accent);color:var(--on-accent);border-color:transparent;font-size:16px}
 
 /* 嵌在 PA Party 主持氣泡裡 */
 .hc-embed .hc-top,.hc-embed .hp-foot{display:none}
@@ -96,3 +97,4 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .gold button{padding:1px 6px}
 .r.hd-row{padding:3px 8px}.r.hd-row span{justify-self:center}.r.hd-row span:first-child{justify-self:start}
 @media(max-width:380px){.r{grid-template-columns:minmax(44px,1fr) 48px 34px 80px 46px 10px;gap:3px;padding:7px 6px}}
+.theme-sw{border:1px solid color-mix(in srgb,var(--home-text) 25%,transparent);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:11.5px;cursor:pointer;margin-left:6px}

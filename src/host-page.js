@@ -1,8 +1,8 @@
-// 12.14-SHARE.16 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.17 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.16';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.17';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -19,6 +19,19 @@ const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;'
 const $ = id => document.getElementById(id);
 const store = {get(k, d) { try { const v = localStorage.getItem(LS(k)); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} }};
 
+// 深色／淺色：底部按鈕切換，記在這台裝置；沒選過就跟著裝置
+const THEME_KEY = 'papa-host-theme';
+function applyTheme(t) { if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+function curTheme() { return document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {}
+function themeButton() {
+  const foot = document.querySelector('.hp-foot'); if (!foot || foot.querySelector('.theme-sw')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'theme-sw';
+  const label = () => { b.textContent = curTheme() === 'dark' ? '☀️ 切換淺色' : '🌙 切換深色'; };
+  b.addEventListener('click', () => { const t = curTheme() === 'dark' ? 'light' : 'dark'; applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch {} label(); });
+  label(); foot.append(b);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', themeButton); else themeButton();
 // 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
 if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('hc-embed');
@@ -26,7 +39,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   try {
     const t = JSON.parse(new URLSearchParams(location.search).get('t') || '{}'), r = document.documentElement.style;
     if (t.bg) r.setProperty('--home-background', t.bg); if (t.panel) r.setProperty('--home-panel', t.panel);
-    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) r.setProperty('--home-accent', t.accent);
+    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) { r.setProperty('--home-accent', t.accent); r.setProperty('--on-accent', '#fff'); }
   } catch {}
 }
 // 從 PA Party 主持氣泡跳過來會帶 ?as=名字：直接用這個身分
