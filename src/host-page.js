@@ -1,8 +1,8 @@
-// 12.14-SHARE.19 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.20 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.19';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.20';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -101,6 +101,8 @@ const nameOf = id => {
   return (board.streamers || []).find(s => s.id === id)?.name || '（已移除）';
 };
 const isAuto = id => !id.startsWith('ext:') && !id.startsWith('host:');
+// 主持本人：是 PA Party 主播就用她的主播資料（自動），在其他主播名單裡就用那一筆，都不是才另外記
+const hostId = () => (board?.streamers || []).find(s => s.name === host)?.id || (board?.ext || []).find(e => e.name === host)?.id || 'host:' + host;
 const hourly = id => (board?.hourly || {})[id] || {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0};
 const autoOf = id => (board?.streamers || []).find(s => s.id === id);
 const liveOf = id => isAuto(id) ? Number(autoOf(id)?.live) || 0 : hourly(id).live;
@@ -139,7 +141,7 @@ function listHtml() {
   return '<div class="list">' + (ids.length ? '<div class="r hd-row"><span>主播</span><span>狀態</span><span>提歌</span><span>現點</span><span>金牌</span><span></span></div>' : '') +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
-    '<div class="sep"><span>我（主持）</span></div>' + row('host:' + host, 'me') + '</div>' +
+    (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>' +
     (ids.some(id => !isAuto(id)) ? '<p class="hint">💖手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '');
 }
 
@@ -246,7 +248,7 @@ function checkinText() {
   const revs = shift.map(s => String(s.revenue || '').trim()).filter(Boolean);
   const sum = revs.reduce((a, b) => a + (Number(b) || 0), 0);
   const tasks = mine.tasks || {};
-  return ['打卡日期：' + day, '主持姓名：' + host + '(' + songs('host:' + host) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(hours[hours.length - 1] + HOUR),
+  return ['打卡日期：' + day, '主持姓名：' + host + '(' + songs(hostId()) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(hours[hours.length - 1] + HOUR),
     '本檔收益：' + (revs.length ? revs.join('+') + '=' + sum : ''), '', '麥序：', '',
     ...order.map(id => nameOf(id) + (times.get(id) || 0) + '(' + songs(id) + ')'), '', '/',
     '未排檔：' + unOrder.filter(id => !times.has(id)).map(id => nameOf(id) + '(' + songs(id) + ')').join('、'), '',
@@ -284,7 +286,7 @@ function checkSwap() {
 // ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
 function checkGold() {
   if (!board || document.querySelector('.hc-modal')) return;
-  const ids = [...lineup(), ...(board.mine?.unassigned || []), 'host:' + host];
+  const ids = [...new Set([...lineup(), ...(board.mine?.unassigned || []), hostId()])];
   for (const id of ids) {
     const m = hourly(id), level = (m.gold_asked || 0) + 1, key = id + '@' + board.hour + '#' + level;
     if (liveOf(id) >= level * 10 && !askedGold.has(key)) {
