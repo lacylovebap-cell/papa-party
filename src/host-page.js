@@ -1,0 +1,479 @@
+// 12.14-SHARE.7 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
+// 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
+// 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.7';
+import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
+
+const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
+const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
+const LS = k => 'papa-host:' + share + ':' + k;
+const STATUS = {'空閒中':['空閒','free'],'忙碌中':['忙碌','busy'],'準備中':['準備','prep'],'暫停點歌':['暫停','pause']};
+const VERB = {pull:'提了',live:'點了',cancel:'取消了',kind:'改了類型',edit:'改了'};
+const TASKS = ['冠廳','刷卡','辦卡','活動'];
+const LIMIT = 2, HOUR = 3600e3, TZ = 8 * HOUR;
+const hourOf = ms => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
+const hh = ms => String(new Date(ms).getHours());
+const hm = ms => new Date(ms).toTimeString().slice(0, 5);
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const store = {get(k, d) { try { const v = localStorage.getItem(LS(k)); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} }};
+
+let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
+let openRow = '', picker = null, soundOn = store.get('sound', false), lastAt = 0, audio = null, busyReq = false;
+let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, editingShortcuts = false, showHistory = false;
+let askedGold = new Set(), seenHour = hourOf(Date.now());
+
+// ---------- 連線 ----------
+async function post(body) {
+  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, ...body})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw Error(d.error || '連線不穩，請再試一次');
+  return d;
+}
+async function load(force) {
+  if (busyReq) return; busyReq = true;
+  try {
+    const d = await post({op:'public', v: force ? '' : version, host});
+    if (d.closed) return showClosed(d);
+    if (!d.same) { notify(d); board = d; version = d.v || ''; }
+    nextAt = Date.now() + 15e3;
+    if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
+    if (document.activeElement?.closest?.('.hc-card') && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { softUpdate(); }
+    else render();
+    $('hp-updated').textContent = '更新於 ' + new Date().toTimeString().slice(0, 8);
+  } catch (err) {
+    nextAt = Date.now() + 30e3;
+    $('hp-updated').textContent = '連線不穩，稍後自動再試';
+    if (!board) $('hp-main').innerHTML = '<p class="host-err">' + h(err.message) + '</p>';
+  } finally { busyReq = false; }
+}
+// 正在打字時不整個重畫（不然游標會跳），只更新麥序那一塊
+function softUpdate() { const list = document.querySelector('.list'); if (list && !list.contains(document.activeElement)) { const tmp = document.createElement('div'); tmp.innerHTML = listHtml(); list.replaceWith(tmp.firstChild); } }
+async function act(body, refresh = true) {
+  try { const d = await post({op:'act', host, ...body}); if (refresh) { version = ''; await load(true); } return d; }
+  catch (err) { toast(err.message); return null; }
+}
+
+// ---------- 休息中 ----------
+function showClosed(d) {
+  board = null; version = '';
+  const at = d.opensAt ? new Date(d.opensAt) : null;
+  nextAt = at ? at.getTime() + 5e3 : Infinity; // 休息中完全不連線，開門時才醒來
+  $('hp-space').textContent = (d.space || '') + (host ? ' · ' + host : '');
+  $('hp-main').innerHTML = '<div class="hc-card hc-closed"><div class="big">😴</div><b>休息中</b><p>營業時間 ' + h(d.hours || '') + (at ? '<br>' + hm(at.getTime()) + ' 會自動開始' : '') + '</p>' +
+    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
+  $('hp-updated').textContent = '休息中';
+}
+
+// ---------- 名單 ----------
+const nameOf = id => {
+  if (!board) return id;
+  if (id.startsWith('host:')) return id.slice(5);
+  if (id.startsWith('ext:')) return (board.ext || []).find(e => e.id === id)?.name || '（已移除）';
+  return (board.streamers || []).find(s => s.id === id)?.name || '（已移除）';
+};
+const isAuto = id => !id.startsWith('ext:') && !id.startsWith('host:');
+const hourly = id => (board?.hourly || {})[id] || {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0};
+const autoOf = id => (board?.streamers || []).find(s => s.id === id);
+const liveOf = id => isAuto(id) ? Number(autoOf(id)?.live) || 0 : hourly(id).live;
+function lineup() {
+  const l = board?.mine?.lineup || [];
+  if (l.length) return l;
+  return (board?.streamers || []).filter(s => s.status !== '暫停點歌').map(s => s.id); // 還沒選：先列出開播中的
+}
+
+// ---------- 一行主播 ----------
+function row(id, kind) {
+  const m = hourly(id), a = autoOf(id), auto = isAuto(id), live = liveOf(id);
+  const [label, cls] = auto ? (STATUS[a?.status] || ['—', 'pause']) : (m.busy ? ['忙碌', 'busy'] : ['標忙碌', 'none']);
+  const pulls = auto ? Math.min(LIMIT, Math.ceil(Number(a?.pulled) || 0)) : m.pulls, full = pulls >= LIMIT;
+  const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulls ? 'on' : '') + '"' + (auto ? '' : ' data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '" role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + '"') + '></i>').join('');
+  const liveCell = auto ? '<span class="q">現點 ' + live + '</span>'
+    : '<span class="cnt">現點 <button type="button" data-live="' + h(id) + '" data-d="-1" aria-label="現點減一">−</button>' + live + '<button type="button" data-live="' + h(id) + '" data-d="1" aria-label="現點加一">＋</button></span>';
+  const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
+  const isOpen = openRow === kind + id;
+  const statusCell = kind === 'on' ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
+  const pullCell = kind === 'on' ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
+  let html = '<div class="r' + (isOpen ? ' open' : '') + '"><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
+    statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
+  if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
+  if (isOpen) {
+    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : '點') + h(r.songs) + (r.done ? ' ✅' : '')).join('<br>') : '';
+    html += '<div class="det">' + (songs ? '<p>' + songs + '</p>' : '') +
+      '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '現點由系統算' : '一個金牌＝現點 +10') + '</small></p>' +
+      '<input class="note" data-note="' + h(id) + '" maxlength="120" placeholder="備注（例如：22 點下麥 10 分鐘）" value="' + h(m.note) + '">' +
+      (kind !== 'me' ? '<button type="button" class="hc-link" data-remove="' + h(kind + id) + '">從' + (kind === 'un' ? '未排檔' : '這檔') + '移除</button>' : '') + '</div>';
+  }
+  return html + '</div>';
+}
+function listHtml() {
+  const ids = lineup(), un = board.mine?.unassigned || [];
+  return '<div class="list">' + (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇當檔主播」</p>') +
+    '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') +
+    '<div class="sep"><span>我（主持）</span></div>' + row('host:' + host, 'me') + '</div>';
+}
+
+// ---------- 主畫面 ----------
+function render() {
+  if (!board) return;
+  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '');
+  if (!host) return renderWho();
+  const ids = lineup(), un = board.mine?.unassigned || [];
+  const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
+  const tasks = board.mine?.tasks || {};
+  const golds = goldList();
+  const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
+  $('hp-main').innerHTML =
+    '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
+      (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
+      '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button></div>' +
+    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇當檔主播</button></div>' +
+      (picker ? pickerHtml() : '') + listHtml() +
+      (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
+      '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button>' + (Number(tasks['全麥']) || 0) + '<button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
+      '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
+      TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') + '</div></div>' +
+    '<div class="hc-card">' + bottomHtml() + '</div>' + feedHtml();
+  checkGold();
+}
+
+function pickerHtml() {
+  const q = (picker.q || '').trim();
+  const chosen = new Set(picker.chosen);
+  const all = [...(board.streamers || []).map(s => ({id:s.id, name:s.name, tag:STATUS[s.status]?.[0] || ''})), ...(board.ext || []).map(e => ({id:e.id, name:e.name, tag:'手動'}))]
+    .filter(x => !q || x.name.toLowerCase().includes(q.toLowerCase()))
+    // 已勾的在前，再來是最近 30 天比較常排的，其餘照名字
+    .sort((a, b) => (chosen.has(b.id) - chosen.has(a.id)) || ((board.freq?.[b.id] || 0) - (board.freq?.[a.id] || 0)) || a.name.localeCompare(b.name, 'zh-Hant'));
+  return '<div class="pick"><input class="note" id="hc-q" placeholder="搜尋主播" value="' + h(q) + '"><div class="pick-list">' +
+    all.map(x => '<label><input type="checkbox" value="' + h(x.id) + '"' + (chosen.has(x.id) ? ' checked' : '') + '>' + h(x.name) + (x.tag ? ' <small>' + h(x.tag) + '</small>' : '') + '</label>').join('') +
+    (q && !all.some(x => x.name === q) ? '<button type="button" class="hc-b g" data-add-ext="' + h(q) + '">＋新增其他主播「' + h(q) + '」</button>' : '') +
+    '<button type="button" class="hc-b g" data-ask-new>都沒有？通知總裁加新人</button>' +
+    '</div><div class="pick-act"><small>' + (picker.mode === 'on' ? '麥上最多 6 位' : '不在麥上、但也收到歌的人') + '</small><button type="button" class="hc-b g" data-pick-close>取消</button><button type="button" class="hc-b" data-pick-save>確定</button></div></div>';
+}
+
+function bottomHtml() {
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">📝 麥序記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">🧾 打卡表</button></div>';
+  if (tab === 'checkin') {
+    const shift = board.mine?.shift || [];
+    const rev = shift.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('');
+    return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false">' + h(checkinText()) + '</textarea>' +
+      '<div class="foot"><span>' + (board.mine?.checkinOverride != null ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 複製</button></div>';
+  }
+  const sc = board.mine?.shortcuts || [];
+  const hist = board.mine?.history || [];
+  return tabs + '<div class="chips">' + sc.map((s, i) => '<button type="button" class="chip" data-sc="' + i + '">' + h(s) + (editingShortcuts ? ' <b data-sc-del="' + i + '">✕</b>' : '') + '</button>').join('') +
+    (editingShortcuts ? '<input class="note sc-new" id="hc-sc-new" placeholder="新增快捷文字，按 Enter">' : '') +
+    '<button type="button" class="chip g" data-sc-edit>' + (editingShortcuts ? '完成' : '⚡ 編輯快捷') + '</button></div>' +
+    '<textarea id="hc-pad" class="pad" spellcheck="false" placeholder="把麥序貼在這裡，會自動儲存">' + h(padValue()) + '</textarea>' +
+    '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
+    '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
+    '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button><button type="button" class="hc-b" data-copy="pad">📋 複製</button></div>' +
+    (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + (hist.length - 1 - i) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
+}
+
+function feedHtml() {
+  const start = hourOf(Date.now()), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
+  const feed = (board.feed || []).filter(f => Date.parse(f.at) >= start && ids.has(f.streamerId));
+  if (!feed.length) return '';
+  return '<div class="hc-card"><div class="hd"><b>這小時通知</b></div><ul class="host-feed">' + feed.slice(0, 20).map(f => {
+    const body = f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
+    return '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
+  }).join('') + '</ul></div>';
+}
+
+// ---------- 打卡表 ----------
+function goldList() {
+  const map = new Map();
+  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
+  return [...map].map(([id, n]) => nameOf(id) + '+' + n);
+}
+function checkinText() {
+  if (board?.mine?.checkinOverride != null) return board.mine.checkinOverride;
+  const mine = board?.mine; if (!mine) return '';
+  const shift = mine.shift.length ? mine.shift : [{hour:new Date(hourOf(Date.now())).toISOString(), lineup:lineup(), unassigned:[], revenue:''}];
+  const hours = shift.map(s => Date.parse(s.hour));
+  const songs = id => {
+    let n = 0;
+    for (const t of hours) {
+      if (isAuto(id)) n += Number((mine.shiftLive || []).find(x => x.streamer_id === id && Date.parse(x.hour) === t)?.live) || 0;
+      else n += Number((mine.shiftHourly || []).find(x => x.subject === id && Date.parse(x.hour) === t)?.live) || 0;
+    }
+    return n;
+  };
+  const order = [], times = new Map(), unOrder = [];
+  for (const s of shift) {
+    const lu = Date.parse(s.hour) === hourOf(Date.now()) ? lineup() : s.lineup;
+    for (const id of lu) { if (!times.has(id)) order.push(id); times.set(id, (times.get(id) || 0) + 1); }
+    for (const id of s.unassigned || []) if (!unOrder.includes(id)) unOrder.push(id);
+  }
+  const d = new Date(hours[0] - (new Date(hours[0]).getHours() < 6 ? 86400e3 : 0));
+  const day = d.getMonth() + 1 + '/' + d.getDate() + '(' + '日一二三四五六'[d.getDay()] + ')';
+  const revs = shift.map(s => String(s.revenue || '').trim()).filter(Boolean);
+  const sum = revs.reduce((a, b) => a + (Number(b) || 0), 0);
+  const tasks = mine.tasks || {};
+  return ['打卡日期：' + day, '主持姓名：' + host + '(' + songs('host:' + host) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(hours[hours.length - 1] + HOUR),
+    '本檔收益：' + (revs.length ? revs.join('+') + '=' + sum : ''), '', '麥序：', '',
+    ...order.map(id => nameOf(id) + (times.get(id) || 0) + '(' + songs(id) + ')'), '', '/',
+    '未排檔：' + unOrder.filter(id => !times.has(id)).map(id => nameOf(id) + '(' + songs(id) + ')').join('、'), '',
+    '全麥：' + (Number(tasks['全麥']) ? tasks['全麥'] : ''), '金牌：' + goldList().join('、'),
+    ...TASKS.map(k => k + '：' + (tasks[k] || ''))].join('\n');
+}
+
+// ---------- 記事本（打字先存在這台裝置，1.2 秒後存上伺服器） ----------
+function padValue() { return store.get('pad-local', null) ?? board?.mine?.pad ?? ''; }
+function padInput(v, push = true) {
+  if (push) { padUndo.push(store.get('pad-prev', padValue())); if (padUndo.length > 100) padUndo.shift(); padRedo = []; }
+  store.set('pad-local', v); store.set('pad-prev', v); padDirty = true;
+  const s = $('hc-saved'); if (s) s.textContent = '儲存中…';
+  clearTimeout(padTimer); padTimer = setTimeout(savePad, 1200);
+}
+async function savePad() {
+  const v = store.get('pad-local', null); if (v == null) { padDirty = false; return; }
+  const d = await act({act:'pad', value:v}, false);
+  if (d) { padDirty = false; if (board?.mine) { board.mine.pad = v; board.mine.padUpdatedAt = d.updatedAt; } store.set('pad-local', null); const s = $('hc-saved'); if (s) s.textContent = hm(Date.parse(d.updatedAt)) + ' 已自動儲存'; version = ''; }
+}
+function setPad(v) { const ta = $('hc-pad'); if (ta) ta.value = v; store.set('pad-prev', v); padInput(v, false); }
+
+// ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
+function checkGold() {
+  if (!board || document.querySelector('.hc-modal')) return;
+  const ids = [...lineup(), ...(board.mine?.unassigned || []), 'host:' + host];
+  for (const id of ids) {
+    const m = hourly(id), level = (m.gold_asked || 0) + 1, key = id + '@' + board.hour + '#' + level;
+    if (liveOf(id) >= level * 10 && !askedGold.has(key)) {
+      askedGold.add(key);
+      return modal('<div class="big">🥇</div><b>' + h(nameOf(id)) + ' 這小時現點滿 ' + level * 10 + ' 首</b><p>是同一個人給的金牌嗎？</p>' +
+        '<div class="row2"><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
+    }
+  }
+}
+
+// ---------- 整點換檔提醒 ----------
+function hourTick() {
+  const now = hourOf(Date.now());
+  if (now === seenHour) return;
+  const prev = seenHour; seenHour = now;
+  if (!host || !board) return;
+  modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b><p>記得截圖畫面，並填寫本檔收益</p>' +
+    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '">存好了</button></div>');
+  version = ''; load(true);
+}
+
+// ---------- 選身分 ----------
+function renderWho() {
+  const list = board?.hosts || [];
+  $('hp-main').innerHTML = '<div class="hc-card hc-who"><div class="big">🎙️</div><b>你是哪位主持？</b><p class="hc-muted">選了之後，記事本、收益和打卡表都會記在你的名下</p>' +
+    list.map(n => '<button type="button" class="who" data-who="' + h(n) + '">' + h(n) + '</button>').join('') +
+    '<div class="row2"><input class="note" id="hc-new-host" maxlength="20" placeholder="我是新的主持，輸入名字"><button type="button" class="hc-b" data-new-host>加入</button></div></div>';
+}
+
+// ---------- 小工具 ----------
+function modal(html) {
+  document.querySelector('.hc-modal')?.remove();
+  const m = document.createElement('div'); m.className = 'hc-modal'; m.innerHTML = '<div class="box">' + html + '</div>';
+  document.body.append(m); m.querySelector('input')?.focus();
+}
+function toast(t) { const el = document.createElement('div'); el.className = 'hc-toast'; el.textContent = t; document.body.append(el); setTimeout(() => el.remove(), 2600); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('已複製，可以直接貼上'); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }
+}
+function notify(d) {
+  const newest = Math.max(0, ...(d.feed || []).map(f => Date.parse(f.at)));
+  if (lastAt && newest > lastAt && soundOn) { try { audio = audio || new Audio('/assets/notification.m4a'); audio.currentTime = 0; audio.play().catch(() => {}); } catch {} }
+  if (newest > lastAt) lastAt = newest;
+}
+
+// ---------- 事件 ----------
+document.addEventListener('click', async e => {
+  const t = e.target, q = s => t.closest(s);
+  let el;
+  if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
+  if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
+  if (q('[data-switch]')) { host = ''; store.set('host', ''); return render(); }
+  if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
+  if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
+  if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); } return render(); }
+  if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
+  if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
+  if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
+  if ((el = q('[data-live]'))) return act({act:'live', subject:el.dataset.live, delta:Number(el.dataset.d)});
+  if ((el = q('[data-gold]'))) return act({act:'gold', subject:el.dataset.gold, delta:Number(el.dataset.d)});
+  if ((el = q('[data-gold-ans]'))) { document.querySelector('.hc-modal')?.remove(); return act({act:'goldAnswer', subject:el.dataset.id, level:Number(el.dataset.level), yes:el.dataset.goldAns === '1'}); }
+  if ((el = q('[data-remove]'))) {
+    const key = el.dataset.remove, kind = key.slice(0, 2), id = key.slice(2);
+    openRow = '';
+    if (kind === 'on') return act({act:'lineup', ids:lineup().filter(x => x !== id)});
+    return act({act:'unassigned', ids:(board.mine?.unassigned || []).filter(x => x !== id)});
+  }
+  if ((el = q('[data-pick]'))) { const mode = el.dataset.pick; picker = picker?.mode === mode ? null : {mode, q:'', chosen: mode === 'on' ? lineup() : [...(board.mine?.unassigned || [])]}; return render(); }
+  if (q('[data-pick-close]')) { picker = null; return render(); }
+  if (q('[data-pick-save]')) {
+    const ids = picker.chosen;
+    if (picker.mode === 'on' && ids.length > 6 && !confirm('麥上通常只有 6 位，確定要選 ' + ids.length + ' 位嗎？')) return;
+    const mode = picker.mode; picker = null;
+    return act({act: mode === 'on' ? 'lineup' : 'unassigned', ids});
+  }
+  if (q('[data-sch-open]')) { schText = ''; schStart = null; schGuess = null; return schModal(); }
+  if (q('[data-sch-add]')) {
+    const r = schParse();
+    for (const n of r.unknown || []) await act({act:'addExt', name:n}, false);
+    version = ''; await load(true); return schModal();
+  }
+  if (q('[data-sch-apply]')) {
+    const r = schParse();
+    if (!r.apply?.length) return toast(r.error || (r.items?.length ? '這裡面沒有妳當班的時段' : '沒有讀到班表'));
+    const d = await act({act:'schedule', items:r.apply.map(x => ({hour:x.hour, host:x.host, ids:x.ids}))});
+    if (d) { document.querySelector('.hc-modal')?.remove(); toast('已匯入 ' + d.count + ' 個時段，到時候麥序會先排好'); }
+    return;
+  }
+  if (q('[data-ask-new]')) {
+    const name = (prompt('新人的名字？（會用微信通知總裁）', picker?.q || '') || '').trim();
+    if (name && await act({act:'askNew', name})) toast('已通知總裁：' + name);
+    return;
+  }
+  if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
+  if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
+  if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
+  if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
+  if (q('[data-history]')) { showHistory = !showHistory; return render(); }
+  if ((el = q('[data-restore]'))) { const v = board.mine.history[Number(el.dataset.restore)]; if (v && confirm('還原到這個版本？現在的內容會存成一個歷史版本。')) { padUndo.push(padValue()); setPad(v.text); showHistory = false; render(); } return; }
+  if ((el = q('[data-sc-del]'))) { e.stopPropagation(); const sc = (board.mine.shortcuts || []).filter((_, i) => i !== Number(el.dataset.scDel)); board.mine.shortcuts = sc; render(); return act({act:'shortcuts', value:sc}, false); }
+  if (q('[data-sc-edit]')) { editingShortcuts = !editingShortcuts; return render(); }
+  if ((el = q('[data-sc]')) && !editingShortcuts) {
+    const ta = $('hc-pad'); if (!ta) return;
+    const s = board.mine.shortcuts[Number(el.dataset.sc)] || '', a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+    const v = ta.value.slice(0, a) + s + ta.value.slice(b); padInput(v); ta.value = v; ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); return;
+  }
+  if ((el = q('[data-rev-save]'))) { const v = $('hc-rev').value; document.querySelector('.hc-modal')?.remove(); return act({act:'revenue', hour:el.dataset.revSave, value:v}); }
+  if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
+});
+let schText = '';
+const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...(board?.ext || []).map(x => ({id:x.id, name:x.name}))];
+let schStart = null;
+const schFull = () => (board?.scheduleFull || []).includes(host);
+// 沒寫時段時：拿貼上的內容去跟預排班表比，自己抓最像的開始時間；都對不上就回 null（要問主持）
+const SCH_HOURS = [18,19,20,21,22,23,0,1,2];
+function schScore(items) {
+  let score = 0, hit = 0, have = 0;
+  for (const x of items) {
+    const old = (board?.schedule || {})[String(Date.parse(x.hour))];
+    if (!old) continue;
+    have++;
+    const a = new Set(x.ids), b = new Set(old.lineup), inter = [...a].filter(v => b.has(v)).length, uni = new Set([...a, ...b]).size || 1;
+    const s1 = inter / uni + (x.host && old.host === x.host ? 0.5 : 0);
+    score += s1; if (s1 >= 0.5) hit++;
+  }
+  return {score, hit, have};
+}
+let schGuess = null;   // {h, sure}
+function schAutoStart() {
+  let best = null;
+  for (const h0 of SCH_HOURS) {
+    const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: h0});
+    if (!r.noTime) return null;
+    const {score, hit, have} = schScore(r.items);
+    if (!best || score > best.score) best = {h: h0, score, hit, have};
+  }
+  return best && best.hit >= 1 && best.hit >= Math.ceil(best.have / 2) ? {h: best.h, sure: true} : {h: null, sure: false};
+}
+const schParse = () => {
+  if (!schText.trim()) return {items:[], unknown:[]};
+  if (schStart == null && !schGuess) schGuess = schAutoStart();
+  const st = schStart ?? schGuess?.h ?? new Date(hourOf(Date.now()) + TZ).getUTCHours();
+  const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st});
+  r.needStart = r.noTime && schStart == null && !schGuess?.sure;
+  for (const x of r.items || []) {
+    x.mine = schFull() || x.host === host;
+    const old = (board?.schedule || {})[String(Date.parse(x.hour))];
+    if (old) {
+      x.added = x.ids.filter(id => !old.lineup.includes(id));
+      x.removed = old.lineup.filter(id => !x.ids.includes(id));
+      x.hostChanged = old.host && old.host !== x.host ? old.host : '';
+      x.same = !x.added.length && !x.removed.length && !x.hostChanged;
+    }
+  }
+  r.apply = r.needStart ? [] : (r.items || []).filter(x => x.mine);
+  return r;
+};
+const WD = ['日','一','二','三','四','五','六'];
+const SCH_HOW = '<ol class="sch-how">' +
+  '<li>打開班表（Excel 或騰訊文檔）。</li>' +
+  '<li>從左上角「當週」那格，按住拖到右下角最後一格，把<b>日期那列＋最左邊時段那欄＋整週</b>全部框起來。</li>' +
+  '<li>複製：電腦按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（Mac 是 <kbd>⌘</kbd>+<kbd>C</kbd>）；手機長按選取範圍 →「複製」。</li>' +
+  '<li>回到這裡點下面的框，貼上：<kbd>Ctrl</kbd>+<kbd>V</kbd>（Mac <kbd>⌘</kbd>+<kbd>V</kbd>）；手機長按 →「貼上」。</li>' +
+  '<li>看下面的預覽沒問題，按「套用」。</li></ol>' +
+  '<p class="hc-muted">貼過來看起來歪歪的是正常的，系統是一格一格讀的。不要截圖，要複製格子本身。</p>';
+function schPreview() {
+  const r = schParse();
+  if (!schText.trim()) return SCH_HOW;
+  if (r.error) return '<p class="sch-err">' + h(r.error) + '</p>' + SCH_HOW;
+  let last = '', out = '';
+  for (const x of r.items) {
+    if (x.date !== last) { last = x.date; const wd = WD[new Date(Date.parse(x.hour) + TZ - (x.h < 6 ? 864e5 : 0)).getUTCDay()]; out += '<h4>' + (r.needStart ? '時段待確認' : h(x.date) + '（' + wd + '）') + '</h4>'; }
+    const diff = !x.mine ? '<i>不是妳的班，略過</i>' : x.same ? '<span class="sch-ok">✓ 跟班表一樣</span>' : x.added || x.removed ?
+      '<span class="sch-diff">' + (x.hostChanged ? '主持原本是' + h(x.hostChanged) + ' ' : '') + x.added.map(id => '<ins>＋' + h(nameOf(id)) + '</ins>').join('') + x.removed.map(id => '<del>－' + h(nameOf(id)) + '</del>').join('') + '</span>' : '';
+    out += '<p' + (x.mine ? '' : ' class="off"') + '><b>' + (r.needStart ? '?' : String(x.h).padStart(2, '0')) + '</b><span class="sch-host">' + (x.host ? '主持 ' + h(x.host) : '<i>沒排主持</i>') + '</span>' +
+      x.ids.map(id => h(nameOf(id))).join('、') + (x.miss.length ? ' <em>' + x.miss.map(h).join('、') + '</em>' : '') + (diff ? '<br>' + diff : '') + '</p>';
+  }
+  const cur = schStart ?? schGuess?.h;
+  const startSel = r.noTime ? '<div class="sch-start' + (r.needStart ? ' ask' : '') + '">' +
+    (r.needStart ? '⚠️ 對不到預排班表，妳是幾點開始主持？' : schStart == null ? '照預排班表判斷，妳是從' : '從') +
+    ' <select id="hc-sch-start">' + (r.needStart ? '<option value="">選時間</option>' : '') +
+    SCH_HOURS.map(v => '<option value="' + v + '"' + (v === cur && !r.needStart ? ' selected' : '') + '>' + String(v).padStart(2, '0') + ':00</option>').join('') +
+    '</select>' + (r.needStart ? '' : ' 開始（不對可以改）') + '</div>' : '';
+  return startSel + (r.unknown.length ? '<div class="sch-warn">名單裡找不到：<em>' + r.unknown.map(h).join('、') + '</em><button type="button" class="hc-link" data-sch-add>全部加進其他主播</button><button type="button" class="hc-link" data-ask-new>通知總裁</button></div>' : '') +
+    '<div class="sch-list">' + out + '</div>';
+}
+function schModal() {
+  const n = schParse().apply?.length || 0;
+  modal('<div class="big">📋</div><b>' + (schFull() ? '匯入班表（整週）' : '匯入我的班') + '</b><p class="hc-muted">' + (schFull() ? '可以貼整週。' : '貼妳自己當班那幾格就好，會跟班表核對哪裡不一樣。') + '只是預排，隨時還能手動改。</p>' +
+    '<textarea id="hc-sch" class="pad" placeholder="在這裡貼上班表">' + h(schText) + '</textarea>' +
+    '<div id="hc-sch-pv">' + schPreview() + '</div>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-sch-apply' + (n ? '' : ' disabled') + '>套用 ' + n + ' 個時段</button></div>');
+  document.querySelector('.hc-modal .box').classList.add('wide');
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'hc-sch') {
+    schText = e.target.value; schGuess = null;
+    $('hc-sch-pv').innerHTML = schPreview();
+    const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]');
+    if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; }
+    return;
+  }
+  const t = e.target;
+  if (t.id === 'hc-pad') padInput(t.value);
+  if (t.id === 'hc-q' && picker) { picker.q = t.value; const pos = t.selectionStart; render(); const qi = $('hc-q'); qi.focus(); qi.setSelectionRange(pos, pos); }
+  if (t.closest?.('.pick-list') && t.type === 'checkbox' && picker) { picker.chosen = t.checked ? [...new Set([...picker.chosen, t.value])] : picker.chosen.filter(x => x !== t.value); }
+  if (t.id === 'hc-checkin') { clearTimeout(padTimer); padTimer = setTimeout(() => { board.mine.checkinOverride = t.value; act({act:'checkin', value:t.value}, false); }, 1200); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'hc-sch-start') { schStart = e.target.value === '' ? null : Number(e.target.value); $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
+  const t = e.target;
+  if (t.dataset.note) act({act:'note', subject:t.dataset.note, value:t.value});
+  if (t.dataset.task) { const tasks = {...(board.mine?.tasks || {}), [t.dataset.task]:t.value}; board.mine.tasks = tasks; act({act:'tasks', value:tasks}, false); }
+  if (t.dataset.rev) act({act:'revenue', hour:t.dataset.rev, value:t.value});
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.id === 'hc-sc-new' && e.key === 'Enter') { const v = t.value.trim(); if (!v) return; const sc = [...(board.mine.shortcuts || []), v]; board.mine.shortcuts = sc; render(); act({act:'shortcuts', value:sc}, false); $('hc-sc-new')?.focus(); }
+  if (t.id === 'hc-new-host' && e.key === 'Enter') document.querySelector('[data-new-host]')?.click();
+  if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row],[data-pull]')) { e.preventDefault(); t.click(); }
+  if (t.id === 'hc-pad' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-redo]' : '[data-undo]')?.click(); }
+});
+addEventListener('pagehide', () => { if (padDirty) savePad(); });
+
+// ---------- 開始 ----------
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); }
+tick(); setInterval(tick, 10000);
+if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>';
+else {
+  load(true);
+  // 營業中每 15 秒；休息中完全不連線（開門時才醒來）；背景分頁不連線；跳窗或選主播時暫停
+  setInterval(() => { if (!document.hidden && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() >= nextAt) load(); });
+}
