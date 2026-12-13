@@ -83,3 +83,32 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 
 .host-detail{grid-column:1/-1;padding:4px 12px 10px 22px;font-size:12.5px;background:color-mix(in srgb,var(--home-accent,#9a6bce) 6%,transparent);border-top:1px dashed color-mix(in srgb,var(--home-text,#f1ecf7) 12%,transparent)}
 .host-detail p{margin:4px 0;line-height:1.5}.host-detail p span{opacity:.55;margin-right:6px}.host-detail p b{color:var(--home-accent,#9a6bce);margin-right:2px}
 .host-detail p.gone{opacity:.5;text-decoration:line-through}.host-detail p.none{opacity:.6}
+
+/* 12.14-HOST.8 跟主持看板連動：其他主播手動列、換班提醒、收起氣泡、開啟看板 */
+.host-show{border:0;background:transparent;font-size:15px;padding:0 4px;cursor:pointer;line-height:1}
+.host-head [data-host-hide]{border:1px solid color-mix(in srgb,var(--home-text,#2f2638) 22%,transparent);background:transparent;color:inherit;border-radius:999px;font-size:11px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.host-manual{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.host-manual b{flex:1 1 70px;min-width:0}.host-manual b em{font-style:normal;font-size:10px;opacity:.5;font-weight:700}
+.host-manual .host-dot{border:0;cursor:pointer;font:inherit;font-size:11px;font-weight:700}
+.host-dot.none{background:transparent;border:1px dashed color-mix(in srgb,var(--home-text,#2f2638) 30%,transparent)!important;opacity:.7}
+.host-manual .host-pulls i{cursor:pointer}
+.host-cnt{display:inline-flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap}
+.host-cnt button{width:22px;height:22px;border-radius:50%;border:1px solid color-mix(in srgb,var(--home-text,#2f2638) 22%,transparent);background:transparent;color:inherit;font-weight:700;padding:0;cursor:pointer;line-height:1}
+.host-cnt button.gold{width:auto;border-radius:999px;padding:0 7px;border:0;background:color-mix(in srgb,#e9b975 20%,transparent)}
+.host-swap{margin:8px 10px 0;padding:8px 10px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,#e9b975 18%,transparent);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.host-swap button,.host-board-btn{border:0;border-radius:999px;padding:5px 12px;font-weight:700;font-size:12px;background:var(--home-accent,#8a5cc4);color:#fff;cursor:pointer}
+.host-board-btn{display:block;width:calc(100% - 4px);margin:10px 2px 4px;padding:8px}
+.host-q{width:100%;box-sizing:border-box;margin:0 0 6px;padding:6px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--home-text,#2f2638) 18%,transparent);background:transparent;color:inherit;font:inherit;font-size:13px}
+.host-pick-act small{flex:1;opacity:.6;font-size:11px}
+
+/* 氣泡裡的完整主持看板 */
+.host-panel.is-board{display:flex;flex-direction:column;overflow:hidden}
+.host-tabs{display:flex;gap:4px;padding:6px 10px 0}
+.host-tabs:empty{display:none}
+.host-tabs button{border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;background:color-mix(in srgb,var(--home-text,#2f2638) 7%,transparent);color:inherit;cursor:pointer}
+.host-tabs button.on{background:var(--home-accent,#8a5cc4);color:#fff}
+.host-tabs button em{font-style:normal;background:#e5577a;color:#fff;border-radius:999px;padding:0 5px;font-size:10.5px;margin-left:2px}
+.host-tabs .host-pop{margin-left:auto;padding:5px 10px}
+.host-frame-wrap{flex:1;min-height:0;display:flex}
+.host-frame-wrap[hidden]{display:none}
+.host-frame{flex:1;width:100%;border:0;background:transparent;color-scheme:normal}

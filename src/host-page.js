@@ -19,6 +19,16 @@ const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;'
 const $ = id => document.getElementById(id);
 const store = {get(k, d) { try { const v = localStorage.getItem(LS(k)); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} }};
 
+// 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.documentElement.classList.add('hc-embed');
+  // 跟著 PA Party 目前的主題色（每位主播的主題、淺色／深色）
+  try {
+    const t = JSON.parse(new URLSearchParams(location.search).get('t') || '{}'), r = document.documentElement.style;
+    if (t.bg) r.setProperty('--home-background', t.bg); if (t.panel) r.setProperty('--home-panel', t.panel);
+    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) r.setProperty('--home-accent', t.accent);
+  } catch {}
+}
 // 從 PA Party 主持氣泡跳過來會帶 ?as=名字：直接用這個身分
 const asHost = (new URLSearchParams(location.search).get('as') || '').trim().slice(0, 20);
 if (asHost) store.set('host', asHost);
