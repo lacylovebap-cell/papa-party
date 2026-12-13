@@ -4,6 +4,8 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'};
 export const WHATS_NEW=[
+ // ── 12/13 主持模式 ──
+ {id:'2026-12-13-host-streamer',date:'2026-12-13',aud:'streamer',title:'🎙️ 待播加了「主持」',parts:[{sub:'一勾就能主持',text:'待播旁邊勾「主持」，右下角會多一顆主持氣泡，有新的點歌、提歌、取消、跨檔就跳紅點，也會照一般推播通知你。',by:PAPA},{sub:'整個廳一眼看完',text:'點開氣泡，同一個廳每位主播現在是空閒還是忙碌、這小時提了幾首、還能提幾首、現點幾首、有沒有跨檔，全部即時更新。',by:PAPA},{sub:'下播時間在氣泡裡選',text:'在氣泡右上角選幾點下播，時間到自動關；有綁微信的話，微信的主持模式也會一起開關。',by:PAPA}]},
  // ── 12/12 待練區練歌筆記 ──
  {id:'2026-12-12-practice-streamer',date:'2026-12-12',aud:'streamer',title:'🎵 待練區加了練歌筆記',parts:[{sub:'標記、唱歌時放大看',text:'每首待練歌可以在歌詞上標換氣、高音、延音、讀音，唱歌時可以放大看。',by:PAPA},{sub:'紙本筆記拍照畫重點',text:'還能拍紙本筆記的照片、直接在照片上畫重點。',by:PAPA},{sub:'上架後跟著走',text:'上架到歌本後，筆記會跟著過去。預設只有你看得到。',by:PAPA}]},
  // ── 12/11 AI 小阿碧 ──
