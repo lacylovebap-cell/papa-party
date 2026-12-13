@@ -1,8 +1,8 @@
-// 12.14-SHARE.7 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.8 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.7';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.8';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -135,7 +135,7 @@ function render() {
       '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
       TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') + '</div></div>' +
     '<div class="hc-card">' + bottomHtml() + '</div>' + feedHtml();
-  checkGold();
+  checkSwap(); checkGold();
 }
 
 function pickerHtml() {
@@ -235,6 +235,18 @@ async function savePad() {
 }
 function setPad(v) { const ta = $('hc-pad'); if (ta) ta.value = v; store.set('pad-prev', v); padInput(v, false); }
 
+// ---------- 臨時換班：班表這小時寫的是別人主持，卻是我在開看板 ----------
+function checkSwap() {
+  if (!board || !host || document.querySelector('.hc-modal')) return;
+  const hr = hourOf(Date.now()), plan = (board.schedule || {})[String(hr)];
+  if (!plan?.host || plan.host === host) return;
+  const key = 'swap@' + hr + '@' + plan.host;
+  if (store.get(key, false)) return;
+  store.set(key, true);
+  modal('<div class="big">🔄</div><b>' + hh(hr) + ':00 班表是「' + h(plan.host) + '」主持</b><p>這小時換人了嗎？</p>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>沒有，我只是看看</button><button type="button" class="hc-b" data-swap="' + new Date(hr).toISOString() + '">是，我接這小時</button></div>');
+}
+
 // ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
 function checkGold() {
   if (!board || document.querySelector('.hc-modal')) return;
@@ -315,6 +327,7 @@ document.addEventListener('click', async e => {
     const mode = picker.mode; picker = null;
     return act({act: mode === 'on' ? 'lineup' : 'unassigned', ids});
   }
+  if ((el = q('[data-swap]'))) { document.querySelector('.hc-modal')?.remove(); const d = await act({act:'swapHost', hour:el.dataset.swap}); if (d) toast('已改成妳主持，也通知總裁了'); return; }
   if (q('[data-sch-open]')) { schText = ''; schStart = null; schGuess = null; return schModal(); }
   if (q('[data-sch-add]')) {
     const r = schParse();
@@ -325,7 +338,13 @@ document.addEventListener('click', async e => {
     const r = schParse();
     if (!r.apply?.length) return toast(r.error || (r.items?.length ? '這裡面沒有妳當班的時段' : '沒有讀到班表'));
     const d = await act({act:'schedule', items:r.apply.map(x => ({hour:x.hour, host:x.host, ids:x.ids}))});
-    if (d) { document.querySelector('.hc-modal')?.remove(); toast('已匯入 ' + d.count + ' 個時段，到時候麥序會先排好'); }
+    if (d) {
+      document.querySelector('.hc-modal')?.remove();
+      // 貼的內容有「現在這小時」：直接換成我的當檔麥序
+      const nowItem = r.apply.find(x => Date.parse(x.hour) === hourOf(Date.now()));
+      if (nowItem?.ids.length) await act({act:'lineup', ids:nowItem.ids});
+      toast('已匯入 ' + d.count + ' 個時段' + (nowItem ? '，這小時的麥序已經換好' : '，到時候麥序會先排好'));
+    }
     return;
   }
   if (q('[data-ask-new]')) {

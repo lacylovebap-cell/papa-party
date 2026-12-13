@@ -1,4 +1,4 @@
-/* 12.14-SHARE.7 公開主持看板：跟隨裝置深淺色，一個畫面看完 */
+/* 12.14-SHARE.8 公開主持看板：跟隨裝置深淺色，一個畫面看完 */
 :root{--home-background:#f6f2fa;--home-panel:#fffdfe;--home-text:#2f2638;--home-accent:#8a5cc4;--ok:#2a9a6e;--bad:#c23a5a;--warn:#a26a12;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--home-background:#0f0b16;--home-panel:#1c1526;--home-text:#f1ecf7;--home-accent:#9a6bce;--ok:#79d5b0;--bad:#f299ab;--warn:#e9b975;color-scheme:dark}}
 html{background:var(--home-background)}
