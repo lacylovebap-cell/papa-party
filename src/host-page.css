@@ -75,3 +75,4 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .sch-list p.off{opacity:.45}.sch-list p br{flex-basis:100%;content:''}
 .sch-start{font-size:12.5px;margin-top:6px}.sch-start select{font:inherit;border-radius:8px;padding:2px 6px;background:var(--home-background);color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-text) 25%,transparent)}
 .sch-start.ask{color:var(--warn);font-weight:700}
+.who.guess{background:var(--home-accent);color:#fff;border-color:transparent;font-size:16px}

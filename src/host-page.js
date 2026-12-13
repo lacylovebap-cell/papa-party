@@ -1,8 +1,8 @@
-// 12.14-SHARE.8 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.9 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.8';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.9';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -19,6 +19,9 @@ const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;'
 const $ = id => document.getElementById(id);
 const store = {get(k, d) { try { const v = localStorage.getItem(LS(k)); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} }};
 
+// 從 PA Party 主持氣泡跳過來會帶 ?as=名字：直接用這個身分
+const asHost = (new URLSearchParams(location.search).get('as') || '').trim().slice(0, 20);
+if (asHost) store.set('host', asHost);
 let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
 let openRow = '', picker = null, soundOn = store.get('sound', false), lastAt = 0, audio = null, busyReq = false;
 let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, editingShortcuts = false, showHistory = false;
@@ -275,8 +278,15 @@ function hourTick() {
 // ---------- 選身分 ----------
 function renderWho() {
   const list = board?.hosts || [];
-  $('hp-main').innerHTML = '<div class="hc-card hc-who"><div class="big">🎙️</div><b>你是哪位主持？</b><p class="hc-muted">選了之後，記事本、收益和打卡表都會記在你的名下</p>' +
-    list.map(n => '<button type="button" class="who" data-who="' + h(n) + '">' + h(n) + '</button>').join('') +
+  // 照預排班表猜：這小時（或下一小時）是誰主持
+  const hr = hourOf(Date.now()), sch = board?.schedule || {};
+  const guess = sch[String(hr)]?.host || sch[String(hr + HOUR)]?.host || '';
+  const others = list.filter(n => n !== guess);
+  $('hp-main').innerHTML = '<div class="hc-card hc-who"><div class="big">🎙️</div>' +
+    (guess ? '<b>我猜妳是「' + h(guess) + '」？</b><p class="hc-muted">班表上 ' + new Date(sch[String(hr)]?.host ? hr : hr + HOUR).getHours() + ':00 是' + h(guess) + '主持</p>' +
+      '<button type="button" class="who guess" ' + (list.includes(guess) ? 'data-who' : 'data-who-new') + '="' + h(guess) + '">是，我是' + h(guess) + '</button><p class="hc-muted">不是的話，我是：</p>'
+      : '<b>你是哪位主持？</b><p class="hc-muted">選了之後，記事本、收益和打卡表都會記在你的名下</p>') +
+    others.map(n => '<button type="button" class="who" data-who="' + h(n) + '">' + h(n) + '</button>').join('') +
     '<div class="row2"><input class="note" id="hc-new-host" maxlength="20" placeholder="我是新的主持，輸入名字"><button type="button" class="hc-b" data-new-host>加入</button></div></div>';
 }
 
@@ -301,6 +311,7 @@ function notify(d) {
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
+  if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
   if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
   if (q('[data-switch]')) { host = ''; store.set('host', ''); return render(); }
