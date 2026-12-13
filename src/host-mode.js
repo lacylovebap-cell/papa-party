@@ -180,7 +180,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     const isNew = fresh && Date.parse(f.at) > seen && f.streamerId !== board.me;
     const cls = 'host-msg' + (isNew ? ' new' : '') + (f.verb === 'carry' ? ' carry' : '') + (f.verb === 'cancel' ? ' cancel' : '');
     const body = f.verb === 'carry'
-      ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.orig || '') + '→' + h(f.t) + ' 唱完'
+      ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>'
       : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + (f.verb === 'kind' ? (f.kind === 'saved' ? '→提歌 ' : '→現點 ') : '') + h(f.songs || '');
     return '<li class="' + cls + '"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
   }
