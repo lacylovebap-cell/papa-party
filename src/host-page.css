@@ -81,3 +81,6 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .hc-embed .hc-top,.hc-embed .hp-foot{display:none}
 .hc-embed .hp-wrap{padding:8px 8px 12px}
 .hc-embed,.hc-embed body{background:transparent}
+.tpl-state{font-size:11.5px;opacity:.65;align-self:center}
+.hc-modal #hc-tpl{height:200px;margin-top:6px}
+.t-btn{border:0;cursor:pointer;color:inherit;font:inherit;font-size:12.5px}.t-btn.on{background:color-mix(in srgb,var(--home-accent) 22%,transparent)}

@@ -1,8 +1,8 @@
-// 12.14-SHARE.9 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.11 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.9';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.11';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -34,7 +34,8 @@ const asHost = (new URLSearchParams(location.search).get('as') || '').trim().sli
 if (asHost) store.set('host', asHost);
 let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
 let openRow = '', picker = null, soundOn = store.get('sound', false), lastAt = 0, audio = null, busyReq = false;
-let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, editingShortcuts = false, showHistory = false;
+let showUn = store.get('show-un', false), showMore = false;
+let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, showHistory = false;
 let askedGold = new Set(), seenHour = hourOf(Date.now());
 
 // ---------- 連線 ----------
@@ -122,8 +123,8 @@ function row(id, kind) {
 }
 function listHtml() {
   const ids = lineup(), un = board.mine?.unassigned || [];
-  return '<div class="list">' + (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇當檔主播」</p>') +
-    '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') +
+  return '<div class="list">' + (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
+    (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
     '<div class="sep"><span>我（主持）</span></div>' + row('host:' + host, 'me') + '</div>';
 }
 
@@ -141,12 +142,16 @@ function render() {
     '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
       '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button></div>' +
-    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇當檔主播</button></div>' +
+    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
       (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
       '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button>' + (Number(tasks['全麥']) || 0) + '<button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
       '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
-      TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') + '</div></div>' +
+      (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔') + '</button>') +
+      (() => { const filled = TASKS.filter(k => tasks[k]).length;
+        return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '冠廳・刷卡・辦卡・活動' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
+          (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
+      '</div></div>' +
     '<div class="hc-card">' + bottomHtml() + '</div>' + feedHtml();
   checkSwap(); checkGold();
 }
@@ -173,11 +178,12 @@ function bottomHtml() {
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false">' + h(checkinText()) + '</textarea>' +
       '<div class="foot"><span>' + (board.mine?.checkinOverride != null ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 複製</button></div>';
   }
-  const sc = board.mine?.shortcuts || [];
   const hist = board.mine?.history || [];
-  return tabs + '<div class="chips">' + sc.map((s, i) => '<button type="button" class="chip" data-sc="' + i + '">' + h(s) + (editingShortcuts ? ' <b data-sc-del="' + i + '">✕</b>' : '') + '</button>').join('') +
-    (editingShortcuts ? '<input class="note sc-new" id="hc-sc-new" placeholder="新增快捷文字，按 Enter">' : '') +
-    '<button type="button" class="chip g" data-sc-edit>' + (editingShortcuts ? '完成' : '⚡ 編輯快捷') + '</button></div>' +
+  const tpl = board.mine?.template || '';
+  // 我的麥序：自己定一份固定模板；按一下就把記事本換成模板（今天重新開始），再自己改
+  return tabs + '<div class="chips"><button type="button" class="chip" data-tpl-use>🎤 我的麥序</button>' +
+    '<button type="button" class="chip g" data-tpl-edit>✏️ ' + (tpl ? '修改模板' : '設定模板') + '</button>' +
+    '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '還沒有模板') + '</span></div>' +
     '<textarea id="hc-pad" class="pad" spellcheck="false" placeholder="把麥序貼在這裡，會自動儲存">' + h(padValue()) + '</textarea>' +
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
@@ -300,6 +306,15 @@ function renderWho() {
     '<div class="row2"><input class="note" id="hc-new-host" maxlength="20" placeholder="我是新的主持，輸入名字"><button type="button" class="hc-b" data-new-host>加入</button></div></div>';
 }
 
+// ---------- 我的麥序模板 ----------
+function tplModal() {
+  modal('<div class="big">🎤</div><b>我的麥序模板</b><p class="hc-muted">每天固定的麥序格式寫在這裡。按「🎤 我的麥序」會把記事本換成這份模板，再自己改當天的內容。</p>' +
+    '<textarea id="hc-tpl" class="pad" spellcheck="false" placeholder="例如：&#10;🎤 今日麥序&#10;1. &#10;2. ">' + h(board.mine?.template || '') + '</textarea>' +
+    '<p class="hc-muted"><button type="button" class="hc-link" data-tpl-fromnow>用記事本現在的內容當模板</button></p>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-tpl-save>儲存模板</button></div>');
+  document.querySelector('.hc-modal .box').classList.add('wide');
+}
+
 // ---------- 小工具 ----------
 function modal(html) {
   document.querySelector('.hc-modal')?.remove();
@@ -382,13 +397,22 @@ document.addEventListener('click', async e => {
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
   if (q('[data-history]')) { showHistory = !showHistory; return render(); }
   if ((el = q('[data-restore]'))) { const v = board.mine.history[Number(el.dataset.restore)]; if (v && confirm('還原到這個版本？現在的內容會存成一個歷史版本。')) { padUndo.push(padValue()); setPad(v.text); showHistory = false; render(); } return; }
-  if ((el = q('[data-sc-del]'))) { e.stopPropagation(); const sc = (board.mine.shortcuts || []).filter((_, i) => i !== Number(el.dataset.scDel)); board.mine.shortcuts = sc; render(); return act({act:'shortcuts', value:sc}, false); }
-  if (q('[data-sc-edit]')) { editingShortcuts = !editingShortcuts; return render(); }
-  if ((el = q('[data-sc]')) && !editingShortcuts) {
-    const ta = $('hc-pad'); if (!ta) return;
-    const s = board.mine.shortcuts[Number(el.dataset.sc)] || '', a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
-    const v = ta.value.slice(0, a) + s + ta.value.slice(b); padInput(v); ta.value = v; ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); return;
+  if (q('[data-un-toggle]')) { showUn = !showUn; store.set('show-un', showUn); return render(); }
+  if (q('[data-more-toggle]')) { showMore = !showMore; return render(); }
+  if (q('[data-tpl-edit]')) return tplModal();
+  if (q('[data-tpl-use]')) {
+    const tpl = board.mine?.template || '';
+    if (!tpl) return tplModal();
+    if (padValue().trim() && padValue() !== tpl && !confirm('換成「我的麥序」模板重新開始？現在的內容會存進歷史版本（🕘 可以還原）。')) return;
+    padUndo.push(padValue()); setPad(tpl); toast('已換成我的麥序，直接改就好，會自動儲存'); return;
   }
+  if (q('[data-tpl-save]')) {
+    const v = $('hc-tpl').value;
+    const d = await act({act:'template', value:v}, false);
+    if (d) { board.mine.template = v; document.querySelector('.hc-modal')?.remove(); toast('模板已儲存'); render(); }
+    return;
+  }
+  if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
   if ((el = q('[data-rev-save]'))) { const v = $('hc-rev').value; document.querySelector('.hc-modal')?.remove(); return act({act:'revenue', hour:el.dataset.revSave, value:v}); }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
 });
@@ -500,7 +524,6 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
-  if (t.id === 'hc-sc-new' && e.key === 'Enter') { const v = t.value.trim(); if (!v) return; const sc = [...(board.mine.shortcuts || []), v]; board.mine.shortcuts = sc; render(); act({act:'shortcuts', value:sc}, false); $('hc-sc-new')?.focus(); }
   if (t.id === 'hc-new-host' && e.key === 'Enter') document.querySelector('[data-new-host]')?.click();
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row],[data-pull]')) { e.preventDefault(); t.click(); }
   if (t.id === 'hc-pad' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-redo]' : '[data-undo]')?.click(); }
