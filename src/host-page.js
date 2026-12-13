@@ -1,8 +1,8 @@
-// 12.14-SHARE.14 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.15 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.14';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.15';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -123,11 +123,11 @@ function row(id, kind) {
 }
 function listHtml() {
   const ids = lineup(), un = board.mine?.unassigned || [];
-  return '<div class="list">' + (ids.length ? '<div class="r hd-row"><span>主播</span><span>狀態</span><span>提歌 👆</span><span>現點</span><span>金牌</span><span></span></div>' : '') +
+  return '<div class="list">' + (ids.length ? '<div class="r hd-row"><span>主播</span><span>狀態</span><span>提歌</span><span>現點</span><span>金牌</span><span></span></div>' : '') +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
     '<div class="sep"><span>我（主持）</span></div>' + row('host:' + host, 'me') + '</div>' +
-    (ids.some(id => !isAuto(id)) ? '<p class="hint">💡 其他主播的提歌圓點可以點：被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '');
+    (ids.some(id => !isAuto(id)) ? '<p class="hint">手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '');
 }
 
 // ---------- 主畫面 ----------
