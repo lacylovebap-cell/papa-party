@@ -11,7 +11,7 @@ const hourOf = ms => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
 
 export function createHostMode({document, apikey, token, active, toast = () => {}}) {
   let fab, panel, board = null, busy = false, timer = 0, lastLoad = 0, seen = 0;
-  let picking = false, showEarlier = false, drag = null, moved = false;
+  let picking = false, showEarlier = false, openRow = '', drag = null, moved = false;
   try { seen = Number(localStorage.getItem(SEEN_KEY)) || 0; } catch {}
 
   async function call(body) {
@@ -65,9 +65,12 @@ export function createHostMode({document, apikey, token, active, toast = () => {
       if (e.target.closest('[data-host-close]')) return close();
       if (e.target.closest('[data-host-pick]')) { picking = !picking; return paint(); }
       if (e.target.closest('[data-host-earlier]')) { showEarlier = !showEarlier; return paint(); }
+      const row = e.target.closest('[data-host-row]');
+      if (row) { openRow = openRow === row.dataset.hostRow ? '' : row.dataset.hostRow; return paint(); }
       if (e.target.closest('[data-host-all]')) { panel.querySelectorAll('[data-host-watch]').forEach(c => { c.checked = true; }); return; }
       if (e.target.closest('[data-host-save]')) return saveWatch();
     });
+    panel.addEventListener('keydown', e => { const row = e.target.closest?.('[data-host-row]'); if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); row.click(); } });
     panel.addEventListener('change', e => { const s = e.target.closest('[data-host-end]'); if (s) setEnd(s.value); });
     document.body.append(panel, fab);
     restorePos();
@@ -162,10 +165,15 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     const [label, cls] = STATUS[s.status] || [s.status || '—', 'pause'];
     const pulled = Math.min(LIMIT, Math.ceil(Number(s.pulled) || 0)), full = pulled >= LIMIT;
     const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulled ? 'on' : '') + '"></i>').join('');
-    return '<div class="host-row' + (s.id === board.me ? ' is-me' : '') + '"><b>' + h(s.name) + '</b><span class="host-dot ' + cls + '">' + h(label) + '</span>' +
+    const isOpen = openRow === s.id;
+    const detail = isOpen ? '<div class="host-detail">' + ((s.rows || []).map(r =>
+      '<p class="' + (r.gone ? 'gone' : '') + '"><span>' + h(r.t) + '</span>' + h(r.who) + ' <b>' + (r.kind === 'saved' ? '提了' : '點了') + '</b>' + h(r.songs) +
+      (r.units > 1 ? '（占' + r.units + '首）' : r.units < 1 ? '（半首）' : '') + (r.carried ? ' 🔀' + h(r.orig || '') + '跨檔' : '') +
+      (r.gone ? ' · 已取消' : r.stored ? ' · 已存歌' : r.done ? ' ✅' : '') + '</p>').join('') || '<p class="none">這小時還沒有人點歌</p>') + '</div>' : '';
+    return '<div class="host-row' + (s.id === board.me ? ' is-me' : '') + (isOpen ? ' is-open' : '') + '" data-host-row="' + h(s.id) + '" role="button" tabindex="0" aria-expanded="' + isOpen + '"><b>' + h(s.name) + '</b><span class="host-dot ' + cls + '">' + h(label) + '</span>' +
       '<span class="host-pulls' + (full ? ' full' : '') + '" title="提歌 ' + (Number(s.pulled) || 0) + '/' + LIMIT + '">' + dots + '</span>' +
       '<span class="host-live">' + (full ? '已滿' : '可提 ' + (LIMIT - pulled)) + '</span>' +
-      '<span class="host-live">現點 ' + (Number(s.live) || 0) + '</span>' + '<span class="host-live">' + (s.carried ? '🔀' + s.carried : '') + '</span></div>';
+      '<span class="host-live">現點 ' + (Number(s.live) || 0) + '</span>' + '<span class="host-live">' + (s.carried ? '🔀' + s.carried : '') + '</span><span class="host-caret" aria-hidden="true">▾</span></div>' + detail;
   }
 
   function feedItem(f, fresh) {

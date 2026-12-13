@@ -67,7 +67,7 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in[data-dock-side=left]::aft
 html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in[data-dock-side=right]::after{left:3px}
 html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 0 0 2px #ff3b5c,0 0 12px #ff3b5c99!important}
 /* 12.13-HOST.5 麥序改成一人一行 */
-.host-list{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--home-text,#f1ecf7) 4%,transparent)}
+.host-list{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto auto;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--home-text,#f1ecf7) 4%,transparent)}
 .host-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;gap:8px;padding:8px 12px;font-size:13px}
 .host-row+.host-row{border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 7%,transparent)}
 .host-row b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -77,3 +77,9 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 
 .host-live{font-size:12px;opacity:.75;white-space:nowrap}
 .host-paused{margin:6px 2px 0;font-size:12px;opacity:.55}
 .host-row .host-dot{justify-self:start}
+.host-row{cursor:pointer;-webkit-tap-highlight-color:transparent}.host-row:hover{background:color-mix(in srgb,var(--home-text,#f1ecf7) 5%,transparent)}
+.host-caret{font-size:11px;opacity:.5;transition:transform .2s}.host-row.is-open .host-caret{transform:rotate(180deg);opacity:.9}
+.host-row.is-open{background:color-mix(in srgb,var(--home-accent,#9a6bce) 10%,transparent)}
+.host-detail{grid-column:1/-1;padding:4px 12px 10px 22px;font-size:12.5px;background:color-mix(in srgb,var(--home-accent,#9a6bce) 6%,transparent);border-top:1px dashed color-mix(in srgb,var(--home-text,#f1ecf7) 12%,transparent)}
+.host-detail p{margin:4px 0;line-height:1.5}.host-detail p span{opacity:.55;margin-right:6px}.host-detail p b{color:var(--home-accent,#9a6bce);margin-right:2px}
+.host-detail p.gone{opacity:.5;text-decoration:line-through}.host-detail p.none{opacity:.6}
