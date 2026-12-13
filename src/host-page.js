@@ -1,8 +1,8 @@
-// 12.14-SHARE.17 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.18 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.17';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.18';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -35,12 +35,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
 if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('hc-embed');
-  // 跟著 PA Party 目前的主題色（每位主播的主題、淺色／深色）
-  try {
-    const t = JSON.parse(new URLSearchParams(location.search).get('t') || '{}'), r = document.documentElement.style;
-    if (t.bg) r.setProperty('--home-background', t.bg); if (t.panel) r.setProperty('--home-panel', t.panel);
-    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) { r.setProperty('--home-accent', t.accent); r.setProperty('--on-accent', '#fff'); }
-  } catch {}
+  // 氣泡裡也只用黑白：照 PA Party 現在是深色還是淺色
+  const m = new URLSearchParams(location.search).get('mode');
+  if (m === 'dark' || m === 'light') applyTheme(m);
 }
 // 從 PA Party 主持氣泡跳過來會帶 ?as=名字：直接用這個身分
 const asHost = (new URLSearchParams(location.search).get('as') || '').trim().slice(0, 20);
