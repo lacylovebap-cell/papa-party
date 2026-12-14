@@ -412,7 +412,7 @@ function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
-  const nowInfo = (() => { const t = curH(), who = view() || planHost(); if (!who) return ''; const [a, z] = shiftOf(who, t); return who + ' ' + hh(a) + ':00–' + hh(z) + ':00'; })();
+  const nowInfo = (() => { const t = curH(), who = view() || planHost(); if (!who) return ''; const [a, z] = shiftOf(who, t); const p2 = x => hh(x).padStart(2, '0'); return who + ' ' + p2(a) + '-' + p2(z); })();
   if (EMBED) try { parent.postMessage({type:'papa-host-now', text: nowInfo}, '*'); } catch {}
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =

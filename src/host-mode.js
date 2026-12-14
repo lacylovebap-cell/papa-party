@@ -296,7 +296,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     if (!panel.querySelector('.host-frame-wrap')) panel.innerHTML = '<div class="host-head"></div><div class="host-tabs"></div><div class="host-frame-wrap"></div><div class="host-body"></div>';
     const useBoard = !!board.boardUrl; // 通知已併進看板的「這小時通知」，不再分兩頁
     panel.classList.toggle('is-board', !!useBoard);
-    panel.querySelector('.host-head').innerHTML = '<b>🎙️ ' + h(hostNow || '主持') + '</b>' + (frame ? '<button type="button" data-host-shift>改時段</button>' : '') + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開主持端</button>' : '') + '<button type="button" data-host-close aria-label="關閉">✕</button>';
+    panel.querySelector('.host-head').innerHTML = '<b>🎙️ ' + h(hostNow || '主持') + '</b>' + (frame ? '<button type="button" data-host-shift>改時段</button>' : '') + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開</button>' : '') + '<button type="button" data-host-close aria-label="關閉">✕</button>';
     panel.querySelector('.host-tabs').innerHTML = '';
     panel.querySelector('.host-tabs').hidden = true;
     if (useBoard) ensureFrame();
