@@ -1,8 +1,8 @@
-// 12.14-SHARE.38 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.39 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.38';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.39';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -430,9 +430,13 @@ function hourTick() {
   const now = hourOf(Date.now());
   if (now === seenHour) return;
   const prev = seenHour; seenHour = now;
-  if (!host || !board) return;
-  modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b><p>記得截圖畫面，並填寫本檔收益</p>' +
-    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '">存好了</button></div>');
+  if (!host || !board || prev == null) return;
+  // 收益記在「那一小時的主持」名下（照班表）；不是她主持的小時就不跳（怕怕例外，可以幫忙填）
+  const ph = (board.schedule || {})[String(prev)]?.host || host;
+  if (ph !== host && host !== '怕怕') { version = ''; load(true); return; }
+  modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
+    '<p>記得截圖畫面，並填寫本檔收益</p>' +
+    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">存好了</button></div>');
   version = ''; load(true);
 }
 
@@ -592,7 +596,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
-  if ((el = q('[data-rev-save]'))) { const v = $('hc-rev').value; document.querySelector('.hc-modal')?.remove(); return act({act:'revenue', hour:el.dataset.revSave, value:v}); }
+  if ((el = q('[data-rev-save]'))) { const v = $('hc-rev').value; document.querySelector('.hc-modal')?.remove(); return act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()}); }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
 });
 let schText = '';
