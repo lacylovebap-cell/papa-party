@@ -357,7 +357,7 @@ const EMBED = document.documentElement.classList.contains('hc-embed');
 let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0.58));
 const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
 function soundBtn(bar = '') {
-  const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
+  const top = document.querySelector('.hc-top'); if (!top) return;
   let w = document.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; }
   w.innerHTML = bar;
   // 加班放在「換人」後面
@@ -414,7 +414,7 @@ function render() {
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =
-    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + (EMBED ? '' : ' ' + soundHtml());
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + ' ' + soundHtml();
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
@@ -430,8 +430,8 @@ function render() {
   const msgBtn = '';
   $('hp-main').classList.toggle('ro', ro);
   const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
-  const dmSlot = $('hp-demo'); if (dmSlot) dmSlot.innerHTML = EMBED ? '' : demoBtn;
-  const bar = '<div class="hc-bar">' + (EMBED ? demoBtn : '') + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
+  const dmSlot = $('hp-demo'); if (dmSlot) dmSlot.innerHTML = demoBtn;
+  const bar = '<div class="hc-bar">' + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
       '</div>';
   soundBtn(bar);
@@ -440,7 +440,7 @@ function render() {
   const tipHtml = (ids.some(id => !isAuto(id)) ? '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
   const tipBox = tipOpen && tipHtml ? '<div class="pop" data-tip-box>' + tipHtml + '</div>' : '';
   const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
-  $('hp-main').innerHTML = feedTicker() + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="stack">' +
+  $('hp-main').innerHTML = feedTicker() + '' + '<div class="stack">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox +
       '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
