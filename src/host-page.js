@@ -1,8 +1,8 @@
-// 12.14-SHARE.20 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.21 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.20';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.21';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -122,8 +122,9 @@ function row(id, kind) {
     : '<span class="cnt">現點 <button type="button" data-live="' + h(id) + '" data-d="-1" aria-label="現點減一">−</button>' + live + '<button type="button" data-live="' + h(id) + '" data-d="1" aria-label="現點加一">＋</button></span>';
   const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
   const isOpen = openRow === kind + id;
-  const statusCell = kind === 'on' ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
-  const pullCell = kind === 'on' ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
+  const showCells = kind === 'on' || kind === 'me';
+  const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
+  const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
   let html = '<div class="r' + (isOpen ? ' open' : '') + '"><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
