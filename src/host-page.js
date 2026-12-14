@@ -1,8 +1,8 @@
-// 12.14-SHARE.21 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.22 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.21';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.22';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -129,7 +129,7 @@ function row(id, kind) {
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
-    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : '點') + h(r.songs) + (r.done ? ' ✅' : '')).join('<br>') : '';
+    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.done ? ' ✅' : '')).join('<br>') : '';
     html += '<div class="det">' + (songs ? '<p>' + songs + '</p>' : '') +
       '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '現點由系統算' : '一個金牌＝現點 +10') + '</small></p>' +
       '<input class="note" data-note="' + h(id) + '" maxlength="120" placeholder="備注（例如：22 點下麥 10 分鐘）" value="' + h(m.note) + '">' +
