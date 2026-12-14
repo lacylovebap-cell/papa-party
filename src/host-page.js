@@ -138,7 +138,8 @@ function row(id, kind) {
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
   let html = '<div class="r' + (isOpen ? ' open' : '') + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
-    statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
+    statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>' +
+    (kind !== 'me' ? '<button type="button" class="rm-x" data-rm-ask="' + h(kind + id) + '" aria-label="移除這小時">✕</button>' : '');
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
     const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.carried ? ' (跨檔)' : '') + (r.done ? ' ✅' : '')).join('<br>') : '';
@@ -485,7 +486,12 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
   if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
   if ((el = q('[data-gold-ans]'))) { document.querySelector('.hc-modal')?.remove(); return act({act:'goldAnswer', subject:el.dataset.id, level:Number(el.dataset.level), yes:el.dataset.goldAns === '1'}); }
-  if ((el = q('[data-remove]'))) {
+  if ((el = q('[data-rm-ask]'))) {
+    const key = el.dataset.rmAsk, hr = curH();
+    return modal('<b>移除「' + h(nameOf(key.slice(2))) + '」？</b><p>' + hh(hr) + '-' + hh(hr + HOUR) + ' 這小時的麥序和打卡表都會拿掉這位主播。</p>' +
+      '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-remove="' + h(key) + '">確定移除</button></div>');
+  }
+  if ((el = q('[data-remove]'))) { document.querySelector('.hc-modal')?.remove();
     const key = el.dataset.remove, kind = key.slice(0, 2), id = key.slice(2);
     openRow = '';
     if (kind === 'on') return act({act:'lineup', ids:lineup().filter(x => x !== id)});
