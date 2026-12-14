@@ -191,3 +191,4 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .hc-card:has(.mini.now){outline:2px dashed color-mix(in srgb,var(--home-accent) 55%,transparent);outline-offset:-2px}
 .hd .hour-sel{width:auto;flex:0 0 auto;padding:3px 6px}.hd .hd-btns{flex-wrap:nowrap}.hd .hd-btns .hc-b{white-space:nowrap}
 .split .hd .hd-btns,.hd .hd-btns{flex-wrap:nowrap;gap:5px}.hd .hd-btns .hc-b.mini{padding:3px 8px;font-size:11px}
+.hd .hour-sel{width:62px;padding:2px 2px;font-size:11px;font-variant-numeric:tabular-nums}

@@ -1,8 +1,8 @@
-// 12.14-SHARE.27 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.28 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.27';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.28';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -54,7 +54,7 @@ let askedGold = new Set(), seenHour = hourOf(Date.now());
 // ---------- 連線 ----------
 // 這小時的主持：照班表；看別人的班時只能看（怕怕可以幫忙改，資料記在當班主持名下）
 // 看之前的小時（換檔前來不及登記用）：選了小時後，所有讀寫都帶 at
-let selHour = null; // null＝這小時
+let selHour = null, showRev = false; // null＝這小時
 const pastOK = () => selHour != null && selHour < hourOf(Date.now()) && hourOf(Date.now()) - selHour <= 12 * HOUR;
 const atArg = () => pastOK() ? {at: new Date(selHour).toISOString()} : {};
 const curH = () => pastOK() ? selHour : hourOf(Date.now());
@@ -162,7 +162,7 @@ function listHtml() {
 function hourSelect() {
   const now = hourOf(Date.now()), cur = curH();
   let o = '';
-  for (let t = now; t >= now - 8 * HOUR; t -= HOUR) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + ':00' + (t === now ? ' 現在' : '') + '</option>';
+  for (let t = now; t >= now - 8 * HOUR; t -= HOUR) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + '-' + hh(t + HOUR) + '</option>';
   return '<select class="hc-b g mini hour-sel" data-hoursel aria-label="選擇小時">' + o + '</select>';
 }
 document.addEventListener('change', e => {
@@ -237,7 +237,10 @@ function bottomHtml(feedN = 0) {
   if (tab === 'feed') tab = 'pad';
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
-    const rev = shift.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('');
+    // 收益：只先列一格（第一個還沒填的），其他收起來，按「展開」才看全部
+    const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
+    const shown = showRev || shift.length <= 1 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
+    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 1 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + '>' + h(checkinText()) + '</textarea>' +
       '<div class="foot"><span>' + (board.mine?.checkinOverride != null ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 複製</button></div>';
   }
@@ -422,7 +425,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
+  const FREE = '[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -480,6 +483,7 @@ document.addEventListener('click', async e => {
   }
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
   if ((el = q('[data-hour]'))) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
