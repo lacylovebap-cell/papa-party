@@ -1,3 +1,4 @@
+// 12.15-SHARE.50 標題列、欄位對齊、✕ 移出、通知在上。
 // 12.15-SHARE.49 一頁式（手機、電腦、氣泡同一個排版）。
 // 12.15-SHARE.48 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
@@ -32,7 +33,7 @@ function themeButton() {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'theme-sw';
   const label = () => { b.textContent = curTheme() === 'dark' ? '☀️ 切換淺色' : '🌙 切換深色'; };
   b.addEventListener('click', () => { const t = curTheme() === 'dark' ? 'light' : 'dark'; applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch {} label(); });
-  label(); foot.append(b);
+  label(); foot.append(b); const dm = document.createElement('span'); dm.id = 'hp-demo'; foot.append(dm);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', themeButton); else themeButton();
 // 安裝主持端（獨立 App）：Android／電腦用系統安裝視窗，iPhone 顯示加入主畫面教學；已安裝或在氣泡裡就不顯示
@@ -59,11 +60,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 function backBtn() {
   if (new URLSearchParams(location.search).get('from') !== 'papa' || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || document.querySelector('.hc-back')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.textContent = '‹ 返回 PA Party';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.textContent = '‹ 返回'; b.title = '返回 PA Party';
   const bk = new URLSearchParams(location.search).get('back') || '';
   const dest = /^\/(?!\/)/.test(bk) ? bk : '/app.html'; // 只回本站：從哪個後台開的就回哪個（例如怕怕或某主播的待播）
   b.addEventListener('click', () => { location.href = dest; });
-  top.before(b);
+  top.prepend(b);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', backBtn); else backBtn();
 // 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
@@ -220,14 +221,15 @@ function row(id, kind) {
   const pulls = auto ? Math.min(LIMIT, Math.ceil(Number(a?.pulled) || 0)) : m.pulls, full = pulls >= LIMIT;
   const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulls ? 'on' : '') + '"' + (auto ? '' : ' data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '" role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + '"') + '></i>').join('');
   // 點數字 +1、長按 −1、點「現點 ✎」自己輸入
-  const liveCell = auto ? '<span class="q lv">現點 <b class="num-ro">' + live + '</b></span>'
+  const liveCell = auto ? '<span class="cnt lv"><span class="lbl ro">現點</span><b class="tapn ro">' + live + '</b></span>'
     : '<span class="cnt lv"><button type="button" class="lbl" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">現點 ✎</button><button type="button" class="tapn" data-tap="' + h(id) + '" aria-label="現點 ' + live + '，點一下加一，長按減一">' + live + '</button></span>';
   const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
   const isOpen = openRow === kind + id;
   const showCells = kind === 'on' || kind === 'me';
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
-  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>') + '</b>' +
+  const rmX = kind !== 'me' ? '<button type="button" class="rm-x" data-remove="' + h(kind + id) + '" aria-label="移出這小時">✕</button>' : '<span class="rm-x none"></span>';
+  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '>' + rmX + '<b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>') + '</b>' +
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
@@ -357,7 +359,9 @@ const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-la
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
   let w = top.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; top.querySelector('.hc-clock')?.before(w); }
+  const inst = top.querySelector('.hc-inst');
   w.innerHTML = bar + soundHtml();
+  if (inst) w.prepend(inst);
 }
 document.addEventListener('pointerdown', e => {
   const bar = e.target.closest?.('[data-split]'); if (!bar) return;
@@ -405,8 +409,10 @@ document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-ta
 function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
-  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '') +
-    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-link" data-shift-edit>改時段</button></span>' : ''; })();
+  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
+  let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
+  nowEl.innerHTML =
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })();
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
@@ -422,7 +428,8 @@ function render() {
   const msgBtn = '';
   $('hp-main').classList.toggle('ro', ro);
   const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
-  const bar = '<div class="hc-bar">' + demoBtn + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
+  const dmSlot = $('hp-demo'); if (dmSlot) dmSlot.innerHTML = EMBED ? '' : demoBtn;
+  const bar = '<div class="hc-bar">' + (EMBED ? demoBtn : '') + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
       '</div>';
   soundBtn(bar);
@@ -431,18 +438,18 @@ function render() {
   const tipHtml = (ids.some(id => !isAuto(id)) ? '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
   const tipBox = tipOpen && tipHtml ? '<div class="pop" data-tip-box>' + tipHtml + '</div>' : '';
   const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
-  $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="stack">' +
+  $('hp-main').innerHTML = feedTicker() + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="stack">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox +
       '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
       '<span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
-      (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 金牌 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '') +
+      (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 金牌 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '<span class="t">🥇 金牌 0 位</span>') +
       (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔') + '</button>') +
       (() => { const filled = TASKS.filter(k => tasks[k]).length;
         return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '冠廳・刷卡・辦卡・活動' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
-    '<div class="hc-card side">' + bottomHtml(feedN) + feedTicker() + '</div></div>';
+    '<div class="hc-card side">' + bottomHtml(feedN) + banner + '</div></div>';
   if (canEdit() && !pastOK()) checkGold();
 }
 
@@ -663,8 +670,9 @@ function quick(kind, id, d) {
 }
 function numModal(kind, id) {
   const cur = kind === 'task' ? Number((board.mine?.tasks || {})[id]) || 0 : liveOf(id);
-  modal('<b>' + (kind === 'task' ? id : '現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
+  modal('<b>' + (kind === 'task' ? id : nameOf(id) + ' 現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
     '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-num-ok="' + kind + '" data-id="' + h(id) + '">確定</button></div>');
+  document.querySelector('.hc-modal').classList.add('top');
   const i = $('hc-num'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-num-ok]').click(); });
 }
 function setNum(kind, id, v) {
@@ -717,6 +725,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-remove]'))) { document.querySelector('.hc-modal')?.remove();
     const key = el.dataset.remove, kind = key.slice(0, 2), id = key.slice(2);
     openRow = '';
+    toast('已移出「' + nameOf(id) + '」');
     if (kind === 'on') return act({act:'lineup', ids:lineup().filter(x => x !== id)});
     return act({act:'unassigned', ids:(board.mine?.unassigned || []).filter(x => x !== id)});
   }

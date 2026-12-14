@@ -299,3 +299,42 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 @media(max-width:380px){.stack .r{gap:4px;padding:5px 6px}.lbl{padding:1px 4px;font-size:11px}.stack .r .d{min-width:38px;padding:0 5px}}
 .cnt .lbl{width:auto;height:auto;border-radius:8px;padding:1px 6px;font-size:11.5px;line-height:1.5}
 .cnt .tapn{width:auto;min-width:30px;height:26px;border:0;border-radius:7px;padding:0 6px;font-size:15px;font-weight:800;line-height:26px}
+
+/* 12.15-SHARE.50 標題列：返回｜主持看板｜時間，下面一排 安裝・加班・🔔；主播欄位對齊；名字前 ✕ */
+.hc-top{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;row-gap:4px;align-items:center}
+.hc-top::after{display:none!important}
+.hc-top .hc-back{grid-column:1;grid-row:1;margin:0;display:inline-block;align-self:start}
+.hc-top h1{grid-column:2;grid-row:1/3;align-self:start;white-space:normal!important;overflow:visible}
+.hc-top .hc-clock{grid-column:3;grid-row:1;justify-self:end}
+.hc-top .hc-snd{grid-column:3;grid-row:2;justify-self:end;display:inline-flex;gap:4px;flex-wrap:nowrap}
+.hc-top:not(:has(.hc-back)) h1{grid-column:1/3}
+.hc-top h1 small{display:inline}.hc-top h1 .hc-now{display:block;margin-top:3px}
+.hc-top h1 .hc-b.mini{font-size:11px!important;padding:2px 8px!important;vertical-align:1px;margin-left:2px}
+.hc-top .hc-snd .hc-b,.hc-top .hc-snd .hc-bar .hc-b,.hc-top .hc-inst{font-size:11px!important;padding:3px 7px!important}
+#hp-demo:not(:empty){margin-left:6px}#hp-demo .hc-b{font-size:11.5px;padding:3px 9px}
+/* 欄位固定寬度：✕｜名字｜狀態｜提歌｜現點｜金牌｜▾ */
+.stack .r{grid-template-columns:18px minmax(36px,1fr) 46px 32px 92px 44px 10px;gap:4px;padding:5px 6px}
+.stack .r>.rm-x{position:static;justify-self:center;width:18px;height:18px;line-height:18px}
+.stack .r>.rm-x.none{background:none}
+.stack .r>b{justify-self:start}
+.stack .r .d{min-width:0;width:46px;padding:0}
+.stack .lv{justify-self:stretch!important;justify-content:space-between}
+.cnt .lbl{width:56px;text-align:center;padding:1px 0;box-sizing:border-box}
+.lbl.ro{border-color:transparent;background:transparent;font-weight:500;opacity:.8}
+.tapn.ro{display:inline-block;text-align:center;background:transparent}
+.hc-modal.top{align-items:start;padding-top:max(14px,env(safe-area-inset-top))}
+.hc-msgs{margin-top:8px}.side .hc-tick:not(.feed){margin:8px 0 0}
+.hc-tick.feed{margin:0 0 8px}
+/* 標題三排：返回・主持看板・時間／聲瑪・怕怕 換人・安裝 加班 🔔／誰主持 改時段 */
+.hc-top{grid-template-columns:auto minmax(0,1fr) auto!important}
+.hc-top h1{grid-column:2!important;grid-row:1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis}
+.hc-top:not(:has(.hc-back)) h1{grid-column:1/3!important}
+.hc-top h1 small{position:absolute;left:-9999px}
+.hc-top #hp-space{position:static}
+.hc-top #hp-space{grid-column:1/3;grid-row:2;font-size:12.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hc-top #hp-now{grid-column:1/-1;grid-row:3;font-size:12px;opacity:.85}
+.hc-top #hp-now:empty{display:none}
+.hc-top .hc-snd{grid-row:2!important}
+#hp-now .hc-now{display:inline;opacity:1}
+#hp-space .hc-b.mini,#hp-now .hc-b.mini{font-size:11px!important;padding:2px 8px!important;margin-left:4px}
+.cnt .tapn,.cnt .tapn.ro{width:32px;min-width:32px;padding:0;box-sizing:border-box;text-align:center}
