@@ -1,8 +1,8 @@
-// 12.15-SHARE.43 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.15-SHARE.46 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.43';
+import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.46';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -52,6 +52,15 @@ function installBtn() {
   top.querySelector('h1')?.after(b);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installBtn); else installBtn();
+// 從 PA Party 另開過來的：上方放「返回 PA Party」
+function backBtn() {
+  if (new URLSearchParams(location.search).get('from') !== 'papa' || new URLSearchParams(location.search).get('embed') === '1') return;
+  const top = document.querySelector('.hc-top'); if (!top || document.querySelector('.hc-back')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.textContent = '‹ 返回 PA Party';
+  b.addEventListener('click', () => { if (window.opener) { window.close(); setTimeout(() => { location.href = '/app.html'; }, 300); } else location.href = '/app.html'; });
+  top.before(b);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', backBtn); else backBtn();
 // 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
 if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('hc-embed');
@@ -91,6 +100,7 @@ async function post(body) {
   return d;
 }
 async function load(force) {
+  if (demo) { render(); return; }
   if (busyReq) return; busyReq = true;
   try {
     const d = await post({op:'public', v: force ? '' : version, host: view(), by: host, ...atArg()});
@@ -117,7 +127,30 @@ async function load(force) {
 }
 // 正在打字時不整個重畫（不然游標會跳），只更新麥序那一塊
 function softUpdate() { const list = document.querySelector('.list'); if (list && !list.contains(document.activeElement)) { const tmp = document.createElement('div'); tmp.innerHTML = listHtml(); list.replaceWith(tmp.firstChild); } }
+// ---------- 展示模式（怕怕專用）：畫面照現在的資料，怎麼按都只改這台的畫面，不存、不影響真的資料 ----------
+let demo = false;
+function demoAct(b) {
+  const m = board.mine || (board.mine = {}), hr = board.hourly || (board.hourly = {});
+  const row = id => hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0});
+  if (b.act === 'lineup') m.lineup = b.ids;
+  else if (b.act === 'unassigned') m.unassigned = b.ids;
+  else if (b.act === 'busy') row(b.subject).busy = !!b.value;
+  else if (b.act === 'pull') row(b.subject).pulls = b.value;
+  else if (b.act === 'note') row(b.subject).note = b.value;
+  else if (b.act === 'pad') m.pad = b.value;
+  else if (b.act === 'handover') board.handover = {...(board.handover || {}), text: b.value, at: new Date().toISOString(), by: host};
+  else if (b.act === 'checkin') m.checkinOverride = b.value;
+  else if (b.act === 'revenue') { const r = (m.shift || []).find(x => Date.parse(x.hour) === Date.parse(b.hour)); if (r) r.revenue = b.value; else (m.shift || (m.shift = [])).push({hour: b.hour, lineup: m.lineup || [], unassigned: [], revenue: b.value}); }
+  else toast('🧪 展示中：這個動作不會存');
+  render(); return {ok: true, demo: true};
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-demo]'); if (!b) return;
+  if (!demo) { demo = true; toast('🧪 展示模式：隨便按，都不會存'); render(); }
+  else { demo = false; version = ''; nextAt = 0; toast('已結束展示，回到真的資料'); load(true); }
+});
 async function act(body, refresh = true) {
+  if (demo) return demoAct(body);
   try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...atArg(), ...body}); if (refresh) { version = ''; await load(true); } return d; }
   catch (err) { toast(err.message); return null; }
 }
@@ -207,7 +240,7 @@ function listHtml() {
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
     (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>' +
-    (ids.some(id => !isAuto(id)) ? '<p class="hint">💖手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length ? (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '') + '<p class="hint">👆 點擊主播可展開清單。</p>' : '');
+    (ids.length ? '<details class="hc-tip"' + (tipOpen ? ' open' : '') + '><summary>💡 小 TIP</summary>' + (ids.some(id => !isAuto(id)) ? '<p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '') + '<p class="hint">👆 點擊主播可展開清單。</p></details>' : '');
 }
 
 // ---------- 麥序拖曳排序（按住 0.3 秒再拖） ----------
@@ -258,7 +291,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-dr
 // ---------- 有新版就自動重新整理（每 2 分鐘看一次，正在打字或開著視窗時先不動） ----------
 const MY_VER = (import.meta.url.match(/[?&]v=([^&]+)/) || [])[1] || '';
 async function checkVer() {
-  if (!MY_VER || document.hidden) return;
+  if (!MY_VER || document.hidden || demo) return;
   try {
     const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
     const v = (t.match(/host-page\.js\?v=([^"'&]+)/) || [])[1];
@@ -298,8 +331,12 @@ document.addEventListener('pointerdown', e => {
   const up = () => { store.set('split4', splitL); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 });
+let msgOpen = false, tipOpen = false;
+document.addEventListener('toggle', e => { if (e.target.classList?.contains('hc-tip')) tipOpen = e.target.open; }, true);
+document.addEventListener('click', e => { if (e.target.closest?.('[data-msg]')) { msgOpen = !msgOpen; render(); } });
 function render() {
   if (!board || drag) return;
+  document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '');
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
@@ -308,10 +345,14 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，已自動休息（不連線）。按任何地方就會繼續更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span><button type="button" class="hc-b" data-ot>⏰ 加班 1 小時</button></div>' : '';
-  const banner = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
+  const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，已自動休息（不連線）。按任何地方就會繼續更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
+  const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
+  const msgN = (bannerAll.match(/class="hc-watch"/g) || []).length;
+  const banner = msgN && msgOpen ? '<div class="hc-msgs">' + bannerAll + '</div>' : '';
+  const msgBtn = msgN ? '<button type="button" class="hc-b g hc-msg-b' + (msgOpen ? ' on' : '') + '" data-msg>' + (msgOpen ? '收起訊息' : '查看訊息') + ' <em>' + msgN + '</em></button>' : '';
   $('hp-main').classList.toggle('ro', ro);
-  const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
+  const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
+  const bar = '<div class="hc-bar">' + demoBtn + msgBtn + '<span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
       '</div>';
   soundBtn(bar);
@@ -482,6 +523,9 @@ function hourTick() {
   if (now === seenHour) return;
   const prev = seenHour; seenHour = now;
   if (!host || !board || prev == null) return;
+  // 打烊後的尾巴（例如 01:00–01:10）不算一檔：沒按加班就不跳換檔
+  const endAt = Math.max(Date.parse(board.closesAt || 0) || 0, Date.parse(board.extendUntil || 0) || 0);
+  if (frozen || (endAt && prev >= hourOf(endAt))) return;
   // 收益記在「那一小時的主持」名下（照班表）；不是她主持的小時就不跳（怕怕例外，可以幫忙填）
   const ph = (board.schedule || {})[String(prev)]?.host || host;
   if (ph !== host && host !== '怕怕') { version = ''; load(true); return; }
@@ -562,6 +606,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
   if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
   if (q('[data-switch]')) { host = ''; store.set('host', ''); return render(); }
+  if ((q('[data-ot]') || q('[data-ot-cancel]')) && demo) return toast('🧪 展示中：加班不會真的設定');
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); } return render(); }
