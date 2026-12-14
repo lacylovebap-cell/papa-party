@@ -179,3 +179,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
   .split .hd b{flex:1 1 auto}
   .split .hd-btns{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 }
+
+.hc-b.mini{padding:3px 9px;font-size:11.5px}
+.hc-b.mini.now{background:var(--home-accent);color:var(--on-accent)}
+.hc-card:has(.mini.now){outline:2px dashed color-mix(in srgb,var(--home-accent) 55%,transparent);outline-offset:-2px}

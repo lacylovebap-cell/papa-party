@@ -1,8 +1,8 @@
-// 12.14-SHARE.26 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.27 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.26';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.27';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -53,7 +53,12 @@ let askedGold = new Set(), seenHour = hourOf(Date.now());
 
 // ---------- 連線 ----------
 // 這小時的主持：照班表；看別人的班時只能看（怕怕可以幫忙改，資料記在當班主持名下）
-const planHost = () => (board?.schedule || {})[String(hourOf(Date.now()))]?.host || '';
+// 看上一小時（換檔前一分鐘來不及登記用）：pastHour=true 時所有讀寫都帶 at
+let pastHour = false;
+const prevISO = () => new Date(hourOf(Date.now()) - HOUR).toISOString();
+const atArg = () => pastHour ? {at: prevISO()} : {};
+const curH = () => pastHour ? hourOf(Date.now()) - HOUR : hourOf(Date.now());
+const planHost = () => (board?.schedule || {})[String(curH())]?.host || '';
 const view = () => { const p = planHost(); return host && p && p !== host && (board?.hosts || []).includes(p) ? p : host; };
 const watching = () => view() !== host;
 const canEdit = () => !watching() || host === '怕怕';
@@ -67,7 +72,7 @@ async function post(body) {
 async function load(force) {
   if (busyReq) return; busyReq = true;
   try {
-    const d = await post({op:'public', v: force ? '' : version, host: view(), by: host});
+    const d = await post({op:'public', v: force ? '' : version, host: view(), by: host, ...atArg()});
     if (d.closed) return showClosed(d);
     if (!d.same) { notify(d); board = d; version = d.v || ''; }
     nextAt = Date.now() + 15e3;
@@ -85,7 +90,7 @@ async function load(force) {
 // 正在打字時不整個重畫（不然游標會跳），只更新麥序那一塊
 function softUpdate() { const list = document.querySelector('.list'); if (list && !list.contains(document.activeElement)) { const tmp = document.createElement('div'); tmp.innerHTML = listHtml(); list.replaceWith(tmp.firstChild); } }
 async function act(body, refresh = true) {
-  try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...body}); if (refresh) { version = ''; await load(true); } return d; }
+  try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...atArg(), ...body}); if (refresh) { version = ''; await load(true); } return d; }
   catch (err) { toast(err.message); return null; }
 }
 
@@ -179,7 +184,7 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(hourOf(Date.now())) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span><button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button></div>' : '';
+  const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastHour ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '';
   $('hp-main').classList.toggle('ro', ro);
   const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
@@ -187,7 +192,7 @@ function render() {
   soundBtn(bar);
   const feedN = feedList().length;
   $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="split" style="--l:' + splitL + 'fr;--r:' + (1 - splitL) + 'fr">' +
-    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns"><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></span></div>' +
+    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + (pastHour ? '<button type="button" class="hc-b mini now" data-hour="now">回到這小時 ▶</button>' : '<button type="button" class="hc-b g mini" data-hour="prev">◀ 上一小時</button>') + '<button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
       (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
       '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
@@ -198,8 +203,8 @@ function render() {
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
     '<div class="split-bar" data-split title="拖曳調整左右大小"></div>' +
-    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>這小時通知' + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
-  if (canEdit()) checkGold();
+    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>' + (pastHour ? hh(curH()) + ':00 那小時通知' : '這小時通知') + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
+  if (canEdit() && !pastHour) checkGold();
 }
 
 function pickerHtml() {
@@ -239,8 +244,8 @@ function bottomHtml(feedN = 0) {
 }
 
 function feedList() {
-  const start = hourOf(Date.now()), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
-  return (board.feed || []).filter(f => Date.parse(f.at) >= start && ids.has(f.streamerId));
+  const start = curH(), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
+  return (board.feed || []).filter(f => Date.parse(f.at) >= start && Date.parse(f.at) < start + HOUR && ids.has(f.streamerId));
 }
 function feedHtml() {
   const feed = feedList();
@@ -260,7 +265,7 @@ function goldList() {
 function checkinText() {
   if (board?.mine?.checkinOverride != null) return board.mine.checkinOverride;
   const mine = board?.mine; if (!mine) return '';
-  const shift = mine.shift.length ? mine.shift : [{hour:new Date(hourOf(Date.now())).toISOString(), lineup:lineup(), unassigned:[], revenue:''}];
+  const shift = mine.shift.length ? mine.shift : [{hour:new Date(curH()).toISOString(), lineup:lineup(), unassigned:[], revenue:''}];
   const hours = shift.map(s => Date.parse(s.hour));
   const songs = id => {
     let n = 0;
@@ -272,7 +277,7 @@ function checkinText() {
   };
   const order = [], times = new Map(), unOrder = [];
   for (const s of shift) {
-    const lu = Date.parse(s.hour) === hourOf(Date.now()) ? lineup() : s.lineup;
+    const lu = Date.parse(s.hour) === curH() ? lineup() : s.lineup;
     for (const id of lu) { if (!times.has(id)) order.push(id); times.set(id, (times.get(id) || 0) + 1); }
     for (const id of s.unassigned || []) if (!unOrder.includes(id)) unOrder.push(id);
   }
@@ -406,7 +411,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
+  const FREE = '[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -464,6 +469,7 @@ document.addEventListener('click', async e => {
   }
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if ((el = q('[data-hour]'))) { pastHour = el.dataset.hour === 'prev'; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
