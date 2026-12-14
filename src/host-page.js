@@ -37,10 +37,10 @@ function themeButton() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', themeButton); else themeButton();
 // 安裝主持端（獨立 App）：Android／電腦用系統安裝視窗，iPhone 顯示加入主畫面教學；已安裝或在氣泡裡就不顯示
-let installEvt = null;
+let installEvt = null, instEl = null;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installBtn(); });
-addEventListener('appinstalled', () => { installEvt = null; document.querySelector('.hc-inst')?.remove(); });
+addEventListener('appinstalled', () => { installEvt = null; instEl = null; document.querySelector('.hc-inst')?.remove(); });
 function installBtn() {
   if (isStandalone() || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || top.querySelector('.hc-inst')) return;
@@ -53,7 +53,7 @@ function installBtn() {
       : '1. 點瀏覽器右上角「⋮」選單<br>2. 選「安裝應用程式」或「加到主畫面」<br>3. 主畫面就會多一個「聲瑪主持」') +
       '</p><p class="hc-muted" style="font-size:12px">不用帳號，打開選名字就能用，資料跟 PA Party 主持氣泡同步。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
   });
-  top.querySelector('h1')?.after(b);
+  instEl = b; top.querySelector('h1')?.after(b);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installBtn); else installBtn();
 // 從 PA Party 另開過來的：上方放「返回 PA Party」
@@ -359,9 +359,9 @@ const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-la
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
   let w = top.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; top.querySelector('.hc-clock')?.before(w); }
-  const inst = top.querySelector('.hc-inst');
   w.innerHTML = bar;
-  if (inst) w.prepend(inst);
+  // 安裝放在 🔔 旁邊；裝過（從主畫面打開）就不顯示
+  const now = $('hp-now'); if (instEl && now && !isStandalone()) now.append(instEl);
 }
 document.addEventListener('pointerdown', e => {
   const bar = e.target.closest?.('[data-split]'); if (!bar) return;
