@@ -1,8 +1,8 @@
-// 12.14-SHARE.33 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.34 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.33';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.34';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -320,13 +320,16 @@ function bottomHtml(feedN = 0) {
 
 function feedList() {
   const start = curH(), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
-  return (board.feed || []).filter(f => Date.parse(f.at) >= start && Date.parse(f.at) < start + HOUR && ids.has(f.streamerId));
+  // 這小時點的＋上一小時點了「還沒唱」的（跨過整點的那幾首也要看得到）
+  return (board.feed || []).filter(f => ids.has(f.streamerId) && Date.parse(f.at) < start + HOUR &&
+    (Date.parse(f.at) >= start || (f.waiting && Date.parse(f.at) >= start - HOUR && (f.verb === 'pull' || f.verb === 'live'))));
 }
 function feedHtml() {
   const feed = feedList();
   if (!feed.length) return '<p class="hc-muted pad">還沒有點歌</p>';
   return '<ul class="host-feed">' + feed.slice(0, 20).map(f => {
-    const body = f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
+    const prevW = f.waiting && Date.parse(f.at) < curH();
+    const body = prevW ? '⏳ ' + h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '') + ' <b>（上一小時，還沒唱）</b>' : f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
     return '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
   }).join('') + '</ul>';
 }
