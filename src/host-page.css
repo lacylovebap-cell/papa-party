@@ -338,3 +338,14 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 #hp-now .hc-now{display:inline;opacity:1}
 #hp-space .hc-b.mini,#hp-now .hc-b.mini{font-size:11px!important;padding:2px 8px!important;margin-left:4px}
 .cnt .tapn,.cnt .tapn.ro{width:32px;min-width:32px;padding:0;box-sizing:border-box;text-align:center}
+/* 12.15-SHARE.51 標題兩行：返回・聲瑪怕怕 換人・加班🔔安裝｜時間跨兩行；第二行 誰主持 改時段 */
+.hc-top{grid-template-columns:auto minmax(0,1fr) auto auto!important;column-gap:6px!important;row-gap:5px!important}
+.hc-top h1{display:none!important}
+.hc-top .hc-back{grid-column:1;grid-row:1;align-self:center;font-size:11.5px;padding:3px 9px}
+.hc-top #hp-space{grid-column:2;grid-row:1;align-self:center}
+.hc-top:not(:has(.hc-back)) #hp-space{grid-column:1/3}
+.hc-top .hc-snd{grid-column:3;grid-row:1!important;align-self:center}
+.hc-top #hp-now{grid-column:1/4;grid-row:2}
+.hc-top .hc-clock{grid-column:4;grid-row:1/3;align-self:center;font-size:30px;line-height:1}
+@media(max-width:400px){.hc-top .hc-clock{font-size:26px}.hc-top #hp-space{font-size:12px}}
+@media(max-width:400px){.hc-top .ix{display:none}.hc-top .hc-back{padding:3px 8px;font-size:13px}.hc-top .hc-clock{font-size:25px}.hc-top .hc-snd{gap:3px}}

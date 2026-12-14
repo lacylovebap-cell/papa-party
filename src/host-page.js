@@ -44,7 +44,7 @@ addEventListener('appinstalled', () => { installEvt = null; document.querySelect
 function installBtn() {
   if (isStandalone() || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || top.querySelector('.hc-inst')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.innerHTML = '📲 安裝';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.innerHTML = '📲<span class="ix"> 安裝</span>';
   b.addEventListener('click', async () => {
     if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; return; }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -60,7 +60,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 function backBtn() {
   if (new URLSearchParams(location.search).get('from') !== 'papa' || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || document.querySelector('.hc-back')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.textContent = '‹ 返回'; b.title = '返回 PA Party';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.innerHTML = '‹<span class="ix"> 返回</span>'; b.title = '返回 PA Party';
   const bk = new URLSearchParams(location.search).get('back') || '';
   const dest = /^\/(?!\/)/.test(bk) ? bk : '/app.html'; // 只回本站：從哪個後台開的就回哪個（例如怕怕或某主播的待播）
   b.addEventListener('click', () => { location.href = dest; });
