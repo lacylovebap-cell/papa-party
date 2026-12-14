@@ -206,3 +206,24 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
   .split .rm-x{position:static;grid-column:4;grid-row:1;justify-self:start;margin-left:20px}
 }
 [data-rowbox]{cursor:pointer}[data-rowbox] .det{cursor:auto}
+/* 手機：主播兩行（名字一行、狀態/提歌/現點/金牌一行），標題列分兩行 */
+@media(max-width:519px){
+  .hc-top{flex-wrap:wrap;row-gap:4px}
+  .hc-top h1{flex:1 1 auto;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .hc-top .hc-clock{font-size:18px}
+  .hc-snd{order:3;flex-basis:100%;justify-content:flex-end;flex-wrap:wrap}
+  .split .r.hd-row{display:none}
+  .split .r{grid-template-columns:54px 38px 108px minmax(0,1fr) 14px;row-gap:5px;column-gap:6px}
+  .split .r>:nth-child(1){grid-column:1/4;grid-row:1;justify-self:start}
+  .split .r>:nth-child(6){grid-column:5;grid-row:1}
+  .split .r>:nth-child(2){grid-column:1;grid-row:2;justify-self:start}
+  .split .r>:nth-child(3){grid-column:2;grid-row:2;justify-self:start}
+  .split .r>:nth-child(4){grid-column:3;grid-row:2;justify-self:start}
+  .split .r>:nth-child(5){grid-column:4;grid-row:2;justify-self:start}
+  .split .r>.sub,.split .r>.det{grid-column:1/-1}
+  .split .rm-x{position:static;grid-column:4;grid-row:1;justify-self:start;margin-left:14px}
+  .split .gold button{white-space:nowrap}
+  .hd .hd-btns{flex-wrap:wrap}
+  .feed-card .host-msg i{display:inline;margin:0 0 0 4px}
+  .feed-card .host-msg i::after{content:'\A';white-space:pre}
+}
