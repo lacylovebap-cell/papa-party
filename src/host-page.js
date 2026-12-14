@@ -1,8 +1,8 @@
-// 12.14-SHARE.30 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.31 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.30';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.31';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -164,13 +164,17 @@ let drag = null;
 document.addEventListener('pointerdown', e => {
   const row = e.target.closest?.('[data-drag]');
   if (!row || e.target.closest('button,input,select,textarea,[data-pull]') || !canEdit()) return;
-  const sx = e.clientX, sy = e.clientY;
-  const timer = setTimeout(() => {
-    drag = {row, id: row.dataset.drag, y0: sy}; row.classList.add('dragging'); navigator.vibrate?.(15);
-  }, 300);
-  const cancel = ev => { if (!drag && (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8)) { clearTimeout(timer); off(); } };
+  const sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
+  const start = () => { if (drag) return; drag = {row, id: row.dataset.drag, y0: sy}; row.classList.add('dragging'); navigator.vibrate?.(15); };
+  // 手機：按住 0.3 秒才開始（不然會擋到捲動）；電腦滑鼠：按著往上下拉就開始
+  const timer = mouse ? 0 : setTimeout(start, 300);
   const move = ev => {
-    if (!drag) return cancel(ev);
+    if (!drag) {
+      const dy = Math.abs(ev.clientY - sy), dx = Math.abs(ev.clientX - sx);
+      if (mouse && dy > 6) start();
+      else if (dx > 8 || dy > 8) { clearTimeout(timer); off(); return; }
+      else return;
+    }
     ev.preventDefault();
     drag.row.style.transform = 'translateY(' + (ev.clientY - drag.y0) + 'px)';
     const rows = [...document.querySelectorAll('[data-drag]')].filter(r => r !== drag.row);
@@ -184,8 +188,9 @@ document.addEventListener('pointerdown', e => {
     if (!drag) return;
     const {id, tgt, after} = drag; drag.row.classList.remove('dragging'); drag.row.style.transform = '';
     document.querySelectorAll('.drop-above,.drop-below').forEach(r => r.classList.remove('drop-above', 'drop-below'));
-    drag = null; suppressClick = Date.now();
-    if (!tgt) return;
+    drag = null;
+    if (!tgt) return render();
+    suppressClick = Date.now();
     const ids = lineup().filter(x => x !== id), i = ids.indexOf(tgt.dataset.drag);
     if (i < 0) return;
     ids.splice(after ? i + 1 : i, 0, id);
@@ -243,7 +248,7 @@ document.addEventListener('pointerdown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 });
 function render() {
-  if (!board) return;
+  if (!board || drag) return;
   $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '');
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
