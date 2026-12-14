@@ -349,3 +349,5 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .hc-top .hc-clock{grid-column:4;grid-row:1/3;align-self:center;font-size:30px;line-height:1}
 @media(max-width:400px){.hc-top .hc-clock{font-size:26px}.hc-top #hp-space{font-size:12px}}
 @media(max-width:400px){.hc-top .ix{display:none}.hc-top .hc-back{padding:3px 8px;font-size:13px}.hc-top .hc-clock{font-size:25px}.hc-top .hc-snd{gap:3px}}
+@media(max-width:400px){.hc-top .ix{display:inline}.hc-top .hc-back{font-size:11px;padding:3px 7px}}
+#hp-now [data-sound]{font-size:11px!important;padding:2px 7px!important;margin-left:4px;vertical-align:1px}

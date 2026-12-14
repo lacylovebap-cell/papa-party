@@ -360,7 +360,7 @@ function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
   let w = top.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; top.querySelector('.hc-clock')?.before(w); }
   const inst = top.querySelector('.hc-inst');
-  w.innerHTML = bar + soundHtml();
+  w.innerHTML = bar;
   if (inst) w.prepend(inst);
 }
 document.addEventListener('pointerdown', e => {
@@ -409,10 +409,10 @@ document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-ta
 function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
-  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
+  $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =
-    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })();
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + (EMBED ? '' : ' ' + soundHtml());
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
