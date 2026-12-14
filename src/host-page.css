@@ -351,3 +351,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 @media(max-width:400px){.hc-top .ix{display:none}.hc-top .hc-back{padding:3px 8px;font-size:13px}.hc-top .hc-clock{font-size:25px}.hc-top .hc-snd{gap:3px}}
 @media(max-width:400px){.hc-top .ix{display:inline}.hc-top .hc-back{font-size:11px;padding:3px 7px}}
 #hp-now [data-sound]{font-size:11px!important;padding:2px 7px!important;margin-left:4px;vertical-align:1px}
+/* 按鈕列置中 */
+.stack .tasks,.stack .hd .hd-btns,.side .seg,.side .chips,.side .foot{justify-content:center}
+.stack .hd>b{text-align:center}
+.side .chips .tpl-state{flex-basis:auto}
