@@ -53,11 +53,11 @@ let askedGold = new Set(), seenHour = hourOf(Date.now());
 
 // ---------- 連線 ----------
 // 這小時的主持：照班表；看別人的班時只能看（怕怕可以幫忙改，資料記在當班主持名下）
-// 看上一小時（換檔前一分鐘來不及登記用）：pastHour=true 時所有讀寫都帶 at
-let pastHour = false;
-const prevISO = () => new Date(hourOf(Date.now()) - HOUR).toISOString();
-const atArg = () => pastHour ? {at: prevISO()} : {};
-const curH = () => pastHour ? hourOf(Date.now()) - HOUR : hourOf(Date.now());
+// 看之前的小時（換檔前來不及登記用）：選了小時後，所有讀寫都帶 at
+let selHour = null; // null＝這小時
+const pastOK = () => selHour != null && selHour < hourOf(Date.now()) && hourOf(Date.now()) - selHour <= 12 * HOUR;
+const atArg = () => pastOK() ? {at: new Date(selHour).toISOString()} : {};
+const curH = () => pastOK() ? selHour : hourOf(Date.now());
 const planHost = () => (board?.schedule || {})[String(curH())]?.host || '';
 const view = () => { const p = planHost(); return host && p && p !== host && (board?.hosts || []).includes(p) ? p : host; };
 const watching = () => view() !== host;
@@ -159,6 +159,17 @@ function listHtml() {
 }
 
 // ---------- 主畫面 ----------
+function hourSelect() {
+  const now = hourOf(Date.now()), cur = curH();
+  let o = '';
+  for (let t = now; t >= now - 8 * HOUR; t -= HOUR) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + ':00' + (t === now ? ' 現在' : '') + '</option>';
+  return '<select class="hc-b g mini hour-sel" data-hoursel aria-label="選擇小時">' + o + '</select>';
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.matches?.('[data-hoursel]')) return;
+  const v = Number(t.value); selHour = v < hourOf(Date.now()) ? v : null;
+  version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
+});
 const EMBED = document.documentElement.classList.contains('hc-embed');
 let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0.58));
 const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
@@ -184,7 +195,7 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastHour ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '';
+  const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '';
   $('hp-main').classList.toggle('ro', ro);
   const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
@@ -192,7 +203,7 @@ function render() {
   soundBtn(bar);
   const feedN = feedList().length;
   $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="split" style="--l:' + splitL + 'fr;--r:' + (1 - splitL) + 'fr">' +
-    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + (pastHour ? '<button type="button" class="hc-b mini now" data-hour="now">回到這小時 ▶</button>' : '<button type="button" class="hc-b g mini" data-hour="prev">◀ 上一小時</button>') + '<button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></span></div>' +
+    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回到這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選擇主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
       (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
       '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
@@ -203,8 +214,8 @@ function render() {
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
     '<div class="split-bar" data-split title="拖曳調整左右大小"></div>' +
-    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>' + (pastHour ? hh(curH()) + ':00 那小時通知' : '這小時通知') + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
-  if (canEdit() && !pastHour) checkGold();
+    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>' + (pastOK() ? hh(curH()) + ':00 那小時通知' : '這小時通知') + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
+  if (canEdit() && !pastOK()) checkGold();
 }
 
 function pickerHtml() {
@@ -249,7 +260,7 @@ function feedList() {
 }
 function feedHtml() {
   const feed = feedList();
-  if (!feed.length) return '<p class="hc-muted pad">這小時還沒有點歌</p>';
+  if (!feed.length) return '<p class="hc-muted pad">還沒有點歌</p>';
   return '<ul class="host-feed">' + feed.slice(0, 20).map(f => {
     const body = f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
     return '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
@@ -469,7 +480,7 @@ document.addEventListener('click', async e => {
   }
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
-  if ((el = q('[data-hour]'))) { pastHour = el.dataset.hour === 'prev'; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
+  if ((el = q('[data-hour]'))) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
