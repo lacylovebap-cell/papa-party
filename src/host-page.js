@@ -1,8 +1,8 @@
-// 12.14-SHARE.34 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.35 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.34';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.35';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -54,6 +54,7 @@ let askedGold = new Set(), seenHour = hourOf(Date.now());
 // ---------- 連線 ----------
 // 這小時的主持：照班表；看別人的班時只能看（怕怕可以幫忙改，資料記在當班主持名下）
 // 看之前的小時（換檔前來不及登記用）：選了小時後，所有讀寫都帶 at
+let hoLocal = null, hoDirty = false, hoTimer = 0;
 let selHour = null, showRev = false; // null＝這小時
 const pastOK = () => selHour != null && selHour < hourOf(Date.now()) && hourOf(Date.now()) - selHour <= 12 * HOUR;
 const atArg = () => pastOK() ? {at: new Date(selHour).toISOString()} : {};
@@ -62,7 +63,7 @@ const planHost = () => (board?.schedule || {})[String(curH())]?.host || '';
 const view = () => { const p = planHost(); return host && p && p !== host && (board?.hosts || []).includes(p) ? p : host; };
 const watching = () => view() !== host;
 const canEdit = () => !watching() || host === '怕怕';
-const OWN = ['addHost', 'swapHost', 'askNew', 'schedule'];
+const OWN = ['addHost', 'swapHost', 'askNew', 'schedule', 'handover'];
 async function post(body) {
   const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, ...body})});
   const d = await r.json().catch(() => ({}));
@@ -294,8 +295,14 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button></div>';
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button></div>';
   if (tab === 'feed') tab = 'pad';
+  if (tab === 'handover') {
+    const ho = board.handover || {};
+    return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
+      '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1">' + h(hoLocal ?? ho.text ?? '') + '</textarea>' +
+      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span><button type="button" class="hc-b" data-copy="ho">📋 複製</button></div>';
+  }
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
     // 收益：只先列一格（第一個還沒填的），其他收起來，按「展開」才看全部
@@ -560,7 +567,7 @@ document.addEventListener('click', async e => {
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
   if ((el = q('[data-hour]'))) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
-  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
@@ -682,6 +689,10 @@ document.addEventListener('input', e => {
   if (t.id === 'hc-pad') padInput(t.value);
   if (t.id === 'hc-q' && picker) { picker.q = t.value; const pos = t.selectionStart; render(); const qi = $('hc-q'); qi.focus(); qi.setSelectionRange(pos, pos); }
   if (t.closest?.('.pick-list') && t.type === 'checkbox' && picker) { picker.chosen = t.checked ? [...new Set([...picker.chosen, t.value])] : picker.chosen.filter(x => x !== t.value); }
+  if (t.id === 'hc-ho') {
+    hoLocal = t.value; hoDirty = true; const sv = $('hc-ho-saved'); if (sv) sv.textContent = '儲存中…';
+    clearTimeout(hoTimer); hoTimer = setTimeout(async () => { const v = hoLocal; const d = await act({act:'handover', value:v}, false); if (d) { hoDirty = false; board.handover = {text:v, at:d.updatedAt, by:host}; if (hoLocal === v) hoLocal = null; const sv2 = $('hc-ho-saved'); if (sv2) sv2.textContent = hm(Date.parse(d.updatedAt)) + ' ' + host + ' 已儲存'; } }, 1000);
+  }
   if (t.id === 'hc-checkin') { clearTimeout(padTimer); padTimer = setTimeout(() => { const v = JSON.stringify({t:t.value, b:ckHash(checkinAuto())}); board.mine.checkinOverride = v; act({act:'checkin', value:v}, false); }, 1200); }
 });
 document.addEventListener('change', e => {
