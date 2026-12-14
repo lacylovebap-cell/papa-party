@@ -129,7 +129,7 @@ function row(id, kind) {
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
-    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.done ? ' ✅' : '')).join('<br>') : '';
+    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.carried ? ' (跨檔)' : '') + (r.done ? ' ✅' : '')).join('<br>') : '';
     html += '<div class="det">' + (songs ? '<p>' + songs + '</p>' : '') +
       '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '現點由系統算' : '一個金牌＝現點 +10') + '</small></p>' +
       '<input class="note" data-note="' + h(id) + '" maxlength="120" placeholder="備注（例如：22 點下麥 10 分鐘）" value="' + h(m.note) + '">' +
