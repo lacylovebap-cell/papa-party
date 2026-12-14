@@ -1,8 +1,8 @@
-// 12.14-SHARE.29 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.30 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.29';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.30';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -156,7 +156,7 @@ function listHtml() {
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
     (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>' +
-    (ids.some(id => !isAuto(id)) ? '<p class="hint">💖手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '');
+    (ids.some(id => !isAuto(id)) ? '<p class="hint">💖手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播不放，就可以上下拖曳排順序。</p>' : '');
 }
 
 // ---------- 麥序拖曳排序（按住 0.3 秒再拖） ----------
@@ -198,6 +198,22 @@ let suppressClick = 0;
 document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {passive: false});
 document.addEventListener('click', e => { if (Date.now() - suppressClick < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-drag]')) e.preventDefault(); });
+
+// ---------- 有新版就自動重新整理（每 2 分鐘看一次，正在打字或開著視窗時先不動） ----------
+const MY_VER = (import.meta.url.match(/[?&]v=([^&]+)/) || [])[1] || '';
+async function checkVer() {
+  if (!MY_VER || document.hidden) return;
+  try {
+    const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
+    const v = (t.match(/host-page\.js\?v=([^"'&]+)/) || [])[1];
+    if (!v || v === MY_VER) return;
+    const busy = document.querySelector('.hc-modal') || drag || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    if (busy) return;
+    if (typeof padDirty !== 'undefined' && padDirty) await savePad();
+    location.reload();
+  } catch {}
+}
+setInterval(checkVer, 120e3);
 
 // ---------- 主畫面 ----------
 function hourSelect() {
@@ -246,7 +262,6 @@ function render() {
   $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="split" style="--l:' + splitL + 'fr;--r:' + (1 - splitL) + 'fr">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
-      (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
       '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
       '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
       (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔主播') + '</button>') +
