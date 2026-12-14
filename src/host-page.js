@@ -1,8 +1,8 @@
-// 12.14-SHARE.40 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.41 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.40';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.41';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -100,6 +100,21 @@ function softUpdate() { const list = document.querySelector('.list'); if (list &
 async function act(body, refresh = true) {
   try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...atArg(), ...body}); if (refresh) { version = ''; await load(true); } return d; }
   catch (err) { toast(err.message); return null; }
+}
+
+// ---------- 最後一檔沒人操作就自動休息 ----------
+// 打烊前 1 小時內（含加班），超過 10 分鐘沒有人按、打字，就停止連線；一動就醒來
+let lastAct = Date.now(), resting = false;
+['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, () => {
+  lastAct = Date.now();
+  if (resting) { resting = false; version = ''; nextAt = 0; load(true); }
+}, true));
+function idleRest() {
+  if (resting) return true;
+  const close = Date.parse(board?.closesAt || '');
+  if (!board || frozenInfo || !Number.isFinite(close) || Date.now() < close - HOUR || Date.now() - lastAct < 10 * 60e3) return false;
+  resting = true; render(); $('hp-updated').textContent = '已自動休息（10 分鐘沒有操作）';
+  return true;
 }
 
 // ---------- 休息中 ----------
@@ -273,7 +288,7 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const closedBar = frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span><button type="button" class="hc-b" data-ot>⏰ 加班 1 小時</button></div>' : '';
+  const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，已自動休息（不連線）。按任何地方就會繼續更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span><button type="button" class="hc-b" data-ot>⏰ 加班 1 小時</button></div>' : '';
   const banner = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   $('hp-main').classList.toggle('ro', ro);
   const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
@@ -747,6 +762,6 @@ if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="hos
 else {
   load(true);
   // 營業中每 15 秒；休息中完全不連線（開門時才醒來）；背景分頁不連線；跳窗或選主播時暫停
-  setInterval(() => { if (!document.hidden && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() >= nextAt) load(); });
+  setInterval(() => { if (!document.hidden && !idleRest() && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
