@@ -1,8 +1,8 @@
-// 12.14-SHARE.25 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.26 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.25';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.26';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -154,6 +154,21 @@ function listHtml() {
 }
 
 // ---------- 主畫面 ----------
+const EMBED = document.documentElement.classList.contains('hc-embed');
+let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0.58));
+const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
+function soundBtn(bar = '') {
+  const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
+  let w = top.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; top.querySelector('.hc-clock')?.before(w); }
+  w.innerHTML = bar + soundHtml();
+}
+document.addEventListener('pointerdown', e => {
+  const bar = e.target.closest?.('[data-split]'); if (!bar) return;
+  const box = bar.parentElement, r = box.getBoundingClientRect(); e.preventDefault();
+  const move = ev => { splitL = Math.min(0.75, Math.max(0.3, (ev.clientX - r.left) / r.width)); box.style.setProperty('--l', splitL + 'fr'); box.style.setProperty('--r', (1 - splitL) + 'fr'); };
+  const up = () => { store.set('split4', splitL); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
 function render() {
   if (!board) return;
   $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '');
@@ -166,11 +181,13 @@ function render() {
   const ro = !canEdit();
   const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(hourOf(Date.now())) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span><button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button></div>' : '';
   $('hp-main').classList.toggle('ro', ro);
-  $('hp-main').innerHTML = banner +
-    '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
+  const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
-      '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button></div>' +
-    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></div>' +
+      '</div>';
+  soundBtn(bar);
+  const feedN = feedList().length;
+  $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="split" style="--l:' + splitL + 'fr;--r:' + (1 - splitL) + 'fr">' +
+    '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns"><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></span></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
       (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
       '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
@@ -180,7 +197,8 @@ function render() {
         return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '冠廳・刷卡・辦卡・活動' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
-    '<div class="hc-card">' + bottomHtml() + '</div>' + feedHtml();
+    '<div class="split-bar" data-split title="拖曳調整左右大小"></div>' +
+    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>這小時通知' + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
   if (canEdit()) checkGold();
 }
 
@@ -198,8 +216,9 @@ function pickerHtml() {
     '</div><div class="pick-act"><small>' + (picker.mode === 'on' ? '麥上最多 6 位' : '不在麥上、但也收到歌的人') + '</small><button type="button" class="hc-b g" data-pick-close>取消</button><button type="button" class="hc-b" data-pick-save>確定</button></div></div>';
 }
 
-function bottomHtml() {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">📝 麥序記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">🧾 打卡表</button></div>';
+function bottomHtml(feedN = 0) {
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button></div>';
+  if (tab === 'feed') tab = 'pad';
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
     const rev = shift.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('');
@@ -219,14 +238,17 @@ function bottomHtml() {
     (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + (hist.length - 1 - i) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
-function feedHtml() {
+function feedList() {
   const start = hourOf(Date.now()), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
-  const feed = (board.feed || []).filter(f => Date.parse(f.at) >= start && ids.has(f.streamerId));
-  if (!feed.length) return '';
-  return '<div class="hc-card"><div class="hd"><b>這小時通知</b></div><ul class="host-feed">' + feed.slice(0, 20).map(f => {
+  return (board.feed || []).filter(f => Date.parse(f.at) >= start && ids.has(f.streamerId));
+}
+function feedHtml() {
+  const feed = feedList();
+  if (!feed.length) return '<p class="hc-muted pad">這小時還沒有點歌</p>';
+  return '<ul class="host-feed">' + feed.slice(0, 20).map(f => {
     const body = f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
     return '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
-  }).join('') + '</ul></div>';
+  }).join('') + '</ul>';
 }
 
 // ---------- 打卡表 ----------
