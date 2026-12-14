@@ -1,8 +1,8 @@
-// 12.14-SHARE.36 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.37 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.36';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.37';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -410,15 +410,17 @@ function checkSwap() {
 }
 
 // ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
+// 金牌詢問按「取消」（按錯了）：這次不算，現點數字再變動、還是滿 10 首時會再問
+const goldSkip = {};
 function checkGold() {
   if (!board || document.querySelector('.hc-modal')) return;
   const ids = [...new Set([...lineup(), ...(board.mine?.unassigned || []), hostId()])];
   for (const id of ids) {
     const m = hourly(id), level = (m.gold_asked || 0) + 1, key = id + '@' + board.hour + '#' + level;
-    if (liveOf(id) >= level * 10 && !askedGold.has(key)) {
+    if (liveOf(id) >= level * 10 && !askedGold.has(key) && goldSkip[key] !== liveOf(id)) {
       askedGold.add(key);
       return modal('<div class="big">🥇</div><b>' + h(nameOf(id)) + ' 這小時現點滿 ' + level * 10 + ' 首</b><p>是同一個人給的金牌嗎？</p>' +
-        '<div class="row2"><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
+        '<div class="row2"><button type="button" class="hc-b g" data-gold-cancel="' + h(key) + '" data-id="' + h(id) + '">取消</button><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
     }
   }
 }
@@ -517,6 +519,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-gold]'))) return quick('gold', el.dataset.gold, Number(el.dataset.d));
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
   if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
+  if ((el = q('[data-gold-cancel]'))) { const k = el.dataset.goldCancel; askedGold.delete(k); goldSkip[k] = liveOf(el.dataset.id); document.querySelector('.hc-modal')?.remove(); return; }
   if ((el = q('[data-gold-ans]'))) { document.querySelector('.hc-modal')?.remove(); return act({act:'goldAnswer', subject:el.dataset.id, level:Number(el.dataset.level), yes:el.dataset.goldAns === '1'}); }
   if ((el = q('[data-rm-ask]'))) {
     const key = el.dataset.rmAsk, hr = curH();
