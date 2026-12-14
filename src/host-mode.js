@@ -1,4 +1,4 @@
-// 12.14-HOST.8 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
+// 12.15-HOST.9 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
@@ -75,7 +75,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
       const tb = e.target.closest('[data-host-tab]');
       if (tb) { tab = tb.dataset.hostTab; paint(); placePanel(); return; }
       if (e.target.closest('[data-host-hide]')) return setHidden(true);
-      if (e.target.closest('[data-host-board]')) { if (board?.boardUrl) open_(board.boardUrl); return; }
+      if (e.target.closest('[data-host-board]')) { if (board?.boardUrl) openHostWeb(board.boardUrl); return; }
       const sw = e.target.closest('[data-host-swap]');
       if (sw) return hostAct({act:'swapHost', hour:sw.dataset.hostSwap}, '已改成妳主持，也通知總裁了');
       const m = e.target.closest('[data-m]');
@@ -125,6 +125,14 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     fabHidden = v; try { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); } catch {}
     if (v) { close(); toast('氣泡收起來了，按「主持」旁的 🎙️ 可以再打開'); } else { mount(); paint(); open(); }
     paint();
+  }
+  // 另開主持端：電腦開新視窗；手機一律用瀏覽器開網頁版，不蓋掉 PA Party
+  function openHostWeb(url) {
+    const abs = new URL(url, location.href).href, ua = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (/android/i.test(ua)) { location.href = 'intent://' + abs.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(abs) + ';end'; return; }
+    if (ios) { location.href = 'x-safari-' + abs; setTimeout(() => { if (document.visibilityState === 'visible') open_(url); }, 1200); return; }
+    open_(url);
   }
   function open_(url) { const w = window.open(new URL(url, location.href).href, '_blank', 'noopener'); if (!w) toast('請允許開啟新視窗'); }
 
@@ -283,16 +291,16 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     if (!board?.hosting && frame) { frame.remove(); frame = null; }
     if (panel.hidden || !board) return;
     if (!panel.querySelector('.host-frame-wrap')) panel.innerHTML = '<div class="host-head"></div><div class="host-tabs"></div><div class="host-frame-wrap"></div><div class="host-body"></div>';
-    const useBoard = tab === 'board' && board.boardUrl;
+    const useBoard = !!board.boardUrl; // 通知已併進看板的「這小時通知」，不再分兩頁
     panel.classList.toggle('is-board', !!useBoard);
-    panel.querySelector('.host-head').innerHTML = '<b>🎙️ 主持中</b><select data-host-end data-no-search aria-label="下播時間">' + endOptions() + '</select><button type="button" data-host-hide title="收起氣泡（按待播「主持」旁的 🎙️ 再打開）">收起氣泡</button><button type="button" data-host-close aria-label="關閉">✕</button>';
-    panel.querySelector('.host-tabs').innerHTML = board.boardUrl ? '<button type="button" data-host-tab="board" class="' + (useBoard ? 'on' : '') + '">📋 主持看板</button><button type="button" data-host-tab="feed" class="' + (!useBoard ? 'on' : '') + '">🔔 通知' + (n ? ' <em>' + n + '</em>' : '') + '</button>' +
-      '<button type="button" class="host-pop" data-host-board title="用新分頁開啟">↗</button>' : '';
+    panel.querySelector('.host-head').innerHTML = '<b>🎙️ 主持中</b><select data-host-end data-no-search aria-label="下播時間">' + endOptions() + '</select>' + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開主持端</button>' : '') + '<button type="button" data-host-hide title="收起氣泡（按待播「主持」旁的 🎙️ 再打開）">收起氣泡</button><button type="button" data-host-close aria-label="關閉">✕</button>';
+    panel.querySelector('.host-tabs').innerHTML = '';
+    panel.querySelector('.host-tabs').hidden = true;
     if (useBoard) ensureFrame();
     panel.querySelector('.host-frame-wrap').hidden = !useBoard;
     const body = panel.querySelector('.host-body');
     body.hidden = !!useBoard;
-    if (useBoard) return;
+    if (useBoard) { markSeen(); return; }
     const streamers = (board.streamers || []).filter(s => watching(s.id));
     const {main, earlier} = feedParts();
     const startTxt = String(new Date(hostHour()).getHours()).padStart(2, '0') + ':00';
@@ -305,10 +313,10 @@ export function createHostMode({document, apikey, token, active, toast = () => {
       (earlier.length ? '<button type="button" class="host-earlier" data-host-earlier aria-expanded="' + showEarlier + '">' + (showEarlier ? '▲ 收起前一小時' : '▼ 展開前一小時（' + earlier.length + '）') + '</button>' +
         (showEarlier ? '<ul class="host-feed is-earlier">' + earlier.map(f => feedItem(f, false)).join('') + '</ul>' : '') : '') +
       (board.wechatBound ? '<p class="host-note">已同步微信主持模式</p>' : '');
-    if (tab === 'feed') markSeen();
+    markSeen();
   }
 
-  function open() { mount(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); if (tab === 'feed') markSeen(); }
+  function open() { mount(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); }
   function close() { if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); }
 
   let checked = false;

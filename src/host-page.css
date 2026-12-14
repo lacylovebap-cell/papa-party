@@ -228,3 +228,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
   .feed-card .host-msg i::after{content:'\A';white-space:pre}
 }
 .hc-notice{cursor:pointer}.hc-notice .box{text-align:center}.hc-notice .box p{line-height:1.7}
+
+.hc-inst{font-size:12px;padding:4px 9px;white-space:nowrap}
+.hp-papa{text-align:center;font-size:11px;margin:18px 0 10px;opacity:.45}.hp-papa a{color:inherit}
+.hc-embed .hp-papa{display:none}

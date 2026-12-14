@@ -1,8 +1,8 @@
-// 12.14-SHARE.42 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.15-SHARE.43 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.42';
+import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.43';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -32,6 +32,26 @@ function themeButton() {
   label(); foot.append(b);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', themeButton); else themeButton();
+// 安裝主持端（獨立 App）：Android／電腦用系統安裝視窗，iPhone 顯示加入主畫面教學；已安裝或在氣泡裡就不顯示
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installBtn(); });
+addEventListener('appinstalled', () => { installEvt = null; document.querySelector('.hc-inst')?.remove(); });
+function installBtn() {
+  if (isStandalone() || new URLSearchParams(location.search).get('embed') === '1') return;
+  const top = document.querySelector('.hc-top'); if (!top || top.querySelector('.hc-inst')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.textContent = '📲 安裝主持端';
+  b.addEventListener('click', async () => {
+    if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; return; }
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    modal('<b>📲 安裝聲瑪主持端</b><p style="text-align:left;line-height:1.7">' + (ios
+      ? '1. 用 <b>Safari</b> 打開這個頁面<br>2. 點下方的「分享」⬆️<br>3. 選「加入主畫面」<br>4. 主畫面就會多一個「聲瑪主持」'
+      : '1. 點瀏覽器右上角「⋮」選單<br>2. 選「安裝應用程式」或「加到主畫面」<br>3. 主畫面就會多一個「聲瑪主持」') +
+      '</p><p class="hc-muted" style="font-size:12px">不用帳號，打開選名字就能用，資料跟 PA Party 主持氣泡同步。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
+  });
+  top.querySelector('h1')?.after(b);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installBtn); else installBtn();
 // 放在 PA Party 主持氣泡裡（?embed=1）：拿掉標題和頁尾，畫面更緊湊
 if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('hc-embed');
