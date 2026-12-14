@@ -205,3 +205,4 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
   .split .r>:nth-child(1){grid-column:1/4}
   .split .rm-x{position:static;grid-column:4;grid-row:1;justify-self:start;margin-left:20px}
 }
+[data-rowbox]{cursor:pointer}[data-rowbox] .det{cursor:auto}

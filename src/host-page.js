@@ -1,8 +1,8 @@
-// 12.14-SHARE.31 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.32 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.31';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.32';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -137,7 +137,7 @@ function row(id, kind) {
   const showCells = kind === 'on' || kind === 'me';
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
-  let html = '<div class="r' + (isOpen ? ' open' : '') + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
+  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>' +
     (kind !== 'me' ? '<button type="button" class="rm-x" data-rm-ask="' + h(kind + id) + '" aria-label="移除這小時">✕</button>' : '');
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
@@ -498,6 +498,8 @@ document.addEventListener('click', async e => {
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); } return render(); }
+  // 點整個框（不是按鈕、輸入框、展開後的內容）也能展開
+  if (!q('[data-row]') && !q('button,input,select,textarea,a,label,[data-pull],.det') && (el = q('[data-rowbox]'))) { openRow = openRow === el.dataset.rowbox ? '' : el.dataset.rowbox; return render(); }
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
   if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
   if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
