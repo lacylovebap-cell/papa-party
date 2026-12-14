@@ -1,3 +1,4 @@
+// 12.15-SHARE.49 一頁式（手機、電腦、氣泡同一個排版）。
 // 12.15-SHARE.48 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
@@ -11,6 +12,8 @@ const LS = k => 'papa-host:' + share + ':' + k;
 const STATUS = {'空閒中':['空閒','free'],'忙碌中':['忙碌','busy'],'準備中':['準備','prep'],'暫停點歌':['暫停','pause']};
 const VERB = {pull:'提了',live:'點了',cancel:'取消了',kind:'改了類型',edit:'改了'};
 const TASKS = ['冠廳','刷卡','辦卡','活動'];
+// 公版麥序模板：主持沒存過自己的模板就用這份
+const DEFAULT_TPL = '歡迎走進聲瑪樂團🎉\n🎤麥序：\n📒日任：\n收益低標差  首⚠️全麥低標差8波🏃\n更多優惠方案可詢問or右上角公告📣';
 const LIMIT = 2, HOUR = 3600e3, TZ = 8 * HOUR;
 const hourOf = ms => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
 const hh = ms => String(new Date(ms).getHours());
@@ -40,7 +43,7 @@ addEventListener('appinstalled', () => { installEvt = null; document.querySelect
 function installBtn() {
   if (isStandalone() || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || top.querySelector('.hc-inst')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.innerHTML = '📲 安裝<span class="hc-inst-x">主持端</span>';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.innerHTML = '📲 安裝';
   b.addEventListener('click', async () => {
     if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; return; }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -216,33 +219,32 @@ function row(id, kind) {
   const [label, cls] = auto ? (STATUS[a?.status] || ['—', 'pause']) : (m.busy ? ['忙碌', 'busy'] : ['標忙碌', 'none']);
   const pulls = auto ? Math.min(LIMIT, Math.ceil(Number(a?.pulled) || 0)) : m.pulls, full = pulls >= LIMIT;
   const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulls ? 'on' : '') + '"' + (auto ? '' : ' data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '" role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + '"') + '></i>').join('');
-  const liveCell = auto ? '<span class="q">現點 ' + live + '</span>'
-    : '<span class="cnt">現點 <button type="button" data-live="' + h(id) + '" data-d="-1" aria-label="現點減一">−</button><button type="button" class="num" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">' + live + '</button><button type="button" data-live="' + h(id) + '" data-d="1" aria-label="現點加一">＋</button></span>';
+  // 點數字 +1、長按 −1、點「現點 ✎」自己輸入
+  const liveCell = auto ? '<span class="q lv">現點 <b class="num-ro">' + live + '</b></span>'
+    : '<span class="cnt lv"><button type="button" class="lbl" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">現點 ✎</button><button type="button" class="tapn" data-tap="' + h(id) + '" aria-label="現點 ' + live + '，點一下加一，長按減一">' + live + '</button></span>';
   const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
   const isOpen = openRow === kind + id;
   const showCells = kind === 'on' || kind === 'me';
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
-  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em>手動</em>') + '</b>' +
-    statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>' +
-    (kind !== 'me' ? '<button type="button" class="rm-x" data-rm-ask="' + h(kind + id) + '" aria-label="移除這小時">✕</button>' : '');
+  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '><b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>') + '</b>' +
+    statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
     const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.carried ? ' (跨檔)' : '') + (r.done ? ' ✅' : '')).join('<br>') : '';
     html += '<div class="det">' + (songs ? '<p>' + songs + '</p>' : '') +
       '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '現點由系統算' : '一個金牌＝現點 +10') + '</small></p>' +
       '<input class="note" data-note="' + h(id) + '" maxlength="120" placeholder="備注（例如：22 點下麥 10 分鐘）" value="' + h(m.note) + '">' +
-      (kind !== 'me' ? '<button type="button" class="hc-link" data-remove="' + h(kind + id) + '">從' + (kind === 'un' ? '未排檔' : '這檔') + '移除</button>' : '') + '</div>';
+      (kind !== 'me' ? '<button type="button" class="hc-link" data-rm-ask="' + h(kind + id) + '">✕ 從' + (kind === 'un' ? '未排檔' : '這檔') + '移除</button>' : '') + '</div>';
   }
   return html + '</div>';
 }
 function listHtml() {
   const ids = lineup(), un = board.mine?.unassigned || [];
-  return '<div class="list">' + (ids.length ? '<div class="r hd-row"><span>主播</span><span>狀態</span><span>提歌</span><span>現點</span><span>金牌</span><span></span></div>' : '') +
+  return '<div class="list">' +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
-    (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>' +
-    (ids.length ? '<details class="hc-tip"' + (tipOpen ? ' open' : '') + '><summary>💡 小 TIP</summary>' + (ids.some(id => !isAuto(id)) ? '<p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '') + '<p class="hint">👆 點擊主播可展開清單。</p></details>' : '');
+    (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>';
 }
 
 // ---------- 麥序拖曳排序（按住 0.3 秒再拖） ----------
@@ -364,9 +366,42 @@ document.addEventListener('pointerdown', e => {
   const up = () => { store.set('split4', splitL); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 });
-let msgOpen = false, tipOpen = false;
-document.addEventListener('toggle', e => { if (e.target.classList?.contains('hc-tip')) tipOpen = e.target.open; }, true);
-document.addEventListener('click', e => { if (e.target.closest?.('[data-msg]')) { msgOpen = !msgOpen; render(); } });
+// 會展開的小框：訊息跑馬燈、通知跑馬燈、💡、金牌。點一下展開，點別的地方就收回
+let msgOpen = false, tipOpen = false, goldOpen = false, feedOpen = false;
+let tickMsgs = [], tickFeed = [], msgIdx = 0, feedIdx = 0;
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest?.('[data-msg]') && !t.closest('button')) { msgOpen = true; return render(); }
+  if (t.closest?.('[data-feed]')) { feedOpen = true; return render(); }
+  if (t.closest?.('[data-tip-toggle]')) { tipOpen = !tipOpen; goldOpen = false; return render(); }
+  if (t.closest?.('[data-gold-toggle]')) { goldOpen = !goldOpen; tipOpen = false; return render(); }
+});
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (!t.closest || t.closest('.hc-modal') || t.closest('input,textarea,select')) return;
+  let ch = false;
+  if (msgOpen && !t.closest('[data-msg-box],[data-msg]')) { msgOpen = false; ch = true; }
+  if (feedOpen && !t.closest('[data-feed-box],[data-feed]')) { feedOpen = false; ch = true; }
+  if (tipOpen && !t.closest('[data-tip-box],[data-tip-toggle]')) { tipOpen = false; ch = true; }
+  if (goldOpen && !t.closest('[data-gold-box],[data-gold-toggle]')) { goldOpen = false; ch = true; }
+  if (ch) setTimeout(render, 0);
+}, true);
+// 跑馬燈：兩則以上每 4 秒換一則（只換字，不整頁重畫）
+function tickHtml(list, i) { return list.length ? list[i % list.length] + (list.length > 1 ? '<span class="tk-n">' + (i % list.length + 1) + '/' + list.length + '</span>' : '') : ''; }
+setInterval(() => {
+  if (document.hidden) return;
+  const a = document.querySelector('[data-msg]'); if (a && tickMsgs.length > 1) { msgIdx++; a.innerHTML = tickHtml(tickMsgs, msgIdx); }
+  const b = document.querySelector('[data-feed] .tk-body'); if (b && tickFeed.length > 1) { feedIdx++; b.innerHTML = tickHtml(tickFeed, feedIdx); }
+}, 4000);
+// 長按數字 −1（0.5 秒，手機會震一下）；點一下 +1
+let longAt = 0, longT = 0;
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('[data-tap]'); if (!b) return;
+  clearTimeout(longT);
+  longT = setTimeout(() => { if (!canEdit()) return toast('這小時是「' + view() + '」主持，妳只能看喔'); longAt = Date.now(); navigator.vibrate?.(30); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
 function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
@@ -381,9 +416,10 @@ function render() {
   const ro = !canEdit();
   const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，已自動休息（不連線）。按任何地方就會繼續更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
   const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
-  const msgN = (bannerAll.match(/class="hc-watch"/g) || []).length;
-  const banner = msgN && msgOpen ? '<div class="hc-msgs">' + bannerAll + '</div>' : '';
-  const msgBtn = msgN ? '<button type="button" class="hc-b g hc-msg-b' + (msgOpen ? ' on' : '') + '" data-msg>' + (msgOpen ? '收起訊息' : '查看訊息') + ' <em>' + msgN + '</em></button>' : '';
+  tickMsgs = (bannerAll.match(/<div class="hc-watch">[\s\S]*?<\/span>/g) || []).map(x => x.replace('<div class="hc-watch">', ''));
+  const msgN = tickMsgs.length;
+  const banner = !msgN ? '' : msgOpen ? '<div class="hc-msgs" data-msg-box>' + bannerAll + '</div>' : '<div class="hc-watch hc-tick" data-msg role="button" tabindex="0">' + tickHtml(tickMsgs, msgIdx) + '</div>';
+  const msgBtn = '';
   $('hp-main').classList.toggle('ro', ro);
   const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
   const bar = '<div class="hc-bar">' + demoBtn + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
@@ -391,18 +427,22 @@ function render() {
       '</div>';
   soundBtn(bar);
   const feedN = feedList().length;
-  $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="split" style="--l:' + splitL + 'fr;--r:' + (1 - splitL) + 'fr">' +
+  const gp = goldPairs();
+  const tipHtml = (ids.some(id => !isAuto(id)) ? '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
+  const tipBox = tipOpen && tipHtml ? '<div class="pop" data-tip-box>' + tipHtml + '</div>' : '';
+  const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
+  $('hp-main').innerHTML = banner + (EMBED ? '<div class="hc-tools">' + bar + soundHtml() + '</div>' : '') + '<div class="stack">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
-      (picker ? pickerHtml() : '') + listHtml() +
-      '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
-      '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
-      (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔主播') + '</button>') +
+      (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox +
+      '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
+      '<span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
+      (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 金牌 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '') +
+      (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔') + '</button>') +
       (() => { const filled = TASKS.filter(k => tasks[k]).length;
         return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '冠廳・刷卡・辦卡・活動' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
-    '<div class="split-bar" data-split title="拖曳調整左右大小"></div>' +
-    '<div class="side-col"><div class="hc-card side">' + bottomHtml(feedN) + '</div><div class="hc-card feed-card"><div class="hd"><b>' + (pastOK() ? hh(curH()) + ':00 那小時通知' : '這小時通知') + (feedN ? '（' + feedN + '）' : '') + '</b></div>' + feedHtml() + '</div></div></div>';
+    '<div class="hc-card side">' + bottomHtml(feedN) + feedTicker() + '</div></div>';
   if (canEdit() && !pastOK()) checkGold();
 }
 
@@ -427,7 +467,7 @@ function bottomHtml(feedN = 0) {
     const ho = board.handover || {};
     return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
       '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1">' + h(hoLocal ?? ho.text ?? '') + '</textarea>' +
-      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span><button type="button" class="hc-b" data-copy="ho">📋 複製</button></div>';
+      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span><button type="button" class="hc-b" data-copy="ho">📋 一鍵複製</button></div>';
   }
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
@@ -436,18 +476,18 @@ function bottomHtml(feedN = 0) {
     const shown = showRev || shift.length <= 1 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
     const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 1 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + '>' + h(checkinText()) + '</textarea>' +
-      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 複製</button></div>';
+      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 一鍵複製</button></div>';
   }
   const hist = board.mine?.history || [];
   const tpl = board.mine?.template || '';
   // 我的麥序：自己定一份固定模板；按一下就把記事本換成模板（今天重新開始），再自己改
   return tabs + '<div class="chips"><button type="button" class="chip" data-tpl-use>🎤 我的麥序</button>' +
-    '<button type="button" class="chip g" data-tpl-edit>✏️ ' + (tpl ? '修改模板' : '設定模板') + '</button>' +
-    '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '還沒有模板') + '</span></div>' +
+    '<button type="button" class="chip g" data-tpl-edit>✏️ 修改模板</button>' +
+    '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '公版模板') + '</span></div>' +
     '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存">' + h(padValue()) + '</textarea>' +
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
-    '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button><button type="button" class="hc-b" data-copy="pad">📋 複製</button></div>' +
+    '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button><button type="button" class="hc-b" data-copy="pad">📋 一鍵複製</button></div>' +
     (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + (hist.length - 1 - i) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
@@ -457,17 +497,30 @@ function feedList() {
   return (board.feed || []).filter(f => ids.has(f.streamerId) && Date.parse(f.at) < start + HOUR &&
     (Date.parse(f.at) >= start || (Date.parse(f.at) >= start - HOUR && ((f.waiting && (f.verb === 'pull' || f.verb === 'live')) || f.verb === 'carry'))));
 }
+function feedBody(f) {
+  const prevW = f.waiting && Date.parse(f.at) < curH();
+  return prevW ? '⏳ ' + h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '') + ' <b>跨檔（還沒唱）</b>' : f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
+}
 function feedHtml() {
   const feed = feedList();
   if (!feed.length) return '<p class="hc-muted pad">還沒有點歌</p>';
-  return '<ul class="host-feed">' + feed.slice(0, 20).map(f => {
-    const prevW = f.waiting && Date.parse(f.at) < curH();
-    const body = prevW ? '⏳ ' + h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '') + ' <b>跨檔（還沒唱）</b>' : f.verb === 'carry' ? '🔀 ' + h(f.who) + ' ' + h(f.songs) + ' ' + h(f.t) + ' <b>跨檔</b>' : h(f.who) + ' <b>' + (VERB[f.verb] || '') + '</b> ' + h(f.songs || '');
-    return '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + body + '</li>';
-  }).join('') + '</ul>';
+  return '<ul class="host-feed">' + feed.slice(0, 20).map(f => '<li class="host-msg"><span class="t">' + h(f.t) + '</span><i>' + h(f.streamer || '') + '</i>' + feedBody(f) + '</li>').join('') + '</ul>';
+}
+// 通知：平常一行跑馬燈，點了展開全部，點別的地方收回
+function feedTicker() {
+  const feed = feedList().slice(0, 20), title = pastOK() ? hh(curH()) + ':00 那小時通知' : '這小時通知';
+  tickFeed = feed.map(f => '<span class="tt">' + h(f.t) + '</span>' + (f.streamer ? '<i>' + h(f.streamer) + '</i>｜' : '') + feedBody(f));
+  if (!feed.length) return '<div class="hc-tick feed empty">🔔 ' + title + '：還沒有點歌</div>';
+  if (feedOpen) return '<div class="feed-open" data-feed-box><div class="hd"><b>🔔 ' + title + '（' + feed.length + '）</b></div>' + feedHtml() + '</div>';
+  return '<div class="hc-tick feed" data-feed role="button" tabindex="0"><b class="tk-h">🔔 通知</b><span class="tk-body">' + tickHtml(tickFeed, feedIdx) + '</span></div>';
 }
 
 // ---------- 打卡表 ----------
+function goldPairs() {
+  const map = new Map();
+  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
+  return [...map];
+}
 function goldList() {
   const map = new Map();
   for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
@@ -587,7 +640,7 @@ function renderWho() {
 // ---------- 我的麥序模板 ----------
 function tplModal() {
   modal('<div class="big">🎤</div><b>我的麥序模板</b><p class="hc-muted">每天固定的麥序格式寫在這裡。按「🎤 我的麥序」會把記事本換成這份模板，再自己改當天的內容。</p>' +
-    '<textarea id="hc-tpl" class="pad" spellcheck="false" placeholder="例如：&#10;🎤 今日麥序&#10;1. &#10;2. ">' + h(board.mine?.template || '') + '</textarea>' +
+    '<textarea id="hc-tpl" class="pad" spellcheck="false" placeholder="例如：&#10;🎤 今日麥序&#10;1. &#10;2. ">' + h(board.mine?.template || DEFAULT_TPL) + '</textarea>' +
     '<p class="hc-muted"><button type="button" class="hc-link" data-tpl-fromnow>用記事本現在的內容當模板</button></p>' +
     '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-tpl-save>儲存模板</button></div>');
   document.querySelector('.hc-modal .box').classList.add('wide');
@@ -651,6 +704,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
   if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
   if ((el = q('[data-gold]'))) return quick('gold', el.dataset.gold, Number(el.dataset.d));
+  if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; return quick('live', el.dataset.tap, 1); }
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
   if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
   if ((el = q('[data-gold-cancel]'))) { const k = el.dataset.goldCancel; askedGold.delete(k); goldSkip[k] = liveOf(el.dataset.id); document.querySelector('.hc-modal')?.remove(); return; }
@@ -714,9 +768,8 @@ document.addEventListener('click', async e => {
   if (q('[data-more-toggle]')) { showMore = !showMore; return render(); }
   if (q('[data-tpl-edit]')) return tplModal();
   if (q('[data-tpl-use]')) {
-    const tpl = board.mine?.template || '';
-    if (!tpl) return tplModal();
-    if (padValue().trim() && padValue() !== tpl && !confirm('換成「我的麥序」模板重新開始？現在的內容會存進歷史版本（🕘 可以還原）。')) return;
+    const tpl = board.mine?.template || DEFAULT_TPL;
+    if (padValue().trim() && padValue() !== tpl && !confirm('記事本裡已經有內容，確定要清空、換成「我的麥序」嗎？\n（按錯的話，按 ↶ 上一步就能救回來）')) return;
     padUndo.push(padValue()); setPad(tpl); toast('已換成我的麥序，直接改就好，會自動儲存'); return;
   }
   if (q('[data-tpl-save]')) {
