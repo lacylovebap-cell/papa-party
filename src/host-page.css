@@ -227,3 +227,4 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
   .feed-card .host-msg i{display:inline;margin:0 0 0 4px}
   .feed-card .host-msg i::after{content:'\A';white-space:pre}
 }
+.hc-notice{cursor:pointer}.hc-notice .box{text-align:center}.hc-notice .box p{line-height:1.7}

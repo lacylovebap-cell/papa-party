@@ -56,7 +56,7 @@ let askedGold = new Set(), seenHour = hourOf(Date.now());
 // 看之前的小時（換檔前來不及登記用）：選了小時後，所有讀寫都帶 at
 let hoLocal = null, hoDirty = false, hoTimer = 0;
 let selHour = null, showRev = false; // null＝這小時
-const pastOK = () => selHour != null && selHour < hourOf(Date.now()) && hourOf(Date.now()) - selHour <= 12 * HOUR;
+const pastOK = () => selHour != null && selHour < hourOf(Date.now()) && hourOf(Date.now()) - selHour <= 24 * HOUR;
 const atArg = () => pastOK() ? {at: new Date(selHour).toISOString()} : {};
 const curH = () => pastOK() ? selHour : hourOf(Date.now());
 const planHost = () => (board?.schedule || {})[String(curH())]?.host || '';
@@ -77,7 +77,7 @@ async function load(force) {
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
       const last = lastOpenHour(d.hours);
-      if (last != null && selHour !== last && Date.now() - last <= 12 * HOUR) { selHour = last; frozen = d; busyReq = false; return load(true); }
+      if (last != null && selHour !== last && Date.now() - last <= 24 * HOUR) { selHour = last; frozen = d; busyReq = false; return load(true); }
       return showClosed(d);
     }
     frozenInfo = d.closed ? d : null;
@@ -253,7 +253,7 @@ setInterval(checkVer, 120e3);
 
 // ---------- 主畫面 ----------
 function hourSelect() {
-  const now = hourOf(Date.now()), cur = curH();
+  const base = frozenInfo ? (lastOpenHour(frozenInfo.hours) ?? hourOf(Date.now())) : hourOf(Date.now()), now = base, cur = curH();
   let o = '';
   for (let t = now; t >= now - 8 * HOUR; t -= HOUR) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + '-' + hh(t + HOUR) + '</option>';
   return '<select class="hc-b g mini hour-sel" data-hoursel aria-label="選擇小時">' + o + '</select>';
@@ -603,7 +603,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
-  if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
+  if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
@@ -632,7 +632,7 @@ document.addEventListener('click', async e => {
     await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
     // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
     if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
-      '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-close>換到新檔</button></div>');
+      '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-newfile="1">換到新檔</button></div>');
     return;
   }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
@@ -756,7 +756,26 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); timedNotice(); showNotice(); }
+
+// ---------- 提醒彈窗：按「知道了」或點畫面任何地方才關（沒人點就一直放著，也不會連線） ----------
+const noticeQ = [], noticed = new Set();
+function notice(icon, title, body) { noticeQ.push({icon, title, body}); showNotice(); }
+function showNotice() {
+  if (!noticeQ.length || document.querySelector('.hc-modal') || picker) return;
+  const n = noticeQ.shift();
+  const m = document.createElement('div'); m.className = 'hc-modal hc-notice';
+  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p><button type="button" class="hc-b">知道了</button><p class="hc-muted">點畫面任何地方也可以關掉</p></div>';
+  m.addEventListener('click', e => { e.stopPropagation(); m.remove(); lastAct = Date.now(); version = ''; nextAt = 0; load(true); showNotice(); });
+  document.body.append(m);
+}
+// 營業中（18:50 開始）：每小時 05 分、55 分各提醒一次
+function timedNotice() {
+  if (!board || frozenInfo || !host) return;
+  const d = new Date(), mi = d.getMinutes(), key = hourOf(Date.now()) + '@';
+  if (mi >= 5 && mi < 15 && !noticed.has(key + 5)) { noticed.add(key + 5); notice('⏰', '05 分囉，請確認人員', '麥序的人都到齊了嗎？<br>沒到的請在群組 <b>@麥序取消</b>。'); }
+  if (mi >= 55 && !noticed.has(key + 55)) { noticed.add(key + 55); notice('⏳', '倒數 10 分鐘換檔！', '請確認這檔還沒完成的內容或任務，並<b>標記下一檔歌手進場</b>。<br>要換主持的話，記得到「<b>交接處</b>」寫交接內容。'); }
+}
 tick(); setInterval(tick, 10000);
 if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>';
 else {
