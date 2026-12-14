@@ -1,8 +1,8 @@
-// 12.14-SHARE.23 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.24 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.23';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.24';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -119,7 +119,7 @@ function row(id, kind) {
   const pulls = auto ? Math.min(LIMIT, Math.ceil(Number(a?.pulled) || 0)) : m.pulls, full = pulls >= LIMIT;
   const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulls ? 'on' : '') + '"' + (auto ? '' : ' data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '" role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + '"') + '></i>').join('');
   const liveCell = auto ? '<span class="q">現點 ' + live + '</span>'
-    : '<span class="cnt">現點 <button type="button" data-live="' + h(id) + '" data-d="-1" aria-label="現點減一">−</button>' + live + '<button type="button" data-live="' + h(id) + '" data-d="1" aria-label="現點加一">＋</button></span>';
+    : '<span class="cnt">現點 <button type="button" data-live="' + h(id) + '" data-d="-1" aria-label="現點減一">−</button><button type="button" class="num" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">' + live + '</button><button type="button" data-live="' + h(id) + '" data-d="1" aria-label="現點加一">＋</button></span>';
   const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
   const isOpen = openRow === kind + id;
   const showCells = kind === 'on' || kind === 'me';
@@ -163,7 +163,7 @@ function render() {
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + '</b><button type="button" class="hc-b g" data-sch-open>📋 匯入班表</button><button type="button" class="hc-b g" data-pick="on">👥 選擇主播</button></div>' +
       (picker ? pickerHtml() : '') + listHtml() +
       (paused.length ? '<p class="hc-muted">暫停：' + paused.map(s => h(s.name)).join('、') + '</p>' : '') +
-      '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button>' + (Number(tasks['全麥']) || 0) + '<button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
+      '<div class="tasks"><span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
       '<span class="t">🥇 ' + (golds.length ? h(golds.join('、')) : '金牌 0') + '</span>' +
       (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔主播') + '</button>') +
       (() => { const filled = TASKS.filter(k => tasks[k]).length;
@@ -339,6 +339,25 @@ function modal(html) {
   const m = document.createElement('div'); m.className = 'hc-modal'; m.innerHTML = '<div class="box">' + html + '</div>';
   document.body.append(m); m.querySelector('input')?.focus();
 }
+// 按了立刻改畫面，後台慢慢送；連按時最後才同步一次
+let pend = 0, syncT = 0;
+function quick(kind, id, d) {
+  const hr = board.hourly || (board.hourly = {}); const m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0});
+  if (kind === 'live') m.live = Math.max(0, (m.live || 0) + d);
+  else { m.gold = Math.max(0, (m.gold || 0) + d); m.live = Math.max(0, (m.live || 0) + 10 * d); }
+  render(); pend++;
+  return act({act:kind, subject:id, delta:d}, false).finally(() => { pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
+}
+function numModal(kind, id) {
+  const cur = kind === 'task' ? Number((board.mine?.tasks || {})[id]) || 0 : liveOf(id);
+  modal('<b>' + (kind === 'task' ? id : '現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-num-ok="' + kind + '" data-id="' + h(id) + '">確定</button></div>');
+  const i = $('hc-num'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-num-ok]').click(); });
+}
+function setNum(kind, id, v) {
+  if (kind === 'task') { const tasks = {...(board.mine?.tasks || {})}; tasks[id] = String(v); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  const d = v - liveOf(id); return d ? quick('live', id, d) : undefined;
+}
 function toast(t) { const el = document.createElement('div'); el.className = 'hc-toast'; el.textContent = t; document.body.append(el); setTimeout(() => el.remove(), 2600); }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製，可以直接貼上'); }
@@ -364,8 +383,10 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
   if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
   if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
-  if ((el = q('[data-live]'))) return act({act:'live', subject:el.dataset.live, delta:Number(el.dataset.d)});
-  if ((el = q('[data-gold]'))) return act({act:'gold', subject:el.dataset.gold, delta:Number(el.dataset.d)});
+  if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
+  if ((el = q('[data-gold]'))) return quick('gold', el.dataset.gold, Number(el.dataset.d));
+  if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
+  if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
   if ((el = q('[data-gold-ans]'))) { document.querySelector('.hc-modal')?.remove(); return act({act:'goldAnswer', subject:el.dataset.id, level:Number(el.dataset.level), yes:el.dataset.goldAns === '1'}); }
   if ((el = q('[data-remove]'))) {
     const key = el.dataset.remove, kind = key.slice(0, 2), id = key.slice(2);
