@@ -362,3 +362,6 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 #hp-space .hc-snd{display:inline-flex;margin:0 0 0 4px!important;vertical-align:1px}
 #hp-space .hc-snd .hc-bar{display:inline-flex;gap:4px;margin:0;padding:0;background:none;border:0}
 #hp-space .hc-snd .hc-b{font-size:11px!important;padding:2px 8px!important;font-weight:700}
+/* 現點數字做成圓形按鈕（點 +1、長按 −1）；PA Party 主播的數字不能按，維持純數字 */
+.cnt .tapn:not(.ro){width:32px;min-width:32px;height:32px;line-height:30px;border-radius:50%;border:2px solid color-mix(in srgb,var(--home-accent) 70%,transparent);background:color-mix(in srgb,var(--home-accent) 18%,transparent);box-shadow:0 2px 0 color-mix(in srgb,var(--home-text) 25%,transparent);font-size:14px}
+.cnt .tapn:not(.ro):active{transform:translateY(1px);box-shadow:none;background:color-mix(in srgb,var(--home-accent) 35%,transparent)}
