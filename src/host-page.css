@@ -357,3 +357,8 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .side .chips .tpl-state{flex-basis:auto}
 .hc-top .hc-snd{margin-right:16px}
 #hp-now .hc-inst{font-size:11px!important;padding:2px 8px!important;margin-left:4px;vertical-align:1px}
+.hc-top #hp-space{grid-column:2/4!important;overflow:visible}
+.hc-top:not(:has(.hc-back)) #hp-space{grid-column:1/4!important}
+#hp-space .hc-snd{display:inline-flex;margin:0 0 0 4px!important;vertical-align:1px}
+#hp-space .hc-snd .hc-bar{display:inline-flex;gap:4px;margin:0;padding:0;background:none;border:0}
+#hp-space .hc-snd .hc-b{font-size:11px!important;padding:2px 8px!important;font-weight:700}

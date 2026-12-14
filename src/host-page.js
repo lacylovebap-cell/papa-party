@@ -358,8 +358,10 @@ let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0
 const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top || EMBED) return;
-  let w = top.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; top.querySelector('.hc-clock')?.before(w); }
+  let w = document.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; }
   w.innerHTML = bar;
+  // 加班放在「換人」後面
+  const sp = $('hp-space'); if (sp && w.parentElement !== sp) sp.append(w);
   // 安裝放在 🔔 旁邊；裝過（從主畫面打開）就不顯示
   const now = $('hp-now'); if (instEl && now && !isStandalone()) now.append(instEl);
 }
