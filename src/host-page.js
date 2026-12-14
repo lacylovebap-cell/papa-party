@@ -1,8 +1,8 @@
-// 12.14-SHARE.39 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.14-SHARE.40 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.39';
+import {parseSchedule} from './host-schedule.js?v=12.14-SHARE.40';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -74,9 +74,16 @@ async function load(force) {
   if (busyReq) return; busyReq = true;
   try {
     const d = await post({op:'public', v: force ? '' : version, host: view(), by: host, ...atArg()});
-    if (d.closed) return showClosed(d);
+    if (d.closed && !d.streamers) {
+      // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
+      const last = lastOpenHour(d.hours);
+      if (last != null && selHour !== last && Date.now() - last <= 12 * HOUR) { selHour = last; frozen = d; busyReq = false; return load(true); }
+      return showClosed(d);
+    }
+    frozenInfo = d.closed ? d : null;
     if (!d.same) { notify(d); board = d; version = d.v || ''; }
-    nextAt = Date.now() + 15e3;
+    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + 15e3;
+    if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
     if (host && board?.mine && board.mine.host !== view()) { version = ''; setTimeout(() => load(true), 0); } // 換成當班主持的資料
     if (document.activeElement?.closest?.('.hc-card') && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { softUpdate(); }
@@ -96,6 +103,14 @@ async function act(body, refresh = true) {
 }
 
 // ---------- 休息中 ----------
+let frozen = null, frozenInfo = null;
+// 營業時間「18:50–01:10」→ 最近一次打烊前的那個整點（01:10 打烊 → 00:00）
+function lastOpenHour(hours) {
+  const m = String(hours || '').match(/(\d{1,2}):(\d{2})\s*$/); if (!m) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
+  if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1);
+  return hourOf(d.getTime() - 11 * 60e3);
+}
 function showClosed(d) {
   board = null; version = '';
   const at = d.opensAt ? new Date(d.opensAt) : null;
@@ -258,7 +273,8 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const banner = watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '';
+  const closedBar = frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span><button type="button" class="hc-b" data-ot>⏰ 加班 1 小時</button></div>' : '';
+  const banner = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   $('hp-main').classList.toggle('ro', ro);
   const bar = '<div class="hc-bar"><span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
@@ -434,10 +450,10 @@ function hourTick() {
   // 收益記在「那一小時的主持」名下（照班表）；不是她主持的小時就不跳（怕怕例外，可以幫忙填）
   const ph = (board.schedule || {})[String(prev)]?.host || host;
   if (ph !== host && host !== '怕怕') { version = ''; load(true); return; }
+  if (!frozen) { selHour = prev; version = ''; load(true); } // 先停在上一檔，填完再換
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
     '<p>記得截圖畫面，並填寫本檔收益</p>' +
     '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">存好了</button></div>');
-  version = ''; load(true);
 }
 
 // ---------- 選身分 ----------
@@ -572,7 +588,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
-  if ((el = q('[data-hour]'))) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
+  if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
@@ -596,7 +612,14 @@ document.addEventListener('click', async e => {
     return;
   }
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
-  if ((el = q('[data-rev-save]'))) { const v = $('hc-rev').value; document.querySelector('.hc-modal')?.remove(); return act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()}); }
+  if ((el = q('[data-rev-save]'))) {
+    const v = $('hc-rev').value, hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
+    await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
+    // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
+    if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
+      '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-close>換到新檔</button></div>');
+    return;
+  }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
 });
 let schText = '';
