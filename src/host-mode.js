@@ -1,4 +1,4 @@
-// 12.15-HOST.11 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
+// 12.15-HOST.12 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
@@ -128,7 +128,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   }
   // 另開主持端：電腦開新視窗；手機一律用瀏覽器開網頁版，不蓋掉 PA Party
   function openHostWeb(url) {
-    const u0 = new URL(url, location.href); u0.searchParams.set('from', 'papa'); const abs = u0.href, ua = navigator.userAgent;
+    const u0 = new URL(url, location.href); u0.searchParams.set('from', 'papa'); u0.searchParams.set('back', location.pathname + location.search + location.hash); const abs = u0.href, ua = navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (/android/i.test(ua)) { location.href = 'intent://' + abs.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(abs) + ';end'; return; }
     if (ios) { location.href = 'x-safari-' + abs; setTimeout(() => { if (document.visibilityState === 'visible') open_(url); }, 1200); return; }

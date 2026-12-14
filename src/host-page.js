@@ -1,8 +1,8 @@
-// 12.15-SHARE.46 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
+// 12.15-SHARE.48 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.46';
+import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.48';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -40,7 +40,7 @@ addEventListener('appinstalled', () => { installEvt = null; document.querySelect
 function installBtn() {
   if (isStandalone() || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || top.querySelector('.hc-inst')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.textContent = '📲 安裝主持端';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-inst'; b.innerHTML = '📲 安裝<span class="hc-inst-x">主持端</span>';
   b.addEventListener('click', async () => {
     if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; return; }
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -57,7 +57,9 @@ function backBtn() {
   if (new URLSearchParams(location.search).get('from') !== 'papa' || new URLSearchParams(location.search).get('embed') === '1') return;
   const top = document.querySelector('.hc-top'); if (!top || document.querySelector('.hc-back')) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'hc-b g hc-back'; b.textContent = '‹ 返回 PA Party';
-  b.addEventListener('click', () => { if (window.opener) { window.close(); setTimeout(() => { location.href = '/app.html'; }, 300); } else location.href = '/app.html'; });
+  const bk = new URLSearchParams(location.search).get('back') || '';
+  const dest = /^\/(?!\/)/.test(bk) ? bk : '/app.html'; // 只回本站：從哪個後台開的就回哪個（例如怕怕或某主播的待播）
+  b.addEventListener('click', () => { location.href = dest; });
   top.before(b);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', backBtn); else backBtn();
@@ -305,6 +307,37 @@ async function checkVer() {
 setInterval(checkVer, 120e3);
 
 // ---------- 主畫面 ----------
+// 某位主持在 t 附近連續的班表時段（沒排班就只算這一小時）
+function shiftOf(who, t) {
+  const sch = board?.schedule || {}, is = x => sch[String(x)]?.host === who;
+  if (!is(t)) return [t, t + HOUR];
+  let a = t, z = t + HOUR;
+  while (is(a - HOUR) && t - a < 12 * HOUR) a -= HOUR;
+  while (is(z) && z - t < 12 * HOUR) z += HOUR;
+  return [a, z];
+}
+function shiftModal() {
+  const t = curH(), who = view() || planHost() || host, [a, z] = shiftOf(who, t);
+  const opt = (sel, from, to) => { let o = ''; for (let x = from; x <= to; x += HOUR) o += '<option value="' + x + '"' + (x === sel ? ' selected' : '') + '>' + hh(x) + ':00</option>'; return o; };
+  const names = [...new Set([...(board.hosts || []), who].filter(Boolean))];
+  modal('<b>🕘 改主持時段</b><p class="hc-muted" style="font-size:12px">臨時換班用：改完班表和打卡表會一起更新</p>' +
+    '<p>主持 <select id="hc-sh-who">' + names.map(n => '<option' + (n === who ? ' selected' : '') + '>' + h(n) + '</option>').join('') + '</select></p>' +
+    '<p>從 <select id="hc-sh-a">' + opt(a, t - 8 * HOUR, t + 8 * HOUR) + '</select> 到 <select id="hc-sh-z">' + opt(z, t - 7 * HOUR, t + 9 * HOUR) + '</select></p>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-shift-save>儲存</button></div>');
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest?.('[data-shift-edit]')) return shiftModal();
+  if (!e.target.closest?.('[data-shift-save]')) return;
+  const who = $('hc-sh-who').value, a = Number($('hc-sh-a').value), z = Number($('hc-sh-z').value);
+  if (!(z > a)) return toast('結束時間要比開始晚');
+  if (who !== host && !(board.scheduleFull || []).includes(host)) return toast('只能改成妳自己主持，幫別人排請找怕怕');
+  const sch = board.schedule || {}, items = [];
+  for (let x = a; x < z; x += HOUR) items.push({hour: new Date(x).toISOString(), host: who, ids: sch[String(x)]?.lineup || []});
+  document.querySelector('.hc-modal')?.remove();
+  if (demo) { items.forEach(i => { sch[String(Date.parse(i.hour))] = {host: who, lineup: i.ids}; }); board.schedule = sch; render(); return toast('🧪 展示中：時段只改畫面'); }
+  const d = await act({act:'schedule', items});
+  if (d) toast('已改成「' + who + '」主持 ' + hh(a) + ':00–' + hh(z) + ':00');
+});
 function hourSelect() {
   const base = frozenInfo ? (lastOpenHour(frozenInfo.hours) ?? hourOf(Date.now())) : hourOf(Date.now()), now = base, cur = curH();
   let o = '';
@@ -337,7 +370,8 @@ document.addEventListener('click', e => { if (e.target.closest?.('[data-msg]')) 
 function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
-  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '');
+  $('hp-space').innerHTML = h(board.space || '') + (host ? ' · ' + h(host) + ' <button type="button" class="hc-link" data-switch>換人</button>' : '') +
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-link" data-shift-edit>改時段</button></span>' : ''; })();
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
@@ -352,7 +386,7 @@ function render() {
   const msgBtn = msgN ? '<button type="button" class="hc-b g hc-msg-b' + (msgOpen ? ' on' : '') + '" data-msg>' + (msgOpen ? '收起訊息' : '查看訊息') + ' <em>' + msgN + '</em></button>' : '';
   $('hp-main').classList.toggle('ro', ro);
   const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
-  const bar = '<div class="hc-bar">' + demoBtn + msgBtn + '<span>' + (board.extendUntil ? '⏰ 加班中，到 ' : '營業到 ') + h(end) + '</span><button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1 小時' : '加班 1 小時') + '</button>' +
+  const bar = '<div class="hc-bar">' + demoBtn + msgBtn + (board.extendUntil ? '<span class="hc-otnow">⏰ 加班到 ' + h(end) + '</span>' : '') + '<button type="button" class="hc-b" data-ot>＋' + (board.extendUntil ? '1H' : '加班 1H') + '</button>' +
       (board.extendUntil ? '<button type="button" class="hc-b g" data-ot-cancel>取消加班</button>' : '') +
       '</div>';
   soundBtn(bar);
