@@ -412,6 +412,8 @@ function render() {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
+  const nowInfo = (() => { const t = curH(), who = view() || planHost(); if (!who) return ''; const [a, z] = shiftOf(who, t); return who + ' ' + hh(a) + ':00–' + hh(z) + ':00'; })();
+  if (EMBED) try { parent.postMessage({type:'papa-host-now', text: nowInfo}, '*'); } catch {}
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =
     (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + ' ' + soundHtml();
@@ -947,3 +949,6 @@ else {
   setInterval(() => { if (!document.hidden && !idleRest() && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
+
+// 氣泡上方的「改時段」：PA Party 叫看板打開改時段視窗
+addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-shift' && board) shiftModal(); });

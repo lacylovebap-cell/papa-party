@@ -368,3 +368,6 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 /* 氣泡裡跟網頁同一個標題列和頁尾（只拿掉下載連結） */
 .hc-embed .hc-top{display:grid!important}
 .hc-embed .hp-foot{display:block}
+/* 氣泡裡：不顯示標題列和頁尾，誰主持＋改時段放在氣泡最上面 */
+.hc-embed .hc-top,.hc-embed .hp-foot{display:none!important}
+.hc-embed .hp-wrap{padding-top:6px}

@@ -1,3 +1,4 @@
+// 12.15-HOST.13 氣泡上方改成「誰主持 幾點–幾點 改時段」（看板傳上來），拿掉下播時間。
 // 12.15-HOST.12 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
@@ -66,6 +67,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '主持通知');
     panel.addEventListener('click', e => {
       if (e.target.closest('[data-host-close]')) return close();
+      if (e.target.closest('[data-host-shift]')) { try { frame?.contentWindow?.postMessage({type:'papa-host-shift'}, '*'); } catch {} return; }
       if (e.target.closest('[data-host-pick]')) { picking = !picking; return paint(); }
       if (e.target.closest('[data-host-earlier]')) { showEarlier = !showEarlier; return paint(); }
       const row = e.target.closest('[data-host-row]');
@@ -266,7 +268,8 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   }
 
   // 氣泡內容：「主持看板」分頁＝跟 /SM/host 同一個看板（嵌進來，功能和資料完全一樣）；「通知」分頁＝即時點歌通知
-  let tab = 'board', frame = null;
+  let tab = 'board', frame = null, hostNow = '';
+  addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-now') { const t = String(e.data.text || '').slice(0, 40); if (t !== hostNow) { hostNow = t; const b = panel?.querySelector('.host-head b'); if (b) { b.textContent = '🎙️ ' + (hostNow || '主持'); if (!panel.querySelector('[data-host-shift]')) b.insertAdjacentHTML('afterend', '<button type="button" data-host-shift>改時段</button>'); } } } });
   function themeParam() {
     try {
       const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim();
@@ -293,7 +296,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     if (!panel.querySelector('.host-frame-wrap')) panel.innerHTML = '<div class="host-head"></div><div class="host-tabs"></div><div class="host-frame-wrap"></div><div class="host-body"></div>';
     const useBoard = !!board.boardUrl; // 通知已併進看板的「這小時通知」，不再分兩頁
     panel.classList.toggle('is-board', !!useBoard);
-    panel.querySelector('.host-head').innerHTML = '<b>🎙️ 主持</b><select data-host-end data-no-search aria-label="下播時間">' + endOptions() + '</select>' + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開主持端</button>' : '') + '<button type="button" data-host-close aria-label="關閉">✕</button>';
+    panel.querySelector('.host-head').innerHTML = '<b>🎙️ ' + h(hostNow || '主持') + '</b>' + (frame ? '<button type="button" data-host-shift>改時段</button>' : '') + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開主持端</button>' : '') + '<button type="button" data-host-close aria-label="關閉">✕</button>';
     panel.querySelector('.host-tabs').innerHTML = '';
     panel.querySelector('.host-tabs').hidden = true;
     if (useBoard) ensureFrame();
