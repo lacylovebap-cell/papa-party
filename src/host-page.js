@@ -412,7 +412,7 @@ function render() {
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =
-    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now">' + (pastOK() ? '' : '這小時') + '「<b>' + h(who) + '</b>」主持 ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + (EMBED ? '' : ' ' + soundHtml());
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + (EMBED ? '' : ' ' + soundHtml());
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
@@ -446,7 +446,7 @@ function render() {
       (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 金牌 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '<span class="t">🥇 金牌 0 位</span>') +
       (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔') + '</button>') +
       (() => { const filled = TASKS.filter(k => tasks[k]).length;
-        return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '冠廳・刷卡・辦卡・活動' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
+        return '<button type="button" class="t t-btn' + (showMore ? ' on' : '') + '" data-more-toggle>' + (showMore ? '收起 ▴' : '其他' + (filled ? '（' + filled + '）' : '') + ' ▾') + '</button>' +
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div></div>' +
     '<div class="hc-card side">' + bottomHtml(feedN) + banner + '</div></div>';
