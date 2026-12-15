@@ -75,15 +75,16 @@ async function manualLayer(space: string, hs = hourStart()) {
 // 主持人自己的資料：當檔名單、記事本、打卡表要用的每小時明細
 async function hostLayer(space: string, host: string, touch = true, hs = hourStart()) {
   const hsMs = Date.parse(hs);
-  // 這小時有開看板：記下來（自動算主持時段）；新的小時沿用上一小時的當檔名單
+  // 這小時有開看板：記下來（自動算主持時段）；新的小時沿用上一小時的當檔名單（未排檔不沿用）
   const { data: cur } = await db.from("papa_host_shift").select("lineup,unassigned,revenue").eq("space_id", space).eq("host", host).eq("hour", hs).maybeSingle();
   if (!cur) {
-    const { data: prev } = await db.from("papa_host_shift").select("lineup,unassigned").eq("space_id", space).eq("host", host).lt("hour", hs).order("hour", { ascending: false }).limit(1).maybeSingle();
+    const { data: prev } = await db.from("papa_host_shift").select("lineup").eq("space_id", space).eq("host", host).lt("hour", hs).order("hour", { ascending: false }).limit(1).maybeSingle();
     const recent = prev && hsMs === hourMs() && Date.now() - hourMs() < 70 * 60e3 ? prev : null;
     // 有匯入班表就先用班表排好的人，沒有才沿用上一小時
     const { data: sch } = await db.from("papa_host_schedule").select("lineup").eq("space_id", space).eq("hour", hs).maybeSingle();
     const lineup = sch?.lineup?.length ? sch.lineup : recent?.lineup ?? [];
-    await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, lineup, unassigned: recent?.unassigned ?? [], ...(touch ? { seen_at: new Date().toISOString() } : {}) });
+    // 未排檔只看當下：每個新的小時都從空的開始，不沿用上一小時或更早（例如昨天）的未排檔
+    await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, lineup, unassigned: [], ...(touch ? { seen_at: new Date().toISOString() } : {}) });
   } else if (touch) {
     await db.from("papa_host_shift").update({ seen_at: new Date().toISOString() }).eq("space_id", space).eq("host", host).eq("hour", hs);
   }

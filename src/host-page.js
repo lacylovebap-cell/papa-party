@@ -241,8 +241,10 @@ function row(id, kind) {
   }
   return html + '</div>';
 }
+// 這小時的未排檔：已經排進麥序的人不重複列
+function unNow(ids = lineup()) { return (board.mine?.unassigned || []).filter(id => !ids.includes(id)); }
 function listHtml() {
-  const ids = lineup(), un = board.mine?.unassigned || [];
+  const ids = lineup(), un = unNow(ids);
   return '<div class="list">' +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔' + (un.length ? '（' + un.length + '）' : '') + '</span><span class="sep-btns"><button type="button" class="hc-link" data-pick="un">＋加人</button>' + (un.length ? '<button type="button" class="hc-link" data-un-fold>' + (unFold ? '展開 ▾' : '收起 ▴') + '</button>' : '') + '</span></div>' + (unFold ? '' : un.map(id => row(id, 'un')).join('')) : '') +
@@ -471,7 +473,7 @@ function render() {
     (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + ' ' + soundHtml();
   pushAuto();
   if (!host) return renderWho();
-  const ids = lineup(), un = board.mine?.unassigned || [];
+  const ids = lineup(), un = unNow(ids);
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
   const tasks = board.mine?.tasks || {};
   const golds = goldList();
