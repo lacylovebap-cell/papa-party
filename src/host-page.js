@@ -1,3 +1,4 @@
+// 12.15-SHARE.73 分得出是誰改的（本人／怕怕代改／新裝置）、最下面「目前誰在看」（怕怕專用）、有新版一定自動換（先存好再重整）。
 // 12.15-SHARE.50 標題列、欄位對齊、✕ 移出、通知在上。
 // 12.15-SHARE.49 一頁式（手機、電腦、氣泡同一個排版）。
 // 12.15-SHARE.48 公開主持看板（/SM/host）：免登入，打開先選「你是哪位主持」。
@@ -77,6 +78,25 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
     if (t.text) r.setProperty('--home-text', t.text); if (t.accent) { r.setProperty('--home-accent', t.accent); r.setProperty('--on-accent', '#fff'); }
   } catch {}
 }
+// ---------- 是誰在用（12.15）：這台裝置一個固定代號；從 PA Party 打開的帶 tk（伺服器簽的登入證明）----------
+const DEV_ID = (() => { try { let d = localStorage.getItem('papa-host-dev'); if (!d || !/^[A-Za-z0-9-]{8,64}$/.test(d)) { d = crypto.randomUUID?.() || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)); localStorage.setItem('papa-host-dev', d); } return d; } catch { return ''; } })();
+let TK = '';
+try {
+  const u = new URL(location.href), t = u.searchParams.get('tk');
+  if (t && t.length < 300) { localStorage.setItem('papa-host-tk', t); u.searchParams.delete('tk'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+  TK = localStorage.getItem('papa-host-tk') || '';
+} catch {}
+// 只用來決定要不要顯示「目前誰在看」；真正能不能看由伺服器檢查
+const tkName = () => { try { const p = TK.split('|'); return p.length === 4 && Number(p[2]) * 1000 > Date.now() ? decodeURIComponent(p[0]) : ''; } catch { return ''; } };
+const IS_EMB = new URLSearchParams(location.search).get('embed') === '1';
+// 存檔旁邊顯示「誰改的」
+const TAG_SHORT = {login:'本人', usual:'本人', new:'新裝置', papa:'怕怕代改', papa_as:'怕怕的裝置'};
+function byTag(by, tag) {
+  if (!by && !tag) return '';
+  if (tag === 'papa') return ' <i class="tg tg-papa">怕怕代改</i>';
+  const t = TAG_SHORT[tag];
+  return (by ? ' ' + h(by) : '') + (t ? ' <i class="tg tg-' + h(tag) + '">' + (tag === 'papa_as' ? '用怕怕的裝置' : t) + '</i>' : '');
+}
 // 從 PA Party 主持氣泡跳過來會帶 ?as=名字：直接用這個身分
 const asHost = (new URLSearchParams(location.search).get('as') || '').trim().slice(0, 20);
 if (asHost) store.set('host', asHost);
@@ -100,7 +120,7 @@ const watching = () => view() !== host;
 const canEdit = () => !watching() || host === '怕怕';
 const OWN = ['addHost', 'swapHost', 'askNew', 'schedule', 'handover'];
 async function post(body) {
-  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, ...body})});
+  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body})});
   const d = await r.json().catch(() => ({}));
   if (!r.ok || d.error) throw Error(d.error || '連線不穩，請再試一次');
   return d;
@@ -296,21 +316,34 @@ document.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {
 document.addEventListener('click', e => { if (Date.now() - suppressClick < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-drag]')) e.preventDefault(); });
 
-// ---------- 有新版就自動重新整理（每 2 分鐘看一次，正在打字或開著視窗時先不動） ----------
+// ---------- 有新版就自動換成新版（每 2 分鐘看一次）----------
+// 一定會換：等這台 20 秒沒打字、沒開視窗、沒在拖，先把還沒存的記事本、交接處存好再重新整理；記事本本來就先存在這台，不會不見
 const MY_VER = (import.meta.url.match(/[?&]v=([^&]+)/) || [])[1] || '';
+let newVer = false;
 async function checkVer() {
-  if (!MY_VER || document.hidden || demo) return;
+  if (!MY_VER || demo) return;
+  if (!newVer) {
+    if (document.hidden) return;
+    try {
+      const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
+      const v = (t.match(/host-page\.js\?v=([^"'&]+)/) || [])[1];
+      if (!v || v === MY_VER) return;
+      newVer = true;
+    } catch { return; }
+  }
+  if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3) return;
   try {
-    const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
-    const v = (t.match(/host-page\.js\?v=([^"'&]+)/) || [])[1];
-    if (!v || v === MY_VER) return;
-    const busy = document.querySelector('.hc-modal') || drag || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-    if (busy) return;
-    if (typeof padDirty !== 'undefined' && padDirty) await savePad();
-    location.reload();
+    if (padDirty) await savePad();
+    if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
+    sessionStorage.setItem('papa-host-scroll', String(scrollY));
   } catch {}
+  location.reload();
 }
 setInterval(checkVer, 120e3);
+setInterval(() => { if (newVer) checkVer(); }, 5e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
+// 換新版後回到剛剛看的位置
+try { const y = Number(sessionStorage.getItem('papa-host-scroll')); sessionStorage.removeItem('papa-host-scroll'); if (y > 0) { const back = () => { if (board) scrollTo(0, y); else setTimeout(back, 300); }; setTimeout(back, 300); } } catch {}
 
 // ---------- 主畫面 ----------
 // 某位主持在 t 附近連續的班表時段（沒排班就只算這一小時）
@@ -533,7 +566,7 @@ function bottomHtml(feedN = 0) {
     const ho = board.handover || {};
     return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
       '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1"' + hAttr('hc-ho') + '>' + h(hoLocal ?? ho.text ?? '') + '</textarea>' + grip('hc-ho') +
-      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span></div>';
+      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + byTag(ho.by, ho.tag) + ' 已儲存' : '會自動儲存') + '</span></div>';
   }
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
@@ -552,10 +585,10 @@ function bottomHtml(feedN = 0) {
     '<button type="button" class="chip g" data-tpl-edit>✏️ 修改模板</button>' +
     '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '公版模板') + '</span></div>' +
     '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存"' + hAttr('hc-pad') + '>' + h(padValue()) + '</textarea>' + grip('hc-pad') +
-    '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
+    '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + byTag(board.mine.padBy, board.mine.padTag) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
     '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button></div>' +
-    (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + h(v.at) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
+    (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + byTag(v.by, v.tag) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + h(v.at) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
 function feedList() {
@@ -641,7 +674,7 @@ function padInput(v, push = true) {
 async function savePad() {
   const v = store.get('pad-local@' + view(), null); if (v == null) { padDirty = false; return; }
   const d = await act({act:'pad', value:v}, false);
-  if (d) { padDirty = false; if (board?.mine) { board.mine.pad = v; board.mine.padUpdatedAt = d.updatedAt; } store.set('pad-local@' + view(), null); const s = $('hc-saved'); if (s) s.textContent = hm(Date.parse(d.updatedAt)) + ' 已自動儲存'; version = ''; }
+  if (d) { padDirty = false; if (board?.mine) { board.mine.pad = v; board.mine.padUpdatedAt = d.updatedAt; board.mine.padBy = host; board.mine.padTag = d.tag || null; } store.set('pad-local@' + view(), null); const s = $('hc-saved'); if (s) s.innerHTML = hm(Date.parse(d.updatedAt)) + byTag(host, d.tag) + ' 已自動儲存'; version = ''; }
 }
 function setPad(v) { const ta = $('hc-pad'); if (ta) ta.value = v; store.set('pad-prev@' + view(), v); padInput(v, false); }
 
@@ -757,7 +790,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
+  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -968,7 +1001,7 @@ document.addEventListener('input', e => {
   if (t.closest?.('.pick-list') && t.type === 'checkbox' && picker) { picker.chosen = t.checked ? [...new Set([...picker.chosen, t.value])] : picker.chosen.filter(x => x !== t.value); }
   if (t.id === 'hc-ho') {
     hoLocal = t.value; hoDirty = true; const sv = $('hc-ho-saved'); if (sv) sv.textContent = '儲存中…';
-    clearTimeout(hoTimer); hoTimer = setTimeout(async () => { const v = hoLocal; const d = await act({act:'handover', value:v}, false); if (d) { hoDirty = false; board.handover = {text:v, at:d.updatedAt, by:host}; if (hoLocal === v) hoLocal = null; const sv2 = $('hc-ho-saved'); if (sv2) sv2.textContent = hm(Date.parse(d.updatedAt)) + ' ' + host + ' 已儲存'; } }, 1000);
+    clearTimeout(hoTimer); hoTimer = setTimeout(async () => { const v = hoLocal; const d = await act({act:'handover', value:v}, false); if (d) { hoDirty = false; board.handover = {text:v, at:d.updatedAt, by:host, tag:d.tag || null}; if (hoLocal === v) hoLocal = null; const sv2 = $('hc-ho-saved'); if (sv2) sv2.innerHTML = hm(Date.parse(d.updatedAt)) + byTag(host, d.tag) + ' 已儲存'; } }, 1000);
   }
   if (t.id === 'hc-checkin') { clearTimeout(padTimer); padTimer = setTimeout(() => { const v = JSON.stringify({t:t.value, b:ckHash(checkinAuto())}); board.mine.checkinOverride = v; act({act:'checkin', value:v}, false); }, 1200); }
 });
@@ -1036,3 +1069,39 @@ document.addEventListener('pointerdown', e => {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('papa-host-padhs', JSON.stringify(padHs)); } catch {} };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
+
+// ---------- 最下面「目前誰在看」（只有怕怕看得到）----------
+// 不另外開連線：大家的看板本來就每 15 秒更新，伺服器順便記（每台每分鐘一次）；只有怕怕這台每分鐘多抓一次這份小清單
+const ACT_TXT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
+const SEEN_TAG = {login:['本人・PA Party 登入','ok'], usual:['本人・常用裝置','ok'], new:['新裝置','warn'], papa_as:['怕怕的裝置','warn'], unknown:['沒選身分','']};
+let seenAt = 0, seenData = null;
+const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m + ' 分鐘前'; };
+const actLine = p => p.act ? (ACT_TXT[p.act] || p.act) + (p.subject && ['pull','live','gold','goldAnswer','busy','note'].includes(p.act) ? '・' + nameOf(p.subject) : p.subject && ['addHost','addExt','askNew'].includes(p.act) ? '・' + p.subject : '') + ' ' + hm(Date.parse(p.actAt)) : '還沒操作';
+function seenHtml(d) {
+  const ps = d.people || [];
+  return '<div class="hp-seen-hd"><b>👀 目前誰在看</b><span>' + ps.length + ' 台・每分鐘更新</span><button type="button" class="hc-link" data-seen-log>修改紀錄</button></div>' +
+    (ps.length ? ps.map(p => { const [tt, tone] = SEEN_TAG[p.tag] || ['', '']; return '<div class="hp-seen-r"><div><b>' + h(p.name || '（還沒選名字）') + '</b>' + (tt ? '<i class="tg' + (tone ? ' tg-' + tone : '') + '">' + tt + '</i>' : '') + (p.me ? '<i class="tg">這台</i>' : '') + '</div><div class="sub">' + h(p.label) + '</div><div class="sub">最後：' + h(actLine(p)) + '・' + ago(p.at) + '在線</div></div>'; }).join('')
+      : '<p class="hc-muted">現在沒有人開著看板</p>');
+}
+function seenBox() {
+  let el = document.querySelector('.hp-seen');
+  if (!el) { el = document.createElement('section'); el.className = 'hp-seen'; const foot = document.querySelector('.hp-foot'); if (foot) foot.after(el); else document.querySelector('.hp-wrap')?.append(el); }
+  return el;
+}
+async function loadSeen(force) {
+  if (tkName() !== '怕怕' || !share || demo) return;
+  if (!force && (document.hidden || bubblePaused || resting || !board || frozenInfo || Date.now() - seenAt < 55e3)) return;
+  seenAt = Date.now();
+  try { seenData = await post({op:'who'}); seenBox().innerHTML = seenHtml(seenData); }
+  catch (err) { if (/只有怕怕/.test(err.message)) { TK = ''; document.querySelector('.hp-seen')?.remove(); } }
+}
+function seenLog(list) {
+  const rows = list.map(e => '<p><span>' + hm(Date.parse(e.at)) + (e.n > 1 ? '（' + e.n + ' 次）' : '') + '</span><b>' + h(e.by_name || '？') + '</b>' + (e.tag === 'papa' ? '<i class="tg tg-ok">怕怕代改・' + h(e.host) + '</i>' : SEEN_TAG[e.tag] ? '<i class="tg' + (SEEN_TAG[e.tag][1] ? ' tg-' + SEEN_TAG[e.tag][1] : '') + '">' + SEEN_TAG[e.tag][0] + '</i>' : '') +
+    ' ' + h((ACT_TXT[e.act] || e.act) + (e.subject && ['pull','live','gold','goldAnswer','busy','note'].includes(e.act) ? '・' + nameOf(e.subject) : '')) + '<br><small>' + h(e.label || '舊版看板（認不出裝置）') + '</small></p>').join('');
+  modal('<b>📝 最近 24 小時修改紀錄</b><div class="hist seen-log">' + (rows || '<p class="hc-muted">還沒有紀錄（新版上線後才開始記）</p>') + '</div><div class="row2"><button type="button" class="hc-b" data-close>關閉</button></div>');
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest?.('[data-seen-log]')) return;
+  try { const d = await post({op:'who', log:true}); seenLog(d.edits || []); } catch (err) { toast(err.message); }
+});
+if (tkName() === '怕怕' && /^[A-Za-z0-9-]{2,64}$/.test(share)) { setTimeout(() => loadSeen(true), 3000); setInterval(() => loadSeen(false), 10e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSeen(false); }); }

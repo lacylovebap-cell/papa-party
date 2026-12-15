@@ -5,6 +5,8 @@
 //  op=overtime：加班一次 +1 小時；cancel=true 取消加班
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
+//  op=who：底下「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到）
+//  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { pushNew, validSub, vapidKeys } from "./push.ts";
 
@@ -34,6 +36,68 @@ const pickHour = (at: unknown) => {
 const validShare = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9-]{2,64}$/.test(s);
 const cleanName = (s: unknown) => typeof s === "string" ? s.replace(/[\r\n\t]/g, " ").trim().slice(0, 20) : "";
 const clampInt = (n: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
+
+// ---------- 是誰在用：裝置代號、裝置種類、PA Party 登入證明 ----------
+type Who = { dev: string; label: string; tkName: string; tkSpace: string };
+const cleanDev = (d: unknown) => typeof d === "string" && /^[A-Za-z0-9-]{8,64}$/.test(d) ? d : "";
+// 只記大概的裝置種類（不記 IP）；同一種裝置靠代號後 4 碼分開
+function deviceLabel(ua: string, dev: string, emb: boolean) {
+  const os = /iPad/.test(ua) ? "iPad" : /iPhone|iPod/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows 電腦"
+    : /Macintosh|Mac OS X/.test(ua) ? "Mac 電腦" : /CrOS|Linux/.test(ua) ? "電腦" : "其他裝置";
+  const br = /MicroMessenger/i.test(ua) ? "微信" : /Line\//.test(ua) ? "LINE" : /QQ\//.test(ua) ? "QQ" : /SamsungBrowser/.test(ua) ? "三星瀏覽器" : /EdgA?\/|EdgiOS|Edg\//.test(ua) ? "Edge"
+    : /OPR\/|Opera/.test(ua) ? "Opera" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "瀏覽器";
+  return (emb ? "PA Party・" : "") + os + "・" + br + (dev ? " #" + dev.replace(/-/g, "").slice(-4).toUpperCase() : "");
+}
+let tkKey: CryptoKey | null = null;
+async function tkSig(s: string) {
+  tkKey ??= await crypto.subtle.importKey("raw", new TextEncoder().encode("host-board-tk:" + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", tkKey, new TextEncoder().encode(s))).slice(0, 16)).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// 登入證明：名字|廳|到期（30 天）|簽章
+async function makeTk(name: string, space: string) {
+  const exp = Math.floor(Date.now() / 86400e3) * 86400 + 31 * 86400;
+  const body = encodeURIComponent(name) + "|" + space + "|" + exp;
+  return body + "|" + await tkSig(body);
+}
+async function readTk(tk: unknown) {
+  if (typeof tk !== "string" || tk.length > 300) return null;
+  const p = tk.split("|"); if (p.length !== 4) return null;
+  const body = p.slice(0, 3).join("|");
+  if (Number(p[2]) * 1000 < Date.now() || p[3] !== await tkSig(body)) return null;
+  try { return { name: cleanName(decodeURIComponent(p[0])), space: p[1] }; } catch { return null; }
+}
+async function whoOf(req: Request, b: any): Promise<Who> {
+  const dev = cleanDev(b.dev), t = await readTk(b.tk);
+  return { dev, label: deviceLabel(req.headers.get("user-agent") ?? "", dev, b.emb === 1 || b.emb === true), tkName: t?.name ?? "", tkSpace: t?.space ?? "" };
+}
+const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template"];
+// 記一筆修改／打開，回傳標籤（login／usual／new／papa／papa_as／unknown）
+async function track(space: string, w: Who | null, by: string, host: string, act: string, subject: string, hour: string, verified = false) {
+  const ok = !!w && w.tkSpace === space;
+  const { data, error } = await db.rpc("papa_host_track", {
+    p_space: space, p_dev: w?.dev || null, p_label: w?.label ?? "", p_by: by, p_host: host,
+    p_verified: verified || (ok && w!.tkName === by && !!by), p_verified_papa: ok && w!.tkName === "怕怕",
+    p_act: act, p_subject: subject, p_hour: hour,
+  });
+  if (error) console.error("track", error.message);
+  return (data as string) || "unknown";
+}
+// 開著的看板每 15 秒更新一次：順便記「還開著」，每台每分鐘最多寫一次；每小時記一筆「打開」
+const seenAt = new Map<string, number>(), openedAt = new Map<string, string>();
+async function seen(space: string, w: Who, by: string, host: string) {
+  if (!w.dev) return;
+  const k = space + "|" + w.dev, hs = hourStart();
+  if ((seenAt.get(k) ?? 0) > Date.now() - 60e3) return;
+  seenAt.set(k, Date.now());
+  if (seenAt.size > 5000) seenAt.clear();
+  if (by && openedAt.get(k + "|" + by) !== hs) {
+    openedAt.set(k + "|" + by, hs); if (openedAt.size > 5000) openedAt.clear();
+    await track(space, w, by, host, "open", "", hs);
+  } else {
+    const { error } = await db.rpc("papa_host_seen", { p_space: space, p_dev: w.dev, p_label: w.label, p_by: by });
+    if (error) console.error("seen", error.message);
+  }
+}
 
 async function who(token: unknown) {
   if (typeof token !== "string" || !/^(admin|streamer|device):/.test(token)) return null;
@@ -91,7 +155,7 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   const since = new Date(hsMs - 14 * HOUR).toISOString();
   const [{ data: shifts }, { data: pad }] = await Promise.all([
     db.from("papa_host_shift").select("hour,lineup,unassigned,revenue").eq("space_id", space).eq("host", host).gte("hour", since).lte("hour", hs).order("hour"),
-    db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at").eq("space_id", space).eq("host", host).maybeSingle(),
+    db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at,edited_by,edited_tag").eq("space_id", space).eq("host", host).maybeSingle(),
   ]);
   // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
   const { data: plan } = await db.from("papa_host_schedule").select("hour,host").eq("space_id", space).gte("hour", since).lte("hour", hs);
@@ -111,11 +175,12 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     host, lineup: thisHour.lineup, unassigned: thisHour.unassigned,
     pad: pad?.pad ?? "", history: recentHist(pad?.history).slice(-30), shortcuts: pad?.shortcuts ?? ["🎤 麥序：", "換檔囉～"],
     template: pad?.template ?? "", tasks: pad?.tasks ?? {}, checkinOverride: pad?.checkin_override ?? null, padUpdatedAt: pad?.updated_at ?? null,
+    padBy: pad?.edited_by ?? null, padTag: pad?.edited_tag ?? null,
     shift, shiftHourly: hourly ?? [], shiftLive: live ?? [],
   };
 }
 
-async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown) {
+async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown, w?: Who) {
   const hs = pickHour(at), past = hs !== hourStart();
   const { data: st } = await db.rpc("papa_host_share_open", { p_token: share });
   if (!st) return json({ error: "這個網址已失效，請向主播要新的網址" }, 404);
@@ -132,37 +197,51 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
     db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }),
     manualLayer(st.space, hs),
     host && hosts.includes(host) ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : Promise.resolve(null),
-    db.from("papa_host_pad").select("pad,updated_at,checkin_override").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
+    db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
+    // 誰在看：不多送請求，順著這次更新記下來（每台每分鐘最多一次）
+    w && !past ? seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e)) : Promise.resolve(),
   ]);
   if (error) throw error;
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
-  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.checkin_override ?? "" } };
+  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null } };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
   if (v === ver) return json({ same: true, v: ver });
   return json({ ...payload, v: ver });
 }
 
 // 主持人手動操作
-async function act(share: string, b: any) {
+async function act(share: string, b: any, w: Who) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
-  return await actCore(s.space_id, b);
+  return await actCore(s.space_id, b, w);
 }
 
 // PA Party 裡登入的主播＝主持人（用她在 PA Party 的名字，跟主持看板同一份資料）
-async function appHost(me: { streamerId: string; spaceId: string }) {
+const nameCache = new Map<string, [string, number]>();
+async function appName(me: { streamerId: string; spaceId: string }) {
+  const c = nameCache.get(me.streamerId);
+  if (c && c[1] > Date.now() - 10 * 60e3) return c[0];
   const { data: dir } = await db.rpc("papa_streamer_directory");
   const name = cleanName(((dir ?? []) as any[]).find((x) => x.id === me.streamerId)?.display_name) || (me.streamerId === "papa" ? "怕怕" : "");
+  nameCache.set(me.streamerId, [name, Date.now()]);
+  return name;
+}
+async function appHost(me: { streamerId: string; spaceId: string }) {
+  const name = await appName(me);
   if (name) await db.from("papa_host_people").upsert({ space_id: me.spaceId, name }, { onConflict: "space_id,name", ignoreDuplicates: true });
   return name;
 }
 
-async function actCore(space: string, b: any) {
+async function actCore(space: string, b: any, w: Who | null, verified = false) {
   const hs = pickHour(b.at), host = cleanName(b.host);
   const subject = typeof b.subject === "string" && b.subject.length < 80 ? b.subject : "";
   // 看別人的班：只能看；怕怕可以幫忙改（資料還是記在當班主持名下）
   const by = b.by ? cleanName(b.by) : host;
   if (by && by !== host && by !== "怕怕" && !["addHost", "swapHost", "askNew", "schedule", "handover"].includes(b.act)) return json({ error: "這小時是「" + host + "」主持，妳只能看喔" }, 403);
+  // 記下這次是哪台裝置、用誰的身分改的（資料記在誰名下另外記）
+  const tag = KNOWN_ACTS.includes(b.act)
+    ? await track(space, w, by, b.act === "handover" ? HANDOVER : host, b.act, subject || (b.act === "addHost" || b.act === "addExt" || b.act === "askNew" ? cleanName(b.name) : ""), hs, verified)
+    : "unknown";
 
   if (b.act === "addHost") {
     const name = cleanName(b.name); if (!name) return json({ error: "請輸入名字" }, 400);
@@ -249,14 +328,15 @@ async function actCore(space: string, b: any) {
   // 交接處：全廳共用一份（日任交接等），換檔不會清掉
   if (b.act === "handover") {
     const text = String(b.value ?? "").slice(0, 8000);
-    const { data: cur } = await db.from("papa_host_pad").select("pad,history").eq("space_id", space).eq("host", HANDOVER).maybeSingle();
+    const { data: cur } = await db.from("papa_host_pad").select("pad,history,checkin_override,edited_by,edited_tag").eq("space_id", space).eq("host", HANDOVER).maybeSingle();
     const hist = recentHist(cur?.history);
     const last = hist[hist.length - 1];
-    if (cur?.pad && cur.pad !== text && (!last || Date.now() - Date.parse(last.at) > 60e3)) hist.push({ at: new Date().toISOString(), text: cur.pad, by: host });
+    // 歷史版本記「那一版是誰寫的」
+    if (cur?.pad && cur.pad !== text && (!last || Date.now() - Date.parse(last.at) > 60e3)) hist.push({ at: new Date().toISOString(), text: cur.pad, by: cur.edited_by ?? cur.checkin_override ?? "", tag: cur.edited_tag ?? null });
     const at = new Date().toISOString();
-    const { error } = await db.from("papa_host_pad").upsert({ space_id: space, host: HANDOVER, pad: text, history: hist.slice(-30), checkin_override: host, updated_at: at });
+    const { error } = await db.from("papa_host_pad").upsert({ space_id: space, host: HANDOVER, pad: text, history: hist.slice(-30), checkin_override: by, edited_by: by, edited_tag: tag, updated_at: at });
     if (error) throw error;
-    return json({ ok: true, updatedAt: at });
+    return json({ ok: true, updatedAt: at, tag });
   }
   if (b.act === "revenue") {
     const hour = typeof b.hour === "string" ? b.hour : hs;
@@ -273,9 +353,10 @@ async function actCore(space: string, b: any) {
       // 歷史版本：跟上一版差超過 1 分鐘才存一版，只留最近 2 小時（最多 30 版）
       const hist = recentHist(row.history);
       const last = hist[hist.length - 1];
-      if (row.pad && row.pad !== text && (!last || Date.now() - Date.parse(last.at) > 60e3)) hist.push({ at: new Date().toISOString(), text: row.pad });
+      if (row.pad && row.pad !== text && (!last || Date.now() - Date.parse(last.at) > 60e3)) hist.push({ at: new Date().toISOString(), text: row.pad, by: row.edited_by ?? null, tag: row.edited_tag ?? null });
       row.history = hist.slice(-30);
       row.pad = text;
+      row.edited_by = by; row.edited_tag = tag;
     }
     if (b.act === "shortcuts") row.shortcuts = (Array.isArray(b.value) ? b.value : []).map((x: unknown) => String(x).slice(0, 40)).filter(Boolean).slice(0, 12);
     if (b.act === "tasks") row.tasks = Object.fromEntries(Object.entries(b.value ?? {}).slice(0, 12).map(([k, v]) => [String(k).slice(0, 10), String(v).slice(0, 30)]));
@@ -284,9 +365,34 @@ async function actCore(space: string, b: any) {
     row.updated_at = new Date().toISOString();
     const { error } = await db.from("papa_host_pad").upsert(row);
     if (error) throw error;
-    return json({ ok: true, updatedAt: row.updated_at });
+    return json({ ok: true, updatedAt: row.updated_at, tag });
   }
   return json({ error: "未知操作" }, 400);
+}
+
+// 底下「目前誰在看」：最近 5 分鐘還開著的裝置＋最後一個動作；log=true 時再附最近 24 小時的修改紀錄
+async function whoList(share: string, w: Who, log: boolean) {
+  const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
+  if (!s) return json({ error: "這個網址已失效" }, 404);
+  if (w.tkName !== "怕怕" || w.tkSpace !== s.space_id) return json({ error: "只有怕怕看得到" }, 403);
+  const space = s.space_id, today = new Date(Date.now() + TZ).toISOString().slice(0, 10);
+  const { data: devs } = await db.from("papa_host_devices").select("device_id,label,papa,last_at,last_name,last_act,last_subject,last_act_at")
+    .eq("space_id", space).gt("last_at", new Date(Date.now() - 5 * 60e3).toISOString()).order("last_at", { ascending: false }).limit(30);
+  const ids = (devs ?? []).map((d) => d.device_id);
+  const { data: names } = ids.length ? await db.from("papa_host_device_names").select("device_id,name,first_day,days,verified").eq("space_id", space).in("device_id", ids) : { data: [] };
+  const nm = new Map((names ?? []).map((n) => [n.device_id + "|" + n.name, n]));
+  const people = (devs ?? []).map((d) => {
+    const n = nm.get(d.device_id + "|" + (d.last_name ?? ""));
+    const tag = !d.last_name ? "unknown" : d.papa && d.last_name !== "怕怕" ? "papa_as" : n?.verified ? "login" : n && n.first_day < today ? "usual" : "new";
+    return { me: d.device_id === w.dev, label: d.label, name: d.last_name ?? "", tag, papa: d.papa, at: d.last_at, act: d.last_act, subject: d.last_subject, actAt: d.last_act_at, days: n?.days ?? 0 };
+  });
+  let edits: unknown[] | undefined;
+  if (log) {
+    const { data } = await db.from("papa_host_edits").select("at,first_at,n,host,by_name,label,tag,act,subject")
+      .eq("space_id", space).gt("at", new Date(Date.now() - 24 * HOUR).toISOString()).order("at", { ascending: false }).limit(60);
+    edits = data ?? [];
+  }
+  return json({ people, edits, now: new Date().toISOString() });
 }
 
 Deno.serve(async (req) => {
@@ -320,11 +426,15 @@ Deno.serve(async (req) => {
 
     if (b.op === "public") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
-      return await publicBoard(b.share, b.v, b.host, b.by, b.at);
+      return await publicBoard(b.share, b.v, b.host, b.by, b.at, await whoOf(req, b));
     }
     if (b.op === "act") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
-      return await act(b.share, b);
+      return await act(b.share, b, await whoOf(req, b));
+    }
+    if (b.op === "who") {
+      if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
+      return await whoList(b.share, await whoOf(req, b), !!b.log);
     }
     if (b.op === "overtime") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
@@ -362,18 +472,20 @@ Deno.serve(async (req) => {
       // 沒在主持就不算主持時段（只有勾了主持才記錄、才帶自己的麥序）
       const state = await hostingState(me);
       const name = state.hosting ? await appHost(me) : "";
+      // 從 PA Party 打開的看板帶登入證明（沒在主持也帶，分得出是本人）
+      const tk = await makeTk(name || await appName(me), me.spaceId);
       const [{ data: board, error }, manual, mine, { data: sh }] = await Promise.all([
         db.rpc("papa_host_board", { p_space: me.spaceId }), manualLayer(me.spaceId),
         name ? hostLayer(me.spaceId, name) : Promise.resolve(null),
         db.from("papa_host_share").select("token").eq("space_id", me.spaceId).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (error) throw error;
-      return json({ ...board, ...manual, me: me.streamerId, hostName: name, mine, boardUrl: sh?.token ? `/${sh.token}/host/?as=${encodeURIComponent(name)}` : null, ...state });
+      return json({ ...board, ...manual, me: me.streamerId, hostName: name, mine, boardUrl: sh?.token ? `/${sh.token}/host/?as=${encodeURIComponent(name)}&tk=${encodeURIComponent(tk)}` : null, ...state });
     }
     // PA Party 主持氣泡裡的手動操作：跟主持看板同一套
     if (b.op === "hostAct") {
       const name = await appHost(me);
-      return await actCore(me.spaceId, { ...b, host: name });
+      return await actCore(me.spaceId, { ...b, host: name, by: name }, { dev: "", label: "PA Party App", tkName: "", tkSpace: "" }, true);
     }
     return json({ error: "未知操作" }, 400);
   } catch (e) {
