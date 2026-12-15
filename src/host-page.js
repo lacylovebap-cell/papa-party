@@ -360,7 +360,6 @@ const PUSH_KEY = 'papa-host-push:' + share;
 const pushHost = () => { try { return localStorage.getItem(PUSH_KEY) || ''; } catch { return ''; } };
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushOnNow = () => pushSupported() && Notification.permission === 'granted' && !!pushHost();
-const pushHtml = () => EMBED || !pushSupported() && !/iPhone|iPad/.test(navigator.userAgent) ? '' : '<button type="button" class="hc-b g mini push-b' + (pushOnNow() ? ' on' : '') + '" data-push>' + (pushOnNow() ? '📳 已開' : '📳 推播') + '</button>';
 async function pushSubscribe(silent) {
   const reg = await navigator.serviceWorker.register('/sm/host/sw.js', {scope: '/sm/host/'});
   await navigator.serviceWorker.ready;
@@ -382,25 +381,27 @@ function pushHelp(why) {
   };
   modal('<b>📳 開推播</b>' + (why ? '<p>' + why + '</p>' : '') + '<div class="push-help">' + steps[DEV] + '</div><p class="hc-muted">推播只推給<b>班表上這小時的主持</b>，整點自動換下一位，不用另外設定。沒匯班表的小時不推。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
 }
-async function pushToggle() {
-  if (!host) return toast('請先選妳是哪位主持');
-  const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (ios && !standalone) return pushHelp('iPhone 要先加入主畫面，從那個圖示打開才能收推播。');
-  if (!pushSupported()) return pushHelp('這個瀏覽器不支援推播，請照下面的方式打開。');
-  if (Notification.permission === 'denied') return pushHelp('這台裝置之前封鎖了通知，要先到設定打開。');
-  if (pushOnNow()) {
-    if (!confirm('關掉這台裝置的推播？')) return;
-    try { const reg = await navigator.serviceWorker.getRegistration('/sm/host/'); const sub = await reg?.pushManager.getSubscription(); if (sub) { await post({op:'pushUnsub', endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
-    try { localStorage.removeItem(PUSH_KEY); } catch {}
-    toast('已關掉推播'); return render();
-  }
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return pushHelp('剛剛沒有按「允許」。');
-  try { await pushSubscribe(false); } catch (err) { toast(err.message || '推播沒有開成功，請再試一次'); }
-  render();
+// 🔔 開著＝推播也開（預設開）。已允許通知就自動登記；還沒問過就在第一次點畫面時問一次
+async function pushEnable(askIfNeeded = true) {
+  if (EMBED || !host || !pushSupported()) return;
+  const ios = DEV === 'ios', standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (ios && !standalone) return;
+  if (Notification.permission === 'denied') { if (askIfNeeded) pushHelp('這台裝置封鎖了通知，要先到設定打開，才會跳手機通知。'); return; }
+  if (Notification.permission === 'default') { if (!askIfNeeded) return; const p = await Notification.requestPermission(); if (p !== 'granted') return; }
+  if (pushHost() === host) return;
+  try { await pushSubscribe(true); } catch {}
 }
-// 換人後：這台裝置的推播改成推給新的主持人
-function pushFollowHost() { if (host && pushOnNow() && pushHost() !== host) pushSubscribe(true).catch(() => {}); }
+async function pushDisable() {
+  try { const reg = await navigator.serviceWorker?.getRegistration('/sm/host/'); const sub = await reg?.pushManager.getSubscription(); if (sub) { await post({op:'pushUnsub', endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
+  try { localStorage.removeItem(PUSH_KEY); } catch {}
+}
+let pushAsked = false;
+function pushAuto() { if (soundOn && host) pushEnable(false); }
+// 第一次點畫面時問通知權限（瀏覽器規定要點了才能問）
+document.addEventListener('click', () => {
+  if (pushAsked || !soundOn || !host || EMBED || !pushSupported() || Notification.permission !== 'default') return;
+  pushAsked = true; pushEnable(true);
+}, true);
 const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top) return;
@@ -467,8 +468,8 @@ function render() {
   if (EMBED) try { parent.postMessage({type:'papa-host-now', text: nowInfo}, '*'); } catch {}
   let nowEl = $('hp-now'); if (!nowEl) { nowEl = document.createElement('div'); nowEl.id = 'hp-now'; document.querySelector('.hc-top')?.append(nowEl); }
   nowEl.innerHTML =
-    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + ' ' + soundHtml() + ' ' + pushHtml();
-  pushFollowHost();
+    (() => { const t = curH(), who = view() || planHost(); return who ? ' <span class="hc-now"><b>' + h(who) + '</b> ' + (() => { const [a, z] = shiftOf(who, t); return hh(a) + ':00–' + hh(z) + ':00'; })() + ' <button type="button" class="hc-b g mini" data-shift-edit>改時段</button></span>' : ''; })() + ' ' + soundHtml();
+  pushAuto();
   if (!host) return renderWho();
   const ids = lineup(), un = board.mine?.unassigned || [];
   const paused = (board.streamers || []).filter(s => s.status === '暫停點歌' && !ids.includes(s.id) && !un.includes(s.id));
@@ -752,7 +753,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-push],[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
+  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -761,7 +762,7 @@ document.addEventListener('click', async e => {
   if ((q('[data-ot]') || q('[data-ot-cancel]')) && demo) return toast('🧪 展示中：加班不會真的設定');
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
-  if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); } return render(); }
+  if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); pushEnable(); } else pushDisable(); toast(soundOn ? '🔔 通知已開（有人點歌會響，也會跳手機通知）' : '🔕 通知已關'); return render(); }
   // 點整個框（不是按鈕、輸入框、展開後的內容）也能展開
   if (!q('[data-row]') && !q('button,input,select,textarea,a,label,[data-pull],.det') && (el = q('[data-rowbox]'))) { openRow = openRow === el.dataset.rowbox ? '' : el.dataset.rowbox; return render(); }
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
@@ -776,7 +777,6 @@ document.addEventListener('click', async e => {
     return modal('<div class="big">🥇</div><b>確定「' + h(nameOf(id)) + '」有一面金牌？</b>' + (isAuto(id) ? '' : '<p>手動主播的現點會一起 +10</p>') +
       '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-gold-yes="' + h(id) + '">確定 +1 金牌</button></div>');
   }
-  if (q('[data-push]')) return pushToggle();
   if ((el = q('[data-line-fold]'))) { lineFold = !lineFold; return render(); }
   if ((el = q('[data-un-fold]'))) { unFold = !unFold; return render(); }
   if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; quick('live', el.dataset.tap, 1); return setTimeout(checkGold, 0); }
