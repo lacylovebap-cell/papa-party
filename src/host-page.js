@@ -1,3 +1,4 @@
+// 12.15-SHARE.76 全麥歌單每小時從 0 重新記；打卡表寫「全麥：主持名全麥+N波」（這次主持每小時加總）；只有一小時的收益直接寫數字。
 // 12.15-SHARE.75 最後一檔 10 分鐘沒操作：不再完全停，改成每分鐘更新一次，點歌提示音照樣會響。
 // 12.15-SHARE.74 拿掉看板最下面的「目前誰在看」，搬到 PA Party 待播最下面（總裁專用）。
 // 12.15-SHARE.73 分得出是誰改的（本人／怕怕代改／新裝置）、最下面「目前誰在看」（怕怕專用）、有新版一定自動換（先存好再重整）。
@@ -168,6 +169,7 @@ function demoAct(b) {
   else if (b.act === 'pad') m.pad = b.value;
   else if (b.act === 'handover') board.handover = {...(board.handover || {}), text: b.value, at: new Date().toISOString(), by: host};
   else if (b.act === 'checkin') m.checkinOverride = b.value;
+  else if (b.act === 'fullMic') m.fullMic = b.value;
   else if (b.act === 'revenue') { const r = (m.shift || []).find(x => Date.parse(x.hour) === Date.parse(b.hour)); if (r) r.revenue = b.value; else (m.shift || (m.shift = [])).push({hour: b.hour, lineup: m.lineup || [], unassigned: [], revenue: b.value}); }
   else toast('🧪 展示中：這個動作不會存');
   render(); return {ok: true, demo: true};
@@ -536,7 +538,7 @@ function render() {
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + ' <button type="button" class="hc-b g mini fold-b" data-line-fold>' + (lineFold ? '展開 ▾' : '收起 ▴') + '</button></b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
       (lineFold ? '' : (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox) + (lineFold ? '' :
       '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
-      '<span class="t">全麥 <span class="cnt"><button type="button" data-task-step="全麥" data-d="-1">−</button><button type="button" class="num" data-num="task" data-id="全麥" aria-label="直接輸入全麥">' + (Number(tasks['全麥']) || 0) + '</button><button type="button" data-task-step="全麥" data-d="1">＋</button></span></span>' +
+      '<span class="t">全麥 <span class="cnt"><button type="button" data-full-step="-1">−</button><button type="button" class="num" data-num="full" data-id="全麥" aria-label="直接輸入這小時的全麥">' + fullNow() + '</button><button type="button" data-full-step="1">＋</button></span></span>' +
       (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '<span class="t">🥇 0 位</span>') +
       (un.length ? '' : '<button type="button" class="t t-btn' + (showUn ? ' on' : '') + '" data-un-toggle>' + (showUn ? '收起未排檔' : '＋未排檔') + '</button>') +
       (() => { const filled = TASKS.filter(k => tasks[k]).length;
@@ -654,14 +656,17 @@ function checkinAuto() {
   }
   const d = new Date(hours[0] - (new Date(hours[0]).getHours() < 6 ? 86400e3 : 0));
   const day = d.getMonth() + 1 + '/' + d.getDate() + '(' + '日一二三四五六'[d.getDay()] + ')';
-  const revs = shift.map(s => String(s.revenue || '').trim()).filter(Boolean);
+  // 收益：只有一小時有填就直接寫那個數字；兩小時以上才寫「100+200=300」（0 不列）
+  const revs = shift.map(s => String(s.revenue || '').trim()).filter(x => x && Number(x) !== 0);
   const sum = revs.reduce((a, b) => a + (Number(b) || 0), 0);
+  // 全麥：每小時各自記，這次主持的每小時加總
+  const full = shift.reduce((a, s) => a + (Date.parse(s.hour) === curH() ? fullNow() : Number(s.full_mic) || 0), 0);
   const tasks = mine.tasks || {};
   return ['打卡日期：' + day, '主持姓名：' + view() + '(' + songs(hostId()) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(hours[hours.length - 1] + HOUR),
-    '本檔收益：' + (revs.length ? revs.join('+') + '=' + sum : ''), '', '麥序：', '',
+    '本檔收益：' + (revs.length > 1 ? revs.join('+') + '=' + sum : revs[0] || ''), '', '麥序：', '',
     ...order.map(id => nameOf(id) + (times.get(id) || 0) + '(' + songs(id) + ')'), '', '/',
     '未排檔：' + unOrder.filter(id => !times.has(id)).map(id => nameOf(id) + '(' + songs(id) + ')').join('、'), '',
-    '全麥：' + (Number(tasks['全麥']) ? tasks['全麥'] : ''), '金牌：' + goldList().join('、'),
+    '全麥：' + (full ? view() + '全麥+' + full + '波' : ''), '金牌：' + goldList().join('、'),
     ...TASKS.map(k => k + '：' + (tasks[k] || ''))].join('\n');
 }
 
@@ -766,13 +771,22 @@ function quick(kind, id, d) {
   return act({act:kind, subject:id, delta:d}, false).finally(() => { pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
 }
 function numModal(kind, id) {
-  const cur = kind === 'task' ? Number((board.mine?.tasks || {})[id]) || 0 : liveOf(id);
-  modal('<b>' + (kind === 'task' ? id : nameOf(id) + ' 現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
+  const cur = kind === 'full' ? fullNow() : kind === 'task' ? Number((board.mine?.tasks || {})[id]) || 0 : liveOf(id);
+  modal('<b>' + (kind === 'full' ? hh(curH()) + ':00 這小時全麥' : kind === 'task' ? id : nameOf(id) + ' 現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
     '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-num-ok="' + kind + '" data-id="' + h(id) + '">確定</button></div>');
   document.querySelector('.hc-modal').classList.add('top');
   const i = $('hc-num'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-num-ok]').click(); });
 }
+// 全麥歌單：只記「這小時」的播數（每個新的小時從 0 開始），打卡表再把這次主持的每小時加起來
+function fullNow() { return Number(board?.mine?.fullMic) || 0; }
+function setFull(v) {
+  v = Math.max(0, Math.min(999, Math.round(Number(v) || 0)));
+  const m = board.mine; m.fullMic = v;
+  const r = (m.shift || []).find(x => Date.parse(x.hour) === curH()); if (r) r.full_mic = v;
+  render(); return act({act:'fullMic', value:v}, false);
+}
 function setNum(kind, id, v) {
+  if (kind === 'full') return setFull(v);
   if (kind === 'task') { const tasks = {...(board.mine?.tasks || {})}; tasks[id] = String(v); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
   const d = v - liveOf(id); return d ? quick('live', id, d) : undefined;
 }
@@ -869,6 +883,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
+  if ((el = q('[data-full-step]'))) return setFull(fullNow() + Number(el.dataset.fullStep));
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
@@ -1074,7 +1089,7 @@ document.addEventListener('pointerdown', e => {
 
 // ---------- 最下面「目前誰在看」（只有怕怕看得到）----------
 // 不另外開連線：大家的看板本來就每 15 秒更新，伺服器順便記（每台每分鐘一次）；只有怕怕這台每分鐘多抓一次這份小清單
-const ACT_TXT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
+const ACT_TXT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', fullMic:'改全麥', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
 const SEEN_TAG = {login:['本人・PA Party 登入','ok'], usual:['本人・常用裝置','ok'], new:['新裝置','warn'], papa_as:['怕怕的裝置','warn'], unknown:['沒選身分','']};
 let seenAt = 0, seenData = null;
 const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m + ' 分鐘前'; };

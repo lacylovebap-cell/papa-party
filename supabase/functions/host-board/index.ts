@@ -71,7 +71,7 @@ async function whoOf(req: Request, b: any): Promise<Who> {
   const dev = cleanDev(b.dev), t = await readTk(b.tk);
   return { dev, label: deviceLabel(req.headers.get("user-agent") ?? "", dev, b.emb === 1 || b.emb === true), tkName: t?.name ?? "", tkSpace: t?.space ?? "" };
 }
-const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template"];
+const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template", "fullMic"];
 // 記一筆修改／打開，回傳標籤（login／usual／new／papa／papa_as／unknown）
 async function track(space: string, w: Who | null, by: string, host: string, act: string, subject: string, hour: string, verified = false) {
   const ok = !!w && w.tkSpace === space;
@@ -155,7 +155,7 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   }
   const since = new Date(hsMs - 14 * HOUR).toISOString();
   const [{ data: shifts }, { data: pad }] = await Promise.all([
-    db.from("papa_host_shift").select("hour,lineup,unassigned,revenue").eq("space_id", space).eq("host", host).gte("hour", since).lte("hour", hs).order("hour"),
+    db.from("papa_host_shift").select("hour,lineup,unassigned,revenue,full_mic").eq("space_id", space).eq("host", host).gte("hour", since).lte("hour", hs).order("hour"),
     db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at,edited_by,edited_tag").eq("space_id", space).eq("host", host).maybeSingle(),
   ]);
   // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
@@ -171,9 +171,9 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", from),
     db.rpc("papa_host_live_by_hour", { p_space: space, p_from: from, p_to: new Date(hsMs + HOUR).toISOString() }),
   ]);
-  const thisHour = shift.find((s) => Date.parse(s.hour) === hsMs) ?? { lineup: [], unassigned: [], revenue: "" };
+  const thisHour = shift.find((s) => Date.parse(s.hour) === hsMs) ?? { lineup: [], unassigned: [], revenue: "", full_mic: 0 };
   return {
-    host, lineup: thisHour.lineup, unassigned: thisHour.unassigned,
+    host, lineup: thisHour.lineup, unassigned: thisHour.unassigned, fullMic: thisHour.full_mic ?? 0,
     pad: pad?.pad ?? "", history: recentHist(pad?.history).slice(-30), shortcuts: pad?.shortcuts ?? ["🎤 麥序：", "換檔囉～"],
     template: pad?.template ?? "", tasks: pad?.tasks ?? {}, checkinOverride: pad?.checkin_override ?? null, padUpdatedAt: pad?.updated_at ?? null,
     padBy: pad?.edited_by ?? null, padTag: pad?.edited_tag ?? null,
@@ -344,6 +344,12 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
     const hour = typeof b.hour === "string" ? b.hour : hs;
     // 那小時她沒開過看板也要記得到：沒有那一列就新增
     const { error } = await db.from("papa_host_shift").upsert({ space_id: space, host, hour: new Date(Date.parse(hour)).toISOString(), revenue: String(b.value ?? "").replace(/[^\d.+\-]/g, "").slice(0, 20) });
+    if (error) throw error;
+    return json({ ok: true });
+  }
+  // 全麥歌單：每小時從 0 重新記（記在那一小時、那位主持名下），打卡表再把她這次主持的每小時加總
+  if (b.act === "fullMic") {
+    const { error } = await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, full_mic: clampInt(b.value, 0, 999) });
     if (error) throw error;
     return json({ ok: true });
   }
