@@ -5,7 +5,8 @@
 //  op=overtime：加班一次 +1 小時；cancel=true 取消加班
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
-//  op=who：底下「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到）
+//  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
+//  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）
 //  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { pushNew, validSub, vapidKeys } from "./push.ts";
@@ -103,8 +104,8 @@ async function who(token: unknown) {
   if (typeof token !== "string" || !/^(admin|streamer|device):/.test(token)) return null;
   const { data: r } = await db.rpc("papa_verified_session_actor", { session_hash: await hash(token), requested_room: null });
   if (!r || typeof r !== "object") return null;
-  if (r.role === "streamer_admin" && r.streamerId && r.spaceId) return { streamerId: r.streamerId as string, spaceId: r.spaceId as string };
-  if (r.role === "super_admin") return { streamerId: "papa", spaceId: "space-001" };
+  if (r.role === "streamer_admin" && r.streamerId && r.spaceId) return { streamerId: r.streamerId as string, spaceId: r.spaceId as string, role: "streamer_admin" };
+  if (r.role === "super_admin") return { streamerId: "papa", spaceId: "space-001", role: "super_admin" };
   return null;
 }
 
@@ -375,7 +376,12 @@ async function whoList(share: string, w: Who, log: boolean) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
   if (w.tkName !== "怕怕" || w.tkSpace !== s.space_id) return json({ error: "只有怕怕看得到" }, 403);
-  const space = s.space_id, today = new Date(Date.now() + TZ).toISOString().slice(0, 10);
+  return json(await watchData(s.space_id, w.dev, log, false));
+}
+
+// 「目前誰在看」：主持看板上開著的裝置（5 分鐘內）＋ PA Party 玩家（沿用玩家既有的活動紀錄，不多連線）
+async function watchData(space: string, myDev: string, log: boolean, players: boolean) {
+  const today = new Date(Date.now() + TZ).toISOString().slice(0, 10);
   const { data: devs } = await db.from("papa_host_devices").select("device_id,label,papa,last_at,last_name,last_act,last_subject,last_act_at")
     .eq("space_id", space).gt("last_at", new Date(Date.now() - 5 * 60e3).toISOString()).order("last_at", { ascending: false }).limit(30);
   const ids = (devs ?? []).map((d) => d.device_id);
@@ -384,7 +390,7 @@ async function whoList(share: string, w: Who, log: boolean) {
   const people = (devs ?? []).map((d) => {
     const n = nm.get(d.device_id + "|" + (d.last_name ?? ""));
     const tag = !d.last_name ? "unknown" : d.papa && d.last_name !== "怕怕" ? "papa_as" : n?.verified ? "login" : n && n.first_day < today ? "usual" : "new";
-    return { me: d.device_id === w.dev, label: d.label, name: d.last_name ?? "", tag, papa: d.papa, at: d.last_at, act: d.last_act, subject: d.last_subject, actAt: d.last_act_at, days: n?.days ?? 0 };
+    return { me: !!myDev && d.device_id === myDev, label: d.label, name: d.last_name ?? "", tag, papa: d.papa, at: d.last_at, act: d.last_act, subject: d.last_subject, actAt: d.last_act_at, days: n?.days ?? 0 };
   });
   let edits: unknown[] | undefined;
   if (log) {
@@ -392,7 +398,20 @@ async function whoList(share: string, w: Who, log: boolean) {
       .eq("space_id", space).gt("at", new Date(Date.now() - 24 * HOUR).toISOString()).order("at", { ascending: false }).limit(60);
     edits = data ?? [];
   }
-  return json({ people, edits, now: new Date().toISOString() });
+  let viewers: unknown[] | undefined;
+  if (players) {
+    const { data } = await db.from("papa_player_activity").select("player_id,streamer_id,page,visible,last_seen")
+      .eq("space_id", space).gt("last_seen", new Date(Date.now() - 10 * 60e3).toISOString()).order("last_seen", { ascending: false }).limit(200);
+    const seenP = new Map<string, any>();
+    for (const r of data ?? []) {
+      const k = r.player_id + "|" + r.streamer_id, on = r.visible && Date.parse(r.last_seen) > Date.now() - 3 * 60e3;
+      const p = seenP.get(k);
+      if (!p) seenP.set(k, { id: r.player_id, room: r.streamer_id, page: r.page, at: r.last_seen, online: on });
+      else if (on) p.online = true;
+    }
+    viewers = [...seenP.values()].slice(0, 80);
+  }
+  return { people, edits, players: viewers, now: new Date().toISOString() };
 }
 
 Deno.serve(async (req) => {
@@ -445,6 +464,12 @@ Deno.serve(async (req) => {
 
     const me = await who(b.token);
     if (!me) return json({ error: "請先登入主播後台" }, 401);
+
+    // PA Party 待播最下面的「目前誰在看」：只有總裁帳號
+    if (b.op === "watchers") {
+      if (me.role !== "super_admin") return json({ error: "只有 PA Party總裁看得到" }, 403);
+      return json(await watchData(me.spaceId, "", !!b.log, true));
+    }
 
     if (b.op === "toggle") {
       const { data: bind } = await db.from("papa_wechat_bindings").select("openid").eq("streamer_id", me.streamerId).maybeSingle();

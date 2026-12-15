@@ -1,3 +1,4 @@
+// 12.15-SHARE.74 拿掉看板最下面的「目前誰在看」，搬到 PA Party 待播最下面（總裁專用）。
 // 12.15-SHARE.73 分得出是誰改的（本人／怕怕代改／新裝置）、最下面「目前誰在看」（怕怕專用）、有新版一定自動換（先存好再重整）。
 // 12.15-SHARE.50 標題列、欄位對齊、✕ 移出、通知在上。
 // 12.15-SHARE.49 一頁式（手機、電腦、氣泡同一個排版）。
@@ -1104,4 +1105,4 @@ document.addEventListener('click', async e => {
   if (!e.target.closest?.('[data-seen-log]')) return;
   try { const d = await post({op:'who', log:true}); seenLog(d.edits || []); } catch (err) { toast(err.message); }
 });
-if (tkName() === '怕怕' && /^[A-Za-z0-9-]{2,64}$/.test(share)) { setTimeout(() => loadSeen(true), 3000); setInterval(() => loadSeen(false), 10e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSeen(false); }); }
+// 12.15-SHARE.74「目前誰在看」搬到 PA Party 待播最下面（只有總裁看得到），看板上不再顯示；看板仍照舊記錄誰在看、誰改的。

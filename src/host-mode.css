@@ -118,3 +118,19 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 
 .host-head [data-host-shift]{margin-right:auto;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 25%,transparent);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;font:700 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .host-head [data-host-shift]{width:auto;height:auto;border-radius:999px!important;padding:3px 10px!important;font:600 11.5px system-ui,sans-serif;white-space:nowrap;border:1px solid color-mix(in srgb,var(--home-accent,#9a6bce) 55%,transparent)!important;margin-right:auto}
 .host-head b{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+
+/* 12.15-WHO.1 待播最下面「目前誰在看」（只有總裁）：顏色跟隨主播主題，淺色／深色都可讀 */
+.who-now{margin:16px auto 6px;padding:12px 14px;max-width:760px;border-radius:14px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 14%,transparent);background:color-mix(in srgb,var(--home-text,#f1ecf7) 4%,transparent);color:var(--home-text,#f1ecf7);font-size:var(--fs-sm,13px);text-align:left;box-sizing:border-box}
+.who-now:empty{display:none}
+.wn-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wn-hd span{opacity:.6;font-size:12px}
+.wn-link{margin-left:auto!important;width:auto!important;min-height:0!important;padding:2px 8px!important;border:0!important;background:none!important;color:var(--home-accent,#9a6bce)!important;font:700 12px/1.4 system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.wn-sec{margin-top:10px}
+.wn-sub{margin:0 0 4px;font-weight:700;opacity:.75;font-size:12px}
+.wn-r{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 10%,transparent);min-width:0}
+.wn-r div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wn-r small{display:block;opacity:.65;font-size:12px;overflow-wrap:anywhere}
+.wn-muted{margin:4px 0;opacity:.6;font-size:12px}
+.wn-tg{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 25%,transparent);opacity:.9}
+.wn-ok{border-color:color-mix(in srgb,#3fae7a 70%,transparent);color:color-mix(in srgb,#3fae7a 75%,var(--home-text,#f1ecf7))}
+.wn-warn{border-color:color-mix(in srgb,#d9963a 75%,transparent);color:color-mix(in srgb,#d9963a 80%,var(--home-text,#f1ecf7))}
