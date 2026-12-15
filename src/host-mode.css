@@ -134,3 +134,5 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 
 .wn-tg{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 25%,transparent);opacity:.9}
 .wn-ok{border-color:color-mix(in srgb,#3fae7a 70%,transparent);color:color-mix(in srgb,#3fae7a 75%,var(--home-text,#f1ecf7))}
 .wn-warn{border-color:color-mix(in srgb,#d9963a 75%,transparent);color:color-mix(in srgb,#d9963a 80%,var(--home-text,#f1ecf7))}
+.wn-sub2{margin-top:8px;opacity:.6;font-weight:600}
+.wn-more{display:block;margin:10px 0 0 auto!important}

@@ -6,7 +6,7 @@
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
 //  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
-//  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）
+//  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）；現在沒人時也回最近幾筆，more=true 回更多
 //  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { pushNew, validSub, vapidKeys } from "./push.ts";
@@ -291,7 +291,8 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
 
   if (b.act === "lineup" || b.act === "unassigned") {
     const ids = Array.isArray(b.ids) ? b.ids.filter((x: unknown) => typeof x === "string" && x.length < 80).slice(0, 30) : [];
-    await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, [b.act]: ids, seen_at: new Date().toISOString() });
+    // 別人（例如怕怕）幫忙調，不算這位主持「有開看板」
+    await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, [b.act]: ids, ...(by === host ? { seen_at: new Date().toISOString() } : {}) });
     return json({ ok: true });
   }
   // 匯入班表：[{hour, host, ids}]，同一小時重貼會蓋掉；已經開著、但麥序還空著的小時順便帶進去
@@ -376,32 +377,57 @@ async function whoList(share: string, w: Who, log: boolean) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
   if (w.tkName !== "怕怕" || w.tkSpace !== s.space_id) return json({ error: "只有怕怕看得到" }, 403);
-  return json(await watchData(s.space_id, w.dev, log, false));
+  return json(await watchData(s.space_id, w.dev, log, false, false));
 }
 
 // 「目前誰在看」：主持看板上開著的裝置（5 分鐘內）＋ PA Party 玩家（沿用玩家既有的活動紀錄，不多連線）
-async function watchData(space: string, myDev: string, log: boolean, players: boolean) {
+// players=true（總裁的待播頁）時另外回「最近看過」：主持看板裝置、還沒記到裝置的主持（看板開過的時間）、玩家，各 5 筆；more=true 各 30 筆
+async function watchData(space: string, myDev: string, log: boolean, players: boolean, more: boolean) {
   const today = new Date(Date.now() + TZ).toISOString().slice(0, 10);
-  const { data: devs } = await db.from("papa_host_devices").select("device_id,label,papa,last_at,last_name,last_act,last_subject,last_act_at")
-    .eq("space_id", space).gt("last_at", new Date(Date.now() - 5 * 60e3).toISOString()).order("last_at", { ascending: false }).limit(30);
-  const ids = (devs ?? []).map((d) => d.device_id);
+  const nowCut = Date.now() - 5 * 60e3, dayAgo = new Date(Date.now() - 24 * HOUR).toISOString(), lim = more ? 30 : 5;
+  const { data: allDevs } = await db.from("papa_host_devices").select("device_id,label,papa,last_at,last_name,last_act,last_subject,last_act_at")
+    .eq("space_id", space).gt("last_at", players ? dayAgo : new Date(nowCut).toISOString()).order("last_at", { ascending: false }).limit(players ? 60 : 30);
+  const devs = (allDevs ?? []).filter((d) => Date.parse(d.last_at) > nowCut);
+  const oldDevs = (allDevs ?? []).filter((d) => Date.parse(d.last_at) <= nowCut);
+  const ids = (allDevs ?? []).map((d) => d.device_id);
   const { data: names } = ids.length ? await db.from("papa_host_device_names").select("device_id,name,first_day,days,verified").eq("space_id", space).in("device_id", ids) : { data: [] };
   const nm = new Map((names ?? []).map((n) => [n.device_id + "|" + n.name, n]));
-  const people = (devs ?? []).map((d) => {
+  const mapDev = (d: any) => {
     const n = nm.get(d.device_id + "|" + (d.last_name ?? ""));
     const tag = !d.last_name ? "unknown" : d.papa && d.last_name !== "怕怕" ? "papa_as" : n?.verified ? "login" : n && n.first_day < today ? "usual" : "new";
     return { me: !!myDev && d.device_id === myDev, label: d.label, name: d.last_name ?? "", tag, papa: d.papa, at: d.last_at, act: d.last_act, subject: d.last_subject, actAt: d.last_act_at, days: n?.days ?? 0 };
-  });
+  };
+  const people = devs.map(mapDev);
+  let recentHosts: unknown[] | undefined;
+  if (players) {
+    // 主持看板 12/15 22:42 才開始記裝置；之前（或還沒換新版的看板）只知道「某位主持幾點開過看板」
+    const { data: sh } = await db.from("papa_host_shift").select("host,seen_at").eq("space_id", space).gt("seen_at", dayAgo).order("seen_at", { ascending: false }).limit(200);
+    // 12/15 以前怕怕幫別人調麥序也會蓋到那位主持的時間：對到「別人改這位主持」的紀錄就不算
+    const { data: byOthers } = await db.from("papa_host_edits").select("host,by_name,at").eq("space_id", space).gt("at", dayAgo).limit(300);
+    const otherAt = (byOthers ?? []).filter((e) => e.by_name !== e.host).map((e) => [e.host, Date.parse(e.at)] as const);
+    const lastByName = new Map<string, number>();
+    for (const d of allDevs ?? []) if (d.last_name) lastByName.set(d.last_name, Math.max(lastByName.get(d.last_name) ?? 0, Date.parse(d.last_at)));
+    const noDev = new Map<string, string>();
+    for (const r of sh ?? []) {
+      const t = Date.parse(r.seen_at);
+      if (t > nowCut && lastByName.has(r.host)) continue;
+      if ((lastByName.get(r.host) ?? 0) >= t - 3 * 60e3 || noDev.has(r.host)) continue;
+      if (otherAt.some(([h, at]) => h === r.host && Math.abs(at - t) < 5e3)) continue;
+      noDev.set(r.host, r.seen_at);
+    }
+    recentHosts = [...oldDevs.map(mapDev), ...[...noDev].map(([name, at]) => ({ name, at, noDev: true, label: "", tag: "" }))]
+      .sort((a: any, b: any) => Date.parse(b.at) - Date.parse(a.at)).slice(0, lim);
+  }
   let edits: unknown[] | undefined;
   if (log) {
     const { data } = await db.from("papa_host_edits").select("at,first_at,n,host,by_name,label,tag,act,subject")
       .eq("space_id", space).gt("at", new Date(Date.now() - 24 * HOUR).toISOString()).order("at", { ascending: false }).limit(60);
     edits = data ?? [];
   }
-  let viewers: unknown[] | undefined;
+  let viewers: unknown[] | undefined, recentPlayers: unknown[] | undefined;
   if (players) {
     const { data } = await db.from("papa_player_activity").select("player_id,streamer_id,page,visible,last_seen")
-      .eq("space_id", space).gt("last_seen", new Date(Date.now() - 10 * 60e3).toISOString()).order("last_seen", { ascending: false }).limit(200);
+      .eq("space_id", space).gt("last_seen", dayAgo).order("last_seen", { ascending: false }).limit(300);
     const seenP = new Map<string, any>();
     for (const r of data ?? []) {
       const k = r.player_id + "|" + r.streamer_id, on = r.visible && Date.parse(r.last_seen) > Date.now() - 3 * 60e3;
@@ -409,9 +435,11 @@ async function watchData(space: string, myDev: string, log: boolean, players: bo
       if (!p) seenP.set(k, { id: r.player_id, room: r.streamer_id, page: r.page, at: r.last_seen, online: on });
       else if (on) p.online = true;
     }
-    viewers = [...seenP.values()].slice(0, 80);
+    const all = [...seenP.values()];
+    viewers = all.filter((p) => p.online).slice(0, 80);
+    recentPlayers = all.filter((p) => !p.online).slice(0, lim);
   }
-  return { people, edits, players: viewers, now: new Date().toISOString() };
+  return { people, edits, players: viewers, recentHosts, recentPlayers, now: new Date().toISOString() };
 }
 
 Deno.serve(async (req) => {
@@ -468,7 +496,7 @@ Deno.serve(async (req) => {
     // PA Party 待播最下面的「目前誰在看」：只有總裁帳號
     if (b.op === "watchers") {
       if (me.role !== "super_admin") return json({ error: "只有 PA Party總裁看得到" }, 403);
-      return json(await watchData(me.spaceId, "", !!b.log, true));
+      return json(await watchData(me.spaceId, "", !!b.log, true, !!b.more));
     }
 
     if (b.op === "toggle") {
