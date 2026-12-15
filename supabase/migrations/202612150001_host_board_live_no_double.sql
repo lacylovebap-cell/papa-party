@@ -1,0 +1,9 @@
+-- 主持看板「現點」不重複算：存 N 首 → 現點 N；之後分配其中幾首（source_transaction_id 對到這筆存歌收款）
+-- 不另外加。存3 分配0/1/2/3 現點都是 3。只改 papa_host_board：
+--   1) stores 多帶收款 id（rid）
+--   2) 現點計數時，排除「同一檔內、對應到本檔存歌收款」的分配歌
+-- （此檔為事後補存；實際已用 apply_migration 套用在 Supabase）
+-- 修改點摘要：
+--   stores:  select e.streamer_id sid, e.after_data->>'id' rid, ...
+--   live:    ... from hour_rows h where h.sid=d.id and h.k='live' and not h.gone
+--              and not exists (select 1 from store_rows s2 where s2.sid=d.id and s2.rid = h.a->>'source_transaction_id')
