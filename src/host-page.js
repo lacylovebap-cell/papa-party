@@ -370,13 +370,24 @@ async function pushSubscribe(silent) {
   if (!sub) { const raw = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')); sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0))}); }
   await post({op:'pushSub', host, subscription: sub.toJSON()});
   try { localStorage.setItem(PUSH_KEY, host); } catch {}
-  if (!silent) toast('📳 推播已開：這小時妳主持時，有人點歌會跳通知');
+  if (!silent) toast('📳 推播已開：班表上妳主持的小時，有人點歌會跳通知');
+}
+// 各裝置怎麼開推播
+const DEV = /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'pc';
+function pushHelp(why) {
+  const steps = {
+    ios: '<b>iPhone／iPad</b><ol><li>用 <b>Safari</b> 打開主持看板</li><li>按下方「分享」→「加入主畫面」</li><li>從主畫面的「聲瑪主持」打開</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「不允許」：到 設定 → 通知 → 聲瑪主持 → 打開「允許通知」。</p>',
+    android: '<b>Android</b><ol><li>用 <b>Chrome</b> 打開主持看板（建議按「📲 安裝」裝成 App）</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：手機 設定 → 應用程式 → 聲瑪主持（或 Chrome）→ 通知 → 打開；或在網址列左邊的鎖頭 → 權限 → 通知 → 允許。</p>',
+    pc: '<b>電腦（Chrome／Edge）</b><ol><li>按「📲 安裝」裝成 App（也可以直接用瀏覽器）</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：點網址列左邊的鎖頭 → 網站設定 → 通知 → 允許。Windows 也要在 設定 → 系統 → 通知 打開瀏覽器的通知。</p>',
+  };
+  modal('<b>📳 開推播</b>' + (why ? '<p>' + why + '</p>' : '') + '<div class="push-help">' + steps[DEV] + '</div><p class="hc-muted">推播只推給<b>班表上這小時的主持</b>，整點自動換下一位，不用另外設定。沒匯班表的小時不推。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
 }
 async function pushToggle() {
   if (!host) return toast('請先選妳是哪位主持');
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (ios && !standalone) return modal('<b>📳 iPhone 要先安裝</b><p>iPhone 只有從主畫面的 App 打開才能收推播：<br>按下方「分享」→「加入主畫面」，再從主畫面打開主持端，按「開推播」。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
-  if (!pushSupported()) return toast('這個瀏覽器不支援推播，請用 Chrome 或安裝成 App');
+  if (ios && !standalone) return pushHelp('iPhone 要先加入主畫面，從那個圖示打開才能收推播。');
+  if (!pushSupported()) return pushHelp('這個瀏覽器不支援推播，請照下面的方式打開。');
+  if (Notification.permission === 'denied') return pushHelp('這台裝置之前封鎖了通知，要先到設定打開。');
   if (pushOnNow()) {
     if (!confirm('關掉這台裝置的推播？')) return;
     try { const reg = await navigator.serviceWorker.getRegistration('/sm/host/'); const sub = await reg?.pushManager.getSubscription(); if (sub) { await post({op:'pushUnsub', endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
@@ -384,7 +395,7 @@ async function pushToggle() {
     toast('已關掉推播'); return render();
   }
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return toast('沒有允許通知，請到手機設定打開這個 App 的通知');
+  if (perm !== 'granted') return pushHelp('剛剛沒有按「允許」。');
   try { await pushSubscribe(false); } catch (err) { toast(err.message || '推播沒有開成功，請再試一次'); }
   render();
 }

@@ -14,7 +14,7 @@ export function validSub(s: any) {
     s.keys && typeof s.keys.p256dh === "string" && typeof s.keys.auth === "string";
 }
 
-// 有人點歌：推給這個廳這小時的主持人（照班表；沒排班表就推給這小時有開看板的主持）
+// 有人點歌：推給這個廳這小時班表上的主持人
 export async function pushNew(db: any, id: number) {
   const { data: e } = await db.from("papa_events").select("id,streamer_id,space_id,action,after_data,target_player_name_snapshot,actor_display_name_snapshot,created_at").eq("id", id).maybeSingle();
   if (!e || Date.now() - Date.parse(e.created_at) > 10 * 60e3) return { skipped: "old" };
@@ -30,12 +30,9 @@ export async function pushNew(db: any, id: number) {
   if (!st?.open) return { skipped: "closed" };
   const hs = new Date(hourMs()).toISOString();
   const { data: plan } = await db.from("papa_host_schedule").select("host").eq("space_id", space).eq("hour", hs).maybeSingle();
-  let hosts: string[] = plan?.host ? [plan.host] : [];
-  if (!hosts.length) {
-    const { data: seen } = await db.from("papa_host_shift").select("host").eq("space_id", space).eq("hour", hs).gt("seen_at", new Date(Date.now() - 20 * 60e3).toISOString());
-    hosts = [...new Set(((seen ?? []) as any[]).map((x) => x.host))];
-  }
-  if (!hosts.length) return { skipped: "nohost" };
+  // 只推給班表上這小時的主持；沒匯班表就不推（整點換人自動換推給下一位）
+  const hosts: string[] = plan?.host ? [plan.host] : [];
+  if (!hosts.length) return { skipped: "noschedule" };
   const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("space_id", space).in("host", hosts);
   if (!subs?.length) return { skipped: "nosub" };
   const items = Array.isArray(a.items) && a.items.length ? a.items : [{ title: a.title }];
