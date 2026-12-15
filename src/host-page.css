@@ -384,3 +384,8 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .stack .hc-card>.hd{position:relative}
 .fold-b{position:absolute!important;right:6px;top:0;margin:0!important;background:var(--home-accent)!important;color:#fff!important;border-color:transparent!important;font-weight:800}
 .fold-b{background:#f5b942!important;color:#2a1a00!important}
+#hp-now .push-b{font-size:11px!important;padding:2px 8px!important;margin-left:4px;vertical-align:1px}
+#hp-now .push-b.on{border-color:color-mix(in srgb,#3ccf8e 60%,transparent)!important;color:#3ccf8e!important}
+#hp-now{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0}
+#hp-now>*{margin-left:4px}
+@media(max-width:400px){#hp-now .hc-b,#hp-now .hc-inst{padding:2px 6px!important}}
