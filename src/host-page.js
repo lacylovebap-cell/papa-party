@@ -988,15 +988,19 @@ addEventListener('pagehide', () => { if (padDirty) savePad(); });
 // ---------- 開始 ----------
 function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); timedNotice(); showNotice(); }
 
-// ---------- 提醒彈窗：按「知道了」或點畫面任何地方才關（沒人點就一直放著，也不會連線） ----------
+// ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();
 function notice(icon, title, body) { noticeQ.push({icon, title, body}); showNotice(); }
 function showNotice() {
   if (!noticeQ.length || document.querySelector('.hc-modal') || picker) return;
   const n = noticeQ.shift();
   const m = document.createElement('div'); m.className = 'hc-modal hc-notice';
-  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p><button type="button" class="hc-b">知道了</button><p class="hc-muted">點畫面任何地方也可以關掉</p></div>';
-  m.addEventListener('click', e => { e.stopPropagation(); m.remove(); lastAct = Date.now(); version = ''; nextAt = 0; load(true); showNotice(); });
+  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p><button type="button" class="hc-b" data-notice-ok>知道了</button></div>';
+  m.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!e.target.closest('[data-notice-ok]')) return;
+    m.remove(); lastAct = Date.now(); version = ''; nextAt = 0; load(true); showNotice();
+  });
   document.body.append(m);
 }
 // 營業中（18:50 開始）：每小時 05 分、55 分各提醒一次
