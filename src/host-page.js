@@ -375,7 +375,9 @@ document.addEventListener('pointerdown', e => {
 // 會展開的小框：訊息跑馬燈、通知跑馬燈、💡、金牌。點一下展開，點別的地方就收回
 let unFold = false; // 未排檔收起來
 let lineFold = false; // 麥序整塊收起來
-let padH = Number(localStorage.getItem('papa-host-padh')) || 0; // 記事本高度（拉大）
+const padHs = (() => { try { return JSON.parse(localStorage.getItem('papa-host-padhs') || '{}'); } catch { return {}; } })(); // 記事本／打卡表／交接處高度（拉大）
+const hAttr = id => padHs[id] ? ' style="height:' + padHs[id] + 'px"' : '';
+const grip = id => '<div class="pad-grip" data-pad-grip="' + id + '" title="往下拉可以拉大">⋯ 往下拉可拉大 ⋯</div>';
 let msgOpen = false, tipOpen = false, goldOpen = false, feedOpen = false;
 let tickMsgs = [], tickFeed = [], msgIdx = 0, feedIdx = 0;
 document.addEventListener('click', e => {
@@ -480,7 +482,7 @@ function bottomHtml(feedN = 0) {
   if (tab === 'handover') {
     const ho = board.handover || {};
     return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
-      '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1">' + h(hoLocal ?? ho.text ?? '') + '</textarea>' +
+      '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1"' + hAttr('hc-ho') + '>' + h(hoLocal ?? ho.text ?? '') + '</textarea>' + grip('hc-ho') +
       '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span></div>';
   }
   if (tab === 'checkin') {
@@ -489,7 +491,7 @@ function bottomHtml(feedN = 0) {
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
     const shown = showRev || shift.length <= 1 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
     const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 1 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
-    return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + '>' + h(checkinText()) + '</textarea>' +
+    return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(checkinText()) + '</textarea>' + grip('hc-checkin') +
       '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span></div>';
   }
   const hist = board.mine?.history || [];
@@ -498,7 +500,7 @@ function bottomHtml(feedN = 0) {
   return tabs + '<div class="chips"><button type="button" class="chip" data-tpl-use>🎤 我的麥序</button>' +
     '<button type="button" class="chip g" data-tpl-edit>✏️ 修改模板</button>' +
     '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '公版模板') + '</span></div>' +
-    '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存"' + (padH ? ' style="height:' + padH + 'px"' : '') + '>' + h(padValue()) + '</textarea><div class="pad-grip" data-pad-grip title="往下拉可以拉大記事本">⋯ 往下拉可拉大 ⋯</div>' +
+    '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存"' + hAttr('hc-pad') + '>' + h(padValue()) + '</textarea>' + grip('hc-pad') +
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
     '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button></div>' +
@@ -968,9 +970,9 @@ addEventListener('message', e => { if (e.source === parent && e.data?.type === '
 // 記事本下方拉把：按住往下拉＝拉大，記住高度
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest?.('[data-pad-grip]'); if (!g) return;
-  const ta = $('hc-pad'); if (!ta) return;
+  const id = g.dataset.padGrip, ta = $(id); if (!ta) return;
   e.preventDefault(); const y0 = e.clientY, h0 = ta.offsetHeight;
-  const mv = ev => { padH = Math.max(90, Math.min(900, h0 + ev.clientY - y0)); ta.style.height = padH + 'px'; };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('papa-host-padh', String(padH)); } catch {} };
+  const mv = ev => { padHs[id] = Math.max(90, Math.min(900, h0 + ev.clientY - y0)); ta.style.height = padHs[id] + 'px'; };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('papa-host-padhs', JSON.stringify(padHs)); } catch {} };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
