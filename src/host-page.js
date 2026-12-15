@@ -583,12 +583,14 @@ function feedTicker() {
 // ---------- 打卡表 ----------
 function goldPairs() {
   const map = new Map();
-  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
+  const hrs = new Set((board?.mine?.shift || []).map(x => Date.parse(x.hour)).concat([curH()]));
+  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0 && hrs.has(Date.parse(r.hour))) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
   return [...map];
 }
 function goldList() {
   const map = new Map();
-  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
+  const hrs = new Set((board?.mine?.shift || []).map(x => Date.parse(x.hour)).concat([curH()]));
+  for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0 && hrs.has(Date.parse(r.hour))) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
   return [...map].map(([id, n]) => nameOf(id) + '+' + n);
 }
 const ovr = () => { const o = board?.mine?.checkinOverride; if (o == null) return null; try { const j = JSON.parse(o); if (j && typeof j.t === 'string') return j; } catch {} return {t:o, b:null}; };

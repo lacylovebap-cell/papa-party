@@ -7,3 +7,5 @@
 --   stores:  select e.streamer_id sid, e.after_data->>'id' rid, ...
 --   live:    ... from hour_rows h where h.sid=d.id and h.k='live' and not h.gone
 --              and not exists (select 1 from store_rows s2 where s2.sid=d.id and s2.rid = h.a->>'source_transaction_id')
+-- 同一邏輯也套在 papa_host_live_by_hour（打卡表用）：第一段 queue 加
+--   and not exists (同一檔內、id = a->>'source_transaction_id' 的存歌收款)
