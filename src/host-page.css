@@ -371,3 +371,10 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 /* 氣泡裡：不顯示標題列和頁尾，誰主持＋改時段放在氣泡最上面 */
 .hc-embed .hc-top,.hc-embed .hp-foot{display:none!important}
 .hc-embed .hp-wrap{padding-top:6px}
+/* 記事本／打卡表／交接處：靠左的分頁標籤（底線樣式），最右邊一鍵複製＝複製目前分頁 */
+.side .seg{justify-content:flex-start!important;align-items:flex-end;gap:2px;border-bottom:1px solid color-mix(in srgb,var(--home-text) 15%,transparent);background:none!important;border-radius:0!important;padding:0!important;margin-bottom:8px}
+.side .seg>button[data-tab]{background:none!important;border:0!important;border-radius:8px 8px 0 0!important;padding:7px 12px!important;color:inherit;opacity:.55;font-weight:700;box-shadow:none!important;border-bottom:3px solid transparent!important;margin-bottom:-1px}
+.side .seg>button[data-tab].on{opacity:1;color:var(--home-accent)!important;border-bottom-color:var(--home-accent)!important;background:color-mix(in srgb,var(--home-accent) 10%,transparent)!important}
+.side .seg .seg-copy{margin-left:auto;margin-bottom:5px;font-size:12px!important;padding:4px 10px!important}
+.side .chips{justify-content:flex-start!important}
+.sep .sep-btns{display:inline-flex;gap:12px;margin-left:auto}

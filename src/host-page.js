@@ -228,7 +228,7 @@ function row(id, kind) {
   const showCells = kind === 'on' || kind === 'me';
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
-  const rmX = kind !== 'me' ? '<button type="button" class="rm-x" data-remove="' + h(kind + id) + '" aria-label="移出這小時">✕</button>' : '<span class="rm-x none"></span>';
+  const rmX = kind !== 'me' ? '<button type="button" class="rm-x" data-rm-ask="' + h(kind + id) + '" aria-label="移出這小時">✕</button>' : '<span class="rm-x none"></span>';
   let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '>' + rmX + '<b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>') + '</b>' +
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
@@ -245,7 +245,7 @@ function listHtml() {
   const ids = lineup(), un = board.mine?.unassigned || [];
   return '<div class="list">' +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
-    (showUn || un.length ? '<div class="sep"><span>未排檔</span><button type="button" class="hc-link" data-pick="un">＋加人</button></div>' + un.map(id => row(id, 'un')).join('') : '') +
+    (showUn || un.length ? '<div class="sep"><span>未排檔' + (un.length ? '（' + un.length + '）' : '') + '</span><span class="sep-btns"><button type="button" class="hc-link" data-pick="un">＋加人</button>' + (un.length ? '<button type="button" class="hc-link" data-un-fold>' + (unFold ? '展開 ▾' : '收起 ▴') + '</button>' : '') + '</span></div>' + (unFold ? '' : un.map(id => row(id, 'un')).join('')) : '') +
     (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>';
 }
 
@@ -373,6 +373,7 @@ document.addEventListener('pointerdown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 });
 // 會展開的小框：訊息跑馬燈、通知跑馬燈、💡、金牌。點一下展開，點別的地方就收回
+let unFold = false; // 未排檔收起來
 let msgOpen = false, tipOpen = false, goldOpen = false, feedOpen = false;
 let tickMsgs = [], tickFeed = [], msgIdx = 0, feedIdx = 0;
 document.addEventListener('click', e => {
@@ -472,13 +473,13 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button></div>';
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : 'pad') + '">📋 一鍵複製</button></div>';
   if (tab === 'feed') tab = 'pad';
   if (tab === 'handover') {
     const ho = board.handover || {};
     return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
       '<textarea id="hc-ho" class="pad" spellcheck="false" placeholder="例：小葵 日任還差 2 首；貝殼 全麥還差 1">' + h(hoLocal ?? ho.text ?? '') + '</textarea>' +
-      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span><button type="button" class="hc-b" data-copy="ho">📋 一鍵複製</button></div>';
+      '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + (ho.by ? ' ' + h(ho.by) : '') + ' 已儲存' : '會自動儲存') + '</span></div>';
   }
   if (tab === 'checkin') {
     const shift = board.mine?.shift || [];
@@ -487,7 +488,7 @@ function bottomHtml(feedN = 0) {
     const shown = showRev || shift.length <= 1 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
     const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 1 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + '>' + h(checkinText()) + '</textarea>' +
-      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-b" data-copy="checkin">📋 一鍵複製</button></div>';
+      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span></div>';
   }
   const hist = board.mine?.history || [];
   const tpl = board.mine?.template || '';
@@ -498,7 +499,7 @@ function bottomHtml(feedN = 0) {
     '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存">' + h(padValue()) + '</textarea>' +
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
-    '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button><button type="button" class="hc-b" data-copy="pad">📋 一鍵複製</button></div>' +
+    '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button></div>' +
     (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + (hist.length - 1 - i) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
@@ -610,7 +611,7 @@ function checkGold() {
     if (liveOf(id) >= level * 10 && !askedGold.has(key) && goldSkip[key] !== liveOf(id)) {
       askedGold.add(key);
       return modal('<div class="big">🥇</div><b>' + h(nameOf(id)) + ' 這小時現點滿 ' + level * 10 + ' 首</b><p>是同一個人給的金牌嗎？</p>' +
-        '<div class="row2"><button type="button" class="hc-b g" data-gold-cancel="' + h(key) + '" data-id="' + h(id) + '">取消</button><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
+        '<div class="row2"><button type="button" class="hc-b g" data-gold-cancel="' + h(key) + '" data-id="' + h(id) + '">手殘誤按，取消</button><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
     }
   }
 }
@@ -699,7 +700,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
+  const FREE = '[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -715,8 +716,16 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
   if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
   if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
-  if ((el = q('[data-gold]'))) return quick('gold', el.dataset.gold, Number(el.dataset.d));
-  if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; return quick('live', el.dataset.tap, 1); }
+  if ((el = q('[data-gold-yes]'))) { document.querySelector('.hc-modal')?.remove(); return quick('gold', el.dataset.goldYes, 1); }
+  if ((el = q('[data-gold]'))) {
+    const id = el.dataset.gold, d = Number(el.dataset.d);
+    if (d < 0) return quick('gold', id, d);
+    // 防按錯：加金牌前先確認
+    return modal('<div class="big">🥇</div><b>確定「' + h(nameOf(id)) + '」有一面金牌？</b>' + (isAuto(id) ? '' : '<p>手動主播的現點會一起 +10</p>') +
+      '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-gold-yes="' + h(id) + '">確定 +1 金牌</button></div>');
+  }
+  if ((el = q('[data-un-fold]'))) { unFold = !unFold; return render(); }
+  if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; quick('live', el.dataset.tap, 1); return setTimeout(checkGold, 0); }
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
   if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
   if ((el = q('[data-gold-cancel]'))) { const k = el.dataset.goldCancel; askedGold.delete(k); goldSkip[k] = liveOf(el.dataset.id); document.querySelector('.hc-modal')?.remove(); return; }
