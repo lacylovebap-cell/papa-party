@@ -494,7 +494,8 @@ function bottomHtml(feedN = 0) {
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(checkinText()) + '</textarea>' + grip('hc-checkin') +
       '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span></div>';
   }
-  const hist = board.mine?.history || [];
+  // 歷史版本只留最近 2 小時，超過的不顯示
+  const hist = (board.mine?.history || []).filter(v => Date.now() - Date.parse(v.at) <= 2 * HOUR);
   const tpl = board.mine?.template || '';
   // 我的麥序：自己定一份固定模板；按一下就把記事本換成模板（今天重新開始），再自己改
   return tabs + '<div class="chips"><button type="button" class="chip" data-tpl-use>🎤 我的麥序</button>' +
@@ -504,7 +505,7 @@ function bottomHtml(feedN = 0) {
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
     '<button type="button" class="hc-b g" data-history title="歷史版本">🕘</button></div>' +
-    (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + (hist.length - 1 - i) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
+    (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + h(v.at) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
 function feedList() {
@@ -790,7 +791,7 @@ document.addEventListener('click', async e => {
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
   if (q('[data-history]')) { showHistory = !showHistory; return render(); }
-  if ((el = q('[data-restore]'))) { const v = board.mine.history[Number(el.dataset.restore)]; if (v && confirm('還原到這個版本？現在的內容會存成一個歷史版本。')) { padUndo.push(padValue()); setPad(v.text); showHistory = false; render(); } return; }
+  if ((el = q('[data-restore]'))) { const v = (board.mine.history || []).find(x => x.at === el.dataset.restore); if (v && confirm('還原到這個版本？現在的內容會存成一個歷史版本。')) { padUndo.push(padValue()); setPad(v.text); showHistory = false; render(); } return; }
   if (q('[data-un-toggle]')) { showUn = !showUn; store.set('show-un', showUn); return render(); }
   if (q('[data-more-toggle]')) { showMore = !showMore; return render(); }
   if (q('[data-tpl-edit]')) return tplModal();
