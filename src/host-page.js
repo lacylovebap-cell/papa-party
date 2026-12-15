@@ -1,3 +1,4 @@
+// 12.15-SHARE.75 最後一檔 10 分鐘沒操作：不再完全停，改成每分鐘更新一次，點歌提示音照樣會響。
 // 12.15-SHARE.74 拿掉看板最下面的「目前誰在看」，搬到 PA Party 待播最下面（總裁專用）。
 // 12.15-SHARE.73 分得出是誰改的（本人／怕怕代改／新裝置）、最下面「目前誰在看」（怕怕專用）、有新版一定自動換（先存好再重整）。
 // 12.15-SHARE.50 標題列、欄位對齊、✕ 移出、通知在上。
@@ -139,7 +140,7 @@ async function load(force) {
     }
     frozenInfo = d.closed ? d : null;
     if (!d.same) { notify(d); board = d; version = d.v || ''; }
-    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (document.hidden ? 30e3 : 15e3); // 切到別的 App 也繼續抓（30 秒一次），才收得到新點歌
+    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 30e3 : 15e3); // 休息中每分鐘； 切到別的 App 也繼續抓（30 秒一次），才收得到新點歌
     if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
     if (host && board?.mine && board.mine.host !== view()) { version = ''; setTimeout(() => load(true), 0); } // 換成當班主持的資料
@@ -183,7 +184,7 @@ async function act(body, refresh = true) {
 }
 
 // ---------- 最後一檔沒人操作就自動休息 ----------
-// 打烊前 1 小時內（含加班），超過 10 分鐘沒有人按、打字，就停止連線；一動就醒來
+// 打烊前 1 小時內（含加班），超過 10 分鐘沒有人按、打字，就改成每分鐘更新一次（SHARE.75：原本完全停，會聽不到點歌提示音）；一動就恢復 15 秒
 let lastAct = Date.now(), resting = false;
 ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, () => {
   lastAct = Date.now();
@@ -193,7 +194,7 @@ function idleRest() {
   if (resting) return true;
   const close = Date.parse(board?.closesAt || '');
   if (!board || frozenInfo || !Number.isFinite(close) || Date.now() < close - HOUR || Date.now() - lastAct < 10 * 60e3) return false;
-  resting = true; render(); $('hp-updated').textContent = '已自動休息（10 分鐘沒有操作）';
+  resting = true; nextAt = Date.now() + 60e3; render(); $('hp-updated').textContent = '已改成每分鐘更新（10 分鐘沒有操作）';
   return true;
 }
 
@@ -513,7 +514,7 @@ function render() {
   const golds = goldList();
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
-  const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，已自動休息（不連線）。按任何地方就會繼續更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
+  const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，改成每分鐘更新一次（有人點歌照樣會響、會跳通知）。按任何地方就恢復即時更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
   const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   tickMsgs = (bannerAll.match(/<div class="hc-watch">[\s\S]*?<\/span>/g) || []).map(x => x.replace('<div class="hc-watch">', ''));
   const msgN = tickMsgs.length;
@@ -1051,7 +1052,7 @@ if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="hos
 else {
   load(true);
   // 營業中每 15 秒；休息中完全不連線（開門時才醒來）；背景分頁不連線；跳窗或選主播時暫停
-  setInterval(() => { if (!bubblePaused && !idleRest() && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
+  setInterval(() => { idleRest(); if (!bubblePaused && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
 

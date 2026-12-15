@@ -120,19 +120,25 @@ html.edge-dock :is(.pm-fab,.abi-fab,.host-fab).dock-in.dock-unread{box-shadow:0 
 .host-head b{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 
 /* 12.15-WHO.1 待播最下面「目前誰在看」（只有總裁）：顏色跟隨主播主題，淺色／深色都可讀 */
-.who-now{margin:16px auto 6px;padding:12px 14px;max-width:760px;border-radius:14px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 14%,transparent);background:color-mix(in srgb,var(--home-text,#f1ecf7) 4%,transparent);color:var(--home-text,#f1ecf7);font-size:var(--fs-sm,13px);text-align:left;box-sizing:border-box}
+.who-now{margin:14px auto 4px;padding:0;max-width:760px;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 12%,transparent);background:color-mix(in srgb,var(--home-text,#f1ecf7) 3%,transparent);color:var(--home-text,#f1ecf7);font-size:var(--fs-sm,13px);text-align:left;box-sizing:border-box;contain:layout paint}
 .who-now:empty{display:none}
-.wn-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wn-hd span{opacity:.6;font-size:12px}
-.wn-link{margin-left:auto!important;width:auto!important;min-height:0!important;padding:2px 8px!important;border:0!important;background:none!important;color:var(--home-accent,#9a6bce)!important;font:700 12px/1.4 system-ui,sans-serif;text-decoration:underline;cursor:pointer}
-.wn-sec{margin-top:10px}
-.wn-sub{margin:0 0 4px;font-weight:700;opacity:.75;font-size:12px}
-.wn-r{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 10%,transparent);min-width:0}
-.wn-r div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.wn-r small{display:block;opacity:.65;font-size:12px;overflow-wrap:anywhere}
-.wn-muted{margin:4px 0;opacity:.6;font-size:12px}
-.wn-tg{font-style:normal;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 25%,transparent);opacity:.9}
+.who-now .wn-bar{display:flex!important;align-items:center;gap:8px;width:100%!important;min-height:0!important;margin:0!important;padding:9px 12px!important;border:0!important;border-radius:12px!important;background:none!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-align:left;cursor:pointer}
+.wn-ic{flex:none}
+.wn-s{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.wn-car{flex:none;font-size:12px;font-weight:700;color:var(--home-accent,#9a6bce)}
+.wn-body{padding:0 12px 10px;max-height:min(60vh,420px);overflow:auto;overscroll-behavior:contain}
+.wn-sec{margin-top:6px}
+.wn-sub{margin:4px 0 2px;font-weight:700;opacity:.75;font-size:12px}
+.wn-sub2{margin:6px 0 0;opacity:.5;font-size:11px}
+.wn-r{padding:5px 0;border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 8%,transparent);min-width:0}
+.wn-dim{opacity:.72}
+.wn-l{display:flex;align-items:center;gap:6px;min-width:0}
+.wn-l b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wn-t{margin-left:auto;flex:none;font-size:11px;opacity:.6}
+.wn-r small{display:block;opacity:.6;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wn-muted{margin:2px 0;opacity:.55;font-size:12px}
+.wn-tg{flex:none;font-style:normal;font-size:10px;padding:0 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 25%,transparent);opacity:.9}
 .wn-ok{border-color:color-mix(in srgb,#3fae7a 70%,transparent);color:color-mix(in srgb,#3fae7a 75%,var(--home-text,#f1ecf7))}
 .wn-warn{border-color:color-mix(in srgb,#d9963a 75%,transparent);color:color-mix(in srgb,#d9963a 80%,var(--home-text,#f1ecf7))}
-.wn-sub2{margin-top:8px;opacity:.6;font-weight:600}
-.wn-more{display:block;margin:10px 0 0 auto!important}
+.wn-ft{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+.wn-link{width:auto!important;min-height:0!important;margin:0!important;padding:2px 6px!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--home-accent,#9a6bce)!important;font:700 12px/1.4 system-ui,sans-serif;text-decoration:underline;cursor:pointer}
