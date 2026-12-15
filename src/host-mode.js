@@ -1,3 +1,4 @@
+// 12.15-HOST.16 省流量：氣泡關起來時裡面的看板暫停連線，開著時這邊改 30 秒抓一次（看板自己會抓）。
 // 12.15-HOST.13 氣泡上方改成「誰主持 幾點–幾點 改時段」（看板傳上來），拿掉下播時間。
 // 12.15-HOST.12 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
@@ -179,7 +180,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   function schedule() {
     clearTimeout(timer);
     if (!board?.hosting || !active()) return;
-    timer = setTimeout(() => load(true), panel && !panel.hidden ? 10000 : 30000);
+    timer = setTimeout(() => load(true), panel && !panel.hidden && !frame ? 10000 : 30000);
   }
 
   // ---------- 資料切分 ----------
@@ -319,8 +320,9 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     markSeen();
   }
 
-  function open() { mount(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); }
-  function close() { if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); }
+  const pauseBoard = on => { try { frame?.contentWindow?.postMessage({type:'papa-host-pause', on}, '*'); } catch {} };
+  function open() { mount(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
+  function close() { if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
 
   let checked = false;
   function sync() {

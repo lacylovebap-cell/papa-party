@@ -118,7 +118,7 @@ async function load(force) {
     }
     frozenInfo = d.closed ? d : null;
     if (!d.same) { notify(d); board = d; version = d.v || ''; }
-    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + 15e3;
+    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (document.hidden ? 30e3 : 15e3); // 切到別的 App 也繼續抓（30 秒一次），才收得到新點歌
     if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
     if (host && board?.mine && board.mine.host !== view()) { version = ''; setTimeout(() => load(true), 0); } // 換成當班主持的資料
@@ -961,10 +961,13 @@ if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="hos
 else {
   load(true);
   // 營業中每 15 秒；休息中完全不連線（開門時才醒來）；背景分頁不連線；跳窗或選主播時暫停
-  setInterval(() => { if (!document.hidden && !idleRest() && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
+  setInterval(() => { if (!bubblePaused && !idleRest() && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
 
+// 氣泡關起來時暫停連線，打開時馬上抓最新的
+let bubblePaused = false;
+addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (!bubblePaused) { nextAt = 0; load(); } } });
 // 氣泡上方的「改時段」：PA Party 叫看板打開改時段視窗
 addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-shift' && board) shiftModal(); });
 
