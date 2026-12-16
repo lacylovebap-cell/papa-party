@@ -1412,7 +1412,7 @@ case 'bulkEditSongs':await bulkEditSongs();break;case 'deleteSelectedSongs':awai
 case 'undoSongBatch':await undoSongBatch();break;
  case 'editSong':await editSong(id);break;case 'streamerLyrics':await editStreamerLyrics(id);break;case 'deleteSong':if(confirm('刪除這首歌曲？既有點歌歷史會保留。'))await dispatch('song',{songId:id,remove:true});break;
  case 'catalogBrowse':await openSharedBrowse();break;case 'catalogLinkFromBrowse':await linkFromSharedBrowse(id);break;case 'catalogReport':reportCatalogIssue(id);break;case 'catalogBrowsePage':await loadSharedBrowse(id==='first'?0:id==='last'?Math.max(0,Math.ceil(sharedBrowse.total/(sharedBrowse.pageSize||20))-1):sharedBrowse.page+Number(id));break;
- case 'relationSelectPage':selectRelationRows(catalogView.items.flatMap(f=>f.variants||[]));render();break;case 'relationClear':catalogView.versionSelected.clear();catalogView.versionRows.clear();render();break;case 'relationAdd':await addRelationSongs();break;case 'songTagManage':{const d=$('#tag-management');if(d){d.open=true;d.scrollIntoView({block:'center',behavior:'smooth'});}break;}case 'relationAddOne':{let row=null;for(const f of catalogView.items)for(const v of f.variants||[])if(String(v.id)===String(id)){row=v;row.title=row.title||f.title;}if(row&&!row.alreadyAdded)catalogAddDialog([row],{},async({tagsById})=>{await quickAddVariant(id,row,tagsById);catalogView.versionSelected?.delete(String(id));render();});break;}case 'catalogAddOne':{const row=sharedBrowse.items.find(x=>String(x.variantId||x.id)===String(id));if(row&&!row.alreadyAdded)catalogAddDialog([row],{},async({tagsById})=>{await quickAddVariant(id,row,tagsById);sharedBrowse.selected.delete(String(id));sharedBrowse.selectedRows.delete(String(id));renderSharedBrowse();});break;}case 'catalogBatchAdd':await addSharedSongs();break;case 'catalogChooseTarget':await chooseCatalogTarget(id,b.dataset.mode);break;case 'catalogSuggestionTarget':await chooseCatalogSuggestion(id,b.dataset.mode);break;
+ case 'relationSelectPage':selectRelationRows(catalogView.items.flatMap(f=>f.variants||[]));render();break;case 'relationUnselectPage':for(const v of catalogView.items.flatMap(f=>f.variants||[])){const vid=String(v.variantId||v.id);catalogView.versionSelected.delete(vid);catalogView.versionRows.delete(vid);}render();break;case 'relationClear':catalogView.versionSelected.clear();catalogView.versionRows.clear();render();break;case 'relationAdd':await addRelationSongs();break;case 'songTagManage':{const d=$('#tag-management');if(d){d.open=true;d.scrollIntoView({block:'center',behavior:'smooth'});}break;}case 'relationAddOne':{let row=null;for(const f of catalogView.items)for(const v of f.variants||[])if(String(v.id)===String(id)){row=v;row.title=row.title||f.title;}if(row&&!row.alreadyAdded)catalogAddDialog([row],{},async({tagsById})=>{await quickAddVariant(id,row,tagsById);catalogView.versionSelected?.delete(String(id));render();});break;}case 'catalogAddOne':{const row=sharedBrowse.items.find(x=>String(x.variantId||x.id)===String(id));if(row&&!row.alreadyAdded)catalogAddDialog([row],{},async({tagsById})=>{await quickAddVariant(id,row,tagsById);sharedBrowse.selected.delete(String(id));sharedBrowse.selectedRows.delete(String(id));renderSharedBrowse();});break;}case 'catalogBatchAdd':await addSharedSongs();break;case 'catalogChooseTarget':await chooseCatalogTarget(id,b.dataset.mode);break;case 'catalogSuggestionTarget':await chooseCatalogSuggestion(id,b.dataset.mode);break;
  case 'catalogSection':if(isSuperAdmin()||['approved','issues'].includes(id))switchCatalogTab(id);break;
  case 'catalogPage':catalogView.page=Math.max(0,Math.min(Math.max(0,Math.ceil(catalogView.total/(catalogView.pageSize||20))-1),id==='last'?999999:id==='first'?0:catalogView.page+Number(id)));catalogView.loaded=false;render();break;
  case 'catalogDirectMatch':stageCatalogDirectMatch(id,b.dataset.variant);break;case 'catalogPagePreview':previewCatalogPage();break;case 'catalogPageChoice':if(!catalogPageBusy){catalogPageChoices.set(id,b.dataset.choice);render();}break;case 'catalogLater':for(const row of catalogView.groups.find(g=>g.id===id)?.rows||[])catalogPageChoices.set(row.id,'later');render();break;case 'catalogGroupLink':{const group=catalogView.groups.find(g=>g.id===id);const ids=[...catalogView.selected].filter(x=>catalogView.selectedRows.get(x)?.groupId===group?.id);if(!ids.length)toast('請勾選要關聯的來源');else await openSharedBrowse(ids);break;}case 'catalogGroupDecision':await selectedGroupDecision(id,b.dataset.decision);break;case 'catalogCandidateEdit':await editCandidate(id);break;case 'catalogGroupMore':await loadMoreGroup(id);break;case 'catalogLyricProposals':await showLyricProposals(id);break;case 'catalogReviewGroupVersion':await selectedGroupDecision(id,'different_versions');break;case 'catalogVersionSource':{const row=catalogView.selectedRows.get(id)||catalogView.items.find(r=>String(r.id)===id);if(!row)return;catalogView.selected.clear();catalogView.selectedRows.clear();catalogView.selectedSources.clear();catalogView.selectedVariants.clear();selectCatalogRows([row]);$('#dialog').close();await openSharedBrowse([id]);break;}case 'catalogReviewGroupReject':{const rows=await loadCandidateGroup(id);selectCatalogRows(rows);await catalogReviewAction('reject',rows.map(r=>r.id));break;}case 'catalogSelectPage':selectCatalogRows(catalogView.items);render();break;case 'catalogSelectAll':await selectAllCatalog();break;case 'catalogClear':catalogView.selected.clear();catalogView.selectedRows.clear();catalogView.selectedSources.clear();catalogView.selectedVariants.clear();render();break;case 'catalogReviewSame':await confirmSameCatalog(id);break;case 'relationRoomsPage':await relationRoomsPage(id,Number(b.dataset.offset)||0);break;case 'relationMove':moveRelation(id,b.dataset.variant,b.dataset.streamer,b.dataset.source);break;case 'catalogIssueStatus':if(isSuperAdmin()){await api({op:'catalogIssueStatus',issueId:id,status:b.dataset.status,management:true});catalogView.loaded=false;await loadCatalogReview();}break;case 'relationSplit':case 'relationUnlink':case 'relationEdit':case 'relationDelete':case 'relationRooms':await relationAction(a,id);break;case 'catalogConfirmed':await openSharedBrowse();break;case 'catalogSharedAll':await selectAllShared();break;case 'catalogSharedPage':for(const row of sharedBrowse.items){const id=String(row.variantId||row.id);if(!row.alreadyAdded||isSuperAdmin()&&!sharedBrowse.addMode){sharedBrowse.selected.add(id);sharedBrowse.selectedRows.set(id,row);}}renderSharedBrowse();break;case 'catalogSameVersions':await mergeSameVersions();break;case 'catalogRestore':{const row=sharedBrowse.items.find(r=>String(r.variantId||r.id)===id);if(!row)return;if(confirm('重新啟用《'+row.title+'》共同歌曲？')){await api({op:'catalogGovernance',action:'update_variant',variantIds:[id],metadata:{active:true},expectedVersions:catalogVersions([row]),management:true});await loadSharedBrowse(0);}break;}case 'catalogInactive':sharedBrowse.inactive=!sharedBrowse.inactive;sharedBrowse.selected.clear();sharedBrowse.selectedRows.clear();await loadSharedBrowse(0);break;case 'catalogDeactivate':await deactivateSharedSongs();break;case 'catalogReviewAction':await catalogReviewAction(id);break;case 'catalogReviewLink':await openSharedBrowse([...catalogView.selected]);break;
@@ -1915,8 +1915,11 @@ function catalogReviewHtml(){
  }else if(status==='approved'){
   // 12.05-CAT.1 共同曲庫改版：每首直接「＋加入」、已在歌本用標記、勾選後底部浮出批次列。
   const nSel=catalogView.versionSelected?.size||0;
-  actions='<div class="cf-listhead"><span>共 '+(catalogView.total||0)+' 筆</span>'+button('選取本頁','relationSelectPage','','tiny cf-link')+'</div>'
-   +(nSel?'<div class="cf-batchbar" role="region" aria-label="批次操作"><b>已選 '+nSel+' 首</b>'+button('加入歌本','relationAdd','','tiny primary')+button('加入待練','relationPractice','','tiny')+button('取消','relationClear','','tiny cf-link')+'</div>':'');
+  // 12.16-BATCH.1 批次加入：列表上方固定顯示已選幾首與「一併加入」，底部浮動列避開右下角泡泡；可跨頁勾選。
+  const pageRows=(catalogView.items||[]).flatMap(f=>f.variants||[]).filter(v=>!v.alreadyAdded),pageAll=pageRows.length&&pageRows.every(v=>catalogView.versionSelected?.has(String(v.variantId||v.id)));
+  actions='<div class="cf-listhead"><span>共 '+(catalogView.total||0)+' 筆</span>'+(pageAll?button('取消本頁','relationUnselectPage','','tiny cf-link'):button('選取本頁'+(pageRows.length?'（'+pageRows.length+' 首）':''),'relationSelectPage','','tiny cf-link',pageRows.length?'':'disabled'))
+   +(nSel?'<span class="cf-selcount" role="status" aria-live="polite">已選 '+nSel+' 首</span>'+button('一併加入歌本','relationAdd','','tiny primary cf-head-add'):'<small class="cf-selhint">勾選多首可一次加入，換頁也會保留勾選</small>')+'</div>'
+   +(nSel?'<div class="cf-batchbar" role="region" aria-label="批次操作"><b>已選 '+nSel+' 首</b>'+button('一併加入歌本','relationAdd','','tiny primary')+button('加入待練','relationPractice','','tiny')+button('取消','relationClear','','tiny cf-link')+'</div>':'');
   const kindName={cover:'翻唱',original:'原版',live:'現場版',remix:'混音版',dj:'DJ版'};
   entries=catalogView.items.map(f=>{const vs=f.variants||[];return '<section class="catalog-family cf-card'+(vs.length>1?' cf-multi':'')+'"><h3>'+h(f.title)+(vs.length>1?'<small class="cf-count">'+vs.length+' 個版本</small>':'')+'</h3>'+vs.map(v=>{
    const ver=v.versionLabel||kindName[v.versionKind]||v.versionKind||'原版';
@@ -2033,7 +2036,7 @@ function sharedBrowseHtml(){
   const links=plain?(!row.alreadyAdded&&isAdmin()?button('🎓 加入待練','pzFromCatalog',id,'tiny cf-link','title="加入待練區（不會上架）"'):'')+button('回報','catalogReport',id,'tiny cf-link'):'';
   return `<div class="song catalog-row cf-row${row.alreadyAdded?' cf-added':''}">${plain?`<label class="catalog-check"><input type="checkbox" data-catalog-variant="${h(id)}" ${sharedBrowse.selected.has(id)?'checked':''} ${row.alreadyAdded&&(sharedBrowse.addMode||!isSuperAdmin())?'disabled':''} aria-label="選取 ${h(label)}"></label>`:''}<div class="info"><b>${h(row.title)}</b> <span class="cf-ver">${h(row.versionLabel||'原版')}</span><small>${h([row.artist,row.language,row.performerType].filter(Boolean).join(' · '))}</small>${(tags=>{const list=Array.isArray(tags)?tags.filter(t=>typeof t==='string'&&t):[];return list.length?'<div class="cf-tags" title="加入歌本時會自動帶入這些標籤，之後可在歌曲編輯修改">'+list.map(t=>'<span class="cf-tag">'+h(t)+'</span>').join('')+'</div>':'';})(row.suggestedTags)}${links||superBtns?'<div class="cf-sub">'+links+superBtns+'</div>':''}</div><div class="cf-act">${main}</div></div>`;
  }).join('')||blank(sharedBrowse.loading?'搜尋中…':'查無符合的共同歌曲');
- return '<div class="pk-bar">'+membershipTabs(sharedBrowse,'sharedMembership')+'<select data-shared-version aria-label="共同曲庫版本">'+versionOptions(sharedBrowse.filterOptions,sharedBrowse)+'</select></div>'+`<div class="actions pk-head">${sortControl('shared')}${sharedBrowse.reviewIds||sharedBrowse.linkSongId?'':'<span class="cf-listhead"><span>共 '+(sharedBrowse.total||0)+' 筆</span>'+button('選取本頁','catalogSharedPage','','tiny cf-link')+(isSuperAdmin()?button('選取全部 '+sharedBrowse.total+' 筆','catalogSharedAll','','tiny cf-link'):'')+'</span>'}${isSuperAdmin()&&!sharedBrowse.addMode&&!sharedBrowse.linkSongId?button(sharedBrowse.inactive?'回已確認歌曲':'查看已停用歌曲','catalogInactive'):''}</div><div class="catalog-list">${rows}</div>${catalogPager(sharedBrowse,'catalogBrowsePage')}${sharedBrowse.reviewIds||sharedBrowse.linkSongId?'':`${sharedBrowse.selected.size?'<div class="cf-batchbar cf-in-dialog" role="region" aria-label="批次操作"><b>已選 '+sharedBrowse.selected.size+' 首</b>'+button('加入歌本','catalogBatchAdd','','tiny primary')+button('加入待練','catalogPractice','','tiny')+'</div>':''}<div class="actions catalog-add-actions">${isSuperAdmin()&&!sharedBrowse.addMode?button('確認是同一版本','catalogSameVersions','','tiny',sharedBrowse.selected.size>1?'':'disabled')+button('停用／刪除共同歌曲','catalogDeactivate','','tiny danger',sharedBrowse.selected.size?'':'disabled')+button('歸為同一歌曲的版本','catalogMerge','','tiny',sharedBrowse.selected.size>1?'':'disabled'):''}</div>`}`;
+ return '<div class="pk-bar">'+membershipTabs(sharedBrowse,'sharedMembership')+'<select data-shared-version aria-label="共同曲庫版本">'+versionOptions(sharedBrowse.filterOptions,sharedBrowse)+'</select></div>'+`<div class="actions pk-head">${sortControl('shared')}${sharedBrowse.reviewIds||sharedBrowse.linkSongId?'':'<span class="cf-listhead"><span>共 '+(sharedBrowse.total||0)+' 筆</span>'+button('選取本頁','catalogSharedPage','','tiny cf-link')+(isSuperAdmin()?button('選取全部 '+sharedBrowse.total+' 筆','catalogSharedAll','','tiny cf-link'):'')+'</span>'}${isSuperAdmin()&&!sharedBrowse.addMode&&!sharedBrowse.linkSongId?button(sharedBrowse.inactive?'回已確認歌曲':'查看已停用歌曲','catalogInactive'):''}</div><div class="catalog-list">${rows}</div>${catalogPager(sharedBrowse,'catalogBrowsePage')}${sharedBrowse.reviewIds||sharedBrowse.linkSongId?'':`${sharedBrowse.selected.size?'<div class="cf-batchbar cf-in-dialog" role="region" aria-label="批次操作"><b>已選 '+sharedBrowse.selected.size+' 首</b>'+button('一併加入歌本','catalogBatchAdd','','tiny primary')+button('加入待練','catalogPractice','','tiny')+'</div>':''}<div class="actions catalog-add-actions">${isSuperAdmin()&&!sharedBrowse.addMode?button('確認是同一版本','catalogSameVersions','','tiny',sharedBrowse.selected.size>1?'':'disabled')+button('停用／刪除共同歌曲','catalogDeactivate','','tiny danger',sharedBrowse.selected.size?'':'disabled')+button('歸為同一歌曲的版本','catalogMerge','','tiny',sharedBrowse.selected.size>1?'':'disabled'):''}</div>`}`;
 }
 function renderSharedBrowse(){const holder=$('#catalog-browse-list');if(holder)holder.innerHTML=sharedBrowseHtml();}
 async function loadSharedBrowse(page=0){
@@ -2071,10 +2074,12 @@ function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',head
  const oneSug=multi?[]:sug(rows[0]),mineTags=multi?mine:mine.filter(t=>!oneSug.includes(t));
  const mineBox='<div class="chips cat-add-mine">'+(mineTags.length?mineTags.map(t=>chip('mine',t,!multi&&preset.includes(t))).join(''):'<small class="muted">'+(mine.length?'你的標籤都已列在上面的建議裡':'你還沒有自己的標籤，可以勾建議標籤或在下面輸入')+'</small>')+'</div>';
  const name=r=>'<b>'+h(r.title||'')+'</b>'+(r.artist?'<small> · '+h(r.artist)+'</small>':'');
+ // 12.16-BATCH.1 多首：上方「整批標籤」一次套用全部；每首可另外勾我的標籤、輸入這首自己的新標籤，或按 ✕ 這首先不加。
+ const ownBox=r=>'<details class="cat-add-own"><summary>這首另外加標籤<small data-own-count></small></summary>'+(mine.length?'<div class="chips">'+mine.map(t=>chip('own:'+vid(r),t,false)).join('')+'</div>':'')+'<input type="text" class="cat-add-owninput" name="ownCustom:'+h(vid(r))+'" maxlength="120" placeholder="這首自己的新標籤，逗號分開" aria-label="《'+h(r.title||'')+'》自己的新標籤"></details>';
  const inner=multi
-  ?'<p class="muted">每首至少要有 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。</p>'
-   +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤<small>勾這裡＝這 '+rows.length+' 首全部套用；只給某一首，到下面那首展開「這首另外選我的標籤」</small></div>'+mineBox+field('customTags','其他標籤（逗號分開，套用到全部）')+'</div>'
-   +'<div class="cat-add-sec"><div class="cat-add-h">各首建議標籤<span class="cat-add-bulk"><button type="button" class="tiny cf-link" data-cat-sug-all="1">全部勾選</button><button type="button" class="tiny cf-link" data-cat-sug-all="0">全部取消</button></span></div><div class="cat-add-list">'+rows.map(r=>'<div class="cat-add-row"><div class="cat-add-title">'+name(r)+'</div>'+sugBox(r)+(mine.length?'<details class="cat-add-own"><summary>這首另外選我的標籤<small data-own-count></small></summary><div class="chips">'+mine.map(t=>chip('own:'+vid(r),t,false)).join('')+'</div></details>':'')+'</div>').join('')+'</div></div>'
+  ?'<p class="muted">每首至少要有 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤；已在歌本的歌會自動略過。</p>'
+   +'<div class="cat-add-sec"><div class="cat-add-h">整批標籤<small>這裡勾的、填的，會套用到下面全部 <span data-cat-total>'+rows.length+'</span> 首</small></div>'+mineBox+field('customTags','整批新標籤（逗號分開，套用到全部）')+'</div>'
+   +'<div class="cat-add-sec"><div class="cat-add-h">各首標籤<small>可各自增減</small><span class="cat-add-bulk"><button type="button" class="tiny cf-link" data-cat-sug-all="1">建議全勾</button><button type="button" class="tiny cf-link" data-cat-sug-all="0">建議全不勾</button></span></div><div class="cat-add-list">'+rows.map(r=>'<div class="cat-add-row" data-cat-row="'+h(vid(r))+'"><div class="cat-add-rowhead"><div class="cat-add-title">'+name(r)+'</div><small class="cat-add-count" data-cat-count></small><button type="button" class="tiny cf-link cat-add-remove" data-cat-remove="'+h(vid(r))+'" title="這首先不加" aria-label="這次不加《'+h(r.title||'')+'》">✕</button></div>'+sugBox(r)+ownBox(r)+'</div>').join('')+'</div><small class="muted cat-add-removed" data-cat-removed hidden></small></div>'
   :'<div class="cat-add-title">'+name(rows[0])+'</div><p class="muted">'+(noSuggest?'至少選 1 個標籤。':'至少選 1 個標籤。勾到的建議標籤，加入後會自動成為你的標籤。')+'</p>'
    +(noSuggest?'':'<div class="cat-add-sec"><div class="cat-add-h">建議標籤</div>'+sugBox(rows[0])+'</div>')
    +'<div class="cat-add-sec"><div class="cat-add-h">我的標籤</div>'+mineBox+field('customTags','其他標籤（逗號分開）')+'</div>';
@@ -2082,13 +2087,29 @@ function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',head
  const typeBox=artistTypes?'<div class="cat-add-sec"><div class="cat-add-h">歌手分類<small>必選</small></div><select name="artistType" required><option value="" selected disabled>請選擇歌手分類</option>'+artistTypes.map(t=>{const [v,l]=Array.isArray(t)?t:[t,t];return '<option value="'+h(v)+'">'+h(l)+'</option>';}).join('')+'</select></div>':'';
  const body='<div class="cat-add-form">'+inner+typeBox+(lyrics?nativeSelect('lyricsMode','歌詞方式',[['shared','跟隨共同歌詞'],['copy','複製共同歌詞後自訂'],['own','稍後自行輸入']],'shared'):'')+'</div>';
  const title=heading||(multi?'加入 '+rows.length+' 首到歌本':'加入歌本');
+ const removed=new Set(),kept=()=>rows.filter(r=>!removed.has(vid(r)));
+ const tagsFor=(f,r,common)=>[...new Set([...f.getAll('sug:'+vid(r)),...f.getAll('own:'+vid(r)),...list(f.get('ownCustom:'+vid(r))||''),...common].map(t=>String(t).trim()).filter(Boolean))].filter(t=>t!==NEW_PRACTICE_TAG);
+ const commonTags=f=>[...f.getAll('mine'),...list(f.get('customTags')||'')].map(t=>String(t).trim()).filter(Boolean);
  const collect=f=>{
-  const common=[...f.getAll('mine'),...list(f.get('customTags')||'')].map(t=>String(t).trim()).filter(Boolean),tagsById=new Map();
-  for(const r of rows){const tags=[...new Set([...f.getAll('sug:'+vid(r)),...f.getAll('own:'+vid(r)),...common])].filter(t=>t!==NEW_PRACTICE_TAG);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
+  const common=commonTags(f),tagsById=new Map(),chosen=kept();
+  if(!chosen.length)throw Error('至少要留 1 首歌');
+  for(const r of chosen){const tags=tagsFor(f,r,common);if(!tags.length)throw Error(multi?'《'+(r.title||'')+'》還沒有標籤，每首至少選 1 個':'請至少選 1 個標籤');tagsById.set(vid(r),tags);}
   const artistType=artistTypes?String(f.get('artistType')||''):undefined;if(artistTypes&&!artistType)throw Error('請選擇歌手分類（男歌手／女歌手…）');
-  return {tagsById,artistType,lyricsMode:lyrics?f.get('lyricsMode')||'shared':'shared'};
+  return {tagsById,ids:chosen.map(vid),artistType,lyricsMode:lyrics?f.get('lyricsMode')||'shared':'shared'};
  };
- const bindBulk=root=>{root.addEventListener('change',e=>{const d=e.target.closest('.cat-add-own');if(d){const n=d.querySelectorAll('input:checked').length;d.querySelector('[data-own-count]').textContent=n?'（已選 '+n+'）':'';}});root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(!b)return;e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';});};
+ const bindBulk=root=>{
+  const form=()=>root.querySelector('form'),title=root.querySelector('.dialog-head h2,h2');
+  const recount=()=>{if(!multi)return;const f=form();if(!f)return;const data=new FormData(f),common=commonTags(data),left=kept().length;
+   for(const r of rows){const el=root.querySelector('[data-cat-row="'+CSS.escape(vid(r))+'"] [data-cat-count]');if(!el)continue;const n=tagsFor(data,r,common).length;el.textContent=n?n+' 個標籤':'還沒有標籤';el.classList.toggle('cat-add-none',!n);}
+   for(const d of root.querySelectorAll('.cat-add-own')){const n=d.querySelectorAll('input[type=checkbox]:checked').length+list(d.querySelector('.cat-add-owninput')?.value||'').length;d.querySelector('[data-own-count]').textContent=n?'（'+n+'）':'';}
+   const total=root.querySelector('[data-cat-total]');if(total)total.textContent=left;if(title)title.textContent=heading||'加入 '+left+' 首到歌本';
+   const note=root.querySelector('[data-cat-removed]');if(note){note.hidden=!removed.size;note.innerHTML=removed.size?'這次不加 '+removed.size+' 首 <button type="button" class="tiny cf-link" data-cat-restore>全部放回</button>':'';}};
+  root.addEventListener('change',recount);root.addEventListener('input',e=>{if(e.target.matches('.cat-add-owninput,[name=customTags]'))recount();});
+  root.addEventListener('click',e=>{const b=e.target.closest('[data-cat-sug-all]');if(b){e.preventDefault();for(const i of root.querySelectorAll('.cat-add-sug input'))i.checked=b.dataset.catSugAll==='1';recount();return;}
+   const x=e.target.closest('[data-cat-remove]');if(x){e.preventDefault();removed.add(x.dataset.catRemove);const row=x.closest('[data-cat-row]');if(row)row.hidden=true;recount();return;}
+   if(e.target.closest('[data-cat-restore]')){e.preventDefault();removed.clear();for(const row of root.querySelectorAll('[data-cat-row]'))row.hidden=false;recount();}});
+  recount();
+ };
  const dlg=$('#dialog');
  if(!dlg?.open){modal(title,body,async f=>{if(demo||draft)throw Error('預覽模式無法加入共同曲庫');await done(collect(f));},submitLabel);bindBulk(dlg);return;}
  dlg.querySelector('.cat-add-layer')?.remove();
@@ -2102,9 +2123,30 @@ function catalogAddDialog(rows,{lyrics=false,preset=[],submitLabel='加入',head
 }
 async function applyCatalogAddTags(songIds,tagsById,extra={}){
  if(!songIds?.length)return;await refresh(true);
- const groups=new Map();
- for(const [vid,tags] of tagsById){const s=state.songs.find(x=>songIds.includes(x.songId)&&String(x.catalogVariantId)===vid);if(!s)continue;const key=JSON.stringify(tags);if(!groups.has(key))groups.set(key,{tags,ids:[]});groups.get(key).ids.push(s.songId);}
- for(const g of groups.values())await dispatch('songsBulk',{songIds:g.ids,tagMode:'replace',tags:g.tags,...extra});
+ const bySong=new Map();
+ for(const [vid,tags] of tagsById){const s=state.songs.find(x=>songIds.includes(x.songId)&&String(x.catalogVariantId)===vid);if(s)bySong.set(s.songId,tags);}
+ for(const step of catalogTagPlan(bySong))await dispatch('songsBulk',{songIds:step.ids,tagMode:step.mode,tags:step.tags,...extra});
+}
+// 12.16-BATCH.1 用最少次數寫標籤：每首標籤都一樣就一次；各首不同時，先套共同標籤，再「每個標籤一次」補上，取兩種做法中次數少的。
+function catalogTagPlan(bySong){
+ const groups=new Map();for(const [id,tags] of bySong){const key=JSON.stringify(tags);if(!groups.has(key))groups.set(key,{tags,ids:[]});groups.get(key).ids.push(id);}
+ const byGroup=[...groups.values()].map(g=>({mode:'replace',tags:g.tags,ids:g.ids}));
+ if(bySong.size<2)return byGroup;
+ const ids=[...bySong.keys()],all=[...bySong.values()],common=all[0].filter(t=>all.every(list=>list.includes(t))),extra=new Map();
+ for(const [id,tags] of bySong)for(const t of tags)if(!common.includes(t)){if(!extra.has(t))extra.set(t,[]);extra.get(t).push(id);}
+ const byTag=[common.length?{mode:'replace',tags:common,ids}:{mode:'clear',tags:[],ids},...[...extra].map(([t,list])=>({mode:'add',tags:[t],ids:list}))];
+ return byTag.length<byGroup.length?byTag:byGroup;
+}
+// 12.16-BATCH.1 分批（每批 50 首）加入；中途失敗時保留已加入的成果與剩下的勾選，可再按一次繼續。
+async function runCatalogBatchAdd(ids,lyricsMode,tagsById){
+ let added=0,failure=null,tagError=null;const songIds=[],done=[],total=ids.length;
+ for(let i=0;i<total;i+=50){const chunk=ids.slice(i,i+50);if(total>50)toast('加入中… '+Math.min(i+50,total)+'／'+total+' 首');
+  try{const r=await api({op:'catalogBatchAdd',variantIds:chunk,lyricsMode,management:true});added+=Number(r?.added)||0;songIds.push(...(r?.songIds||[]));}catch(e){failure=e;break;}
+  done.push(...chunk);for(const id of chunk){sharedBrowse.selected.delete(id);sharedBrowse.selectedRows.delete(id);catalogView.versionSelected?.delete(id);catalogView.versionRows?.delete(id);}}
+ const finished=new Set(done);for(const row of [...(sharedBrowse.items||[]),...(catalogView.items||[]).flatMap(f=>f.variants||[])])if(finished.has(String(row.variantId||row.id)))row.alreadyAdded=true;
+ if(done.length)invalidateCatalogTabs();
+ if(songIds.length)try{await applyCatalogAddTags(songIds,tagsById);}catch(e){tagError=e;}
+ return {added,skipped:Math.max(0,done.length-added),done:done.length,remaining:total-done.length,failure,tagError};
 }
 async function quickAddVariant(id,row,tagsById){if(demo||draft)throw Error('預覽模式無法加入共同曲庫');const r=await api({op:'catalogBatchAdd',variantIds:[String(id)],lyricsMode:'shared',management:true});if(row)row.alreadyAdded=true;invalidateCatalogTabs();if(tagsById)await applyCatalogAddTags(r?.songIds,tagsById);else refresh(true).catch(()=>{});toast(Number(r?.added)?'已加入歌本：《'+(row?.title||'')+'》':'這首已經在歌本裡了');}
 async function addRelationSongs(){sharedBrowse.selected=new Set(catalogView.versionSelected);sharedBrowse.selectedRows=new Map(catalogView.versionRows);sharedBrowse.relationSelection=true;await addSharedSongs();}
@@ -2112,13 +2154,16 @@ async function addSharedSongs(){
  if(!isAdmin()||!sharedBrowse.selected.size)return;
  const famTitle=id=>{for(const f of catalogView.items||[])for(const v of f.variants||[])if(String(v.id)===id)return f.title;return '';};
  const ids=[...sharedBrowse.selected],rows=ids.map(id=>{const r=sharedBrowse.selectedRows.get(id)||{};return {...r,variantId:id,title:r.title||famTitle(id)};});
- catalogAddDialog(rows,{lyrics:true},async({tagsById,lyricsMode})=>{
-  let added=0;const songIds=[];
-  for(let i=0;i<ids.length;i+=50){const r=await api({op:'catalogBatchAdd',variantIds:ids.slice(i,i+50),lyricsMode,management:true});added+=Number(r.added)||0;songIds.push(...(r.songIds||[]));for(const id of ids.slice(i,i+50)){sharedBrowse.selected.delete(id);sharedBrowse.selectedRows.delete(id);if(sharedBrowse.relationSelection){catalogView.versionSelected.delete(id);catalogView.versionRows.delete(id);}}}
-  sharedBrowse.relationSelection=false;sharedBrowse.selected.clear();invalidateCatalogTabs();
-  for(const row of sharedBrowse.items||[])if(ids.includes(String(row.variantId||row.id)))row.alreadyAdded=true;
-  await applyCatalogAddTags(songIds,tagsById);renderSharedBrowse();if(!$('#dialog')?.open)render();
-  toast(`已加入 ${added} 首，標籤已套用`);
+ catalogAddDialog(rows,{lyrics:true},async({tagsById,lyricsMode,ids:chosen})=>{
+  // 再按一次時只送還沒加入的（前一次已成功的已從勾選中移除）。
+  const todo=(chosen||ids).filter(id=>sharedBrowse.selected.has(id));if(!todo.length)return;
+  const result=await runCatalogBatchAdd(todo,lyricsMode,tagsById);
+  const summary='已加入 '+result.added+' 首'+(result.skipped?'，略過 '+result.skipped+' 首（已在歌本）':'');
+  const repaint=()=>{renderSharedBrowse();if(!$('#dialog')?.open)render();else setTimeout(()=>{if(!$('#dialog')?.open)render();},0);};
+  if(result.failure){repaint();throw Error(summary+'；還有 '+result.remaining+' 首沒加入（'+(result.failure.message||result.failure)+'）。再按一次「加入」會只加剩下的。');}
+  if(sharedBrowse.relationSelection){catalogView.versionSelected?.clear();catalogView.versionRows?.clear();}
+  sharedBrowse.relationSelection=false;sharedBrowse.selected.clear();sharedBrowse.selectedRows.clear();repaint();
+  toast(summary+(result.tagError?'；標籤沒有全部套用，請到歌本檢查':result.added?'，標籤已套用':''));
  });
 }
 // 12.12-PHOTO.2：歌詞／練歌筆記視窗（歌詞、我的練歌筆記、照片、AI 分析）。程式碼只在打開時才載入。

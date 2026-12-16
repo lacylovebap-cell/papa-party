@@ -187,8 +187,8 @@ test('changing review section while loading cannot display the old section respo
 
 test('batch-add feedback uses the confirmed count when existing songs are skipped',async()=>{
  let submit;const messages=[],calls=[];
- const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b'])},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogView:{items:[]},catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
- vm.runInContext(segment('async function addSharedSongs()','async function editStreamerLyrics('),context);
+ const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b'])},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogView:{items:[]},catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),setTimeout:()=>{},api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
+ vm.runInContext(segment('async function runCatalogBatchAdd(','async function editStreamerLyrics('),context);
  await vm.runInContext('addSharedSongs()',context);await submit(new Map([['lyricsMode','shared']]));
  assert.match(messages[0],/已加入 1 首/);assert.equal(calls[0].variantIds.length,2);
 });
@@ -356,4 +356,37 @@ test('select all duplicate search results keeps groups and source tokens across 
  vm.runInContext(segment('function selectCatalogRows(','async function confirmSameCatalog('),context);
  await vm.runInContext('selectAllCatalog()',context);
  assert.deepEqual(calls.filter(c=>!c.groupId).map(c=>c.offset),[0,50]);assert.equal(catalogView.selected.size,54);assert.equal(catalogView.selectedRows.get('extra2').groupId,'g0');assert.equal(catalogView.selectedSources.get('c50'),'h50');assert.equal(catalogView.page,2);assert.equal(catalogView.loading,false);assert.ok(calls.filter(c=>!c.groupId).every(c=>c.q==='Honey'&&c.language==='英語'));
+});
+
+test('batch tag writes use the fewest requests: shared tags once, then one request per extra tag',()=>{
+ const context=vm.createContext({});
+ vm.runInContext(segment('function catalogTagPlan(','async function runCatalogBatchAdd('),context);
+ const plan=m=>vm.runInContext('catalogTagPlan',context)(new Map(m));
+ assert.deepEqual(JSON.parse(JSON.stringify(plan([['s1',['情歌']],['s2',['情歌']]]))),[{mode:'replace',tags:['情歌'],ids:['s1','s2']}]);
+ const many=Array.from({length:40},(_,i)=>['s'+i,['經典','情緒'+i%4,'歌手'+i%5]]);
+ const steps=plan(many);assert.equal(steps[0].mode,'replace');assert.deepEqual([...steps[0].tags],['經典']);assert.equal(steps[0].ids.length,40);
+ assert.equal(steps.length,1+4+5);
+ const final=new Map(many.map(([id])=>[id,[]]));for(const step of steps)for(const id of step.ids)final.set(id,step.mode==='replace'?[...step.tags]:step.mode==='clear'?[]:[...final.get(id),...step.tags]);
+ for(const [id,tags] of many)assert.deepEqual(final.get(id).sort(),[...tags].sort());
+ const none=plan([['a',['甲']],['b',['乙']],['c',['甲','乙']]]);assert.ok(none.length<=3);
+ const final2=new Map();for(const step of none)for(const id of step.ids)final2.set(id,step.mode==='replace'?[...step.tags]:step.mode==='clear'?[]:[...(final2.get(id)||[]),...step.tags]);
+ assert.deepEqual(final2.get('c').sort(),['乙','甲'].sort());assert.deepEqual(final2.get('a'),['甲']);
+});
+
+test('a failed chunk keeps finished songs and leaves only the rest selected for a retry',async()=>{
+ const ids=Array.from({length:120},(_,i)=>'v'+i),calls=[],tagged=[];let n=0;
+ const sharedBrowse={selected:new Set(ids),selectedRows:new Map(),items:[]},catalogView={versionSelected:new Set(ids),versionRows:new Map(),items:[]};
+ const context=vm.createContext({sharedBrowse,catalogView,toast:()=>{},invalidateCatalogTabs:()=>{},applyCatalogAddTags:async songIds=>tagged.push(...songIds),api:async body=>{calls.push(body.variantIds.length);if(++n===2)throw Error('網路中斷');return {added:body.variantIds.length,songIds:body.variantIds.map(x=>'song-'+x)};}});
+ vm.runInContext(segment('async function runCatalogBatchAdd(','async function addRelationSongs('),context);
+ const r=await vm.runInContext('runCatalogBatchAdd',context)(ids,'shared',new Map());
+ assert.deepEqual(calls,[50,50]);assert.equal(r.added,50);assert.equal(r.remaining,70);assert.equal(r.failure.message,'網路中斷');
+ assert.equal(tagged.length,50);assert.equal(sharedBrowse.selected.size,70);assert.ok(!sharedBrowse.selected.has('v0'));assert.ok(sharedBrowse.selected.has('v50'));assert.equal(catalogView.versionSelected.size,70);
+});
+
+test('relation list shows the selected count and a one-tap batch add above the list',()=>{
+ const base={section:'approved',page:0,selected:new Set(),versionRows:new Map(),items:[{title:'共同歌',variants:[{id:'v1',artist:'甲'},{id:'v2',artist:'乙'},{id:'v3',artist:'丙',alreadyAdded:true}]}]};
+ const make=selected=>{const catalogView={...base,versionSelected:new Set(selected)};const context=contextWithCatalog({catalogView,state:{streamers:[]},isSuperAdmin:()=>false,h:escape,button:(label,act,id,cls,extra)=>'<button data-act="'+act+'" '+(extra||'')+'>'+label+'</button>',blank:()=>'',time:x=>x});vm.runInContext(segment('function catalogReviewHtml()','async function scanCatalogCandidates()'),context);return vm.runInContext('catalogReviewHtml()',context);};
+ const empty=make([]);assert.match(empty,/選取本頁（2 首）/);assert.match(empty,/換頁也會保留勾選/);assert.doesNotMatch(empty,/cf-batchbar/);
+ const one=make(['v1']);assert.match(one,/已選 1 首/);assert.equal((one.match(/data-act="relationAdd"/g)||[]).length,2);assert.match(one,/一併加入歌本/);
+ const all=make(['v1','v2']);assert.match(all,/data-act="relationUnselectPage"/);
 });
