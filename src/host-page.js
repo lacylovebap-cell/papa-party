@@ -1,3 +1,4 @@
+// 12.16-SHARE.79 開門前（18:50 先打開）照樣能看能用但不算主持時段、不跳收益；打烊後只有按加班才多算一檔；打卡表主持時段照「改時段」後的班表；整點收益確認帶入已填的數字，不會被空白蓋掉；收益三小時內全部列出、填好打勾；全形數字也收
 // 12.16-SHARE.78 打卡表只算班表上她連續排到的那幾檔（剛下班還開著看板時，算她剛主持完的那段）：沒排班、只是剛好開著看板的小時（例如 18:59 先打開）不再算進主持時段、收益、麥序和金牌
 // 12.15-SHARE.76 全麥歌單每小時從 0 重新記；打卡表寫「全麥：主持名全麥+N波」（這次主持每小時加總）；只有一小時的收益直接寫數字。
 // 12.15-SHARE.75 最後一檔 10 分鐘沒操作：不再完全停，改成每分鐘更新一次，點歌提示音照樣會響。
@@ -23,6 +24,14 @@ const DEFAULT_TPL = '歡迎走進聲瑪樂團🎉\n🎤麥序：\n📒日任：\
 const LIMIT = 2, HOUR = 3600e3, TZ = 8 * HOUR;
 const hourOf = ms => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
 const hh = ms => String(new Date(ms).getHours());
+// 營業時間內的整點才算主持時段（跟後台同一套）：「18:50–01:10」→ 19:00 那檔起算、最後一檔 00:00；打烊後只有按加班才多算整點那一檔
+function bizHour(t) {
+  const m = /^(\d\d):(\d\d)\D+(\d\d):(\d\d)$/.exec(board?.hours || ''); if (!m) return true;
+  const from = (Math.ceil((+m[1] * 60 + +m[2]) / 60) * 60) % 1440, to = +m[3] * 60, mm = Math.floor(((t + TZ) % 86400e3) / 60e3);
+  if (from <= to ? mm >= from && mm < to : mm >= from || mm < to) return true;
+  const ext = Date.parse(board?.extendUntil || ''), after = from > to ? mm >= to && mm < from : mm >= to;
+  return Number.isFinite(ext) && after && t < hourOf(ext) && ext - t <= 9 * HOUR;
+}
 const hm = ms => new Date(ms).toTimeString().slice(0, 5);
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -577,8 +586,9 @@ function bottomHtml(feedN = 0) {
     const shift = board.mine?.shift || [];
     // 收益：只先列一格（第一個還沒填的），其他收起來，按「展開」才看全部
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
-    const shown = showRev || shift.length <= 1 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
-    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 1 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
+    // 三小時以內全部列出來（填好的不會被換掉看不到）；更多才收起來
+    const shown = showRev || shift.length <= 3 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
+    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益' + (String(s.revenue || '').trim() ? ' ✓' : '') + '<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(checkinText()) + '</textarea>' + grip('hc-checkin') +
       '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span></div>';
   }
@@ -639,8 +649,13 @@ function checkinOverrideOn() { const o = ovr(); return !!o && o.b === ckHash(che
 function checkinText() { const o = ovr(); if (o && o.b === ckHash(checkinAuto())) return o.t; return checkinAuto(); }
 function checkinAuto() {
   const mine = board?.mine; if (!mine) return '';
-  const shift = mine.shift.length ? mine.shift : [{hour:new Date(curH()).toISOString(), lineup:lineup(), unassigned:[], revenue:''}];
+  // 還沒有主持時段（例如開門前先打開看板）：先顯示開門後的第一檔
+  const h0 = bizHour(curH()) || !bizHour(curH() + HOUR) ? curH() : curH() + HOUR;
+  const shift = mine.shift.length ? mine.shift : [{hour:new Date(h0).toISOString(), lineup: h0 === curH() ? lineup() : ((board.schedule || {})[String(h0)]?.lineup || []), unassigned:[], revenue:''}];
   const hours = shift.map(s => Date.parse(s.hour));
+  // 主持時段照班表（左上角「改時段」改過的）寫到她這段排班的結束
+  const last = hours[hours.length - 1], planEnd = (board.schedule || {})[String(last)]?.host === view() ? shiftOf(view(), last)[1] : 0;
+  const endH = Math.max(last + HOUR, planEnd);
   const songs = id => {
     let n = 0;
     for (const t of hours) {
@@ -663,7 +678,7 @@ function checkinAuto() {
   // 全麥：每小時各自記，這次主持的每小時加總
   const full = shift.reduce((a, s) => a + (Date.parse(s.hour) === curH() ? fullNow() : Number(s.full_mic) || 0), 0);
   const tasks = mine.tasks || {};
-  return ['打卡日期：' + day, '主持姓名：' + view() + '(' + songs(hostId()) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(hours[hours.length - 1] + HOUR),
+  return ['打卡日期：' + day, '主持姓名：' + view() + '(' + songs(hostId()) + ')', '主持時段：' + hh(hours[0]) + '-' + hh(endH),
     '本檔收益：' + (revs.length > 1 ? revs.join('+') + '=' + sum : revs[0] || ''), '', '麥序：', '',
     ...order.map(id => nameOf(id) + (times.get(id) || 0) + '(' + songs(id) + ')'), '', '/',
     '未排檔：' + unOrder.filter(id => !times.has(id)).map(id => nameOf(id) + '(' + songs(id) + ')').join('、'), '',
@@ -723,13 +738,17 @@ function hourTick() {
   // 打烊後的尾巴（例如 01:00–01:10）不算一檔：沒按加班就不跳換檔
   const endAt = Math.max(Date.parse(board.closesAt || 0) || 0, Date.parse(board.extendUntil || 0) || 0);
   if (frozen || (endAt && prev >= hourOf(endAt))) return;
+  // 開門前（例如 18:50 先打開看板）那一小時不算一檔，不跳收益
+  if (!bizHour(prev)) return;
   // 收益記在「那一小時的主持」名下（照班表）；不是她主持的小時就不跳（怕怕例外，可以幫忙填）
   const ph = (board.schedule || {})[String(prev)]?.host || host;
   if (ph !== host && host !== '怕怕') { version = ''; load(true); return; }
+  // 她整點前已經先填好本檔收益：帶入那個數字讓她確認或改，沒填才叫她填
+  const had = board.mine?.host === ph ? String((board.mine?.shift || []).find(x => Date.parse(x.hour) === prev)?.revenue || '').trim() : '';
   if (!frozen) { selHour = prev; version = ''; load(true); } // 先停在上一檔，填完再換
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
-    '<p>記得截圖畫面，並填寫本檔收益</p>' +
-    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">存好了</button></div>');
+    (had ? '<p>記得截圖畫面，並確認本檔收益是 <b>' + h(had) + '</b>（不對可以直接改）</p>' : '<p>記得截圖畫面，並填寫本檔收益</p>') +
+    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
 }
 
 // ---------- 選身分 ----------
@@ -911,8 +930,9 @@ document.addEventListener('click', async e => {
   }
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
   if ((el = q('[data-rev-save]'))) {
-    const v = $('hc-rev').value, hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
-    await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
+    const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
+    // 已經填過的數字不會被空白蓋掉；沒改就不用再存一次
+    if (v && v !== had) await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
     // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
     if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
       '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-newfile="1">換到新檔</button></div>');

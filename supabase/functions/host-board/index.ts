@@ -37,6 +37,20 @@ const pickHour = (at: unknown) => {
 const validShare = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9-]{2,64}$/.test(s);
 const cleanName = (s: unknown) => typeof s === "string" ? s.replace(/[\r\n\t]/g, " ").trim().slice(0, 20) : "";
 const clampInt = (n: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
+// 營業時間內的整點才算主持時段（12.16）：開門 18:50 → 19:00 那檔起算、01:10 打烊 → 最後一檔 00:00；
+// 開門前先打開看板照樣能看能用，只是不算；打烊後只有按了加班，才多算到加班那一小時
+const minsOf = (t: unknown) => { const [a, b] = String(t ?? "").split(":").map(Number); return (a || 0) * 60 + (b || 0); };
+function bizHour(ms: number, sh: { open_from?: string; open_to?: string; extend_until?: string | null } | null) {
+  if (!sh?.open_from || !sh?.open_to) return true;
+  const from = (Math.ceil(minsOf(sh.open_from) / 60) * 60) % 1440, to = Math.floor(minsOf(sh.open_to) / 60) * 60;
+  const m = Math.floor(((ms + TZ) % 86400e3) / 60e3);
+  if (from <= to ? m >= from && m < to : m >= from || m < to) return true;
+  const ext = sh.extend_until ? Date.parse(sh.extend_until) : NaN;
+  const afterClose = from > to ? m >= to && m < from : m >= to;
+  return Number.isFinite(ext) && afterClose && ms < hourMs(ext) && ext - ms <= 9 * HOUR; // 加班到 02:10 → 多算 01:00 那一檔
+}
+// 收益：全形數字也收（手機輸入法有時打出全形），其他符號去掉
+const cleanRevenue = (v: unknown) => String(v ?? "").replace(/[\uFF10-\uFF19]/g, (c) => String(c.charCodeAt(0) - 0xFF10)).replace(/\uFF0E/g, ".").replace(/[^\d.+\-]/g, "").slice(0, 20);
 
 // ---------- 是誰在用：裝置代號、裝置種類、PA Party 登入證明 ----------
 type Who = { dev: string; label: string; tkName: string; tkSpace: string };
@@ -159,14 +173,26 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at,edited_by,edited_tag").eq("space_id", space).eq("host", host).maybeSingle(),
   ]);
   // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
-  const { data: plan } = await db.from("papa_host_schedule").select("hour,host").eq("space_id", space).gte("hour", since).lte("hour", hs);
+  const [{ data: plan }, { data: biz }] = await Promise.all([
+    db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", since).lte("hour", hs),
+    db.from("papa_host_share").select("open_from,open_to,extend_until").eq("space_id", space).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   const planOf = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.host]));
+  const planLineup = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.lineup ?? []]));
+  // 開門前、打烊後（沒加班）的小時不算主持時段
+  const rows = (shifts ?? []).filter((x) => bizHour(Date.parse(x.hour), biz));
   let shift: NonNullable<typeof shifts> = [];
-  // 班表上她連續排到 end 這一小時的那幾檔（沒排班的小時，就算她剛好開著看板，例如 18:59 先打開，也不算）
+  // 班表上她連續排到 end 這一小時的那幾檔（照左上角「改時段」改過的班表；沒排班的小時，就算她剛好開著看板，例如 18:59 先打開，也不算）
+  // 班表有排、但那小時她沒開過看板：照樣列進打卡表（麥序先用班表排的人）
   const planned = (end: number) => {
     let a = end;
     while (planOf.get(a - HOUR) === host) a -= HOUR;
-    return (shifts ?? []).filter((x) => { const t = Date.parse(x.hour); return t >= a && t <= end; });
+    const out: any[] = [];
+    for (let t = a; t <= end; t += HOUR) {
+      if (!bizHour(t, biz)) continue;
+      out.push(rows.find((x) => Date.parse(x.hour) === t) ?? { hour: new Date(t).toISOString(), lineup: planLineup.get(t) ?? [], unassigned: [], revenue: "", full_mic: 0 });
+    }
+    return out;
   };
   // 這小時班表是別人主持、她剛下班還開著看板：打卡表算她剛主持完的那一段（3 小時內）
   let mineEnd = planOf.get(hsMs) === host ? hsMs : NaN;
@@ -174,7 +200,7 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   if (!Number.isNaN(mineEnd)) shift = planned(mineEnd);
   else {
     // 沒有班表時：取「連續到這小時」的那一段當作這次主持（中間斷超過 1 小時就算前一次）
-    const list = (shifts ?? []).filter((x) => Date.parse(x.hour) === hsMs || !planOf.has(Date.parse(x.hour)) || planOf.get(Date.parse(x.hour)) === host);
+    const list = rows.filter((x) => Date.parse(x.hour) === hsMs || !planOf.has(Date.parse(x.hour)) || planOf.get(Date.parse(x.hour)) === host);
     let start = list.length - 1;
     while (start > 0 && Date.parse(list[start].hour) - Date.parse(list[start - 1].hour) <= 2 * HOUR) start--;
     shift = list.slice(start);
@@ -356,7 +382,7 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
   if (b.act === "revenue") {
     const hour = typeof b.hour === "string" ? b.hour : hs;
     // 那小時她沒開過看板也要記得到：沒有那一列就新增
-    const { error } = await db.from("papa_host_shift").upsert({ space_id: space, host, hour: new Date(Date.parse(hour)).toISOString(), revenue: String(b.value ?? "").replace(/[^\d.+\-]/g, "").slice(0, 20) });
+    const { error } = await db.from("papa_host_shift").upsert({ space_id: space, host, hour: new Date(Date.parse(hour)).toISOString(), revenue: cleanRevenue(b.value) });
     if (error) throw error;
     return json({ ok: true });
   }
