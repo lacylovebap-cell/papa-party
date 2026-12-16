@@ -161,11 +161,20 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
   const { data: plan } = await db.from("papa_host_schedule").select("hour,host").eq("space_id", space).gte("hour", since).lte("hour", hs);
   const planOf = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.host]));
-  // 只取「連續到這小時」的那一段當作這次主持（中間斷超過 1 小時就算前一次）
-  const list = (shifts ?? []).filter((x) => Date.parse(x.hour) === hsMs || !planOf.has(Date.parse(x.hour)) || planOf.get(Date.parse(x.hour)) === host);
-  let start = list.length - 1;
-  while (start > 0 && Date.parse(list[start].hour) - Date.parse(list[start - 1].hour) <= 2 * HOUR) start--;
-  const shift = list.slice(start);
+  let shift: NonNullable<typeof shifts> = [];
+  if (planOf.get(hsMs) === host) {
+    // 這小時班表排的是她：這次主持就只算班表上她連續排到這小時的那幾檔。
+    // 沒排班的小時就算她剛好開著看板（例如 18:59 先打開），也不算進她的打卡表
+    let a = hsMs;
+    while (planOf.get(a - HOUR) === host) a -= HOUR;
+    shift = (shifts ?? []).filter((x) => { const t = Date.parse(x.hour); return t >= a && t <= hsMs; });
+  } else {
+    // 沒有班表時：取「連續到這小時」的那一段當作這次主持（中間斷超過 1 小時就算前一次）
+    const list = (shifts ?? []).filter((x) => Date.parse(x.hour) === hsMs || !planOf.has(Date.parse(x.hour)) || planOf.get(Date.parse(x.hour)) === host);
+    let start = list.length - 1;
+    while (start > 0 && Date.parse(list[start].hour) - Date.parse(list[start - 1].hour) <= 2 * HOUR) start--;
+    shift = list.slice(start);
+  }
   const from = shift.length ? shift[0].hour : hs;
   const [{ data: hourly }, { data: live }] = await Promise.all([
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", from),
