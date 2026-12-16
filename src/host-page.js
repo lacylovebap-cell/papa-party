@@ -1,4 +1,4 @@
-// 12.16-SHARE.77 打卡表只算班表上她連續排到這小時的那幾檔：沒排班、只是剛好開著看板的小時（例如 18:59 先打開）不再算進主持時段、收益和麥序
+// 12.16-SHARE.78 打卡表只算班表上她連續排到的那幾檔（剛下班還開著看板時，算她剛主持完的那段）：沒排班、只是剛好開著看板的小時（例如 18:59 先打開）不再算進主持時段、收益、麥序和金牌
 // 12.15-SHARE.76 全麥歌單每小時從 0 重新記；打卡表寫「全麥：主持名全麥+N波」（這次主持每小時加總）；只有一小時的收益直接寫數字。
 // 12.15-SHARE.75 最後一檔 10 分鐘沒操作：不再完全停，改成每分鐘更新一次，點歌提示音照樣會響。
 // 12.15-SHARE.74 拿掉看板最下面的「目前誰在看」，搬到 PA Party 待播最下面（總裁專用）。
@@ -623,13 +623,13 @@ function feedTicker() {
 // ---------- 打卡表 ----------
 function goldPairs() {
   const map = new Map();
-  const hrs = new Set((board?.mine?.shift || []).map(x => Date.parse(x.hour)).concat([curH()]));
+  const sh = board?.mine?.shift || [], hrs = new Set(sh.length ? sh.map(x => Date.parse(x.hour)) : [curH()]);
   for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0 && hrs.has(Date.parse(r.hour))) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
   return [...map];
 }
 function goldList() {
   const map = new Map();
-  const hrs = new Set((board?.mine?.shift || []).map(x => Date.parse(x.hour)).concat([curH()]));
+  const sh = board?.mine?.shift || [], hrs = new Set(sh.length ? sh.map(x => Date.parse(x.hour)) : [curH()]);
   for (const r of board?.mine?.shiftHourly || []) if (r.gold > 0 && hrs.has(Date.parse(r.hour))) map.set(r.subject, (map.get(r.subject) || 0) + r.gold);
   return [...map].map(([id, n]) => nameOf(id) + '+' + n);
 }

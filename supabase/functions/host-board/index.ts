@@ -162,13 +162,17 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   const { data: plan } = await db.from("papa_host_schedule").select("hour,host").eq("space_id", space).gte("hour", since).lte("hour", hs);
   const planOf = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.host]));
   let shift: NonNullable<typeof shifts> = [];
-  if (planOf.get(hsMs) === host) {
-    // 這小時班表排的是她：這次主持就只算班表上她連續排到這小時的那幾檔。
-    // 沒排班的小時就算她剛好開著看板（例如 18:59 先打開），也不算進她的打卡表
-    let a = hsMs;
+  // 班表上她連續排到 end 這一小時的那幾檔（沒排班的小時，就算她剛好開著看板，例如 18:59 先打開，也不算）
+  const planned = (end: number) => {
+    let a = end;
     while (planOf.get(a - HOUR) === host) a -= HOUR;
-    shift = (shifts ?? []).filter((x) => { const t = Date.parse(x.hour); return t >= a && t <= hsMs; });
-  } else {
+    return (shifts ?? []).filter((x) => { const t = Date.parse(x.hour); return t >= a && t <= end; });
+  };
+  // 這小時班表是別人主持、她剛下班還開著看板：打卡表算她剛主持完的那一段（3 小時內）
+  let mineEnd = planOf.get(hsMs) === host ? hsMs : NaN;
+  if (Number.isNaN(mineEnd) && planOf.has(hsMs)) for (let t = hsMs - HOUR; t >= hsMs - 3 * HOUR; t -= HOUR) if (planOf.get(t) === host) { mineEnd = t; break; }
+  if (!Number.isNaN(mineEnd)) shift = planned(mineEnd);
+  else {
     // 沒有班表時：取「連續到這小時」的那一段當作這次主持（中間斷超過 1 小時就算前一次）
     const list = (shifts ?? []).filter((x) => Date.parse(x.hour) === hsMs || !planOf.has(Date.parse(x.hour)) || planOf.get(Date.parse(x.hour)) === host);
     let start = list.length - 1;
@@ -180,7 +184,7 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", from),
     db.rpc("papa_host_live_by_hour", { p_space: space, p_from: from, p_to: new Date(hsMs + HOUR).toISOString() }),
   ]);
-  const thisHour = shift.find((s) => Date.parse(s.hour) === hsMs) ?? { lineup: [], unassigned: [], revenue: "", full_mic: 0 };
+  const thisHour = (shifts ?? []).find((s) => Date.parse(s.hour) === hsMs) ?? { lineup: [], unassigned: [], revenue: "", full_mic: 0 };
   return {
     host, lineup: thisHour.lineup, unassigned: thisHour.unassigned, fullMic: thisHour.full_mic ?? 0,
     pad: pad?.pad ?? "", history: recentHist(pad?.history).slice(-30), shortcuts: pad?.shortcuts ?? ["🎤 麥序：", "換檔囉～"],
