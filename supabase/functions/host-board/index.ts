@@ -1,6 +1,7 @@
 // PA Party 網頁主持模式
 //  op=public：公開主持看板（固定網址 /SM/host，不用登入）。休息時間只回 {closed:true}；帶 v 且沒變只回 {same:true}
 //    帶 host（主持人名字）時，順便記錄「這小時有開看板」，並回傳她自己的記事本、當檔名單、打卡表資料
+//  op=day：昨天（前一個營業日）每位主持的打卡表，只讀（12.16）
 //  op=act：主持人手動操作（提歌圓點、現點、金牌、忙碌、備注、當檔名單、未排檔、記事本、快捷、任務、收益、新增其他主播／主持人）
 //  op=overtime：加班一次 +1 小時；cancel=true 取消加班
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
@@ -249,6 +250,74 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   return json({ ...payload, v: ver });
 }
 
+// 看昨天的打卡表（12.16）：只讀，不記「有開看板」。昨天＝前一個營業日（台灣時間中午前算再前一天）
+// 營業小時：19:00–00:00 那六檔；打烊後的小時只有那位主持當時有填收益（表示有加班）才算
+const WD = "日一二三四五六";
+async function dayBoard(share: string) {
+  const { data: s } = await db.from("papa_host_share").select("space_id,open_from,open_to").eq("token", share).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!s) return json({ error: "這個網址已失效" }, 404);
+  const space = s.space_id;
+  const fromMin = (Math.ceil(minsOf(s.open_from ?? "19:00") / 60) * 60) % 1440, toMin = Math.floor(minsOf(s.open_to ?? "01:00") / 60) * 60;
+  const local = Date.now() + TZ - 12 * HOUR;
+  const Y = local - (local % 86400e3) + fromMin * 60e3 - TZ - 24 * HOUR;
+  const openLen = (((toMin - fromMin) % 1440) + 1440) % 1440 * 60e3 || 6 * HOUR;
+  const a = new Date(Y).toISOString(), z = new Date(Y + 18 * HOUR).toISOString();
+  const [{ data: plan }, { data: rows }, { data: hourly }, { data: live }, { data: ext }, { data: dir }] = await Promise.all([
+    db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", a).lt("hour", z).order("hour"),
+    db.from("papa_host_shift").select("host,hour,lineup,unassigned,revenue,full_mic").eq("space_id", space).gte("hour", a).lt("hour", z),
+    db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", a).lt("hour", z),
+    db.rpc("papa_host_live_by_hour", { p_space: space, p_from: a, p_to: z }),
+    db.from("papa_host_ext").select("id,name").eq("space_id", space),
+    db.rpc("papa_streamer_directory"),
+  ]);
+  const streamers = ((dir ?? []) as any[]).map((x) => ({ id: String(x.id), name: String(x.display_name ?? "") }));
+  const nameOf = (id: string) => id.startsWith("host:") ? id.slice(5) : id.startsWith("ext:") ? (ext ?? []).find((e) => e.id === id)?.name ?? "（已移除）" : streamers.find((x) => x.id === id)?.name ?? "（已移除）";
+  const idOf = (n: string) => streamers.find((x) => x.name === n)?.id ?? (ext ?? []).find((e) => e.name === n)?.id ?? "host:" + n;
+  const rowOf = (host: string, t: number) => (rows ?? []).find((r) => r.host === host && Date.parse(r.hour) === t);
+  const counts = (host: string, t: number) => t < Y + openLen || !!String(rowOf(host, t)?.revenue ?? "").trim();
+  // 每位主持連續排班的一段＝一張打卡表（跟看板上一樣）
+  const blocks: { host: string; hours: number[] }[] = [];
+  for (const p of plan ?? []) {
+    const t = Date.parse(p.hour);
+    if (!p.host || !counts(p.host, t)) continue;
+    const last = blocks.find((b) => b.host === p.host && b.hours[b.hours.length - 1] === t - HOUR);
+    if (last) last.hours.push(t); else blocks.push({ host: p.host, hours: [t] });
+  }
+  const hh = (t: number) => String(new Date(t + TZ).getUTCHours());
+  const sheets = blocks.map(({ host, hours }) => {
+    const shift = hours.map((t) => {
+      const r = rowOf(host, t), p = (plan ?? []).find((x) => Date.parse(x.hour) === t);
+      return { t, lineup: (r?.lineup?.length ? r.lineup : p?.lineup) ?? [], unassigned: r?.unassigned ?? [], revenue: String(r?.revenue ?? "").trim(), full: Number(r?.full_mic) || 0 };
+    });
+    const isAuto = (id: string) => !id.startsWith("ext:") && !id.startsWith("host:");
+    const songs = (id: string) => hours.reduce((n, t) => n + (isAuto(id)
+      ? Number(((live ?? []) as any[]).find((x) => x.streamer_id === id && Date.parse(x.hour) === t)?.live) || 0
+      : Number((hourly ?? []).find((x) => x.subject === id && Date.parse(x.hour) === t)?.live) || 0), 0);
+    const order: string[] = [], times = new Map<string, number>(), un: string[] = [];
+    for (const s of shift) {
+      for (const id of s.lineup) { if (!times.has(id)) order.push(id); times.set(id, (times.get(id) ?? 0) + 1); }
+      for (const id of s.unassigned) if (!un.includes(id)) un.push(id);
+    }
+    const d = new Date(hours[0] + TZ - (new Date(hours[0] + TZ).getUTCHours() < 6 ? 86400e3 : 0));
+    const day = (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + WD[d.getUTCDay()] + ")";
+    const revs = shift.map((s) => s.revenue).filter((x) => x && Number(x) !== 0);
+    const sum = revs.reduce((n, x) => n + (Number(x) || 0), 0);
+    const full = shift.reduce((n, s) => n + s.full, 0);
+    const gold = new Map<string, number>();
+    for (const r of hourly ?? []) if (r.gold > 0 && hours.includes(Date.parse(r.hour))) gold.set(r.subject, (gold.get(r.subject) ?? 0) + r.gold);
+    const end = hours[hours.length - 1] + HOUR;
+    const text = ["打卡日期：" + day, "主持姓名：" + host + "(" + songs(idOf(host)) + ")", "主持時段：" + hh(hours[0]) + "-" + hh(end),
+      "本檔收益：" + (revs.length > 1 ? revs.join("+") + "=" + sum : revs[0] ?? ""), "", "麥序：", "",
+      ...order.map((id) => nameOf(id) + (times.get(id) ?? 0) + "(" + songs(id) + ")"), "", "/",
+      "未排檔：" + un.filter((id) => !times.has(id)).map((id) => nameOf(id) + "(" + songs(id) + ")").join("、"), "",
+      "全麥：" + (full ? host + "全麥+" + full + "波" : ""), "金牌：" + [...gold].map(([id, n]) => nameOf(id) + "+" + n).join("、"),
+      "冠廳：", "刷卡：", "辦卡：", "活動："].join("\n");
+    return { host, from: new Date(hours[0]).toISOString(), to: new Date(end).toISOString(), text };
+  });
+  const yd = new Date(Y + TZ);
+  return json({ day: (yd.getUTCMonth() + 1) + "/" + yd.getUTCDate() + "(" + WD[yd.getUTCDay()] + ")", sheets });
+}
+
 // 主持人手動操作
 async function act(share: string, b: any, w: Who) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
@@ -341,7 +410,10 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
       lineup: (Array.isArray(x?.ids) ? x.ids : []).filter((y: unknown) => typeof y === "string" && y.length < 80).slice(0, 12),
       imported_by: host, imported_at: new Date().toISOString(),
     })).filter((x: any) => Number.isFinite(Date.parse(x.hour)) && Math.abs(Date.parse(x.hour) - Date.now()) < 21 * 24 * HOUR);
-    if (!items.length) return json({ error: "沒有讀到可以匯入的時段" }, 400);
+    // 班表只收營業時間（19:00–01:00；有加班才多收加班那幾檔）
+    const { data: biz } = await db.from("papa_host_share").select("open_from,open_to,extend_until").eq("space_id", space).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    items = items.filter((x: any) => bizHour(Date.parse(x.hour), biz));
+    if (!items.length) return json({ error: "沒有營業時間內的時段（19:00–01:00，加班才多）" }, 400);
     const all = items.length;
     if (!FULL_IMPORT.includes(host)) items = items.filter((x: any) => x.host === host);
     if (!items.length) return json({ error: "只能匯入妳自己當班的時段（主持那格寫妳名字的）" }, 400);
@@ -523,6 +595,10 @@ Deno.serve(async (req) => {
     if (b.op === "act") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
       return await act(b.share, b, await whoOf(req, b));
+    }
+    if (b.op === "day") {
+      if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
+      return await dayBoard(b.share);
     }
     if (b.op === "who") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);

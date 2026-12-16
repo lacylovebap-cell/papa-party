@@ -1,3 +1,4 @@
+// 12.16-SHARE.80 打卡表加「看昨天」（前一個營業日，只能看、能複製）；左上角改時段、小時選單、匯班表只列營業時間 19:00–01:00，按了加班才多出加班那幾檔
 // 12.16-SHARE.79 開門前（18:50 先打開）照樣能看能用但不算主持時段、不跳收益；打烊後只有按加班才多算一檔；打卡表主持時段照「改時段」後的班表；整點收益確認帶入已填的數字，不會被空白蓋掉；收益三小時內全部列出、填好打勾；全形數字也收
 // 12.16-SHARE.78 打卡表只算班表上她連續排到的那幾檔（剛下班還開著看板時，算她剛主持完的那段）：沒排班、只是剛好開著看板的小時（例如 18:59 先打開）不再算進主持時段、收益、麥序和金牌
 // 12.15-SHARE.76 全麥歌單每小時從 0 重新記；打卡表寫「全麥：主持名全麥+N波」（這次主持每小時加總）；只有一小時的收益直接寫數字。
@@ -31,6 +32,16 @@ function bizHour(t) {
   if (from <= to ? mm >= from && mm < to : mm >= from || mm < to) return true;
   const ext = Date.parse(board?.extendUntil || ''), after = from > to ? mm >= to && mm < from : mm >= to;
   return Number.isFinite(ext) && after && t < hourOf(ext) && ext - t <= 9 * HOUR;
+}
+// 這個營業日的整點範圍：19:00 那檔到 01:00 打烊（有加班就到加班結束）；台灣時間中午前算前一個營業日
+function bizSpan(t) {
+  const m = /^(\d\d):(\d\d)\D+(\d\d):(\d\d)$/.exec(board?.hours || '');
+  const from = m ? (Math.ceil((+m[1] * 60 + +m[2]) / 60) * 60) % 1440 : 1140, to = m ? +m[3] * 60 : 60;
+  const local = t + TZ - 12 * HOUR, a = local - (local % 86400e3) + from * 60e3 - TZ;
+  let z = a + ((((to - from) % 1440) + 1440) % 1440 || 360) * 60e3;
+  const ext = Date.parse(board?.extendUntil || '');
+  if (Number.isFinite(ext) && hourOf(ext) > z && ext - z <= 9 * HOUR) z = hourOf(ext);
+  return [a, z];
 }
 const hm = ms => new Date(ms).toTimeString().slice(0, 5);
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -225,7 +236,7 @@ function showClosed(d) {
   nextAt = at ? at.getTime() + 5e3 : Infinity; // 休息中完全不連線，開門時才醒來
   $('hp-space').textContent = (d.space || '') + (host ? ' · ' + host : '');
   $('hp-main').innerHTML = '<div class="hc-card hc-closed"><div class="big">😴</div><b>休息中</b><p>營業時間 ' + h(d.hours || '') + (at ? '<br>' + hm(at.getTime()) + ' 會自動開始' : '') + '</p>' +
-    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
+    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button></p><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
   $('hp-updated').textContent = '休息中';
 }
 
@@ -370,12 +381,14 @@ function shiftOf(who, t) {
   return [a, z];
 }
 function shiftModal() {
-  const t = curH(), who = view() || planHost() || host, [a, z] = shiftOf(who, t);
+  const t = curH(), who = view() || planHost() || host, [a0, z0] = shiftOf(who, t), [A, Z] = bizSpan(t);
+  // 只列營業時間（19:00–01:00），按了加班才多出加班那幾檔
+  const a = Math.min(Math.max(a0, A), Z - HOUR), z = Math.max(Math.min(z0, Z), a + HOUR);
   const opt = (sel, from, to) => { let o = ''; for (let x = from; x <= to; x += HOUR) o += '<option value="' + x + '"' + (x === sel ? ' selected' : '') + '>' + hh(x) + ':00</option>'; return o; };
   const names = [...new Set([...(board.hosts || []), who].filter(Boolean))];
   modal('<b>🕘 改主持時段</b><p class="hc-muted" style="font-size:12px">臨時換班用：改完班表和打卡表會一起更新</p>' +
     '<p>主持 <select id="hc-sh-who">' + names.map(n => '<option' + (n === who ? ' selected' : '') + '>' + h(n) + '</option>').join('') + '</select></p>' +
-    '<p>從 <select id="hc-sh-a">' + opt(a, t - 8 * HOUR, t + 8 * HOUR) + '</select> 到 <select id="hc-sh-z">' + opt(z, t - 7 * HOUR, t + 9 * HOUR) + '</select></p>' +
+    '<p>從 <select id="hc-sh-a">' + opt(a, A, Z - HOUR) + '</select> 到 <select id="hc-sh-z">' + opt(z, A + HOUR, Z) + '</select></p>' +
     '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-shift-save>儲存</button></div>');
 }
 document.addEventListener('click', async e => {
@@ -394,7 +407,7 @@ document.addEventListener('click', async e => {
 function hourSelect() {
   const base = frozenInfo ? (lastOpenHour(frozenInfo.hours) ?? hourOf(Date.now())) : hourOf(Date.now()), now = base, cur = curH();
   let o = '';
-  for (let t = now; t >= now - 8 * HOUR; t -= HOUR) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + '-' + hh(t + HOUR) + '</option>';
+  for (let t = now; t >= now - 8 * HOUR; t -= HOUR) if (t === now || bizHour(t)) o += '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + hh(t) + '-' + hh(t + HOUR) + '</option>';
   return '<select class="hc-b g mini hour-sel" data-hoursel aria-label="選擇小時">' + o + '</select>';
 }
 document.addEventListener('change', e => {
@@ -590,7 +603,7 @@ function bottomHtml(feedN = 0) {
     const shown = showRev || shift.length <= 3 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
     const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益' + (String(s.revenue || '').trim() ? ' ✓' : '') + '<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(checkinText()) + '</textarea>' + grip('hc-checkin') +
-      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span></div>';
+      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-link" data-day-open>📅 看昨天</button></div>';
   }
   // 歷史版本只留最近 2 小時，超過的不顯示
   const hist = (board.mine?.history || []).filter(v => Date.now() - Date.parse(v.at) <= 2 * HOUR);
@@ -775,6 +788,25 @@ function tplModal() {
   document.querySelector('.hc-modal .box').classList.add('wide');
 }
 
+// ---------- 看昨天的打卡表（前一個營業日；只能看、能複製，不能改） ----------
+let dayData = null, dayPick = 0;
+async function dayModal() {
+  modal('<b>📅 昨天的打卡表</b><p class="hc-muted">讀取中…</p>');
+  try { dayData = demo ? {day:'', sheets:[]} : await post({op:'day'}); }
+  catch (err) { document.querySelector('.hc-modal')?.remove(); return toast(err.message); }
+  const me = board ? view() : host, i = (dayData.sheets || []).findIndex(s => s.host === me);
+  dayPick = i < 0 ? 0 : i; dayRender();
+}
+function dayRender() {
+  const ss = dayData?.sheets || [], s = ss[dayPick];
+  const sel = ss.length > 1 ? '<p><select id="hc-day-pick" aria-label="選主持">' + ss.map((x, i) => '<option value="' + i + '"' + (i === dayPick ? ' selected' : '') + '>' + h(x.host) + ' ' + hh(Date.parse(x.from)) + ':00–' + hh(Date.parse(x.to)) + ':00</option>').join('') + '</select></p>' : '';
+  modal('<b>📅 昨天 ' + h(dayData?.day || '') + ' 的打卡表</b><p class="hc-muted" style="font-size:12px">只能看、能複製，不能改</p>' +
+    (s ? sel + '<textarea id="hc-day-text" class="pad tall" readonly spellcheck="false">' + h(s.text) + '</textarea>' : '<p>昨天沒有排班紀錄</p>') +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>關閉</button>' + (s ? '<button type="button" class="hc-b" data-day-copy>📋 複製</button>' : '') + '</div>');
+  document.querySelector('.hc-modal .box').classList.add('wide');
+}
+document.addEventListener('change', e => { if (e.target.id === 'hc-day-pick') { dayPick = Number(e.target.value) || 0; dayRender(); } });
+
 // ---------- 小工具 ----------
 function modal(html) {
   document.querySelector('.hc-modal')?.remove();
@@ -826,13 +858,15 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],.theme-sw,.hc-modal,.hp-seen';
+  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
   if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
   if (q('[data-switch]')) { host = ''; store.set('host', ''); return render(); }
   if ((q('[data-ot]') || q('[data-ot-cancel]')) && demo) return toast('🧪 展示中：加班不會真的設定');
+  if (q('[data-day-open]')) return dayModal();
+  if (q('[data-day-copy]')) return copy($('hc-day-text')?.value || '');
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); pushEnable(); } else pushDisable(); toast(soundOn ? '🔔 通知已開（有人點歌會響，也會跳手機通知）' : '🔕 通知已關'); return render(); }
@@ -945,7 +979,7 @@ const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.
 let schStart = null;
 const schFull = () => (board?.scheduleFull || []).includes(host);
 // 沒寫時段時：拿貼上的內容去跟預排班表比，自己抓最像的開始時間；都對不上就回 null（要問主持）
-const SCH_HOURS = [18,19,20,21,22,23,0,1,2];
+const SCH_HOURS = [19,20,21,22,23,0]; // 營業時間的開始整點（加班的時段用左上角改時段加）
 function schScore(items) {
   let score = 0, hit = 0, have = 0;
   for (const x of items) {
@@ -976,7 +1010,8 @@ const schParse = () => {
   const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st});
   r.needStart = r.noTime && schStart == null && !schGuess?.sure;
   for (const x of r.items || []) {
-    x.mine = schFull() || x.host === host;
+    x.off = !bizHour(Date.parse(x.hour)); // 營業時間外（01:00 以後、沒加班）不收
+    x.mine = !x.off && (schFull() || x.host === host);
     const old = (board?.schedule || {})[String(Date.parse(x.hour))];
     if (old) {
       x.added = x.ids.filter(id => !old.lineup.includes(id));
@@ -1003,7 +1038,7 @@ function schPreview() {
   let last = '', out = '';
   for (const x of r.items) {
     if (x.date !== last) { last = x.date; const wd = WD[new Date(Date.parse(x.hour) + TZ - (x.h < 6 ? 864e5 : 0)).getUTCDay()]; out += '<h4>' + (r.needStart ? '時段待確認' : h(x.date) + '（' + wd + '）') + '</h4>'; }
-    const diff = !x.mine ? '<i>不是妳的班，略過</i>' : x.same ? '<span class="sch-ok">✓ 跟班表一樣</span>' : x.added || x.removed ?
+    const diff = x.off ? '<i>不在營業時間，略過</i>' : !x.mine ? '<i>不是妳的班，略過</i>' : x.same ? '<span class="sch-ok">✓ 跟班表一樣</span>' : x.added || x.removed ?
       '<span class="sch-diff">' + (x.hostChanged ? '主持原本是' + h(x.hostChanged) + ' ' : '') + x.added.map(id => '<ins>＋' + h(nameOf(id)) + '</ins>').join('') + x.removed.map(id => '<del>－' + h(nameOf(id)) + '</del>').join('') + '</span>' : '';
     out += '<p' + (x.mine ? '' : ' class="off"') + '><b>' + (r.needStart ? '?' : String(x.h).padStart(2, '0')) + '</b><span class="sch-host">' + (x.host ? '主持 ' + h(x.host) : '<i>沒排主持</i>') + '</span>' +
       x.ids.map(id => h(nameOf(id))).join('、') + (x.miss.length ? ' <em>' + x.miss.map(h).join('、') + '</em>' : '') + (diff ? '<br>' + diff : '') + '</p>';
