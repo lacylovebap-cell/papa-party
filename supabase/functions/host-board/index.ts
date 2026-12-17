@@ -250,17 +250,22 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   return json({ ...payload, v: ver });
 }
 
-// 看昨天的打卡表（12.16）：只讀，不記「有開看板」。昨天＝前一個營業日（台灣時間中午前算再前一天）
+// 看昨天的打卡表（12.16）：只讀，不記「有開看板」。昨天＝最近一個已經打烊的營業日（12.18 修正：凌晨打烊後看的是剛結束那晚）
 // 營業小時：19:00–00:00 那六檔；打烊後的小時只有那位主持當時有填收益（表示有加班）才算
 const WD = "日一二三四五六";
 async function dayBoard(share: string) {
-  const { data: s } = await db.from("papa_host_share").select("space_id,open_from,open_to").eq("token", share).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: s } = await db.from("papa_host_share").select("space_id,open_from,open_to,extend_until").eq("token", share).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
   const space = s.space_id;
   const fromMin = (Math.ceil(minsOf(s.open_from ?? "19:00") / 60) * 60) % 1440, toMin = Math.floor(minsOf(s.open_to ?? "01:00") / 60) * 60;
-  const local = Date.now() + TZ - 12 * HOUR;
-  const Y = local - (local % 86400e3) + fromMin * 60e3 - TZ - 24 * HOUR;
   const openLen = (((toMin - fromMin) % 1440) + 1440) % 1440 * 60e3 || 6 * HOUR;
+  // 最近一次開門（12.18）：還開著（含加班）→ 昨天＝再前一晚；已經打烊 → 昨天＝剛結束的這一晚（凌晨打烊後、隔天白天都看得到）
+  const local = Date.now() + TZ;
+  let L = local - (local % 86400e3) + fromMin * 60e3 - TZ;
+  if (L > Date.now()) L -= 24 * HOUR;
+  const ext = s.extend_until ? Date.parse(s.extend_until) : NaN;
+  const openNow = Date.now() < L + openLen || (Number.isFinite(ext) && Date.now() < ext);
+  const Y = openNow ? L - 24 * HOUR : L;
   const a = new Date(Y).toISOString(), z = new Date(Y + 18 * HOUR).toISOString();
   const [{ data: plan }, { data: rows }, { data: hourly }, { data: live }, { data: ext }, { data: dir }] = await Promise.all([
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", a).lt("hour", z).order("hour"),
