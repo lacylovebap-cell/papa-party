@@ -1,3 +1,4 @@
+// 12.19-SHARE.81 主持人一律顯示在「我（主持）」（主持本身也是主播時，例如咪醬，不再混在麥序裡）；打卡表麥序不列主持本人
 // 12.16-SHARE.80 打卡表加「看昨天」（前一個營業日，只能看、能複製）；左上角改時段、小時選單、匯班表只列營業時間 19:00–01:00，按了加班才多出加班那幾檔
 // 12.16-SHARE.79 開門前（18:50 先打開）照樣能看能用但不算主持時段、不跳收益；打烊後只有按加班才多算一檔；打卡表主持時段照「改時段」後的班表；整點收益確認帶入已填的數字，不會被空白蓋掉；收益三小時內全部列出、填好打勾；全形數字也收
 // 12.16-SHARE.78 打卡表只算班表上她連續排到的那幾檔（剛下班還開著看板時，算她剛主持完的那段）：沒排班、只是剛好開著看板的小時（例如 18:59 先打開）不再算進主持時段、收益、麥序和金牌
@@ -289,11 +290,11 @@ function row(id, kind) {
 // 這小時的未排檔：已經排進麥序的人不重複列
 function unNow(ids = lineup()) { return (board.mine?.unassigned || []).filter(id => !ids.includes(id)); }
 function listHtml() {
-  const ids = lineup(), un = unNow(ids);
+  const me = hostId(), ids = lineup().filter(x => x !== me), un = unNow(lineup()).filter(x => x !== me);
   return '<div class="list">' +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔' + (un.length ? '（' + un.length + '）' : '') + '</span><span class="sep-btns"><button type="button" class="hc-link" data-pick="un">＋加人</button>' + (un.length ? '<button type="button" class="hc-link" data-un-fold>' + (unFold ? '展開 ▾' : '收起 ▴') + '</button>' : '') + '</span></div>' + (unFold ? '' : un.map(id => row(id, 'un')).join('')) : '') +
-    (ids.includes(hostId()) || un.includes(hostId()) ? '' : '<div class="sep"><span>我（主持）</span></div>' + row(hostId(), 'me')) + '</div>';
+    '<div class="sep"><span>我（主持）</span></div>' + row(me, 'me') + '</div>';
 }
 
 // ---------- 麥序拖曳排序（按住 0.3 秒再拖） ----------
@@ -680,8 +681,8 @@ function checkinAuto() {
   const order = [], times = new Map(), unOrder = [];
   for (const s of shift) {
     const lu = Date.parse(s.hour) === curH() ? lineup() : s.lineup;
-    for (const id of lu) { if (!times.has(id)) order.push(id); times.set(id, (times.get(id) || 0) + 1); }
-    for (const id of s.unassigned || []) if (!unOrder.includes(id)) unOrder.push(id);
+    for (const id of lu) { if (id === hostId()) continue; if (!times.has(id)) order.push(id); times.set(id, (times.get(id) || 0) + 1); }
+    for (const id of s.unassigned || []) if (id !== hostId() && !unOrder.includes(id)) unOrder.push(id);
   }
   const d = new Date(hours[0] - (new Date(hours[0]).getHours() < 6 ? 86400e3 : 0));
   const day = d.getMonth() + 1 + '/' + d.getDate() + '(' + '日一二三四五六'[d.getDay()] + ')';
