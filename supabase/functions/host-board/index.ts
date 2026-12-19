@@ -298,10 +298,12 @@ async function dayBoard(share: string) {
     const songs = (id: string) => hours.reduce((n, t) => n + (isAuto(id)
       ? Number(((live ?? []) as any[]).find((x) => x.streamer_id === id && Date.parse(x.hour) === t)?.live) || 0
       : Number((hourly ?? []).find((x) => x.subject === id && Date.parse(x.hour) === t)?.live) || 0), 0);
+    // 麥序、未排檔不列主持本人（跟看板 SHARE.81 一樣）
+    const me = idOf(host);
     const order: string[] = [], times = new Map<string, number>(), un: string[] = [];
     for (const s of shift) {
-      for (const id of s.lineup) { if (!times.has(id)) order.push(id); times.set(id, (times.get(id) ?? 0) + 1); }
-      for (const id of s.unassigned) if (!un.includes(id)) un.push(id);
+      for (const id of s.lineup) { if (id === me) continue; if (!times.has(id)) order.push(id); times.set(id, (times.get(id) ?? 0) + 1); }
+      for (const id of s.unassigned) if (id !== me && !un.includes(id)) un.push(id);
     }
     const d = new Date(hours[0] + TZ - (new Date(hours[0] + TZ).getUTCHours() < 6 ? 86400e3 : 0));
     const day = (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + WD[d.getUTCDay()] + ")";
