@@ -187,7 +187,8 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", since).lte("hour", hs),
     db.from("papa_host_share").select("open_from,open_to,extend_until").eq("space_id", space).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const planOf = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.host]));
+  // 班表那一格沒寫主持（例如只匯了麥序）＝那小時沒排班表，照「開著看板的連續那段」算（12.21）
+  const planOf = new Map((plan ?? []).filter((p) => p.host).map((p) => [Date.parse(p.hour), p.host]));
   const planLineup = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.lineup ?? []]));
   // 開門前、打烊後（沒加班）的小時不算主持時段
   const rows = (shifts ?? []).filter((x) => bizHour(Date.parse(x.hour), biz));
@@ -292,7 +293,7 @@ async function dayBoard(share: string) {
   const a = new Date(Y).toISOString(), z = new Date(Y + 18 * HOUR).toISOString();
   const [{ data: plan }, { data: rows }, { data: hourly }, { data: live }, { data: ext }, { data: dir }] = await Promise.all([
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", a).lt("hour", z).order("hour"),
-    db.from("papa_host_shift").select("host,hour,lineup,unassigned,revenue,full_mic").eq("space_id", space).gte("hour", a).lt("hour", z),
+    db.from("papa_host_shift").select("host,hour,lineup,unassigned,revenue,full_mic,seen_at").eq("space_id", space).gte("hour", a).lt("hour", z),
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", a).lt("hour", z),
     db.rpc("papa_host_live_by_hour", { p_space: space, p_from: a, p_to: z }),
     db.from("papa_host_ext").select("id,name").eq("space_id", space),
@@ -305,11 +306,17 @@ async function dayBoard(share: string) {
   const counts = (host: string, t: number) => t < Y + openLen || !!String(rowOf(host, t)?.revenue ?? "").trim();
   // 每位主持連續排班的一段＝一張打卡表（跟看板上一樣）
   const blocks: { host: string; hours: number[] }[] = [];
-  for (const p of plan ?? []) {
-    const t = Date.parse(p.hour);
-    if (!p.host || !counts(p.host, t)) continue;
-    const last = blocks.find((b) => b.host === p.host && b.hours[b.hours.length - 1] === t - HOUR);
-    if (last) last.hours.push(t); else blocks.push({ host: p.host, hours: [t] });
+  // 班表有寫主持就照班表；那小時班表沒寫主持（或沒匯），就算當時自己開著看板的主持（12.21；事後才打開看的不算）
+  const named = new Set((plan ?? []).filter((p) => p.host).map((p) => Date.parse(p.hour)));
+  const slots = [
+    ...(plan ?? []).filter((p) => p.host).map((p) => ({ host: p.host as string, t: Date.parse(p.hour) })),
+    ...(rows ?? []).filter((r) => { const t = Date.parse(r.hour), seen = r.seen_at ? Date.parse(r.seen_at) : NaN; return !named.has(t) && seen >= t && seen <= t + HOUR + 5 * 60e3; })
+      .map((r) => ({ host: r.host as string, t: Date.parse(r.hour) })),
+  ].sort((x, y) => x.t - y.t);
+  for (const { host, t } of slots) {
+    if (!host || !counts(host, t)) continue;
+    const last = blocks.find((b) => b.host === host && b.hours[b.hours.length - 1] === t - HOUR);
+    if (last) last.hours.push(t); else blocks.push({ host, hours: [t] });
   }
   const hh = (t: number) => String(new Date(t + TZ).getUTCHours());
   const sheets = blocks.map(({ host, hours }) => {
