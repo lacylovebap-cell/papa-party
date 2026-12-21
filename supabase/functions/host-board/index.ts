@@ -326,8 +326,12 @@ async function dayBoard(share: string) {
   }
   // 只靠開看板、整段沒排麥序也沒填收益（例如打烊前後有人開著看）：不算一張打卡表
   const real = blocks.filter(({ host, hours }) => hours.some((t) => named.has(t) || String(rowOf(host, t)?.revenue ?? "").trim() || rowOf(host, t)?.lineup?.length));
+  // 同一位主持一晚中間斷開（例如 19–20、21–23）合併成一張，主持時段寫「19-20、21-23」（跟看板 SHARE.82 一樣）
+  const merged: { host: string; hours: number[] }[] = [];
+  for (const b of real) { const m = merged.find((x) => x.host === b.host); if (m) m.hours.push(...b.hours); else merged.push({ host: b.host, hours: [...b.hours] }); }
   const hh = (t: number) => String(new Date(t + TZ).getUTCHours());
-  const sheets = real.map(({ host, hours }) => {
+  const segsOf = (hours: number[]) => { const out: string[] = []; let sa = hours[0]; for (let i = 1; i <= hours.length; i++) if (i === hours.length || hours[i] - hours[i - 1] > HOUR) { out.push(hh(sa) + "-" + hh(hours[i - 1] + HOUR)); sa = hours[i]; } return out.join("、"); };
+  const sheets = merged.map(({ host, hours }) => {
     const shift = hours.map((t) => {
       const r = rowOf(host, t), p = (plan ?? []).find((x) => Date.parse(x.hour) === t);
       return { t, lineup: (r?.lineup?.length ? r.lineup : p?.lineup) ?? [], unassigned: r?.unassigned ?? [], revenue: String(r?.revenue ?? "").trim(), full: Number(r?.full_mic) || 0 };
@@ -351,7 +355,7 @@ async function dayBoard(share: string) {
     const gold = new Map<string, number>();
     for (const r of hourly ?? []) if (r.gold > 0 && hours.includes(Date.parse(r.hour))) gold.set(r.subject, (gold.get(r.subject) ?? 0) + r.gold);
     const end = hours[hours.length - 1] + HOUR;
-    const text = ["打卡日期：" + day, "主持姓名：" + host + "(" + songs(idOf(host)) + ")", "主持時段：" + hh(hours[0]) + "-" + hh(end),
+    const text = ["打卡日期：" + day, "主持姓名：" + host + "(" + songs(idOf(host)) + ")", "主持時段：" + segsOf(hours),
       "本檔收益：" + (revs.length > 1 ? revs.join("+") + "=" + sum : revs[0] ?? ""), "", "麥序：", "",
       ...order.map((id) => nameOf(id) + (times.get(id) ?? 0) + "(" + songs(id) + ")"), "", "/",
       "未排檔：" + un.filter((id) => !times.has(id)).map((id) => nameOf(id) + "(" + songs(id) + ")").join("、"), "",
