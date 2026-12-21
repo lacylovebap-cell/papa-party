@@ -183,13 +183,13 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   // 開門前、打烊後（沒加班）的小時不算主持時段
   const rows = (shifts ?? []).filter((x) => bizHour(Date.parse(x.hour), biz));
   let shift: NonNullable<typeof shifts> = [];
-  // 班表上她連續排到 end 這一小時的那幾檔（照左上角「改時段」改過的班表；沒排班的小時，就算她剛好開著看板，例如 18:59 先打開，也不算）
+  // 班表上她今天（這個營業日）到 end 為止排到的所有小時（照左上角「改時段」改過的班表；沒排班的小時，就算她剛好開著看板，例如 18:59 先打開，也不算）
   // 班表有排、但那小時她沒開過看板：照樣列進打卡表（麥序先用班表排的人）
+  // 12.21：同一個營業日中間有斷開（例如 19–20、21–23）也合併成一張打卡表
   const planned = (end: number) => {
-    let a = end;
-    while (planOf.get(a - HOUR) === host) a -= HOUR;
     const out: any[] = [];
-    for (let t = a; t <= end; t += HOUR) {
+    for (let t = end - 12 * HOUR; t <= end; t += HOUR) {
+      if (t < hsMs - 14 * HOUR || planOf.get(t) !== host) continue;
       if (!bizHour(t, biz)) continue;
       out.push(rows.find((x) => Date.parse(x.hour) === t) ?? { hour: new Date(t).toISOString(), lineup: planLineup.get(t) ?? [], unassigned: [], revenue: "", full_mic: 0 });
     }

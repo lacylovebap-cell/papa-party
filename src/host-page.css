@@ -400,3 +400,6 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .hp-seen-r{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--home-text) 8%,transparent)}.hp-seen-r .sub{opacity:.65;font-size:11.5px;overflow-wrap:anywhere}
 .seen-log{max-height:60vh;text-align:left}.seen-log p{margin:6px 0;line-height:1.45}.seen-log small{opacity:.6}.seen-log b{margin-right:2px}
 .hc-embed .hp-seen{margin:6px 0 0}
+/* 12.21 合併打卡 */
+.ck-merge{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.ck-merge .hc-b{padding:4px 10px;font-size:13px}
