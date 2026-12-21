@@ -308,18 +308,26 @@ async function dayBoard(share: string) {
   const blocks: { host: string; hours: number[] }[] = [];
   // 班表有寫主持就照班表；那小時班表沒寫主持（或沒匯），就算當時自己開著看板的主持（12.21；事後才打開看的不算）
   const named = new Set((plan ?? []).filter((p) => p.host).map((p) => Date.parse(p.hour)));
-  const slots = [
-    ...(plan ?? []).filter((p) => p.host).map((p) => ({ host: p.host as string, t: Date.parse(p.hour) })),
-    ...(rows ?? []).filter((r) => { const t = Date.parse(r.hour), seen = r.seen_at ? Date.parse(r.seen_at) : NaN; return !named.has(t) && seen >= t && seen <= t + HOUR + 5 * 60e3; })
-      .map((r) => ({ host: r.host as string, t: Date.parse(r.hour) })),
-  ].sort((x, y) => x.t - y.t);
+  const opened = (rows ?? []).filter((r) => { const t = Date.parse(r.hour), seen = r.seen_at ? Date.parse(r.seen_at) : NaN; return !named.has(t) && seen >= t && seen <= t + HOUR + 5 * 60e3; });
+  // 同一小時有兩人以上開著看板（例如怕怕自己也開著看）：一小時只算一位主持，先接上一小時的主持，再看誰有填收益、排麥序（12.22）
+  const hostAt = new Map<number, string>();
+  for (const p of plan ?? []) if (p.host) hostAt.set(Date.parse(p.hour), p.host as string);
+  for (const t of [...new Set(opened.map((r) => Date.parse(r.hour)))].sort((x, y) => x - y)) {
+    const c = opened.filter((r) => Date.parse(r.hour) === t);
+    const prev = hostAt.get(t - HOUR), next = hostAt.get(t + HOUR);
+    const pick = c.find((r) => r.host === prev) ?? c.find((r) => r.host === next) ?? c.find((r) => String(r.revenue ?? "").trim()) ?? c.find((r) => r.lineup?.length) ?? c[0];
+    hostAt.set(t, pick.host);
+  }
+  const slots = [...hostAt].map(([t, host]) => ({ host, t })).sort((x, y) => x.t - y.t);
   for (const { host, t } of slots) {
     if (!host || !counts(host, t)) continue;
     const last = blocks.find((b) => b.host === host && b.hours[b.hours.length - 1] === t - HOUR);
     if (last) last.hours.push(t); else blocks.push({ host, hours: [t] });
   }
+  // 只靠開看板、整段沒排麥序也沒填收益（例如打烊前後有人開著看）：不算一張打卡表
+  const real = blocks.filter(({ host, hours }) => hours.some((t) => named.has(t) || String(rowOf(host, t)?.revenue ?? "").trim() || rowOf(host, t)?.lineup?.length));
   const hh = (t: number) => String(new Date(t + TZ).getUTCHours());
-  const sheets = blocks.map(({ host, hours }) => {
+  const sheets = real.map(({ host, hours }) => {
     const shift = hours.map((t) => {
       const r = rowOf(host, t), p = (plan ?? []).find((x) => Date.parse(x.hour) === t);
       return { t, lineup: (r?.lineup?.length ? r.lineup : p?.lineup) ?? [], unassigned: r?.unassigned ?? [], revenue: String(r?.revenue ?? "").trim(), full: Number(r?.full_mic) || 0 };
