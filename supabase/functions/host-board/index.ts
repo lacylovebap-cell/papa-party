@@ -189,7 +189,9 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   const planned = (end: number) => {
     const out: any[] = [];
     for (let t = end - 12 * HOUR; t <= end; t += HOUR) {
-      if (t < hsMs - 14 * HOUR || planOf.get(t) !== host) continue;
+      // 班表排她的小時；班表沒排人、但她那小時有實際主持（有排麥序或填收益）的也算；只是開著看板沒做事的不算
+      if (t < hsMs - 14 * HOUR) continue;
+      if (planOf.get(t) !== host && !(!planOf.get(t) && rows.some((x) => Date.parse(x.hour) === t && ((x.lineup ?? []).length > 0 || String(x.revenue ?? "").trim() !== "")))) continue;
       if (!bizHour(t, biz)) continue;
       out.push(rows.find((x) => Date.parse(x.hour) === t) ?? { hour: new Date(t).toISOString(), lineup: planLineup.get(t) ?? [], unassigned: [], revenue: "", full_mic: 0 });
     }
