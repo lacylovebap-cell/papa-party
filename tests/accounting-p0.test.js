@@ -46,8 +46,8 @@ test('receipt void/correction uses one linked reversal and retains original amou
  assert.throws(()=>run(s,'ledger',{...receipt,remove:true}),/已撤銷/);
 });
 test('linked receipt cannot be shrunk while allocations/performances would become orphaned',()=>{
- let s=allocate(fixture()),before=structuredClone(s);assert.throws(()=>run(s,'ledger',{...s.ledger[0],amount:0}),/已有分配/);assert.deepEqual(s,before);
- s=complete(s,s.queue[0].id);before=structuredClone(s);assert.throws(()=>run(s,'ledger',{...s.ledger[0],amount:0,at}),/已有分配/);assert.deepEqual(s,before);
+ let s=allocate(fixture()),before=structuredClone(s);assert.throws(()=>run(s,'ledger',{...s.ledger[0],amount:0}),/已被點歌使用/);assert.deepEqual(s,before);
+ s=complete(s,s.queue[0].id);before=structuredClone(s);assert.throws(()=>run(s,'ledger',{...s.ledger[0],amount:0,at}),/已被點歌使用/);assert.deepEqual(s,before);
 });
 test('Taipei 19:00 rollover, current balance, test exclusion and last ten displayed rows are independent',()=>{
  let s=fixture();s.ledger[0].at='2026-10-12T10:59:59Z';s=run(s,'onBehalf',{playerId:pid(s),songId:s.songs[0].songId,kind:'saved',completed:true},'2026-10-12T11:00:01Z');
@@ -65,4 +65,11 @@ test('manual compensation changes balance without posing as a new receipt; corre
  s=run(s,'ledger',{id,playerId:pid(s),amount:3,note:'合法回補修正',at});
  assert.equal(stats(room(s),at).received,3);assert.equal(balance(room(s),pid(s)),6);assert.equal(s.ledger.at(-1).correction_of,id);assert.equal(s.ledger.at(-1).accounting_adjustment,true);
  const before=structuredClone(s);assert.throws(()=>run(s,'ledger',{playerId:pid(s),amount:1,accounting_adjustment:'true'}),/帳務用途/);assert.deepEqual(s,before);
+});
+
+test('舊點歌沒對上來源時，同一位玩家其他存歌紀錄仍可直接改首數',()=>{
+ let s=allocate(fixture());s.queue[0].source_transaction_id=undefined;
+ s=run(s,'ledger',{playerId:pid(s),amount:2});const rec=s.ledger.at(-1);
+ s=run(s,'ledger',{...rec,amount:3});
+ assert.equal(s.ledger.filter(x=>!x.voided_at&&x.playerId===pid(s)&&x.amount===3).length>=1,true);
 });

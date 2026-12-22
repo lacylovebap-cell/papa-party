@@ -329,7 +329,8 @@ function mutateRoom(source,action,actor,t=stamp()){
   const amount=payload.remove?0:creditNumber(payload.amount,true,true);
   if(payload.remove&&(old.allocation_id||s.queue.some(q=>q.source_transaction_id===old.id))){voidReceiptAllocation(s,old,t);break;}
   if(payload.remove||amount!==old.amount){
-   requireThat(!old.allocation_id&&!s.queue.some(q=>q.source_transaction_id===old.id||q.allocation_id&&q.source_transaction_id===undefined&&q.playerId===old.playerId),'已有分配或歷史來源待核對，請使用關聯更正流程');
+   // 只擋「這筆本身已被點歌用掉、又要改少」；舊資料沒對上來源的點歌不再鎖住玩家所有紀錄，加首數一律可改。
+   requireThat(!(amount<old.amount&&(old.allocation_id||s.queue.some(q=>q.source_transaction_id===old.id))),'這筆存歌已被點歌使用，不能改少；要調整請另外新增一筆補正');
    requireThat(venuePolicyAvailableCredits(s,old.playerId,venuePolicyLedgerPool(old))+amount-old.amount>=0,'可用存歌不足，不能撤銷已使用額度');
    log(s,old.playerId,-old.amount,'撤銷：'+old.note,t,{reversal_of:old.id,accounting_kind:'reversal',conversion:true,excludeStats:true,test:old.test,storage_pool:venuePolicyLedgerPool(old)});
    old.voided_at=t;old.reversal_id=s.ledger.at(-1).id;
