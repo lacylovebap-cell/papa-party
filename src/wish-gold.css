@@ -1,0 +1,35 @@
+/* 12.24-WISH.3 許願池 · 金牌學歌：顏色全部跟著主播主題（--pm-acc 主題色、--home-text 文字色），深淺色都適用。 */
+.wish-head-tags{flex:none;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.wish-gold-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap;
+ color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 72%,var(--home-text,#fff));
+ background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 16%,transparent);
+ border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 48%,transparent)}
+.wish-card.is-gold{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 52%,transparent);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 13%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent) 62%);
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--pm-acc,#9b6bd8) 14%,transparent) inset,0 8px 22px -14px color-mix(in srgb,var(--pm-acc,#9b6bd8) 70%,transparent)}
+html #app .wish-actions .wish-gold-link{font-weight:800}
+
+/* 彈窗：選金牌／選許願 */
+.wish-gold-intro{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;
+ background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 10%,transparent);border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 26%,transparent)}
+.wish-gold-intro b{font-size:15.5px;line-height:1.4}
+.wish-gold-intro small{font-size:12.5px;line-height:1.5;opacity:.78}
+.wish-gold-hint{font-size:12.5px;line-height:1.55;margin:10px 2px 4px}
+.wish-gold-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.wish-gold-empty{font-size:12.5px;margin:0 2px}
+.wish-gold-opt{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:14px;cursor:pointer;
+ background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent);border:1px solid color-mix(in srgb,var(--home-text,#fff) 12%,transparent);
+ transition:background .15s,border-color .15s}
+.wish-gold-opt:hover{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 40%,transparent)}
+.wish-gold-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.wish-gold-dot{flex:none;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--home-text,#fff) 40%,transparent);display:grid;place-items:center}
+.wish-gold-dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--pm-acc,#9b6bd8);transform:scale(0);transition:transform .15s}
+.wish-gold-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wish-gold-text b{font-size:14.5px;line-height:1.35}
+.wish-gold-text small{font-size:12px;opacity:.7}
+.wish-gold-opt:has(input:checked){background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 16%,transparent);border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 60%,transparent)}
+.wish-gold-opt:has(input:checked) .wish-gold-dot{border-color:var(--pm-acc,#9b6bd8)}
+.wish-gold-opt:has(input:checked) .wish-gold-dot::after{transform:scale(1)}
+.wish-gold-opt:has(input:focus-visible){outline:2px solid var(--pm-acc,#9b6bd8);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.wish-gold-opt,.wish-gold-dot::after{transition:none}}
+@media (max-width:420px){.wish-head{flex-wrap:wrap}.wish-head-tags{justify-content:flex-start}}
