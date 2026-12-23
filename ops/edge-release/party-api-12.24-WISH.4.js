@@ -1,4 +1,4 @@
-// PA Party 12.24-WISH.3: LEDGER.1 plus wish gold (wishAdmin.gold links one >=10-song receipt of the same player to one wish; no extra deduction).
+// PA Party 12.24-WISH.4: LEDGER.1 plus wish gold and ledger gold flag (gold receipts list; corrections keep gold and relink wishes).
 // PA Party 12.22-LEDGER.1: ANALYSIS.1 (48965d7) plus ledger edits no longer blocked by a player's legacy unlinked allocations; only shrinking a receipt that is itself used is blocked.
 // PA Party 12.12-ANALYSIS.1: PHOTO.2 plus songAnalysisWorker (cron every 20 min, new catalog variants only, Gemini free tier, stop on 429, 40/day) and songAnalysisPreview (president, no save).
 // PA Party 12.12-PHOTO.2: PRACTICE.1 plus 練歌筆記照片 (practicePhotos/PhotoUrl/PhotoUpload/PhotoSet/PhotoDropVersion/PhotoDelete), 待練區 keys pz:<id> with practiceMove on publish, 阿碧 practice list from 待練區.
@@ -4965,7 +4965,7 @@ const { pricingFromSettings, normalizePricing, quoteLive, PRICING_NOTE, hallPric
 })();
 function wishGoldReceipts(s, playerId, exceptWishId = null) {
   const used = new Set((s.wishes || []).filter((w) => w.id !== exceptWishId && w.gold?.ledgerId).map((w) => w.gold.ledgerId));
-  return (s.ledger || []).filter((l) => l.playerId === playerId && !l.voided_at && Number(l.amount) >= 10 && !used.has(l.id)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return (s.ledger || []).filter((l) => l.playerId === playerId && !l.voided_at && l.gold === true && !used.has(l.id)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 const TABLES = ["players", "songs", "ledger", "queue", "crowns", "cards", "wishes"];
 const TIERS = [{ name: "金卡", fee: 55599, price: 4200, months: 1 }, { name: "鉑金卡", fee: 125000, price: 9999, months: 1 }, { name: "鑽石卡", fee: 375000, price: 18188, months: 1 }, { name: "黑卡", fee: 500000, price: 27999, months: 3 }, { name: "至尊卡", fee: 925000, price: 55599, months: 0 }];
@@ -5706,7 +5706,13 @@ function mutateRoom(source, action, actor, t = stamp()) {
           old.voided_at = t;
           old.reversal_id = s.ledger.at(-1).id;
           if (!payload.remove)
-            log(s, old.playerId, amount, String(payload.note || old.note), payload.at ? validTime(payload.at, t) : old.at, { correction_of: old.id, accounting_kind: amount > 0 && !((payload.accounting_adjustment ?? old.accounting_adjustment) === true) ? "receipt" : "adjustment", receipt_quantity: amount > 0 ? amount : undefined, accounting_adjustment: amount < 0 || (payload.accounting_adjustment ?? old.accounting_adjustment) === true, test: old.test, openingBalance: payload.openingBalance ?? old.openingBalance, storage_pool: venuePolicyLedgerPool(old) });
+            log(s, old.playerId, amount, String(payload.note || old.note), payload.at ? validTime(payload.at, t) : old.at, { correction_of: old.id, accounting_kind: amount > 0 && !((payload.accounting_adjustment ?? old.accounting_adjustment) === true) ? "receipt" : "adjustment", receipt_quantity: amount > 0 ? amount : undefined, accounting_adjustment: amount < 0 || (payload.accounting_adjustment ?? old.accounting_adjustment) === true, test: old.test, openingBalance: payload.openingBalance ?? old.openingBalance, storage_pool: venuePolicyLedgerPool(old), ...typeof (payload.gold ?? old.gold) === "boolean" ? { gold: (payload.gold ?? old.gold) === true && amount > 0 } : {} });
+          if (!payload.remove) {
+            const nid = s.ledger.at(-1).id;
+            for (const w of s.wishes || [])
+              if (w.gold?.ledgerId === old.id)
+                w.gold = { ...w.gold, ledgerId: nid, amount };
+          }
         } else {
           const adjustment = payload.accounting_adjustment ?? old.accounting_adjustment, opening = payload.openingBalance ?? old.openingBalance;
           requireThat(!!adjustment === !!old.accounting_adjustment && !!opening === !!old.openingBalance || !old.allocation_id && !s.queue.some((q) => q.source_transaction_id === old.id), "已有分配，不可改變原收歌用途");
@@ -5716,12 +5722,14 @@ function mutateRoom(source, action, actor, t = stamp()) {
             old.openingBalance = !!opening;
           if (payload.accounting_adjustment !== undefined)
             old.accounting_adjustment = !!adjustment;
+          if (typeof payload.gold === "boolean")
+            old.gold = payload.gold && Number(old.amount) > 0;
         }
       } else {
         requireThat(!payload.remove, "紀錄已異動");
         const amount = creditNumber(payload.amount, true, true), pool = venuePolicyRequestVenue(s, { venue: payload.storage_pool, allowOverride: admin });
         requireThat(amount >= 0 || venuePolicyAvailableCredits(s, payload.playerId, pool) >= -amount, "可用存歌不足，不能扣除已保留額度");
-        log(s, payload.playerId, amount, String(payload.note || "手動存歌"), payload.at ? validTime(payload.at, t) : t, { accounting_kind: amount > 0 && !payload.accounting_adjustment ? "receipt" : "adjustment", receipt_quantity: amount > 0 ? amount : undefined, accounting_adjustment: amount < 0 || payload.accounting_adjustment === true, test: !!requirePlayer(s, payload.playerId).test, openingBalance: !!payload.openingBalance, storage_pool: pool });
+        log(s, payload.playerId, amount, String(payload.note || "手動存歌"), payload.at ? validTime(payload.at, t) : t, { accounting_kind: amount > 0 && !payload.accounting_adjustment ? "receipt" : "adjustment", receipt_quantity: amount > 0 ? amount : undefined, accounting_adjustment: amount < 0 || payload.accounting_adjustment === true, test: !!requirePlayer(s, payload.playerId).test, openingBalance: !!payload.openingBalance, storage_pool: pool, ...typeof payload.gold === "boolean" ? { gold: payload.gold && amount > 0 } : {} });
       }
       break;
     }
@@ -5906,7 +5914,7 @@ function mutateRoom(source, action, actor, t = stamp()) {
         } else {
           const l = s.ledger.find((x) => x.id === payload.gold);
           requireThat(l && l.playerId === w.playerId && !l.voided_at, "找不到這位玩家的這筆存歌");
-          requireThat(Number(l.amount) >= 10, "一面金牌要存滿 10 首");
+          requireThat(l.gold === true, "這筆存歌沒有標成金牌；請先在存歌紀錄勾「\uD83E\uDD47 這筆是金牌」");
           requireThat(!s.wishes.some((o) => o !== w && o.gold?.ledgerId === l.id), "這面金牌已經配給別的許願了");
           if (w.gold?.ledgerId !== l.id) {
             w.gold = { ledgerId: l.id, at: t, receivedAt: l.at, amount: Number(l.amount) };
