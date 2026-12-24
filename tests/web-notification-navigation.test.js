@@ -11,6 +11,7 @@ import {timeValue,queueConfirmed,queuePrepared,queuePreparation} from '../src/co
 // Execute the shipping app's navigation and render functions. Keep normal view
 // rendering and unrelated API refreshes outside this harness; target planning,
 // auth deferral, URL mutation and asynchronous landing guards remain real.
+import {appDeps} from './support/app-deps.js';
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const start=app.indexOf('function render(){');
 const end=app.indexOf('\nasync function loginDialog()',start);
@@ -27,7 +28,7 @@ function harness(overrides={}){
  const makeRow=(kind,id)=>({dataset:{[kind+'Id']:id},classList:{add(value){this.value=value;}},focus(options){effects.focus.push({id,options});},scrollIntoView(options){effects.scroll.push({id,options});}});
  const rowNodes=[makeRow('queue','q15'),makeRow('queue','q1'),makeRow('ledger','l1')];
  const history={replaceState(_state,_title,url){location.href=String(url);effects.history.push(location.href);}};
- const context=vm.createContext({
+ const context=vm.createContext({...appDeps,setTimeout:()=>0,clearTimeout:()=>{},
   URL,Date,JSON,canonicalNoticeLink,validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView,noticeTargetMatchesRoom,planNotificationLanding,venuePolicySettings,venuePolicyLedgerPool,venuePolicyHistoryVenue,venuePolicyConsumedPool,timeValue,queueConfirmed,queuePrepared,queuePreparation,
   location,history,spaceMount:'https://paparty.app/',streamerSlug:'papa',demo:false,draft:null,entryPending:false,
   session:{playerId:'P1',accountId:'account-1',sessionId:'device-1',token:'token-1'},admin:null,
@@ -35,12 +36,12 @@ function harness(overrides={}){
   scrollToPlayerLedger:false,queueNoteLine:()=>'',queueTags:()=>'',historyView:'all',ledgerFilter:'all',storedBalanceHtml:()=>'',route:'home',tab:'songs',subtab:'overview',selectedPlayer:'other',queueHistory:false,ledgerQuery:'old search',pages:{},listSorts:{queueHistory:'newest'},pendingNoticeTarget:null,noticeLanding:null,
   nativePlayerView:{open:false},playerArchiveView:{open:false},unavailableReadScope:null,syncReadIdentity:()=>'fixture-scope',isAdmin:()=>Boolean(context.admin&&context.route==='admin'),api:async()=>({found:false}),
   $:selector=>selector==='#dialog'?dialog:selector==='#app'?appNode:null,
-  document:{querySelector:selector=>selector==='dialog[open]'&&dialog.open?dialog:null,querySelectorAll(selector){return rowNodes.filter(row=>selector==='[data-ledger-id]'?'ledgerId'in row.dataset:'queueId'in row.dataset);}},
+  managementPage:()=>false,document:{documentElement:{classList:{toggle(){},add(){},remove(){},contains:()=>false}},querySelector:selector=>selector==='dialog[open]'&&dialog.open?dialog:null,querySelectorAll(selector){return rowNodes.filter(row=>selector==='[data-ledger-id]'?'ledgerId'in row.dataset:'queueId'in row.dataset);}},
   h:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),
   button:(label,action)=>'<button data-act="'+action+'">'+label+'</button>',toast:message=>effects.toasts.push(message),
   requestAnimationFrame:callback=>effects.frames.push(callback),modal:(...args)=>effects.modals.push(args),playerName:id=>'player '+id,venueName:pool=>pool,time:value=>String(value??''),
   clock:()=> '2026-10-12T00:00:00Z',song:id=>context.state.songs.find(row=>row.songId===id),me:()=>context.state.players.find(row=>row.playerId===context.session?.playerId),card:(_title,body)=>'<section>'+body+'</section>',blank:()=>'<p>沒有資料</p>',selectedQueue:new Set(),
-  chat:{open:async()=>{effects.chat++;}},board:{open:async()=>{effects.board++;}},
+  messenger:{open:async()=>{effects.chat++;},close(){},refresh(){},sync(){}},chat:{open:async()=>{effects.chat++;}},board:{open:async()=>{effects.board++;}},
   managementEntry:{sync(){},state:()=>({ready:true})},platformDirectory:{sync(){},clear(){}},managementPage:()=>false,inNativeSpace:()=>false,syncThemeDecor(){},updateAppStart(){},roomContextHref:()=>location.href,appInstall:{prepareSource(){}},
   applyHomeTheme(){},header(){},loadVisibleFavoriteFlags(){},loadFavoriteAudience(){},loadFavorites(){},loadListeningOverview(){},achievementPanel:{load:async()=>{}},medalManagement:{load:async()=>{}},activityPage:{load:async()=>{}},loadPlayerManagement(){},syncPhotoCarousel(){},
   ...Object.fromEntries(['Admin','Center','Home','CommonBook','Book','Gallery'].map(view=>['render'+view,function(){effects.banners=[];effects.views.push({view,route:context.route,tab:context.tab,subtab:context.subtab});}])),

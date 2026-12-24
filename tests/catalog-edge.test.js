@@ -8,6 +8,7 @@ import {empty,mutate} from '../src/core.js';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from '../src/room-draft.js';
 import {stateEntries} from '../src/state-patch.js';
 
+import {edgeRoute} from './support/edge-imports.js';
 let edgeSource;
 function edge(allowRead=false){
  if(!edgeSource){
@@ -22,7 +23,10 @@ function edge(allowRead=false){
  vm.runInContext(edgeSource,context);
  context.testActor=null;
  context.mockApi=async(path,body)=>{
-  calls.push({path,body});
+  // 場館定價（12 月起每次讀主播資料都會一起讀）不算進「做了幾次查詢」。
+  // 主播帳號的權限檢查也是 12 月新增的前置讀取，同樣不算；這裡一律有權限。
+  if(path.endsWith('/papa_management_room_permission'))return true;
+  if(!path.includes('papa_space_policies?'))calls.push({path,body});
   if(path.includes('papa_accounting_summary'))return {day:body.requested_day||'2026-10-13',timezone:'Asia/Taipei',rolloverHour:19,stored:0,scope:{spaceId:body.requested_space,roomId:body.requested_room},received:0,sung:0,saved:0,reserved:0,available:0,revision:7};
   if(path.includes('papa_streamer_directory'))return meta.data.streamers;
   if(path.includes('papa_v2_revision?'))return [{revision:7}];
@@ -42,7 +46,7 @@ function edge(allowRead=false){
   if(path.includes('papa_notice_config?id=eq.player_sound'))return [{value:{data:'data:audio/mp4;base64,YQ=='}}];
   throw Error('unexpected database path: '+path);
  };
- vm.runInContext('actor=async()=>testActor;api=async(path,body)=>mockApi(path,body);'+(allowRead?'':'load=async()=>{throw Error("full snapshot was loaded")};'),context);
+ context.edgeRoute=edgeRoute;vm.runInContext('actor=async()=>testActor;api=async(path,body)=>{[path,body]=edgeRoute(path,body);return mockApi(path,body);};'+(allowRead?'':'load=async()=>{throw Error("full snapshot was loaded")};'),context);
  const request=async body=>{
   const response=await handler({method:'POST',json:async()=>body});
   return {status:response.status,data:JSON.parse(await response.text())};

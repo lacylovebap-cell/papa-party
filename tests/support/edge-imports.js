@@ -26,10 +26,9 @@ export function edgeFetch(inner){
   const u=new URL(url);
   if(u.pathname.endsWith('/papa_management_room_permission'))return Response.json(true);
   if(u.pathname.endsWith('/papa_space_policies')&&u.searchParams.get('policy_key')==='eq.pricing')return Response.json([]);
-  if(u.pathname.endsWith('/papa_management_guarded_rpc')){
-   const b=typeof request.body==='string'?JSON.parse(request.body):request.body||{};
-   u.pathname=u.pathname.replace('papa_management_guarded_rpc',b.rpc_name);
-   return inner(u.href,{...request,body:JSON.stringify(b.arguments)});
+  if(/\/papa_management_(guarded_rpc|business_commit)$/.test(u.pathname)){
+   const raw=typeof request.body==='string'?JSON.parse(request.body):request.body||{},[p,b]=edgeRoute(u.pathname,raw);
+   u.pathname=p;return inner(u.href,{...request,body:JSON.stringify(b)});
   }
   return inner(url,request);
  };
@@ -40,7 +39,15 @@ export function edgeApi(inner){
  return async(path,body,method)=>{
   if(String(path).endsWith('/papa_management_room_permission'))return true;
   if(/\/papa_space_policies\?.*policy_key=eq\.pricing/.test(String(path)))return [];
-  if(String(path).endsWith('/papa_management_guarded_rpc'))return inner('/rest/v1/rpc/'+body.rpc_name,body.arguments,method);
-  return inner(path,body,method);
+  const [p,b]=edgeRoute(path,body);return inner(p,b,method);
  };
+}
+
+// 主播帳號的寫入會包一層：受保護 RPC（rpc_name＋arguments）或業務 commit（commit_name＋arguments）。
+// 轉回原本的路徑和參數，讓假伺服器照舊判斷。
+export function edgeRoute(path,body){
+ const p=String(path);
+ if(p.endsWith('/papa_management_guarded_rpc')&&body?.rpc_name)return ['/rest/v1/rpc/'+body.rpc_name,body.arguments];
+ if(p.endsWith('/papa_management_business_commit')&&body?.commit_name)return ['/rest/v1/rpc/'+body.commit_name,body.arguments];
+ return [path,body];
 }

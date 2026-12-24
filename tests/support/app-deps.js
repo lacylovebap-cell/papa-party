@@ -17,16 +17,17 @@ const songArtistLabel=new Function('return '+constArrow('songArtistLabel'))();
 const songLabel=new Function('songArtistLabel','return '+constArrow('songLabel'))(songArtistLabel);
 
 export const appDeps={
- songArtistLabel,songLabel,songSelection,installImeSubmitGuard,posterConfig,cleanPosterSettings,POSTER_SIZES,
+ songArtistLabel,songLabel,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
  // 下面是畫面狀態的預設值：測試沒特別指定時，用一般玩家、沒有篩選的狀態。
  publicRouteContext:null,songUntaggedOnly:false,catalogPageBusy:false,
  managementPage:()=>false,balAfterLedger:()=>'',queueBal:()=>'',queueHostNoteLine:()=>'',
+ installImeSubmitGuard,balNow:()=>'',
  isAdmin:()=>false,inNativeSpace:()=>false,nativeRoomSpace:()=>null,queueLinkable:()=>false
 };
 
 // 建一個 vm context：先放上面的預設，再放測試自己的東西；`$` 要在 context 裡面定義，才會用到測試給的 document。
 export function appContext(sandbox={}){
  const ctx=vm.createContext({...appDeps,...sandbox});
- vm.runInContext("if(typeof $!=='function')globalThis.$=s=>document.querySelector(s);",ctx);
+ vm.runInContext("if(typeof $!=='function')globalThis.$=s=>typeof document==='undefined'?null:document.querySelector(s);",ctx);
  return ctx;
 }

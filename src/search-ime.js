@@ -1,4 +1,6 @@
 export function installImeSubmitGuard(root){
+ // 沒有事件可以掛的元素（例如還沒放進畫面的容器）就不用防，直接當作不是輸入法送出。
+ if(typeof root?.addEventListener!=='function')return ()=>false;
  const composing=new WeakSet();
  let imeForm;
  root.addEventListener('compositionstart',event=>composing.add(event.target));

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
+import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
+import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 import {empty,mutate,DEFAULTS} from '../src/core.js';
 import {stateEntries} from '../src/state-patch.js';
 
@@ -11,7 +13,7 @@ const at='2026-10-28T01:00:00Z';
 const PRESIDENT_PASSWORD='president-secret-2026';
 
 async function fixture(t){
- const db=new PGlite();t.after(()=>db.close());
+ const db=new PGlite({extensions:{pgcrypto,pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
  const rpc=async(name,args=[])=>(await q('select '+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') result',args))[0].result;
  await db.exec('create role anon;create role authenticated;create role service_role;create extension if not exists pgcrypto;create table party_state(id int primary key,data jsonb);');
