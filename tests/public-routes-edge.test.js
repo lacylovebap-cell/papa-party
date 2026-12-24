@@ -22,6 +22,7 @@ function fixture({role='streamer_admin',expired=false,space='space-001',room='pa
  const fetch=async(url,request={})=>{
   const path=new URL(url).pathname,body=request.body?JSON.parse(request.body):null;calls.push({path,body,method:request.method});
   if(path==='/rest/v1/rpc/papa_verified_session_actor')return Response.json(expired?null:verified);
+  if(path==='/rest/v1/rpc/papa_management_room_permission')return true; // 主播帳號的權限檢查（12 月新增），這裡一律有權限
   if(!path.startsWith('/rest/v1/rpc/papa_public_route_'))throw Error('Unexpected business/network access: '+path);
   if(error)return Response.json(error,{status:400});
   const kind=body.requested_kind??'streamer',hall=kind==='hall';
