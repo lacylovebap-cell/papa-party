@@ -9,6 +9,8 @@
 //  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
 //  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）；現在沒人時也回最近幾筆，more=true 回更多
 //  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
+//  12.24（v34）加速：沒變就先回「沒變」（fp 指紋，不跑整套查詢）、選主播排序改由資料庫算、
+//    新的一小時只沿用「上一小時」的麥序（原本會抓到好幾天前的）、怕怕的權限要有登入證明（tk 或 PA Party 主持氣泡）
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { pushNew, validSub, vapidKeys } from "./push.ts";
 
@@ -27,6 +29,10 @@ const recentHist = (h: unknown) => (Array.isArray(h) ? h : []).filter((x: any) =
 // 可以匯入整週班表的人；其他主持只能匯入自己當班（主持寫她名字）的時段
 const FULL_IMPORT = ["怕怕", "小葵"];
 const HANDOVER = "#交接";
+// 怕怕的權限（幫別人改、匯整週班表）要證明是本人：從 PA Party 打開過的看板（tk，30 天）或 PA Party 主持氣泡
+const PAPA_NEED = "要用怕怕的權限，請從 PA Party 的「另開主持端」打開一次（證明是怕怕本人）";
+// 「有沒有變」指紋：資料沒變時最多每 5 分鐘還是整套重算一次（時間到了才會變的東西，例如通知的 3 小時範圍）
+const FP_MS = 5 * 60e3;
 const askedAt = new Map<string, number>();
 const hourMs = (ms = Date.now()) => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
 const hourStart = () => new Date(hourMs()).toISOString();
@@ -137,14 +143,14 @@ async function hostingState(me: { streamerId: string; spaceId: string }) {
 
 // 其他主播＋這小時的手動資料（全廳共用；PA Party 內主持氣泡也用這份）
 async function manualLayer(space: string, hs = hourStart()) {
-  const [{ data: ext }, { data: hourly }] = await Promise.all([
+  // 最近 30 天每位主播被排進麥序幾個小時：選人時常排的往前（12.24：在資料庫算好，只回幾十個數字，不再把 30 天的麥序整批讀出來）
+  const [{ data: ext }, { data: hourly }, { data: fq, error: fqErr }] = await Promise.all([
     db.from("papa_host_ext").select("id,name").eq("space_id", space).is("deleted_at", null).order("name"),
     db.from("papa_host_hourly").select("subject,pulls,live,gold,busy,note,gold_asked").eq("space_id", space).eq("hour", hs),
+    db.rpc("papa_host_lineup_freq", { p_space: space }),
   ]);
-  // 最近 30 天每位主播被排進麥序幾個小時：選人時常排的往前
-  const { data: lu } = await db.from("papa_host_shift").select("lineup").eq("space_id", space).gte("hour", new Date(Date.now() - 30 * 24 * HOUR).toISOString()).limit(3000);
-  const freq: Record<string, number> = {};
-  for (const r of lu ?? []) for (const id of r.lineup ?? []) freq[id] = (freq[id] ?? 0) + 1;
+  if (fqErr) console.error("freq", fqErr.message);
+  const freq: Record<string, number> = fq && typeof fq === "object" && !Array.isArray(fq) ? fq as Record<string, number> : {};
   // 班表（前 24 小時到後 14 小時）：匯入時核對「跟原本班表哪裡不一樣」
   const { data: sch } = await db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space)
     .gte("hour", new Date(hourMs() - 24 * HOUR).toISOString()).lte("hour", new Date(hourMs() + 14 * HOUR).toISOString());
@@ -158,11 +164,14 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   // 這小時有開看板：記下來（自動算主持時段）；新的小時沿用上一小時的當檔名單（未排檔不沿用）
   const { data: cur } = await db.from("papa_host_shift").select("lineup,unassigned,revenue").eq("space_id", space).eq("host", host).eq("hour", hs).maybeSingle();
   if (!cur) {
-    const { data: prev } = await db.from("papa_host_shift").select("lineup").eq("space_id", space).eq("host", host).lt("hour", hs).order("hour", { ascending: false }).limit(1).maybeSingle();
-    const recent = prev && hsMs === hourMs() && Date.now() - hourMs() < 70 * 60e3 ? prev : null;
+    // 只沿用「上一小時」她自己的名單（12.24 修：原本抓的是她上一次主持的名單，可能是好幾天前，例如 12/22 20:00 帶到 12/21 02:00 的）；
+    // 補登記之前的小時不沿用
+    const { data: prev } = hsMs === hourMs()
+      ? await db.from("papa_host_shift").select("lineup").eq("space_id", space).eq("host", host).eq("hour", new Date(hsMs - HOUR).toISOString()).maybeSingle()
+      : { data: null };
     // 有匯入班表就先用班表排好的人，沒有才沿用上一小時
     const { data: sch } = await db.from("papa_host_schedule").select("lineup").eq("space_id", space).eq("hour", hs).maybeSingle();
-    const lineup = sch?.lineup?.length ? sch.lineup : recent?.lineup ?? [];
+    const lineup = sch?.lineup?.length ? sch.lineup : prev?.lineup ?? [];
     // 未排檔只看當下：每個新的小時都從空的開始，不沿用上一小時或更早（例如昨天）的未排檔
     await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, lineup, unassigned: [], ...(touch ? { seen_at: new Date().toISOString() } : {}) });
   } else if (touch) {
@@ -223,10 +232,23 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   };
 }
 
-async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown, w?: Who) {
+async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown, w?: Who, fpIn?: unknown) {
   const hs = pickHour(at), past = hs !== hourStart();
   const { data: st } = await db.rpc("papa_host_share_open", { p_token: share });
   if (!st) return json({ error: "這個網址已失效，請向主播要新的網址" }, 404);
+  const host = cleanName(hostName);
+  // 12.24：先算「有沒有變」的指紋（一次小查詢）；跟上次一樣就直接回「沒變」，不跑整套查詢。
+  // 指紋在讀資料「之前」算：讀資料途中才發生的變動，下一次指紋一定不同，會再整套重算
+  let fp = "";
+  if (st.open || past) {
+    const { data: raw, error: fpErr } = await db.rpc("papa_host_fp", { p_space: st.space, p_hour: hs });
+    if (fpErr) console.error("fp", fpErr.message);
+    else fp = (await hash([raw, hs, Math.floor(Date.now() / FP_MS), st.open, past, st.closesAt ?? "", st.extendUntil ?? "", host].join("~"))).slice(0, 16);
+    if (fp && typeof fpIn === "string" && fpIn === fp && typeof v === "string" && v) {
+      if (w && !past) await seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e));
+      return json({ same: true, v, fp });
+    }
+  }
   const [{ data: sp }, { data: people }] = await Promise.all([
     db.from("papa_spaces").select("display_name").eq("id", st.space).maybeSingle(),
     db.from("papa_host_people").select("name").eq("space_id", st.space).order("created_at"),
@@ -235,7 +257,6 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const hosts = (people ?? []).map((p) => p.name);
   // 打烊後：沒帶時間就只回「休息中」；帶了之前的小時，就回那一小時的畫面（停在最後的樣子）
   if (!st.open && !past) return json({ closed: true, space, opensAt: st.opensAt, hours: st.hours, hosts });
-  const host = cleanName(hostName);
   const [{ data: board, error }, manual, mine, { data: ho }] = await Promise.all([
     db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }),
     manualLayer(st.space, hs),
@@ -248,8 +269,8 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
   const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null } };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
-  if (v === ver) return json({ same: true, v: ver });
-  return json({ ...payload, v: ver });
+  if (v === ver) return json({ same: true, v: ver, fp });
+  return json({ ...payload, v: ver, fp });
 }
 
 // 看昨天的打卡表（12.16）：只讀，不記「有開看板」。昨天＝前一個營業日（台灣時間中午前算再前一天）
@@ -324,7 +345,15 @@ async function dayBoard(share: string) {
 async function act(share: string, b: any, w: Who) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
-  return await actCore(s.space_id, b, w);
+  return await bumpAfter(s.space_id, await actCore(s.space_id, b, w));
+}
+// 手動操作寫完之後：主持操作版本 +1（看板的「有沒有變」指紋就會不同，大家下一次更新就拿到新資料）
+async function bumpAfter(space: string, res: Response) {
+  if (res.ok) {
+    const { error } = await db.rpc("papa_host_bump", { p_space: space });
+    if (error) console.error("bump", error.message);
+  }
+  return res;
 }
 
 // PA Party 裡登入的主播＝主持人（用她在 PA Party 的名字，跟主持看板同一份資料）
@@ -348,7 +377,9 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
   const subject = typeof b.subject === "string" && b.subject.length < 80 ? b.subject : "";
   // 看別人的班：只能看；怕怕可以幫忙改（資料還是記在當班主持名下）
   const by = b.by ? cleanName(b.by) : host;
-  if (by && by !== host && by !== "怕怕" && !["addHost", "swapHost", "askNew", "schedule", "handover"].includes(b.act)) return json({ error: "這小時是「" + host + "」主持，妳只能看喔" }, 403);
+  // 12.24：只選名字「怕怕」不算，要有登入證明（從 PA Party 打開過的看板帶 tk，或 PA Party 主持氣泡）才有怕怕的權限
+  const isPapa = by === "怕怕" && (verified || (!!w && w.tkSpace === space && w.tkName === "怕怕"));
+  if (by && by !== host && !isPapa && !["addHost", "swapHost", "askNew", "schedule", "handover"].includes(b.act)) return json({ error: by === "怕怕" ? PAPA_NEED : "這小時是「" + host + "」主持，妳只能看喔" }, 403);
   // 記下這次是哪台裝置、用誰的身分改的（資料記在誰名下另外記）
   const tag = KNOWN_ACTS.includes(b.act)
     ? await track(space, w, by, b.act === "handover" ? HANDOVER : host, b.act, subject || (b.act === "addHost" || b.act === "addExt" || b.act === "askNew" ? cleanName(b.name) : ""), hs, verified)
@@ -417,6 +448,8 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
     items = items.filter((x: any) => bizHour(Date.parse(x.hour), biz));
     if (!items.length) return json({ error: "沒有營業時間內的時段（19:00–01:00，加班才多）" }, 400);
     const all = items.length;
+    // 怕怕匯整週（別人的時段）要有登入證明；小葵照舊
+    if (host === "怕怕" && !isPapa && items.some((x: any) => x.host !== host)) return json({ error: PAPA_NEED }, 403);
     if (!FULL_IMPORT.includes(host)) items = items.filter((x: any) => x.host === host);
     if (!items.length) return json({ error: "只能匯入妳自己當班的時段（主持那格寫妳名字的）" }, 400);
     const { error } = await db.from("papa_host_schedule").upsert(items);
@@ -592,7 +625,7 @@ Deno.serve(async (req) => {
 
     if (b.op === "public") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
-      return await publicBoard(b.share, b.v, b.host, b.by, b.at, await whoOf(req, b));
+      return await publicBoard(b.share, b.v, b.host, b.by, b.at, await whoOf(req, b), b.fp);
     }
     if (b.op === "act") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
@@ -661,7 +694,7 @@ Deno.serve(async (req) => {
     // PA Party 主持氣泡裡的手動操作：跟主持看板同一套
     if (b.op === "hostAct") {
       const name = await appHost(me);
-      return await actCore(me.spaceId, { ...b, host: name, by: name }, { dev: "", label: "PA Party App", tkName: "", tkSpace: "" }, true);
+      return await bumpAfter(me.spaceId, await actCore(me.spaceId, { ...b, host: name, by: name }, { dev: "", label: "PA Party App", tkName: "", tkSpace: "" }, true));
     }
     return json({ error: "未知操作" }, 400);
   } catch (e) {

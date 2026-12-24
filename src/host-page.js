@@ -1,3 +1,4 @@
+// 12.24-SHARE.83 加速＋修正：伺服器沒變就快速回「沒變」（帶 fp）；跳窗開著也照樣每分鐘更新（新點歌照樣會響）；只選名字「怕怕」不算，要從 PA Party 打開過（登入證明）才有怕怕的權限
 // 12.21-SHARE.82 打卡表：同一天中間斷開的主持時段（例如 19–20、21–23）預設合併成一張（主持時段寫「19-20、21-23」，現點、收益、麥序、金牌、全麥都加總）；上方「☑ 合併打卡」可取消，改成分段各打一張
 // 12.19-SHARE.81 主持人一律顯示在「我（主持）」（主持本身也是主播時，例如咪醬，不再混在麥序裡）；打卡表麥序不列主持本人
 // 12.16-SHARE.80 打卡表加「看昨天」（前一個營業日，只能看、能複製）；左上角改時段、小時選單、匯班表只列營業時間 19:00–01:00，按了加班才多出加班那幾檔
@@ -127,6 +128,8 @@ function byTag(by, tag) {
 const asHost = (new URLSearchParams(location.search).get('as') || '').trim().slice(0, 20);
 if (asHost) store.set('host', asHost);
 let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
+// 伺服器給的「有沒有變」指紋（12.24）：跟 version 一起送回去，沒變伺服器就不用整套重算
+let fp = '';
 let openRow = '', picker = null, soundOn = store.get('sound', true), lastAt = 0, audio = null, busyReq = false;
 let showUn = store.get('show-un', false), showMore = false;
 let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, showHistory = false;
@@ -143,7 +146,11 @@ const curH = () => pastOK() ? selHour : hourOf(Date.now());
 const planHost = () => (board?.schedule || {})[String(curH())]?.host || '';
 const view = () => { const p = planHost(); return host && p && p !== host && (board?.hosts || []).includes(p) ? p : host; };
 const watching = () => view() !== host;
-const canEdit = () => !watching() || host === '怕怕';
+// 怕怕的權限（幫別人改、匯整週班表）要有 PA Party 打開過的登入證明（12.24）；只選名字「怕怕」不算，真正的檢查在伺服器
+const papaOk = () => host === '怕怕' && tkName() === '怕怕';
+const PAPA_NEED = '要用怕怕的權限，請從 PA Party 的「另開主持端」打開一次（證明是怕怕本人）';
+const canEdit = () => !watching() || papaOk();
+const roMsg = () => host === '怕怕' && !papaOk() ? PAPA_NEED : '這小時是「' + view() + '」主持，妳只能看喔';
 const OWN = ['addHost', 'swapHost', 'askNew', 'schedule', 'handover'];
 async function post(body) {
   const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body})});
@@ -155,7 +162,8 @@ async function load(force) {
   if (demo) { render(); return; }
   if (busyReq) return; busyReq = true;
   try {
-    const d = await post({op:'public', v: force ? '' : version, host: view(), by: host, ...atArg()});
+    const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()});
+    fp = d.fp || '';
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
       const last = lastOpenHour(d.hours);
@@ -398,7 +406,7 @@ document.addEventListener('click', async e => {
   if (!e.target.closest?.('[data-shift-save]')) return;
   const who = $('hc-sh-who').value, a = Number($('hc-sh-a').value), z = Number($('hc-sh-z').value);
   if (!(z > a)) return toast('結束時間要比開始晚');
-  if (who !== host && !(board.scheduleFull || []).includes(host)) return toast('只能改成妳自己主持，幫別人排請找怕怕');
+  if (who !== host && !schFull()) return toast(host === '怕怕' ? PAPA_NEED : '只能改成妳自己主持，幫別人排請找怕怕');
   const sch = board.schedule || {}, items = [];
   for (let x = a; x < z; x += HOUR) items.push({hour: new Date(x).toISOString(), host: who, ids: sch[String(x)]?.lineup || []});
   document.querySelector('.hc-modal')?.remove();
@@ -520,7 +528,7 @@ let longAt = 0, longT = 0;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('[data-tap]'); if (!b) return;
   clearTimeout(longT);
-  longT = setTimeout(() => { if (!canEdit()) return toast('這小時是「' + view() + '」主持，妳只能看喔'); longAt = Date.now(); navigator.vibrate?.(30); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
+  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); navigator.vibrate?.(30); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
@@ -542,7 +550,7 @@ function render() {
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
   const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，改成每分鐘更新一次（有人點歌照樣會響、會跳通知）。按任何地方就恢復即時更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
-  const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? '妳只能看' : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
+  const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? (host === '怕怕' ? '妳只能看（要幫忙改請從 PA Party 的「另開主持端」打開）' : '妳只能看') : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   tickMsgs = (bannerAll.match(/<div class="hc-watch">[\s\S]*?<\/span>/g) || []).map(x => x.replace('<div class="hc-watch">', ''));
   const msgN = tickMsgs.length;
   const banner = !msgN ? '' : msgOpen ? '<div class="hc-msgs" data-msg-box>' + bannerAll + '</div>' : '<div class="hc-watch hc-tick" data-msg role="button" tabindex="0">' + tickHtml(tickMsgs, msgIdx) + '</div>';
@@ -778,7 +786,7 @@ function hourTick() {
   if (!bizHour(prev)) return;
   // 收益記在「那一小時的主持」名下（照班表）；不是她主持的小時就不跳（怕怕例外，可以幫忙填）
   const ph = (board.schedule || {})[String(prev)]?.host || host;
-  if (ph !== host && host !== '怕怕') { version = ''; load(true); return; }
+  if (ph !== host && !papaOk()) { version = ''; load(true); return; }
   // 她整點前已經先填好本檔收益：帶入那個數字讓她確認或改，沒填才叫她填
   const had = board.mine?.host === ph ? String((board.mine?.shift || []).find(x => Date.parse(x.hour) === prev)?.revenue || '').trim() : '';
   if (!frozen) { selHour = prev; version = ''; load(true); } // 先停在上一檔，填完再換
@@ -882,7 +890,7 @@ document.addEventListener('click', async e => {
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
   const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],.theme-sw,.hc-modal,.hp-seen';
-  if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast('這小時是「' + view() + '」主持，妳只能看喔'); return; }
+  if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
   if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
@@ -1002,7 +1010,7 @@ document.addEventListener('click', async e => {
 let schText = '';
 const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...(board?.ext || []).map(x => ({id:x.id, name:x.name}))];
 let schStart = null;
-const schFull = () => (board?.scheduleFull || []).includes(host);
+const schFull = () => (board?.scheduleFull || []).includes(host) && (host !== '怕怕' || papaOk());
 // 沒寫時段時：拿貼上的內容去跟預排班表比，自己抓最像的開始時間；都對不上就回 null（要問主持）
 const SCH_HOURS = [19,20,21,22,23,0]; // 營業時間的開始整點（加班的時段用左上角改時段加）
 function schScore(items) {
@@ -1147,8 +1155,9 @@ tick(); setInterval(tick, 10000);
 if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>';
 else {
   load(true);
-  // 營業中每 15 秒；休息中完全不連線（開門時才醒來）；背景分頁不連線；跳窗或選主播時暫停
-  setInterval(() => { idleRest(); if (!bubblePaused && Date.now() >= nextAt && !document.querySelector('.hc-modal') && !picker) load(); }, 5000);
+  // 營業中每 15 秒（切到別的 App 30 秒）；休息中完全不連線（開門時才醒來）；選主播時暫停
+  // 12.24：跳窗（05／55 分提醒、整點收益…）開著也照樣更新，只是放慢成每分鐘一次，新點歌照樣會響
+  setInterval(() => { idleRest(); if (!bubblePaused && !picker && Date.now() >= nextAt + (document.querySelector('.hc-modal') ? 45e3 : 0)) load(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
 
