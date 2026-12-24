@@ -189,3 +189,28 @@ export function ownerCommand(text){
 }
 // 可以記下來學習的：像在問問題、沒有提到自己的事，也沒有號碼、網址或帳號。
 export function noteworthy(text){const t=clip(text,60);return t.length>=3&&t.length<=40&&/[?？嗎呢]|什麼|誰|怎麼|為什麼|哪|可以|會不會|有沒有/.test(t)&&!/我|咱|\d{3,}|@|https?:|www\.|\.com/i.test(t)?t:'';}
+// 12.24-ABI.3 「X 會唱 Y 嗎」：先當成在問某一首歌，只回答有或沒有，不要列出一堆相關的歌。
+const ASK_HEAD=/^(?:請問|請|問一下|想問|那|欸|誒|嗨|阿碧|小阿碧|喵)+/;
+const ASK_TAIL=/(?:這首歌|這首|那首歌|那首)?(?:嗎|嘛|麼|么|呢|喵|啊|呀|吧)*$/;
+const ASK_SING=/^(?:有人|有誰|誰|你們|妳|你)?(?:會不會唱|會唱|能不能唱|能唱|可以唱|有沒有唱過|有沒有唱|有唱過|有在唱)(.+)$/;
+const ASK_HAVE=/^(?:有沒有|有)(.+?)(?:這首歌|這首|那首歌|那首)$/;
+const ASK_THIS=/^(.+?)(?:這首歌|這首|那首歌|那首)(?:有沒有|會不會唱|會唱|有人會唱|誰會唱|有)?$/;
+const GENERIC=/歌|首|什麼|甚麼|哪|些|一點|推薦|類型|風格|心情/;
+export function askedTitle(text){
+ let t=String(text||'').replace(/[\s　?？!！。，,~～…、]+/g,'').replace(ASK_HEAD,'');if(!t||t.length>40)return null;
+ let m=t.replace(ASK_TAIL,'').match(ASK_SING),sure=true;
+ if(!m){const core=t.replace(/(?:嗎|嘛|麼|么|呢|喵|啊|呀|吧)+$/,'');m=core.match(ASK_HAVE)||core.match(ASK_THIS);}
+ if(!m)return null;
+ const title=clip(String(m[1]).replace(/^[《「『"']+|[》」』"']+$/g,''),30);
+ if(!title)return null;
+ // 「有開心的歌嗎」這種是在問一類歌；找不到同名的歌就交給原本的推歌流程。
+ return {title,generic:GENERIC.test(title),sure};
+}
+const plainTitle=s=>String(s||'').toLowerCase().replace(/[（(【\[][^）)】\]]*[）)】\]]/g,'').replace(/[\s　《》「」『』"'“”‘’・·.,，、!！?？~～\-_:：]/g,'');
+// 同一首：歌名完全一樣（不管括號裡的版本、空白、標點）；「楊丞琳的曖昧」也算，前面要是歌手。
+export function sameTitle(row,asked){
+ const want=plainTitle(asked),have=plainTitle(row?.title);if(have&&want===have)return true;
+ const i=String(asked).lastIndexOf('的');if(i<=0)return false;
+ const who=plainTitle(String(asked).slice(0,i)),name=plainTitle(String(asked).slice(i+1));
+ return !!name&&name===have&&!!who&&plainTitle(row?.artist).includes(who);
+}

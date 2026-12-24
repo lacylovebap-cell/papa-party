@@ -184,3 +184,22 @@ test('主播問練歌：只看自己的待練區，玩家問不到',async()=>{
  const p=edge();const pr=await p.abi.chat(player,room,{text:'我今天該練什麼'});
  assert.notEqual(pr.by,'practice');assert.equal(p.calls.some(c=>/papa_practice/.test(c.path)),false);
 });
+
+test('「素兒會唱曖昧嗎」只回答有沒有這一首，不列一堆曖昧系的歌',async()=>{
+ const su={id:'su',spaceId:'space-001',display_name:'素兒'};
+ const songs={su:[row('a1','曖昧','楊丞琳'),row('a2','曖昧情歌','某人'),row('a3','暗戀','某人')],papa:[row('p1','曖昧 (Live)','楊丞琳')]};
+ const e=edge({find:b=>(b.want.words||[]).length?songs[b.requested_room].filter(r=>r.title.includes(b.want.words[0])):songs[b.requested_room]});
+ let r=await e.abi.chat(player,room,{text:'請問素兒會唱曖昧嗎？'},[su]);
+ assert.match(r.reply,/^會哦！素兒會唱《曖昧》/);assert.deepEqual(r.rows.map(x=>x.songId),['a1']);assert.equal(e.asked.length,0);assert.equal(e.used(),0);
+ r=await e.abi.chat(player,room,{text:'有人會唱曖昧嗎'},[su]);
+ assert.match(r.reply,/2 位主播會唱《曖昧/);assert.deepEqual(r.rows.map(x=>x.songId).sort(),['a1','p1']);
+ r=await e.abi.chat(player,room,{text:'素兒會不會唱小幸運'},[su]);
+ assert.match(r.reply,/素兒的歌本裡還沒有《小幸運》/);assert.deepEqual(r.rows,[]);assert.equal(r.act,'wish');
+ r=await e.abi.chat(player,room,{text:'想聽曖昧的歌'},[su]);assert.ok(r.rows.length>=2,'問心情還是照常推歌');
+});
+
+test('問「有人會唱曖昧嗎」但沒有叫曖昧的歌：自己判斷是心情，改推曖昧感覺的歌',async()=>{
+ const e=edge({find:b=>(b.want.words||[]).length?[]:[row('m1','暗戀','某人'),row('m2','小情歌','某人')]});
+ const r=await e.abi.chat(player,room,{text:'有人會唱曖昧嗎'});
+ assert.match(r.reply,/沒有歌名叫《曖昧》的歌喵，不過這幾首是「曖昧」感覺的/);assert.equal(r.rows.length,2);assert.equal(e.asked.length,0);
+});

@@ -1,7 +1,7 @@
 // 12.11-ABI.1 AI 小阿碧（Edge Function 端）。
 // 簡單的話用規則查（不叫 AI）；比較難懂的才用 Gemini，每人每天與全站每天都有上限，用完自動改回規則。
 // 只把「這句話＋最近幾句對話」送給 Gemini，不送帳號、玩家編號、存歌等資料；資料庫不留對話；只有「聽不懂的問題」與「找不到的歌」會記下是誰問的，只給總裁看要不要教（畫面上有告知）。
-import {parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
+import {askedTitle,sameTitle,parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
 import {taipeiDay} from '../../../src/zodiac-core.js';
 
 export const AI_PER_PERSON=10,AI_PER_DAY=300,ROWS=5;
@@ -93,6 +93,19 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   if(p.kind==='about')return {reply:sayOne(p.reply,random),rows:[],total:0,by:'rule'};
   if(p.kind==='today'){const t=await today(scope);return {reply:t.rows.length?'喵～今天阿碧推這幾首：':'歌本裡還沒有歌可以推喵。',...t,scope:only(),by:'rule'};}
   if(p.kind==='random'){const f=await search(scope,normalizeWant({}),{shuffle:true});return {reply:f.rows.length?'那就交給我喵！這幾首怎麼樣：':'歌本裡還沒有歌喵。',...f,want:normalizeWant({}),scope:only(),by:'rule'};}
+  // 「X 會唱 Y 嗎」：只回答有沒有這一首，有就只出這首的卡片。
+  {const q=askedTitle(text);if(q){
+   const look=async rs=>{const f=await search(rs,normalizeWant({words:[q.title]}),{per:20});const rows=f.rows.filter(r=>sameTitle(r,q.title));const names=[...new Set(rows.map(r=>rs.find(x=>x.slug===r.room)?.name).filter(Boolean))];return {rows,names};};
+   const hit=await look(scope),song=hit.rows[0]?.title||q.title;
+   if(hit.rows.length){const who=many()?(hit.names.length>1?'有 '+hit.names.length+' 位主播會唱《'+song+'》：'+hit.names.join('、'):hit.names[0]+'會唱《'+song+'》'):scope[0].name+'會唱《'+song+'》';
+    return {reply:'會哦！'+who+' 🎤 點下面的卡片就能點歌喵～',rows:hit.rows,total:hit.rows.length,rooms:[],scope:only(),by:'title'};}
+   // 沒有叫這個名字的歌，而這兩個字其實是心情或主題（例如「曖昧」）：改推這種感覺的歌。
+   {const mood=parseWish(q.title);if(mood.kind==='find'&&mood.found&&mood.sure){const want={...mood.want,said:q.title},f=await search(scope,want);if(f.rows.length)return {reply:'沒有歌名叫《'+q.title+'》的歌喵，不過這幾首是「'+wantLabel(want)+'」感覺的，要不要聽聽看：',...f,want,scope:only(),by:'rule'};}}
+   if(!q.generic){await note(who,'missing',q.title);
+    if(!many()&&!manager){const others=rooms.filter(r=>r.id!==scope[0].id);const alt=others.length?await look(others.slice(0,20)):{rows:[],names:[]};
+     return {reply:scope[0].name+'的歌本裡還沒有《'+q.title+'》喵。'+(alt.rows.length?'不過 '+alt.names.join('、')+' 會唱喔！':'可以去許願池許願，讓'+scope[0].name+'知道你想聽～'),rows:alt.rows,total:alt.rows.length,rooms:[],act:'wish',by:'title'};}
+    return {reply:(many()?'目前還沒有主播的歌本裡有《'+q.title+'》喵。':scope[0].name+'的歌本裡還沒有《'+q.title+'》喵。')+(manager?'':'可以去許願池許願～'),rows:[],total:0,act:manager?'':'wish',by:'title'};}
+  }}
   const help=helpFor(text,manager);if(help&&!p.sure)return {reply:help.a,rows:[],total:0,act:help.act||'',by:'help'};
   const byRule=async()=>{const want={...p.want,said:text},f=await search(scope,want);return {f,want,scope:only()};};
   // 整句都看懂了，或是直接講了歌手、歌名：不用叫 AI。
