@@ -86,7 +86,8 @@ test('legacy Account upgrade rejects role, player, room, Space, Account or unexp
  const valid={role:'streamer_admin',accountId:verifiedAccount,spaceId:'space-001',playerId:null,streamerId:'papa'};
  for(const patch of [{role:'super_admin'},{accountId:'bad'},{spaceId:'space-002'},{streamerId:'other'},{playerId:'P1'},{token:'server-token'}]){
   const c=client({status:200,response:{sessionIdentity:{...valid,...patch}}});
-  c.value("admin.role='streamer_admin';admin.streamer_id='papa'");await assert.rejects(c.request(),/登入身分已變更/);
+  // 已知的空間被換掉一定要擋；舊登入本來不知道空間時，接受伺服器驗證過的空間（多空間改版後的規則）。
+  c.value("admin.role='streamer_admin';admin.streamer_id='papa'"+(patch.spaceId?";admin.spaceId='space-001'":''));await assert.rejects(c.request(),/登入身分已變更/);
   assert.equal(c.value('admin.accountId'),undefined);assert.equal(c.value('writes.admin'),undefined);
  }
  const c=client({status:200,response:{sessionIdentity:valid}});c.value("admin.role='streamer_admin';admin.streamer_id='papa';admin.accountId='00000000-0000-4000-8000-000000000002'");

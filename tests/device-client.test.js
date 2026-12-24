@@ -40,9 +40,10 @@ test('two tabs rotate the latest stored credential without replay, retaining ide
  await a.remember('streamer_admin','streamer_admin');
  await assert.rejects(b.token('streamer_admin',{streamerId:'michelle'}),/不適用/);
  await assert.rejects(b.token('player',{spaceId:'space-002'}),/不適用/);
- await assert.rejects(a.remember('super_admin','president'),/先登出/);
  await a.logout('player');assert.equal(await b.token('player'),null);
  assert.ok(await b.token('streamer_admin'));
+ // 11.03-LOGIN.1 起：新的登入直接取代這台裝置舊的登入，不再要求先登出。
+ assert.ok(await a.remember('super_admin','president'));
 });
 
 test('network failure preserves credentials, authentication expiry removes them',async()=>{

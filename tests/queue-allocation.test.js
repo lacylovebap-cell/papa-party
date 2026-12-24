@@ -78,7 +78,7 @@ test('allocated replacement uses current half pairing rules and refunds only one
  let s=allocate(),id=s.queue[0].id,a=s.songs[3],b=s.songs[4];
  s=run(s,'song',{...a,shortMode:'both',pairSongIds:[b.songId]});
  s=op(s,id,'edit',{songId:a.songId,pairSongId:b.songId});assert.equal(s.queue[0].creditCost,1);assert.equal(s.queue[0].items.length,2);assert.equal(credit(s),2);
- s=op(s,id,'edit',{songId:a.songId,pairSongId:''});assert.equal(s.queue[0].items[0].performances,2);assert.equal(credit(s),2);
+ s=op(s,id,'edit',{songId:a.songId,pairSongId:a.songId});assert.equal(s.queue[0].items[0].performances,2);assert.equal(credit(s),2);
  assert.throws(()=>op(s,id,'edit',{songId:a.songId,pairSongId:s.songs[1].songId}),/半首/);
  s=op(s,id,'cancel');assert.equal(credit(s),3);assert.equal(s.queue[0].allocationReturnedCredits,1);assert.equal(stats(s,now).received,3);
 });

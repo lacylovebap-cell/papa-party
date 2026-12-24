@@ -47,6 +47,7 @@ test('a stored unperformed reservation can be revoked with its original receipt'
 });
 test('one half-song repeated twice remains one completed song in the headline',()=>{
  let s=fixture();s.songs[0].creditCost=0.5;
- s=run(s,'onBehalf',{playerId:s.players[0].playerId,songId:s.songs[0].songId,kind:'saved',completed:true});
+ // 半首歌要明確選「本首唱兩次」（pairSongId＝自己）。
+ s=run(s,'onBehalf',{playerId:s.players[0].playerId,songId:s.songs[0].songId,pairSongId:s.songs[0].songId,kind:'saved',completed:true});
  assert.equal(s.queue[0].items[0].performances,2);assert.equal(totals(s).sung,1);
 });

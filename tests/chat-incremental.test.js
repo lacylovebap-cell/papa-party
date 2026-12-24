@@ -89,7 +89,7 @@ function frontend(api,realtimeAvailable=()=>false){
  const original={document:globalThis.document,setInterval:globalThis.setInterval,FormData:globalThis.FormData};
  const events={},listeners={},timers=[],nodes={title:{textContent:''},error:{textContent:''},older:{hidden:true}};
  const box={innerHTML:'',scrollTop:0,clientHeight:100,get scrollHeight(){return (this.innerHTML.match(/data-chat-seq=/g)||[]).length*20;}};
- const dialog={open:false,_html:'',addEventListener(type,callback){events[type]=callback;},showModal(){this.open=true;},close(){this.open=false;events.close?.();},set innerHTML(value){this._html=value;box.innerHTML='';nodes.error.textContent='';},get innerHTML(){return this._html;},querySelector(selector){return ({'h2':nodes.title,'[data-chat-messages]':box,'[data-chat-error]':nodes.error,'[data-chat="older"]':nodes.older})[selector];}};
+ const dialog={open:false,_html:'',addEventListener(type,callback){const prev=events[type];events[type]=prev?(e)=>{prev(e);return callback(e);}:callback;},showModal(){this.open=true;},close(){this.open=false;events.close?.();},set innerHTML(value){this._html=value;box.innerHTML='';nodes.error.textContent='';},get innerHTML(){return this._html;},querySelector(selector){return ({'h2':nodes.title,'[data-chat-messages]':box,'[data-chat-error]':nodes.error,'[data-chat="older"]':nodes.older})[selector];}};
  const state={manager:false,playerId:'P1',streamer:'papa',streamerName:'怕怕',demo:false};
  globalThis.document={hidden:false,body:{append(){}},createElement(){return dialog;},addEventListener(type,callback){listeners[type]=callback;}};
  globalThis.setInterval=(callback,ms)=>{timers.push({callback,ms});return timers.length;};
