@@ -1,8 +1,9 @@
 // 12.11-ABI.1 AI 小阿碧（Edge Function 端）。
 // 簡單的話用規則查（不叫 AI）；比較難懂的才用 Gemini，每人每天與全站每天都有上限，用完自動改回規則。
 // 只把「這句話＋最近幾句對話」送給 Gemini，不送帳號、玩家編號、存歌等資料；資料庫不留對話；只有「聽不懂的問題」與「找不到的歌」會記下是誰問的，只給總裁看要不要教（畫面上有告知）。
-import {askedTitle,sameTitle,fuzzyNames,fuzzyTitle,parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
+import {askedInfo,askedTitle,sameTitle,fuzzyNames,fuzzyTitle,parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
 import {taipeiDay} from '../../../src/zodiac-core.js';
+import {venuePolicyAvailableCredits} from '../../../src/venue-policy.js';
 
 export const AI_PER_PERSON=10,AI_PER_DAY=300,ROWS=5;
 export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),random=Math.random,sound=c=>globalThis.__papaPinyin?.(c)}){
@@ -96,6 +97,27 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   if(p.kind==='about')return {reply:sayOne(p.reply,random),rows:[],total:0,by:'rule'};
   if(p.kind==='today'){const t=await today(scope);return {reply:t.rows.length?'喵～今天阿碧推這幾首：':'歌本裡還沒有歌可以推喵。',...t,scope:only(),by:'rule'};}
   if(p.kind==='random'){const f=await search(scope,normalizeWant({}),{shuffle:true});return {reply:f.rows.length?'那就交給我喵！這幾首怎麼樣：':'歌本裡還沒有歌喵。',...f,want:normalizeWant({}),scope:only(),by:'rule'};}
+  // 簡單問答：現在空閒嗎、排到我了嗎、我還有幾首存歌、最近唱了什麼。
+  {const kind=askedInfo(text);if(kind){
+   const target=scope.length===1?scope[0]:room,name=target.name,space=encodeURIComponent(target.spaceId||'space-001'),sid=encodeURIComponent(target.id);
+   const rows=async q=>{const r=await api('/rest/v1/papa_v2_entities?select=data&kind='+q+'&space_id=eq.'+space+'&data->>streamer_id=eq.'+sid).catch(()=>null);return Array.isArray(r)?r.map(x=>x.data).filter(Boolean):[];};
+   const label=q=>(q.items?.map(i=>i.title).filter(Boolean).join(' ＋ ')||q.title||'一首歌');
+   if((kind==='turn'||kind==='balance')&&who.role!=='player')return {reply:kind==='turn'?'這個要用玩家帳號問才知道是誰的歌喵。':'存歌要用玩家帳號問，我才知道是誰的喵。',rows:[],total:0,by:'info'};
+   if(kind==='idle'||kind==='turn'){
+    const active=(await rows('eq.queue&data->>status=in.(waiting,pending)')).sort((a,b)=>(Number(a._order)||0)-(Number(b._order)||0)||String(a.at||'').localeCompare(String(b.at||'')));
+    if(kind==='idle')return {reply:active.length?name+'現在待播有 '+active.length+' 首喵'+(active.length<=2?'，很快就輪得到～':'，要等一下下喔。'):name+'現在空閒中喵，待播是空的，快來點歌～',rows:[],total:0,by:'info'};
+    const mine=active.map((q,i)=>({q,i})).filter(x=>x.q.playerId===who.playerId);
+    return {reply:mine.length?mine.map(x=>'《'+label(x.q)+'》排第 '+(x.i+1)+' 首').join('、')+(mine[0].i===0?'，就是現在這首喵！':'，前面還有 '+mine[0].i+' 首喵。'):'你在'+name+'這裡目前沒有在排的歌喵。',rows:[],total:0,by:'info'};
+   }
+   if(kind==='balance'){
+    const pid=encodeURIComponent(who.playerId),mineQ='&data->>playerId=eq.'+pid,ledger=await rows('eq.ledger'+mineQ),queue=await rows('eq.queue'+mineQ+'&data->>status=in.(waiting,pending)');
+    const mini={ledger,queue},left=pool=>{try{return venuePolicyAvailableCredits(mini,who.playerId,pool);}catch{return null;}},a=left('shengma'),r=left('radio');
+    if(a===null)return {reply:'存歌我一時算不出來喵，請到「我的」看看。',rows:[],total:0,by:'info'};
+    return {reply:'你在'+name+'這裡還有 '+a+' 首存歌喵'+(r?'，電台還有 '+r+' 首':'')+'。',rows:[],total:0,by:'info'};
+   }
+   const done=(await rows('eq.queue&data->>status=eq.completed&order=data->>completedAt.desc.nullslast&limit=20')).sort((a,b)=>String(b.completedAt||b.effective_at||b.at||'').localeCompare(String(a.completedAt||a.effective_at||a.at||''))).slice(0,5);
+   return {reply:done.length?name+'最近唱了：\n'+done.map(q=>'・《'+label(q)+'》').join('\n'):name+'最近還沒有唱完的歌喵。',rows:[],total:0,by:'info'};
+  }}
   // 「X 會唱 Y 嗎」：只回答有沒有這一首，有就只出這首的卡片。
   {const q=askedTitle(text);if(q){
    const look=async rs=>{const f=await search(rs,normalizeWant({words:[q.title]}),{per:20});const rows=f.rows.filter(r=>sameTitle(r,q.title));const names=[...new Set(rows.map(r=>rs.find(x=>x.slug===r.room)?.name).filter(Boolean))];return {rows,names};};

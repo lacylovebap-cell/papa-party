@@ -239,3 +239,12 @@ export function fuzzyTitle(asked,titles,sound){
   if(soundsLike(want,have,sound,0))return t;if(!best&&[...want].length>=4&&soundsLike(want,have,sound,1))best=t;}
  return best;
 }
+// 12.24-ABI.5 簡單問答：查現有資料就能回答，不叫 AI。
+export function askedInfo(text){
+ const t=String(text||'').replace(/[\s　?？!！。，,~～…]+/g,'');if(!t||t.length>40)return null;
+ if(/(排到我|輪到我|我排第幾|排第幾|我的歌(排|還要|多久)|還要等多久|要等多久|我前面(還)?有幾)/.test(t))return 'turn';
+ if(/(我(還)?(有|剩)(幾|多少)首|我的存歌|存歌(還)?(有|剩)(幾|多少)|我(還)?剩(幾|多少)|我有多少存歌)/.test(t))return 'balance';
+ if(/((最近|剛剛|剛才|今天|昨天)(都)?(唱了|唱過|唱什麼|唱哪|在唱)|唱過哪些|唱了哪些|上一首唱)/.test(t))return 'recent';
+ if(/(空閒|有空嗎|有沒有空|忙嗎|忙不忙|待播(有|還有)?(幾|多少)首|(幾|多少)首待播|排(很)?多嗎|現在(可以|能)點|還能點歌嗎|有人在排)/.test(t))return 'idle';
+ return null;
+}

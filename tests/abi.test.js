@@ -45,12 +45,14 @@ test('找到的原因要講清楚：歌詞真的有、還是 AI 印象',()=>{
 /* ── Edge ── */
 const player={role:'player',accountId:'acc-1',playerId:'P1'},manager={role:'streamer_admin',accountId:'acc-9',streamer_id:'papa'},room={id:'papa',spaceId:'space-001',display_name:'怕怕'};
 const row=(id,title='歌',artist='人')=>({songId:id,title,artist,moods:['失戀'],hit:''});
-function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={},titles=[]}={}){
+function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={},titles=[],entities=[]}={}){
  const notes=[],taught=[];
  const calls=[],asked=[],cache=new Map();let used=0;
  const api=async(path,body)=>{calls.push({path,body});
   if(path.endsWith('papa_song_mood_match')){const rows=find(body);return {rows,total:rows.length};}
   if(path.endsWith('papa_abi_match_rooms'))return Object.fromEntries(body.rooms.map(id=>{const rows=find({...body,requested_room:id});return [id,{rows,total:rows.length}];}));
+  if(path.startsWith('/rest/v1/papa_v2_entities?')){const q=new URLSearchParams(path.split('?')[1]),kind=q.get('kind').replace('eq.',''),st=q.get('data->>status'),pid=q.get('data->>playerId'),room=q.get('data->>streamer_id').replace('eq.','');
+   return entities.filter(e=>e.kind===kind&&e.data.streamer_id===room&&(!pid||e.data.playerId===pid.replace('eq.',''))&&(!st||(st.startsWith('in.')?st.slice(4,-1).split(','):[st.replace('eq.','')]).includes(e.data.status))).map(e=>({data:e.data}));}
   if(path.endsWith('papa_abi_room_titles'))return titles.filter(t=>body.rooms.includes(t.room));
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
@@ -225,4 +227,16 @@ test('同音比對：兩個字要全部同音，長名字可以錯一個字',asy
  assert.equal(fuzzyNames('孩兒會唱嗎',[{name:'素兒'}],snd).length,0);
  assert.equal(fuzzyTitle('晴添',[{title:'晴天'}],c=>c),null,'兩個字的歌名不能隨便猜');
  assert.equal(fuzzyTitle('告白汽球',[{title:'告白氣球'}],c=>c)?.title,'告白氣球');
+});
+
+test('簡單問答：空閒嗎、排到我了嗎、我還有幾首存歌、最近唱了什麼',async()=>{
+ const q=(id,status,playerId,title,o,extra={})=>({kind:'queue',data:{id,streamer_id:'papa',status,playerId,title,_order:o,...extra}});
+ const l=(amount,extra={})=>({kind:'ledger',data:{streamer_id:'papa',playerId:'P1',amount,...extra}});
+ const e=edge({entities:[q('q1','waiting','P2','晴天',1),q('q2','waiting','P1','小幸運',2,{kind:'saved',creditCost:1}),q('q3','completed','P3','曖昧',0,{completedAt:'2026-12-24T10:00:00Z'}),q('q4','completed','P3','倒數',0,{completedAt:'2026-12-24T11:00:00Z'}),l(10),l(3),l(-1),l(5,{storage_pool:'radio'})]});
+ let r=await e.abi.chat(player,room,{text:'怕怕現在空閒嗎？'});assert.match(r.reply,/怕怕現在待播有 2 首/);
+ r=await e.abi.chat(player,room,{text:'排到我了嗎'});assert.match(r.reply,/《小幸運》排第 2 首，前面還有 1 首/);
+ r=await e.abi.chat(player,room,{text:'我還有幾首存歌'});assert.match(r.reply,/還有 11 首存歌喵，電台還有 5 首/,'12 首扣掉排隊中保留的 1 首');
+ r=await e.abi.chat(player,room,{text:'最近唱了什麼'});assert.match(r.reply,/最近唱了：\n・《倒數》\n・《曖昧》/);
+ r=await e.abi.chat(manager,room,{text:'我還有幾首存歌'});assert.match(r.reply,/玩家帳號/);
+ assert.equal(e.asked.length,0);assert.equal(e.used(),0);
 });
