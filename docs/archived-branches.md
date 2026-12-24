@@ -1,7 +1,7 @@
-# 已整理的分支（2026-12-24）
+# 可以刪掉的分支（2026-12-24 檢查）
 
-這些分支的內容都已經完整在 main 裡面，所以從 GitHub 的分支清單移除，讓清單只剩還在進行的工作。
-需要時可以用下面的 commit 重新建立，例如：`git push origin <commit>:refs/heads/<分支名>`。
+這些分支的內容都已經完整在 main 裡面，刪掉不會少任何程式。AI 的連線不能刪 GitHub 分支，可以在 GitHub 網頁的 Branches 頁面刪除。
+刪掉後若需要，可以用下面的 commit 重新建立，例如：`git push origin <commit>:refs/heads/<分支名>`。
 
 | 分支 | commit |
 |---|---|
