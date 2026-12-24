@@ -158,6 +158,33 @@ async function manualLayer(space: string, hs = hourStart()) {
   return { freq, schedule, scheduleFull: FULL_IMPORT, ext: ext ?? [], hourly: Object.fromEntries((hourly ?? []).map((h) => [h.subject, h])) };
 }
 
+// 每小時實際是誰主持（12.25）：班表有寫、那位那小時也開著看板（或整小時沒人開）→ 照班表；
+// 班表沒寫主持 → 算開著看板的那位（先接上一小時的主持，再接下一小時班表那位，再看誰有填收益、排麥序）；
+// 班表那位整小時都沒開、上一小時的主持還開著（或有人填了那小時收益）→ 算臨時代班（例如班表寫烈子、樹兒接著主持）。事後才打開看的（開的時間不在那小時內）不算
+function whoHosted(plan: any[] | null, rows: any[] | null) {
+  const named = new Map<number, string>();
+  for (const p of plan ?? []) if (p.host) named.set(Date.parse(p.hour), p.host);
+  const opened = new Map<number, any[]>();
+  for (const r of rows ?? []) {
+    const t = Date.parse(r.hour), seen = r.seen_at ? Date.parse(r.seen_at) : NaN;
+    if (seen >= t && seen <= t + HOUR + 5 * 60e3) { if (!opened.has(t)) opened.set(t, []); opened.get(t)!.push(r); }
+  }
+  const out = new Map<number, string>();
+  for (const t of [...new Set([...named.keys(), ...opened.keys()])].sort((x, y) => x - y)) {
+    const n = named.get(t), c = opened.get(t) ?? [];
+    const prev = out.get(t - HOUR), next = named.get(t + HOUR);
+    if (n) {
+      // 班表那位沒開、別人開著：只有「接著上一小時主持下來」或「那小時有填收益」的才算代班（只是開著看的，例如怕怕，不算）
+      const sub = c.some((r) => r.host === n) ? null : c.find((r) => r.host === prev) ?? c.find((r) => String(r.revenue ?? "").trim());
+      out.set(t, sub ? sub.host : n);
+      continue;
+    }
+    const pick = c.find((r) => r.host === prev) ?? c.find((r) => r.host === next) ?? c.find((r) => String(r.revenue ?? "").trim()) ?? c.find((r) => r.lineup?.length) ?? c[0];
+    out.set(t, pick.host);
+  }
+  return out;
+}
+
 // 主持人自己的資料：當檔名單、記事本、打卡表要用的每小時明細
 async function hostLayer(space: string, host: string, touch = true, hs = hourStart()) {
   const hsMs = Date.parse(hs);
@@ -183,12 +210,13 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at,edited_by,edited_tag").eq("space_id", space).eq("host", host).maybeSingle(),
   ]);
   // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
-  const [{ data: plan }, { data: biz }] = await Promise.all([
+  const [{ data: plan }, { data: biz }, { data: everyone }] = await Promise.all([
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", since).lte("hour", hs),
     db.from("papa_host_share").select("open_from,open_to,extend_until").eq("space_id", space).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("papa_host_shift").select("host,hour,lineup,revenue,seen_at").eq("space_id", space).gte("hour", since).lte("hour", hs),
   ]);
-  // 班表那一格沒寫主持（例如只匯了麥序）＝那小時沒排班表，照「開著看板的連續那段」算（12.21）
-  const planOf = new Map((plan ?? []).filter((p) => p.host).map((p) => [Date.parse(p.hour), p.host]));
+  // 每小時實際的主持：照班表；班表沒寫主持或班表那位沒來、別人開著看板代班，就算代班的那位（12.25）
+  const planOf = whoHosted(plan, everyone);
   const planLineup = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.lineup ?? []]));
   // 開門前、打烊後（沒加班）的小時不算主持時段
   const rows = (shifts ?? []).filter((x) => bizHour(Date.parse(x.hour), biz));
@@ -306,26 +334,16 @@ async function dayBoard(share: string) {
   const counts = (host: string, t: number) => t < Y + openLen || !!String(rowOf(host, t)?.revenue ?? "").trim();
   // 每位主持連續排班的一段＝一張打卡表（跟看板上一樣）
   const blocks: { host: string; hours: number[] }[] = [];
-  // 班表有寫主持就照班表；那小時班表沒寫主持（或沒匯），就算當時自己開著看板的主持（12.21；事後才打開看的不算）
-  const named = new Set((plan ?? []).filter((p) => p.host).map((p) => Date.parse(p.hour)));
-  const opened = (rows ?? []).filter((r) => { const t = Date.parse(r.hour), seen = r.seen_at ? Date.parse(r.seen_at) : NaN; return !named.has(t) && seen >= t && seen <= t + HOUR + 5 * 60e3; });
-  // 同一小時有兩人以上開著看板（例如怕怕自己也開著看）：一小時只算一位主持，先接上一小時的主持，再看誰有填收益、排麥序（12.22）
-  const hostAt = new Map<number, string>();
-  for (const p of plan ?? []) if (p.host) hostAt.set(Date.parse(p.hour), p.host as string);
-  for (const t of [...new Set(opened.map((r) => Date.parse(r.hour)))].sort((x, y) => x - y)) {
-    const c = opened.filter((r) => Date.parse(r.hour) === t);
-    const prev = hostAt.get(t - HOUR), next = hostAt.get(t + HOUR);
-    const pick = c.find((r) => r.host === prev) ?? c.find((r) => r.host === next) ?? c.find((r) => String(r.revenue ?? "").trim()) ?? c.find((r) => r.lineup?.length) ?? c[0];
-    hostAt.set(t, pick.host);
-  }
-  const slots = [...hostAt].map(([t, host]) => ({ host, t })).sort((x, y) => x.t - y.t);
+  // 每小時實際的主持（跟看板同一套）：照班表；班表沒寫或班表那位沒來、別人開著看板代班，就算代班的那位（12.25）
+  const named = new Map((plan ?? []).filter((p) => p.host).map((p) => [Date.parse(p.hour), p.host as string]));
+  const slots = [...whoHosted(plan, rows)].map(([t, host]) => ({ host, t })).sort((x, y) => x.t - y.t);
   for (const { host, t } of slots) {
     if (!host || !counts(host, t)) continue;
     const last = blocks.find((b) => b.host === host && b.hours[b.hours.length - 1] === t - HOUR);
     if (last) last.hours.push(t); else blocks.push({ host, hours: [t] });
   }
   // 只靠開看板、整段沒排麥序也沒填收益（例如打烊前後有人開著看）：不算一張打卡表
-  const real = blocks.filter(({ host, hours }) => hours.some((t) => named.has(t) || String(rowOf(host, t)?.revenue ?? "").trim() || rowOf(host, t)?.lineup?.length));
+  const real = blocks.filter(({ host, hours }) => hours.some((t) => named.get(t) === host || String(rowOf(host, t)?.revenue ?? "").trim() || rowOf(host, t)?.lineup?.length));
   // 同一位主持一晚中間斷開（例如 19–20、21–23）合併成一張，主持時段寫「19-20、21-23」（跟看板 SHARE.82 一樣）
   const merged: { host: string; hours: number[] }[] = [];
   for (const b of real) { const m = merged.find((x) => x.host === b.host); if (m) m.hours.push(...b.hours); else merged.push({ host: b.host, hours: [...b.hours] }); }
