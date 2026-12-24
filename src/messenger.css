@@ -267,3 +267,12 @@ dialog.chat-dialog .dialog-head{gap:8px}
 .chat-dialog .chat-thread small{align-self:center;white-space:nowrap}
 .chat-dialog [data-chat-threads]>.tiny{flex:none;align-self:flex-start}
 @media(max-width:420px){.chat-dialog .chat-thread{grid-template-columns:1fr}.chat-dialog .chat-thread small{justify-self:start}}
+/* 12.24-DM.3 私訊列表跳頁：輸入頁碼按「跳頁」或 Enter；只有一頁時不顯示。顏色跟著主播主題，手機自動換行。 */
+.chat-dialog .chat-pager{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:12px 0 2px}
+.chat-dialog .chat-pager[hidden],.chat-dialog .chat-pager [hidden]{display:none!important}
+.chat-dialog .chat-pager .page-jump{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.chat-dialog .chat-pager input{width:56px!important;min-height:32px;margin:0;padding:4px 6px;text-align:center;border-radius:10px}
+.chat-dialog .chat-pager input:focus-visible{outline:2px solid var(--pm-acc,#9b6bd8);outline-offset:1px}
+.chat-dialog .chat-pager button{min-height:32px!important;padding:0 12px!important;border-radius:999px!important;font-size:12.5px!important}
+.chat-dialog .chat-pager [data-chat="jump"]{color:#fff!important;border-color:transparent!important;background:linear-gradient(135deg,var(--pm-acc,#9b6bd8),color-mix(in srgb,var(--pm-acc,#9b6bd8) 62%,#000))!important}
+@media (max-width:430px){.chat-dialog .chat-pager{gap:4px}.chat-dialog .chat-pager button{padding:0 9px!important}.chat-dialog .chat-pager input{width:44px!important;padding:4px 2px}.chat-dialog .chat-pager .page-jump{gap:3px;font-size:12.5px}}

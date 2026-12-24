@@ -192,7 +192,7 @@ export function noteworthy(text){const t=clip(text,60);return t.length>=3&&t.len
 // 12.24-ABI.3 「X 會唱 Y 嗎」：先當成在問某一首歌，只回答有或沒有，不要列出一堆相關的歌。
 const ASK_HEAD=/^(?:請問|請|問一下|想問|那|欸|誒|嗨|阿碧|小阿碧|喵)+/;
 const ASK_TAIL=/(?:這首歌|這首|那首歌|那首)?(?:嗎|嘛|麼|么|呢|喵|啊|呀|吧)*$/;
-const ASK_SING=/^(?:有人|有誰|誰|你們|妳|你)?(?:會不會唱|會唱|能不能唱|能唱|可以唱|有沒有唱過|有沒有唱|有唱過|有在唱)(.+)$/;
+const ASK_SING=/^(?:有人|有誰|誰|有哪(?:個|位|些)(?:主播)?|哪(?:個|位|些)(?:主播)?|你們|妳|你)?(?:會不會唱|會唱|能不能唱|能唱|可以唱|有沒有唱過|有沒有唱|有唱過|有在唱)(.+)$/;
 const ASK_HAVE=/^(?:有沒有|有)(.+?)(?:這首歌|這首|那首歌|那首)$/;
 const ASK_THIS=/^(.+?)(?:這首歌|這首|那首歌|那首)(?:有沒有|會不會唱|會唱|有人會唱|誰會唱|有)?$/;
 const GENERIC=/歌|首|什麼|甚麼|哪|些|一點|推薦|類型|風格|心情/;
@@ -239,12 +239,33 @@ export function fuzzyTitle(asked,titles,sound){
   if(soundsLike(want,have,sound,0))return t;if(!best&&[...want].length>=4&&soundsLike(want,have,sound,1))best=t;}
  return best;
 }
+// 12.24-ABI.6「誰會唱周杰倫」：問的是歌手。歌手欄可能是「周杰倫、費玉清」這種合唱寫法。
+const artistParts=a=>String(a||'').split(/[、,，/／&＆+＋]|\s+(?:feat\.?|ft\.?|x)\s+/i).map(plainTitle).filter(Boolean);
+export const singerOf=asked=>String(asked||'').replace(/(?:的|唱的)(?:歌曲?|作品|歌們)?$/,'').replace(/^(?:歌手)/,'');
+export function sameArtist(row,asked){const want=plainTitle(singerOf(asked));return [...want].length>=2&&artistParts(row?.artist).some(a=>a===want);}
+export function fuzzyArtist(asked,titles,sound){
+ const want=plainTitle(singerOf(asked));if([...want].length<2)return '';let best='';
+ for(const t of titles||[])for(const a of artistParts(t?.artist)){if([...a].length!==[...want].length)continue;
+  if(a===want||soundsLike(want,a,sound,0))return a;if(!best&&[...want].length>=4&&soundsLike(want,a,sound,1))best=a;}
+ return best;
+}
 // 12.24-ABI.5 簡單問答：查現有資料就能回答，不叫 AI。
 export function askedInfo(text){
  const t=String(text||'').replace(/[\s　?？!！。，,~～…]+/g,'');if(!t||t.length>40)return null;
  if(/(排到我|輪到我|我排第幾|排第幾|我的歌(排|還要|多久)|還要等多久|要等多久|我前面(還)?有幾)/.test(t))return 'turn';
  if(/(我(還)?(有|剩)(幾|多少)首|我的存歌|存歌(還)?(有|剩)(幾|多少)|我(還)?剩(幾|多少)|我有多少存歌)/.test(t))return 'balance';
  if(/((最近|剛剛|剛才|今天|昨天)(都)?(唱了|唱過|唱什麼|唱哪|在唱)|唱過哪些|唱了哪些|上一首唱)/.test(t))return 'recent';
- if(/(空閒|有空嗎|有沒有空|忙嗎|忙不忙|待播(有|還有)?(幾|多少)首|(幾|多少)首待播|排(很)?多嗎|現在(可以|能)點|還能點歌嗎|有人在排)/.test(t))return 'idle';
+ if(/(空閒|有空嗎|有沒有空|忙嗎|忙不忙|待播(有|還有)?(幾|多少)首|(幾|多少)首待播|排(很)?多嗎|現在(可以|能)點(歌)?嗎|還能點歌嗎|有人在排)/.test(t))return 'idle';
+ // 12.24-ABI.6
+ if(/(我的)?許願(學)?(到哪|進度|怎麼樣|學會了沒|學會了嗎|有沒有學)|我許的(願|歌)/.test(t))return 'wishes';
+ if(/(最常|最多人|最多)(被)?(點|唱)|最熱門|點(最多|很多)的|人氣(歌|最高)|最紅/.test(t))return 'top';
+ if(/(最近|新)(學|練)(了|會)?(什麼|甚麼|哪|啥)|新(學|練)的歌|有什麼新歌|新歌(有)?(哪些|什麼)/.test(t))return 'fresh';
+ if(/(歌本|歌單)(有|裡有|總共)?(幾|多少)首|會(唱)?(幾|多少)首|總共(會)?(幾|多少)首|^(有)?(幾|多少)首歌$|有(幾|多少)首歌/.test(t))return 'count';
+ return null;
+}
+// 只在瀏覽器裡就能回答的問題（用頁面上已經有的資料，跟畫面顯示的數字一樣）。
+export function askedLocal(text){
+ const t=String(text||'').replace(/[\s　?？!！。，,~～…]+/g,'');if(!t||t.length>40)return null;
+ if(/((這|本)個?小時|現在)(我)?(還)?(能|可以)(點|提)(幾|多少)|(還)?(有|剩)(幾|多少)(首)?(額度|可以點|能點)|額度(還)?(有|剩)(多少|幾)|提歌額度|還能提幾首|還可以提幾首/.test(t))return 'quota';
  return null;
 }

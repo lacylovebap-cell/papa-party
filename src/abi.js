@@ -1,12 +1,12 @@
 // 12.11-ABI.1 AI 小阿碧：首頁、歌本、主播待播等頁面隨時都在的浮動小貓。
 // 問歌 → 伺服器回歌曲編號 → 這裡只顯示目前歌本真的有的歌；點歌／提歌／加入待播全部沿用原本流程。
 // 對話只留在這個分頁，關掉分頁、換帳號就清掉；不輪詢、不存資料庫。
-import {hitLabel} from './abi-core.js?v=12.11-ABI.1';
+import {hitLabel,askedLocal} from './abi-core.js?v=12.24-ABI.6';
 import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
 const KEY='pa-abi-pos',SOUND='pa-abi-sound',LOG='pa-abi-log',SIZE=58;
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{}}){
+export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{},local=()=>null}){
  const mini=catHtml({part:'head',cls:'still'});
  let tipTimer=0,fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,left=null,moodTimer=0,lastMeow=0;const voices={};
  const ctx=()=>context()||{};
@@ -106,7 +106,11 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
  function say(text){
   if(busy)return;const history=log.slice(-4).map(m=>({me:!!m.me,text:m.text}));
   const i=panel.querySelector('[data-abi-input]');if(i)i.value='';
-  log.push({me:true,text});return send({text,history});
+  log.push({me:true,text});
+  // 12.24-ABI.6「這小時還能點幾首」：用這一頁上的數字馬上回答（跟額度卡片一樣），不用等伺服器。
+  const kind=askedLocal(text);let quick=null;if(kind){try{quick=local(kind,text);}catch{}}
+  if(typeof quick==='string'&&quick){turn++;log.push({text:quick});feel('talk',2600);log=log.slice(-40);keep();paint();return;}
+  return send({text,history});
  }
  function onClick(e){
   const b=e.target.closest?.('[data-abi]');if(!b)return;const a=b.dataset.abi;

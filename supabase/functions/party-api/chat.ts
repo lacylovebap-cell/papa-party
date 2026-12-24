@@ -78,10 +78,13 @@ async function chatOperation(b:any,who:any,s:any){
  const actorContext={role:who?.role,account_id:who?.accountId||null,space_id:space,
   player_id:who?.playerId||null,actor_streamer_id:who?.streamer_id||null,streamer_id:room.id};
  if(b.op==='chatInbox'){
-  const rows=await api('/rest/v1/rpc/papa_chat_inbox',{room:room.id,owner_player:a.manager?null:a.player,reader_key:a.reader,page_number:Math.max(0,Math.min(100000,Math.floor(Number(b.page)||0)))});
+  const owner_player=a.manager?null:a.player;
+  // 12.24-DM.3 同時查總共幾位玩家，畫面才能跳頁、限制頁碼（查不到就照舊只有上一頁／下一頁）。
+  const [rows,count]=await Promise.all([api('/rest/v1/rpc/papa_chat_inbox',{room:room.id,owner_player,reader_key:a.reader,page_number:Math.max(0,Math.min(100000,Math.floor(Number(b.page)||0)))}),api('/rest/v1/rpc/papa_chat_inbox_total',{room:room.id,owner_player}).catch(()=>null)]);
   const visible=rows.slice(0,50),players=await chatPlayers([...visible.map((r:any)=>r.player_id),...(a.player?[a.player]:[])],space);
   if(a.player&&!players.has(a.player))throw Error('找不到玩家');
-  return {rows:visible.map((r:any)=>({...r,player_name:players.get(r.player_id)?.name||'玩家'})),hasMore:rows.length>50};
+  const total=Number.isSafeInteger(Number(count))&&Number(count)>=0?Number(count):null;
+  return {rows:visible.map((r:any)=>({...r,player_name:players.get(r.player_id)?.name||'玩家'})),hasMore:rows.length>50,...(total===null?{}:{total,pages:Math.max(1,Math.ceil(total/50))})};
  }
  const player=a.player?(await chatPlayers([a.player],space)).get(a.player):null;
  if(a.player&&!player)throw Error('找不到玩家');

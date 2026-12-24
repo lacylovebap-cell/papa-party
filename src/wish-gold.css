@@ -50,3 +50,18 @@ html #app .toolbar .ledger-gold-btn.on{color:#fff!important;border-color:transpa
 .ledger-gold-check input{width:18px;height:18px;margin:0;accent-color:var(--pm-acc,#9b6bd8)}
 .ledger-gold-check span{font-weight:800}
 .ledger-gold-check small{grid-column:2;font-size:12px;opacity:.72;line-height:1.45}
+
+/* 12.24-WISH.6 金牌月統計（存歌 → 🥇 金牌）：一格一個月，手機可以左右滑；顏色跟著主播主題，深淺色都適用。 */
+.ledger-gold-months{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(112px,1fr);gap:8px;margin:8px 0 6px;padding:2px 2px 6px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.ledger-gold-month{scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:14px;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 15%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent));
+ border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 34%,transparent)}
+.ledger-gold-month small{font-size:12px;font-weight:700;opacity:.75}
+.ledger-gold-month strong{font-size:22px;line-height:1.15;font-weight:900;color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 70%,var(--home-text,#fff))}
+.ledger-gold-month strong i{font-style:normal;font-size:12.5px;font-weight:700;opacity:.8}
+.ledger-gold-month span{font-size:12px;line-height:1.35;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ledger-gold-month:first-child{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 60%,transparent)}
+@media (min-width:700px){.ledger-gold-months{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));overflow:visible}}
+
+/* 12.24-WISH.6 許願：學會日期＋花了幾天 */
+.wish-learned{display:block;margin-top:3px;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 66%,var(--home-text,#fff))}

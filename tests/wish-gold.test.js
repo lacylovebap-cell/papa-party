@@ -40,3 +40,29 @@ test('存歌金牌標記：新增、只改備註、改首數都保留，並跟�
  s=run(s,'ledger',{...s.ledger.find(x=>x.id===small),gold:true});assert.equal(s.ledger.find(x=>x.id===small).gold,true,'舊紀錄可以補標金牌');
  s=run(s,'ledger',{playerId:pid,amount:12,gold:false});assert.equal(s.ledger.at(-1).gold,false,'問過不是金牌也記下來');
 });
+
+// 12.24-WISH.6 金牌月統計、許願學會日期
+import fs from 'node:fs';
+import vm from 'node:vm';
+function appFns(){
+ const src=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),start=src.indexOf('function goldMonthsHtml('),end=src.indexOf("function ledgerRows(",start);
+ const spent=src.split(/\r?\n/).find(l=>l.startsWith('const wishSpent='));
+ const ctx=vm.createContext({timeValue:core.timeValue,h:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),playerName:id=>({P1:'紫雲',P2:'<小明>',P3:'阿花'})[id]||'玩家',Date});
+ vm.runInContext(src.slice(start,end)+'\n'+spent+'\nthis.goldMonthsHtml=goldMonthsHtml;this.wishSpent=wishSpent;',ctx);return ctx;
+}
+test('金牌月統計：每月幾面、誰給最多；台灣日期分月；沒有金牌就不顯示',()=>{
+ const f=appFns(),y=new Date(Date.now()+8*3600000).toISOString().slice(0,4);
+ const html=f.goldMonthsHtml([{playerId:'P1',at:y+'-12-01T02:00:00Z'},{playerId:'P1',at:y+'-12-05T02:00:00Z'},{playerId:'P2',at:y+'-12-06T02:00:00Z'},{playerId:'P2',at:y+'-11-30T16:30:00Z'},{playerId:'P3',at:y+'-11-02T02:00:00Z'},{playerId:'P2',at:'2025-10-02T02:00:00Z'}]);
+ const months=[...html.matchAll(/<small>([^<]+)<\/small><strong>(\d+) <i>面<\/i><\/strong><span>([^<]*(?:&lt;[^<]*)?)<\/span>/g)].map(m=>[m[1],Number(m[2]),m[3]]);
+ assert.deepEqual(months,[['12 月',4,'最多 紫雲 ×2'],['11 月',1,'阿花'],['2025 年 10 月',1,'&lt;小明&gt;']],'11/30 16:30Z 是台灣 12/1，算 12 月；名字有跳脫');
+ assert.equal(f.goldMonthsHtml([]),'');
+ const many=f.goldMonthsHtml([{playerId:'P1',at:y+'-09-01T02:00:00Z'},{playerId:'P3',at:y+'-09-02T02:00:00Z'}]);assert.match(many,/2 位玩家/);
+ const lots=f.goldMonthsHtml(Array.from({length:9},(_,i)=>({playerId:'P1',at:'2026-0'+(i+1)+'-10T02:00:00Z'})));assert.equal((lots.match(/ledger-gold-month"/g)||[]).length,6,'最多列最近 6 個月');
+});
+test('許願學會日期：花了幾天（台灣日期），當天學會另外寫',()=>{
+ const f=appFns();
+ assert.equal(f.wishSpent('2026-12-01T16:30:00Z','2026-12-20T05:00:00Z'),'花了 18 天','12/1 16:30Z 是台灣 12/2');
+ assert.equal(f.wishSpent('2026-12-20T01:00:00Z','2026-12-20T09:00:00Z'),'當天就學會');
+ const src=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+ assert.match(src,/實現（'\+wishSpent\(w\.at,learned\)\+'）'/,'玩家卡片顯示花了幾天');assert.match(src,/class="wish-learned">✅ \$\{wishDay\(learned\)\} 學會 · \$\{wishSpent\(w\.at,learned\)\}/,'主播卡片顯示學會日期');
+});

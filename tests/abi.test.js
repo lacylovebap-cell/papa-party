@@ -45,7 +45,7 @@ test('找到的原因要講清楚：歌詞真的有、還是 AI 印象',()=>{
 /* ── Edge ── */
 const player={role:'player',accountId:'acc-1',playerId:'P1'},manager={role:'streamer_admin',accountId:'acc-9',streamer_id:'papa'},room={id:'papa',spaceId:'space-001',display_name:'怕怕'};
 const row=(id,title='歌',artist='人')=>({songId:id,title,artist,moods:['失戀'],hit:''});
-function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={},titles=[],entities=[]}={}){
+function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={},titles=[],entities=[],facts={}}={}){
  const notes=[],taught=[];
  const calls=[],asked=[],cache=new Map();let used=0;
  const api=async(path,body)=>{calls.push({path,body});
@@ -54,6 +54,7 @@ function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',f
   if(path.startsWith('/rest/v1/papa_v2_entities?')){const q=new URLSearchParams(path.split('?')[1]),kind=q.get('kind').replace('eq.',''),st=q.get('data->>status'),pid=q.get('data->>playerId'),room=q.get('data->>streamer_id').replace('eq.','');
    return entities.filter(e=>e.kind===kind&&e.data.streamer_id===room&&(!pid||e.data.playerId===pid.replace('eq.',''))&&(!st||(st.startsWith('in.')?st.slice(4,-1).split(','):[st.replace('eq.','')]).includes(e.data.status))).map(e=>({data:e.data}));}
   if(path.endsWith('papa_abi_room_titles'))return titles.filter(t=>body.rooms.includes(t.room));
+  if(path.endsWith('papa_abi_room_facts'))return facts[body.room]||{songs:0,fresh:[],top:[]};
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
   if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}
@@ -97,9 +98,9 @@ function dom(){
  const make=()=>{const l={};return {listeners:l,style:{setProperty(){}},className:'',innerHTML:'',hidden:false,setAttribute(){},append(){},focus(){},addEventListener:(t,f)=>l[t]=f,querySelector:()=>null,getBoundingClientRect:()=>({left:0,top:0,width:60})};};
  const made=[];return {made,document:{createElement:()=>{const e=make();made.push(e);return e;},head:{append(){}},body:{append(){}},documentElement:{classList:{add(){},remove(){}}}}};
 }
-function ui({ctx={},songs={},reply=async()=>({reply:'喵',rows:[]})}={}){
+function ui({ctx={},songs={},reply=async()=>({reply:'喵',rows:[]}),local}={}){
  const d=dom(),calls=[],toasts=[],added=[],c={loggedIn:true,manager:false,hostName:'怕怕',identity:'a',...ctx};
- const abi=createAbi({document:d.document,window:{innerWidth:390,innerHeight:800},api:async b=>{calls.push(b);return reply(b);},toast:t=>toasts.push(t),song:id=>songs[id]||null,addToQueue:id=>added.push(id),context:()=>c});
+ const abi=createAbi({document:d.document,window:{innerWidth:390,innerHeight:800},api:async b=>{calls.push(b);return reply(b);},toast:t=>toasts.push(t),song:id=>songs[id]||null,addToQueue:id=>added.push(id),...(local?{local}:{}),context:()=>c});
  abi.sync();return {abi,c,calls,toasts,added,html:()=>d.made[2].innerHTML,click:data=>d.made[2].listeners.click({target:{closest:()=>({dataset:data})}})};
 }
 const songs={s1:{title:'<b>甲</b>',artist:'歌手'},s2:{title:'乙',artist:''}};
@@ -239,4 +240,39 @@ test('簡單問答：空閒嗎、排到我了嗎、我還有幾首存歌、最�
  r=await e.abi.chat(player,room,{text:'最近唱了什麼'});assert.match(r.reply,/最近唱了：\n・《倒數》\n・《曖昧》/);
  r=await e.abi.chat(manager,room,{text:'我還有幾首存歌'});assert.match(r.reply,/玩家帳號/);
  assert.equal(e.asked.length,0);assert.equal(e.used(),0);
+});
+
+test('12.24-ABI.6 歌本幾首、最近新學、最常被點、我的許願：查資料回答，不叫 AI',async()=>{
+ const w=(title,status,extra={})=>({kind:'wishes',data:{streamer_id:'papa',playerId:'P1',title,status,at:extra.at||'2026-12-01T00:00:00Z',...extra}});
+ const e=edge({facts:{papa:{songs:580,fresh:[{songId:'n1',title:'罪般配',artist:'伊玥'}],top:[{songId:'t1',title:'時光走散',artist:'怕怕',n:6},{songId:'t2',title:'晴天',artist:'周杰倫',n:3}]}},
+  entities:[w('小幸運','學習中',{at:'2026-12-02T00:00:00Z'}),w('倒數','已學會',{at:'2026-12-03T00:00:00Z',events:[{at:'2026-12-20T05:00:00Z',from:'學習中',to:'已學會'}],gold:{ledgerId:'L1'}}),{kind:'wishes',data:{streamer_id:'papa',playerId:'P9',title:'別人的',status:'收到'}}]});
+ let r=await e.abi.chat(player,room,{text:'怕怕的歌本有幾首？'});assert.match(r.reply,/怕怕的歌本有 580 首歌/);assert.equal(r.rows.length,0);
+ r=await e.abi.chat(player,room,{text:'最近新學了什麼'});assert.match(r.reply,/最近新學了這幾首/);assert.deepEqual(r.rows.map(x=>x.songId),['n1']);assert.equal(r.rows[0].room,undefined,'這一頁的歌直接可以點');
+ r=await e.abi.chat(player,room,{text:'最常被點哪首'});assert.match(r.reply,/最常被點的是《時光走散》/);assert.equal(r.rows[0].theme,'最近 30 天被點 6 次');
+ r=await e.abi.chat(player,room,{text:'我的許願學到哪了'});assert.match(r.reply,/《倒數》已經學會了（12\/20）！ 🥇/);assert.match(r.reply,/《小幸運》正在學/);assert.doesNotMatch(r.reply,/別人的/);
+ r=await e.abi.chat(manager,room,{text:'我的許願學到哪了'});assert.match(r.reply,/玩家帳號/);
+ assert.equal(e.asked.length,0);assert.equal(e.used(),0);
+});
+test('12.24-ABI.6 「誰會唱周杰倫」：回答哪幾位主播會唱、各幾首（歌手不是歌名）',async()=>{
+ const su={id:'su',slug:'su',display_name:'素兒'};
+ const songs={papa:[row('j1','晴天','周杰倫'),row('j2','紅塵客棧','周杰倫、費玉清')],su:[row('j3','告白氣球','周杰倫')]};
+ const e=edge({find:b=>b.want?.said&&/周杰倫/.test(b.want.said)?songs[b.requested_room]||[]:[],titles:[{room:'papa',title:'晴天',artist:'周杰倫'},{room:'su',title:'告白氣球',artist:'周杰倫'}]});
+ let r=await e.abi.chat(player,room,{text:'誰會唱周杰倫'},[su]);
+ assert.match(r.reply,/有 2 位主播會唱周杰倫的歌：怕怕（2 首）、素兒（1 首）/);assert.equal(r.rows.length,3);
+ r=await e.abi.chat(player,room,{text:'哪個主播會唱周杰倫的歌'},[su]);assert.match(r.reply,/2 位主播會唱周杰倫的歌/);
+ r=await e.abi.chat(player,room,{text:'素兒會唱周杰倫嗎'},[su]);assert.match(r.reply,/^素兒會唱 1 首周杰倫的歌/);assert.deepEqual(r.rows.map(x=>x.songId),['j3']);
+ assert.equal(e.notes.length,0,'問歌手不會被記成找不到的歌');assert.equal(e.asked.length,0);
+});
+
+test('12.24-ABI.6「這小時還能點幾首」在網頁上直接回答，不等伺服器；其他問題照常問伺服器',async()=>{
+ const asked=[];const p=ui({local:(kind,text)=>{asked.push([kind,text]);return '這小時怕怕這裡還可以提 1 首喵（1 / 2），20 分鐘後重置～';}});
+ p.abi.open();await p.abi.say('這小時還能點幾首？');
+ assert.deepEqual(asked,[['quota','這小時還能點幾首？']]);assert.equal(p.calls.length,0);assert.match(p.html(),/還可以提 1 首/);assert.equal(p.abi.state().busy,false);
+ await p.abi.say('想聽失戀的歌');assert.equal(p.calls.length,1);
+ const none=ui({local:()=>null});none.abi.open();await none.abi.say('我的額度還有多少');assert.equal(none.calls.length,1,'網頁答不出來就交給伺服器');
+});
+test('12.24-ABI.6「今天唱什麼」照樣推歌，不會被當成「最近唱了什麼」',async()=>{
+ const e=edge({entities:[{kind:'queue',data:{id:'q1',streamer_id:'papa',status:'completed',title:'倒數',completedAt:'2026-12-24T10:00:00Z'}}]});
+ const r=await e.abi.chat(manager,room,{text:'今天唱什麼'});assert.match(r.reply,/今天阿碧推/);
+ const r2=await e.abi.chat(player,room,{text:'怕怕今天唱了什麼'});assert.match(r2.reply,/最近唱了/);
 });
