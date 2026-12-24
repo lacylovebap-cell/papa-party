@@ -5,11 +5,12 @@ import vm from 'node:vm';
 import {accountingDay,accountingRollover} from '../src/accounting.js';
 import {venuePolicySettings,venuePolicyLedgerPool} from '../src/venue-policy.js';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const app=fs.readFileSync('src/app.js','utf8');
 const current=app.split(/\r?\n/).find(line=>line.startsWith('function currentAccounting()'));
 
 test('today UI rejects a previous-show aggregate only at Taipei 19:00 without reusing its values',()=>{
- const context=vm.createContext({state:{summary:{day:'2026-10-12',received:5,sung:3,saved:2}},demo:false,draft:null,accountingDay,accountingRollover,isAdmin:()=>false,clock:()=>context.now,now:'2026-10-13T10:59:59Z'});
+ const context=appContext({state:{summary:{day:'2026-10-12',received:5,sung:3,saved:2}},demo:false,draft:null,accountingDay,accountingRollover,isAdmin:()=>false,clock:()=>context.now,now:'2026-10-13T10:59:59Z'});
  vm.runInContext(current,context);
  assert.equal(context.currentAccounting().received,5);
  context.now='2026-10-12T16:00:00Z';
@@ -23,7 +24,7 @@ test('today UI rejects a previous-show aggregate only at Taipei 19:00 without re
 
 test('home uses compact authoritative cards while queue keeps centered plain text without lifetime balances',()=>{
  const code=app.split(/\r?\n/).filter(line=>line.startsWith('function statsHtml(')||line.startsWith('function homeAccounting(')).join('\n');
- const ctx=vm.createContext({state:{summary:{rolloverHour:19}},accountingDay,accountingRollover,h:String,blank:()=>'',clock:()=> '2026-10-12T16:00:00Z',card:(title,body)=>'<section class="card "><div class="section-head"><h2>'+title+'</h2></div>'+body+'</section>'});
+ const ctx=appContext({state:{summary:{rolloverHour:19}},accountingDay,accountingRollover,h:String,blank:()=>'',clock:()=> '2026-10-12T16:00:00Z',card:(title,body)=>'<section class="card "><div class="section-head"><h2>'+title+'</h2></div>'+body+'</section>'});
  vm.runInContext(code,ctx);let html=ctx.homeAccounting({received:5,stored:2,sung:5,saved:379});
  assert.equal((html.match(/class="home-accounting-item"/g)||[]).length,3);assert.match(html,/收到新歌<\/span><strong>5/);assert.match(html,/存歌<\/span><strong>2/);assert.match(html,/已唱<\/span><strong>5/);
  // 2026-10-28: same card frame and title as the other homepage cards (user request).
@@ -35,12 +36,12 @@ test('home uses compact authoritative cards while queue keeps centered plain tex
 });
 test('only voided history is labelled as record-only; ordinary settlements have no technical preservation label',()=>{
  const code=['function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName('].map(prefix=>app.split(/\r?\n/).find(line=>line.startsWith(prefix))).join('\n');
- const ctx=vm.createContext({state:{settings:{},ledger:[{id:'old',playerId:'p',amount:3,note:'原收歌',at:'2026-10-12T11:00Z',voided_at:'2026-10-12T12:00Z'},{id:'return',playerId:'p',amount:1,note:'取消待播',at:'2026-10-12T11:10Z',queueId:'q',allocationSettlement:'return'}]},venuePolicySettings,venuePolicyLedgerPool,ledgerQuery:'',paginate:rows=>({rows,nav:''}),timeValue:Date.parse,time:x=>x,h:x=>x,playerName:()=>'',venueSwitch:()=>'',button:()=>'',blank:()=>''});
+ const ctx=appContext({state:{settings:{},ledger:[{id:'old',playerId:'p',amount:3,note:'原收歌',at:'2026-10-12T11:00Z',voided_at:'2026-10-12T12:00Z'},{id:'return',playerId:'p',amount:1,note:'取消待播',at:'2026-10-12T11:10Z',queueId:'q',allocationSettlement:'return'}]},venuePolicySettings,venuePolicyLedgerPool,ledgerQuery:'',paginate:rows=>({rows,nav:''}),timeValue:Date.parse,time:x=>x,h:x=>x,playerName:()=>'',venueSwitch:()=>'',button:()=>'',blank:()=>''});
  vm.runInContext(code,ctx);const html=ctx.ledgerRows('p',true);
  assert.equal(html.split('僅保留紀錄').length-1,1);assert.ok(!html.includes('保留原始紀錄'));
 });
 
 test('isolated anonymous preview reads the Core summary instead of recomputing from its redacted rows',()=>{
- const ctx=vm.createContext({state:{summary:{received:5,stored:2,sung:5}},demo:true,draft:null,accountingDay,accountingRollover,clock:()=> '2026-10-13T00:00:00Z',isAdmin:()=>false});
+ const ctx=appContext({state:{summary:{received:5,stored:2,sung:5}},demo:true,draft:null,accountingDay,accountingRollover,clock:()=> '2026-10-13T00:00:00Z',isAdmin:()=>false});
  vm.runInContext(current,ctx);assert.equal(ctx.currentAccounting().stored,2);
 });

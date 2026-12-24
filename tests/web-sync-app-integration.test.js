@@ -9,6 +9,7 @@ import {refreshView} from '../src/view-refresh.js';
 
 // Exercise the application's real API/read/apply/dispatch wiring, rather than
 // a copy of it. Only transport, rendering and the surrounding browser are fake.
+import {appDeps,appContext} from './support/app-deps.js';
 const lines=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').split(/\r?\n/);
 function declaration(name){
  const start=lines.findIndex(line=>line.startsWith('function '+name+'(')||line.startsWith('async function '+name+'('));assert.ok(start>=0,name);
@@ -28,7 +29,7 @@ function harness(){
  const calls=[],renders=[],adoptions=[],storage=[],timers=new Map(),notices=[],chats=[],achievementReads=[];
  const ui={dialogOpen:false,editing:false,form:{query:'愛情',note:'尚未送出',selected:['song-1']}};let timerId=0;
  let ctx;
- ctx=vm.createContext({supportsOperationReceipt,sendReceiptedOperation,crypto,AbortSignal,URL,JSON,Date,structuredClone,queueMicrotask,webApiFailure,refreshView,
+ ctx=appContext({supportsOperationReceipt,sendReceiptedOperation,crypto,AbortSignal,URL,JSON,Date,structuredClone,queueMicrotask,webApiFailure,refreshView,
   window:{scrollX:0,scrollY:0,scrollTo(){}},pageViewKey:()=>ctx.route,
   createWebSyncRecovery:options=>createWebSyncRecovery({...options,schedule:(callback,delay)=>{const id=++timerId;timers.set(id,{callback,delay});return id;},cancel:id=>timers.delete(id)}),
   state:{revision:10,currentStreamer:{id:'server-room-id',spaceId:'space-001'},songs:[{songId:'original'}]},full:null,

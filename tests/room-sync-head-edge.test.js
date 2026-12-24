@@ -10,6 +10,7 @@ import * as rules from '../src/notification-rules.js';
 
 // Run the shipping handler and actor verification. Stub only the service-role
 // RPC transport; any directory/business snapshot/table read is a fixture error.
+import {edgeImports} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const capabilities={scopedRevision:true,authoritative:false,delta:false,realtime:false};
@@ -21,7 +22,7 @@ function fixture(options={}){
   streamerId:role==='streamer_admin'?roomId:null,playerId:role==='player'?'P1':null};
  const token=role==='super_admin'?'admin:fixture':role==='player'?'player:fixture':'streamer:fixture';
  const fetch=async(url,request)=>{
-  const path=new URL(url).pathname,body=JSON.parse(request.body);
+  const path=new URL(url).pathname,body=JSON.parse(request.body);if(path.endsWith('/papa_management_room_permission'))return Response.json(true);
   assert.equal(request.method,'POST');calls.push({path,body});
   if(path==='/rest/v1/rpc/papa_verified_session_actor'){
    assert.match(body.session_hash,/^[a-f0-9]{64}$/);
@@ -36,7 +37,7 @@ function fixture(options={}){
    catalog:{shared_catalog:7},globalRevision:42,capabilities};
   return Response.json(options.head?options.head(head):head);
  };
- const context=vm.createContext({...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
   Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture-key'},serve:fn=>handler=fn},
   EdgeRuntime:{waitUntil(){throw Error('A read head must not enqueue work');}}});
  vm.runInContext(code,context);

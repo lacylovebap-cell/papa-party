@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {stripTypeScriptTypes} from 'node:module';
 import * as core from '../src/core.js';import * as bulk from '../src/player-bulk-tools.js';import * as access from '../src/access-policy.js';import * as patch from '../src/state-patch.js';import * as notices from '../src/notification-rules.js';import {accountingDay} from '../src/accounting.js';import {roomBadgeChanges} from '../supabase/functions/party-api/badge-state.js';
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync('supabase/functions/party-api/index.ts','utf8'),catalog=fs.readFileSync('supabase/functions/party-api/catalog.ts','utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,'')),roomStart=catalog.indexOf('async function catalogRoom('),roomEnd=catalog.indexOf('\n}',roomStart)+2;
 const catalogCode=stripTypeScriptTypes(catalog.slice(catalog.indexOf('const CATALOG_COMMON_FIELDS'),catalog.indexOf('// A local tag/note edit'))+'\n'+catalog.slice(roomStart,roomEnd));
@@ -11,7 +12,7 @@ function fixture({manager=false,badMetadata=null}={}){
   {songId:'S2',streamer_id:'papa',title:'另一首舊名稱',artist:'原歌手二',hidden:false,tags:[],creditCost:1}];
  const metadata=[{songId:'S1',title:'遇見',artist:'孫燕姿'},{songId:'S2',title:'新歌名二',artist:'新歌手'}];
  const who={role:manager?'streamer_admin':'player',accountId:'11111111-1111-4111-8111-111111111111',spaceId:'space-001',streamer_id:manager?'papa':null,playerId:manager?null:'P1'};
- const fetch=async(url,request)=>{const path=new URL(url).pathname,b=request.body?JSON.parse(request.body):null;calls.push({path,b});
+ const fetch=async(url,request)=>{const path=new URL(url).pathname,b=request.body?JSON.parse(request.body):null;if(path.endsWith('/papa_management_room_permission'))return Response.json(true);calls.push({path,b});
   if(path.endsWith('/papa_streamer_directory'))return Response.json(state.streamers.map(r=>({...r,spaceId:'space-001'})));
   if(path.endsWith('/papa_catalog_request_metadata'))return Response.json(badMetadata||{version:1,scope:{spaceId:b.requested_space,roomId:b.requested_room},revision:state.revision,songs:metadata.filter(r=>b.selected_song_ids.includes(r.songId))});
   if(path.endsWith('/papa_room_operational_commit')){
@@ -23,7 +24,7 @@ function fixture({manager=false,badMetadata=null}={}){
   if(path.endsWith('/papa_accounting_summary'))return Response.json({...core.stats(core.scopeState(state),new Date().toISOString()),day:accountingDay(new Date().toISOString(),19),rolloverHour:19,timezone:'Asia/Taipei',revision:state.revision,scope:{spaceId:b.requested_space,roomId:b.requested_room}});
   throw Error('Unexpected endpoint '+path);
  };
- const ctx=vm.createContext({...core,...bulk,...access,...patch,...notices,accountingDay,roomBadgeChanges,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,CATALOG_OPS:new Set(),Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture'},serve:fn=>handler=fn},fixtureWho:who,fixtureState:()=>structuredClone(state)});
+ const ctx=vm.createContext({...edgeDeps,...core,...bulk,...access,...patch,...notices,accountingDay,roomBadgeChanges,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch:edgeFetch(fetch),CATALOG_OPS:new Set(),Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture'},serve:fn=>handler=fn},fixtureWho:who,fixtureState:()=>structuredClone(state)});
  vm.runInContext(catalogCode+'\n'+code,ctx);vm.runInContext('actor=async()=>fixtureWho;load=async()=>fixtureState();schedulePush=()=>{};',ctx);
  const invoke=async body=>{const response=await handler({method:'POST',json:async()=>({streamer:'papa',token:'fixture',revision:state.revision,...body})});return {status:response.status,body:await response.json()};};
  return {invoke,calls,commits,get state(){return state;},metadata};

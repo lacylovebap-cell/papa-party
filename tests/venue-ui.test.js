@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {empty,mutate,balance,reservedCredits,queueConfirmed,queuePrepared,queuePreparation} from '../src/core.js';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from '../src/venue-policy.js';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').split(/\r?\n/);
 const take=prefix=>{const value=source.find(line=>line.startsWith(prefix));assert.ok(value,prefix);return value;};
 const functions=['function sortControl(','const venueName=','function venueSelector(','function venueSwitch(','function storedBalanceHtml(','function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName(','function queueSourceShort(','function queueTags(','function queueNoteLine(','function queueKindChangeable(','function queueRows(','function queueRowHtml(','function updateProxyCredits(','async function requestSong(','function editVenue(','function settingsHtml('].map(take).join('\n');
@@ -12,7 +13,7 @@ const at='2026-10-09T12:30:00Z';
 function harness(settings={}){
  const state={settings:{hourlyLimit:2,...settings},players:[{playerId:'p',name:'玩家'}],songs:[{songId:'s',title:'原本的歌曲',artist:'歌手',creditCost:2}],crowns:[],ledger:[],queue:[]};
  const modals=[],sent=[];
- const ctx=vm.createContext({inNativeSpace:()=>false,listSorts:{queueHistory:'newest'},state,session:{playerId:'p'},balance,reservedCredits,queueConfirmed,queuePrepared,queuePreparation,venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot,
+ const ctx=appContext({inNativeSpace:()=>false,listSorts:{queueHistory:'newest'},state,session:{playerId:'p'},balance,reservedCredits,queueConfirmed,queuePrepared,queuePreparation,venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot,
   h:x=>String(x??''),button:(label,action,id='',classes='tiny')=>'<button data-act="'+action+'" data-id="'+id+'" class="'+classes+'">'+label+'</button>',
   select:(name,label,options,value)=>'<label>'+label+'<select name="'+name+'">'+options.map(([id,label])=>'<option value="'+id+'" '+(id===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>',
   field:(name,label,value='',type='text',extra='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+value+'" '+extra+'></label>',

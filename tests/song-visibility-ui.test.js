@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const lines=source.split(/\r?\n/);
 function segment(start,end){
@@ -18,7 +19,7 @@ const button=(label,action,id='',classes='')=>`<button data-act="${action}" data
 function harness({songs=[],respond,values={}}={}){
  const calls=[],timers=[],cleared=[],dispatches=[],toasts=[],counts={render:0,results:0};
  let context;
- context=vm.createContext({
+ context=appContext({
   JSON,Date,Map,Set,admin:{role:'streamer',accountId:'account-a',streamer_id:'room-a'},session:null,
   state:{currentStreamer:{spaceId:'space-a',id:'room-a'},revision:7,songs},streamerSlug:'room-a',
   route:'admin',tab:'songs',demo:false,draft:null,filters:{q:'',tags:[],language:''},
@@ -53,7 +54,7 @@ function fixtureSongs(){
 }
 
 test('ordinary songs default to visible and hidden songs have their own active tab',async()=>{
- const defaults=vm.createContext({});vm.runInContext(line('let songCatalogStatusFilter='),defaults);
+ const defaults=appContext({});vm.runInContext(line('let songCatalogStatusFilter='),defaults);
  assert.equal(vm.runInContext('songVisibilityFilter',defaults),'visible');
  const h=harness({songs:fixtureSongs()});
  assert.match(h.run('songStatusToolbar()'),/data-id="visible" class="active">歌曲/);

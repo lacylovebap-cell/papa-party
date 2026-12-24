@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const lines=source.split(/\r?\n/);
 function declaration(name){
@@ -20,7 +21,7 @@ const run=(ctx,code)=>vm.runInContext(code,ctx);
 function membershipView(extra={}){return {membership:'missing',membershipViews:new Map(),generation:0,page:3,selected:new Set(),selectedRows:new Map(),items:[],total:81,hasMore:true,loaded:true,loading:false,...extra};}
 
 test('released version filter has one canonical option per kind and maps legacy labels without duplicate facets',()=>{
- const ctx=vm.createContext({h});load(ctx,['versionOptions']);
+ const ctx=appContext({h});load(ctx,['versionOptions']);
  ctx.facets={versionKinds:['original','dj','cover','live'],versionLabels:['原版','DJ版','DJ加速版','DJ加速版']};
  for(const kind of ['original','dj']){
   ctx.view={versionKind:kind,versionLabel:''};const html=run(ctx,'versionOptions(facets,view)');
@@ -34,7 +35,7 @@ test('released version filter has one canonical option per kind and maps legacy 
 });
 
 test('membership tabs keep independent page and typed selection maps for both catalog controllers',()=>{
- const ctx=vm.createContext({});load(ctx,['switchCatalogMembership']);
+ const ctx=appContext({});load(ctx,['switchCatalogMembership']);
  for(const relation of [false,true]){
   const view=membershipView(relation?{selectedSources:new Map(),selectedVariants:new Map(),versionSelected:new Set(),versionRows:new Map()}:{});
   view.selected.add('missing-1');view.selectedRows.set('missing-1',{id:'missing-1'});
@@ -52,7 +53,7 @@ test('membership tabs keep independent page and typed selection maps for both ca
 
 test('shared membership search sends one server-filtered page and ignores a late response from another tab',async()=>{
  const calls=[],pending=[],sharedBrowse=membershipView({q:'愛',sort:'newest',versionKind:'',versionLabel:'DJ版',language:'華語',performerType:'女歌手',searchMode:'metadata',pageSize:20,error:''});
- const ctx=vm.createContext({sharedBrowse,demo:false,draft:null,$:()=>({}),renderSharedBrowse:()=>{},api:body=>{calls.push(json(body));return new Promise(resolve=>pending.push(resolve));}});
+ const ctx=appContext({sharedBrowse,demo:false,draft:null,$:()=>({}),renderSharedBrowse:()=>{},api:body=>{calls.push(json(body));return new Promise(resolve=>pending.push(resolve));}});
  load(ctx,['loadSharedBrowse','switchCatalogMembership']);
  const old=run(ctx,'loadSharedBrowse(3)');run(ctx,"switchCatalogMembership(sharedBrowse,'added')");const current=run(ctx,'loadSharedBrowse(0)');
  assert.equal(calls.length,2);assert.deepEqual(calls.map(c=>[c.membership,c.offset,c.limit]),[['missing',60,20],['added',0,20]]);
@@ -64,7 +65,7 @@ test('shared membership search sends one server-filtered page and ignores a late
 
 test('changing shared browse text clears saved membership selections and pages before the debounced read',()=>{
  const timers=[],sharedBrowse=membershipView({q:'old'});sharedBrowse.selected.add('old');sharedBrowse.selectedRows.set('old',{id:'old'});sharedBrowse.membershipViews.set('added',{page:8,selected:new Set(['stale'])});
- const ctx=vm.createContext({sharedBrowse,clearTimeout:()=>{},setTimeout:fn=>timers.push(fn),loadSharedBrowse:()=>{},catalogBrowseTimer:null});
+ const ctx=appContext({sharedBrowse,clearTimeout:()=>{},setTimeout:fn=>timers.push(fn),loadSharedBrowse:()=>{},catalogBrowseTimer:null});
  vm.runInContext(lines.find(line=>line.startsWith('let catalogBrowseTimer;')).replace('let catalogBrowseTimer;',''),ctx);
  ctx.input={value:'new'};run(ctx,'scheduleSharedBrowse(input)');assert.equal(sharedBrowse.page,0);assert.equal(sharedBrowse.membershipViews.size,0);assert.equal(sharedBrowse.selected.size,0);assert.equal(sharedBrowse.selectedRows.size,0);assert.equal(timers.length,1);
 });
@@ -72,7 +73,7 @@ test('changing shared browse text clears saved membership selections and pages b
 test('shared browse language, performer and search-mode changes clear saved tab selections',()=>{
  for(const id of ['catalog-browse-mode','catalog-browse-language','catalog-browse-performer']){
   const sharedBrowse=membershipView();sharedBrowse.selected.add('old');sharedBrowse.selectedRows.set('old',{id:'old'});sharedBrowse.membershipViews.set('added',{page:8});let callback,reads=0;
-  const ctx=vm.createContext({sharedBrowse,catalogBrowseTimer:null,clearTimeout:()=>{},loadSharedBrowse:async()=>reads++,toast:()=>{},document:{addEventListener:(_type,fn)=>callback=fn}});
+  const ctx=appContext({sharedBrowse,catalogBrowseTimer:null,clearTimeout:()=>{},loadSharedBrowse:async()=>reads++,toast:()=>{},document:{addEventListener:(_type,fn)=>callback=fn}});
   vm.runInContext(lines.find(line=>line.startsWith("document.addEventListener('change',e=>{const key=({'catalog-browse-mode'")),ctx);callback({target:{id,value:'new'}});
   assert.equal(sharedBrowse.page,0);assert.equal(sharedBrowse.membershipViews.size,0);assert.equal(sharedBrowse.selected.size,0);assert.equal(sharedBrowse.selectedRows.size,0);assert.equal(reads,1);
  }
@@ -85,7 +86,7 @@ function autocompleteHarness(){
  for(const key of ['title','artist','cat','artistType','version','catalogCandidateFamily'])fields.set(key,key==='title'?input:node());
  const form={isConnected:true,querySelector:selector=>selector==='[type=submit]'?submit:fields.get(selector.slice(6,-1))};
  const dialog={addEventListener:(type,fn)=>{if(type==='close')closeHandlers.push(fn);},close(){closed++;form.isConnected=false;for(const fn of closeHandlers)fn();}};
- const ctx=vm.createContext({h,button,admin:{accountId:'admin1',role:'streamer_admin',streamer_id:'room1',spaceId:'space1'},state:{currentStreamer:{id:'room1',spaceId:'space1'},songs:[]},streamerSlug:'room1',demo:false,draft:null,proxyDraft:null,
+ const ctx=appContext({h,button,admin:{accountId:'admin1',role:'streamer_admin',streamer_id:'room1',spaceId:'space1'},state:{currentStreamer:{id:'room1',spaceId:'space1'},songs:[]},streamerSlug:'room1',demo:false,draft:null,proxyDraft:null,
   $:selector=>selector==='#modal-form'?form:selector==='#song-catalog-candidates'?box:dialog,document:{createElement:()=>({append:()=>{},insertAdjacentHTML:()=>{}})},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{},toast:()=>{},invalidateCatalogTabs:()=>invalidations++,refresh:async()=>refreshes++,
   // 12.05-TAGS.2 加入前先選標籤：測試直接以空標籤送出，加入後套用標籤會重新整理一次。
   catalogAddDialog:(rows,opts,done)=>done({tagsById:new Map(),lyricsMode:'shared'}),applyCatalogAddTags:async()=>{refreshes++;},
@@ -125,7 +126,7 @@ test('autocomplete preserves explicit add flow and ignores a late add response a
 
 function favoritesHarness(){
  const calls=[],handlers=[],view={page:0,rows:[{songId:'s1',title:'第一首',artist:'甲',plays:3}],total:40,loading:false,error:null,flags:{s1:true},pendingSongIds:[]},panel={innerHTML:''};let modal;
- const ctx=vm.createContext({h,button,state:{revision:7,currentStreamer:{id:'r1',spaceId:'space1'},songs:[],crowns:[]},session:{accountId:'a1',playerId:'p1'},route:'center',subtab:'favorites',demo:false,streamerSlug:'room1',
+ const ctx=appContext({h,button,state:{revision:7,currentStreamer:{id:'r1',spaceId:'space1'},songs:[],crowns:[]},session:{accountId:'a1',playerId:'p1'},route:'center',subtab:'favorites',demo:false,streamerSlug:'room1',
   selectedFavorites:new Set(),selectedFavoriteRows:new Map(),favoriteSelectionIdentity:'',songFavorites:{state:()=>view,setBatch:async(ids,value)=>{calls.push({ids:[...ids],value});},load:async()=>{}},song:()=>null,crownFor:()=>null,clock:()=>'',plays:s=>s.plays||0,blank:s=>'<p>'+h(s)+'</p>',say:()=>'',hostName:()=>'',check:()=>'',confirm:()=>true,toast:()=>{},refresh:async()=>{},
   api:async b=>{calls.push(json(b));return {results:[{ok:true,count:b.jobs[0].rows.length}]};},modal:(title,html,submit)=>modal={title,html,submit},$:()=>panel,document:{addEventListener:(type,fn)=>{if(type==='change')handlers.push(fn);}},
  });
@@ -170,7 +171,7 @@ function crossHarness(){
  const form={gift:false,querySelector:selector=>selector==='#cross-error'?error:selector.startsWith('[data-cross-pair=')?{value:''}:null,querySelectorAll:()=>controls};
  class FormData{constructor(form){this.form=form;}has(name){return name==='gift'&&this.form.gift;}}
  const crossView={key:'',generation:0,page:0,rows:[],total:0,loading:false,error:'',open:false,selected:new Map(),drafts:new Map(),submitted:false};
- const ctx=vm.createContext({h,button,FormData,crossView,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'room-current',spaceId:'space1'}},demo:false,draft:null,blank:x=>'<p>'+h(x)+'</p>',check:()=>'',toast:()=>{},
+ const ctx=appContext({h,button,FormData,crossView,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'room-current',spaceId:'space1'}},demo:false,draft:null,blank:x=>'<p>'+h(x)+'</p>',check:()=>'',toast:()=>{},
   modal:(title,html)=>{modal={title,html};for(const id of crossView.drafts.keys()){const fields=new Map(['data-cross-query','data-cross-tags','data-cross-song','data-cross-results','data-cross-self'].map(k=>[k,{value:'愛',innerHTML:'',checked:false}]));rowNodes.set(id,{dataset:{crossRow:id},querySelector:selector=>fields.get(selector.slice(1,-1)),querySelectorAll:()=>[]});}},
   $:selector=>selector==='#cross-request-form'?form:selector==='#cross-results'?results:selector==='#dialog'?{open:true}:null,document:{querySelectorAll:()=>[...rowNodes.values()]},refresh:async()=>{refreshes++;},
   api:async body=>{calls.push(json(body));if(body.op==='requestsBatch')return writeResponder?writeResponder(body):{results:body.jobs.map(j=>({streamer:j.streamer,ok:true,count:j.rows.length}))};if(body.op==='playerStreamerSummary')return readResponder?readResponder(body):{rows:[],total:0};return readResponder?readResponder(body):{rows:[{songId:body.streamer+'-song',title:'歌',artist:'演唱者',tags:['甜歌'],creditCost:1}],total:1,tagOptions:['甜歌']};},

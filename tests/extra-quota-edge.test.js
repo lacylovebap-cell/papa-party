@@ -9,6 +9,7 @@ import {TABLES,DEFAULTS,savedQuota} from '../src/core.js';
 
 // Evaluate the actual handler and dependencies in memory. Tests do not write
 // deployment bundles or replace the canonical actor resolver.
+import {edgeImports,edgeFetch,edgeApi} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const root=new URL('../',import.meta.url),read=path=>fs.readFileSync(new URL(path,root),'utf8');
 const bundle=['src/native-player-bindings.js','src/board-policy.js','supabase/functions/party-api/board.ts',
  'src/chat-policy.js','supabase/functions/party-api/chat.ts','src/home-settings.js','src/venue-policy.js','src/new-practice.js',
@@ -43,7 +44,7 @@ function fixture(){
 }
 function edge(source=fixture(),{grantError}={}){
  const original=structuredClone(source),calls=[],pushes=[],failed=new Set();let server=structuredClone(source),handler;
- const context=vm.createContext({roomBadgeChanges,URL,crypto,structuredClone,TextEncoder,console,Date:FixedDate,Response,webpush:{},
+ const context=vm.createContext({...edgeDeps,roomBadgeChanges,URL,crypto,structuredClone,TextEncoder,console,Date:FixedDate,Response,webpush:{},
   Deno:{env:{get:key=>key==='SUPABASE_URL'?'https://example.test':'fixture-only'},serve:value=>handler=value},
   EdgeRuntime:{waitUntil:()=>{}},fetch:()=>{throw Error('unexpected network');}});
  vm.runInContext(stripTypeScriptTypes(bundle),context);
@@ -64,7 +65,7 @@ function edge(source=fixture(),{grantError}={}){
    .map(q=>({streamer_id:q.streamer_id,streamer_name:directory.find(r=>r.id===q.streamer_id).display_name,extra_quota:q.extra_quota}))}:{};
   return {revision:server.revision,rows,extraQuotas:structuredClone(caps),extraQuotaRights:rights};
  }
- context.mockApi=async(path,body,method)=>{
+ context.mockApi=edgeApi(async(path,body,method)=>{
   if(path.includes('papa_accounting_summary'))return {day:body.requested_day||'2026-10-13',timezone:'Asia/Taipei',rolloverHour:19,stored:0,scope:{spaceId:body.requested_space,roomId:body.requested_room},received:0,sung:0,saved:0,reserved:0,available:0,revision:7};
   calls.push({path,body:plain(body),method});
   if(path.endsWith('/papa_verified_session_actor')){
@@ -103,7 +104,7 @@ function edge(source=fixture(),{grantError}={}){
   }
   if(path.endsWith('/papa_record_failed_request')){const key=JSON.stringify(body);if(failed.has(key))return false;failed.add(key);return true;}
   throw Error('unexpected database path: '+path);
- };
+ });
  context.recordPush=(room,recipients)=>pushes.push({room,recipients:plain(recipients)});
  vm.runInContext('api=async(path,body,method)=>mockApi(path,body,method);schedulePush=(room,recipients)=>recordPush(room,recipients);',context);
  const request=async(body,token=tokens.player)=>{

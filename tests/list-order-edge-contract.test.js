@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import {isSuper,isManager,requireRoom} from '../src/access-policy.js';
 
+import {edgeImports} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const index=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const catalog=fs.readFileSync(new URL('../supabase/functions/party-api/catalog.ts',import.meta.url),'utf8');
 const sortHelper=index.slice(index.lastIndexOf('function checkedListSort'));
@@ -14,7 +15,7 @@ const rooms=[{id:'papa',slug:'papa',active:true,spaceId:'space-001'},
 const manager={role:'streamer_admin',accountId:'verified-account',streamer_id:'papa',spaceId:'space-001'};
 function fixture(){
  const calls=[];
- const context=vm.createContext({isSuper,isManager,requireRoom,structuredClone,
+ const context=vm.createContext({...edgeDeps,isSuper,isManager,requireRoom,structuredClone,
   api:async(path,body)=>{
    calls.push({path,body:JSON.parse(JSON.stringify(body))});
    if(path.endsWith('papa_streamer_directory'))return rooms;

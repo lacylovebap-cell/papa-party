@@ -10,6 +10,7 @@ import * as access from '../src/access-policy.js';
 import * as patch from '../src/state-patch.js';
 import * as rules from '../src/notification-rules.js';
 
+import {edgeImports} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const catalog=fs.readFileSync(new URL('../supabase/functions/party-api/catalog.ts',import.meta.url),'utf8');
@@ -37,7 +38,7 @@ function fixture(options={}){
   }
   throw Error('Unexpected endpoint '+path);
  };
- const context=vm.createContext({accountingDay,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,accountingDay,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
   Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture-key'},serve:fn=>handler=fn},
   EdgeRuntime:{waitUntil(){}},CATALOG_OPS:new Set(),fixtureState:state,
   fixtureWho:{role:'super_admin',accountId:'fixture-account',token:'fixture-token'}});

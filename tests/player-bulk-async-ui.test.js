@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const lines=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').split(/\r?\n/);
 function declaration(name){
  const start=lines.findIndex(line=>line.startsWith('function '+name+'(')||line.startsWith('async function '+name+'('));
@@ -31,7 +32,7 @@ function ui(){
  class FormData{constructor(form){this.form=form;}has(key){return this.form.fields.has(key);}get(key){return this.form.fields.get(key);}}
  const crossView={selected:new Map(),drafts:new Map(),submitted:false,rows:[],page:0,total:0,generation:0,key:'',loading:false,error:''};
  const selectedFavorites=new Set(['s1']),selectedFavoriteRows=new Map([['s1',{songId:'s1',title:'收藏歌',artist:'演唱者',creditCost:1}]]);
- const ctx=vm.createContext({FormData,dialog,crossView,selectedFavorites,selectedFavoriteRows,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'r1',spaceId:'space-001'}},streamerSlug:'papa',demo:false,draft:null,
+ const ctx=appContext({FormData,dialog,crossView,selectedFavorites,selectedFavoriteRows,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'r1',spaceId:'space-001'}},streamerSlug:'papa',demo:false,draft:null,
   h:value=>String(value??''),button:(label,act)=>'<button data-act="'+act+'">'+label+'</button>',check:()=>'',blank:value=>value,song:()=>null,toast:value=>toasts.push(value),refresh:async()=>{refreshes++;},
   $:selector=>selector==='#dialog'?dialog:selector==='#modal-form'&&current?.modal?current.form:selector==='#cross-request-form'&&current?.cross?current.form:selector==='#dialog-error'?current?.error:selector==='#cross-results'?current?.results:null,
   document:{querySelectorAll:()=>[...rowNodes.values()]},

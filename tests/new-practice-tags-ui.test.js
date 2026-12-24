@@ -6,6 +6,7 @@ import {empty,mutate,publicView,list} from '../src/core.js';
 import {fateCategories} from '../src/fate.js';
 import {NEW_PRACTICE_TAG,isNewPracticeSong,newPracticeSongTags,newPracticeDate} from '../src/new-practice.js';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const lines=app.split(/\r?\n/);
 const line=prefix=>{const found=lines.find(value=>value.startsWith(prefix));assert.ok(found,prefix);return found;};
@@ -35,7 +36,7 @@ function harness({bulk=false,mode='keep',member=true,dated=false}={}){
   {songId:'B',title:'Pair',artist:'Artist',cat:'華語',artistType:'其他',new:false,tags:[],creditCost:0.5}
  ];
  const input=formFixture({bulk,mode,member}),calls=[],preview={textContent:''};let html='',save;
- const context=vm.createContext({
+ const context=appContext({
   state:publicView(full,{role:'admin'},now),list,NEW_PRACTICE_TAG,isNewPracticeSong,newPracticeSongTags,newPracticeDate,fateCategories,FormData:FixtureFormData,JSON,Date,Set,
   h:escape,check,field,nativeSelect:(name,label)=>'<label>'+label+'<select name="'+name+'"></select></label>',select:(name,label)=>'<label>'+label+'<select name="'+name+'"></select></label>',area:()=>'',hostName:()=> 'QA',plays:()=>0,
   catalogTemplateChoices:async(_kind,_current,fallback)=>fallback,catalogSongEditStatus:()=>'',installSongAutocomplete:()=>{},proxyDraft:null,

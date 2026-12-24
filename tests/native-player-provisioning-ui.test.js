@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createNativePlayerProvisioner} from '../src/native-player-provisioning.js';
 import {installPageJumps} from '../src/ui-page-jumps.js';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const line=prefix=>source.split(/\r?\n/).find(row=>row.startsWith(prefix));
 const helpers=source.slice(source.indexOf('function nativePlayerProvisionContext('),source.indexOf('async function api('));
@@ -37,7 +38,7 @@ function harness({respond}={}){
   if(html.includes('native-player-import')){nodes.set('#native-player-import',{id:'native-player-import',value:'',type:'textarea',matches:()=>false});nodes.set('#native-player-batch-preview',{innerHTML:''});}
   else {nodes.delete('#native-player-import');nodes.delete('#native-player-batch-preview');}
  };
- context=vm.createContext({
+ context=appContext({
   nativePlayerView:{open:false,space:null,generation:0},entryPending:true,entryOffset:0,entryTotal:0,entryChoices:[legacy,native],entryIdentity:null,
   admin:{role:'super_admin',accountId:manager},demo:false,draft:null,route:'admin',
   state:{revision:9,currentStreamer:{id:'papa',spaceId:'space-001'},players:[],queue:[{id:'preserved'}],ledger:[{id:'credit',amount:3}]},

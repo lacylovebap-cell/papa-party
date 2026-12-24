@@ -5,12 +5,13 @@ import vm from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 
 // Use the real handler and role resolver while replacing only the database/network boundary.
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const root=new URL('../',import.meta.url),read=f=>fs.readFileSync(new URL(f,root),'utf8');
 const source=[read('src/home-settings.js'),read('src/venue-policy.js'),read('src/new-practice.js'),read('src/request-source.js'),read('src/accounting.js'),read('src/core.js'),read('src/player-bulk-tools.js'),read('src/state-patch.js'),read('src/access-policy.js'),read('src/notification-rules.js'),read('supabase/functions/party-api/index.ts')]
  .map(s=>s.replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 function server(authUser=''){
  let handler;
- const c=vm.createContext({URL,crypto,structuredClone,TextEncoder,console,Date,Response,webpush:{},Deno:{env:{get:key=>key==='SUPABASE_URL'?'https://example.supabase.co':key==='PAPA_ADMIN_USER_ID'?authUser:'service-test'},serve:h=>handler=h},EdgeRuntime:{waitUntil:()=>{}},fetch:()=>{throw Error('Unexpected network');}});
+ const c=vm.createContext({...edgeDeps,URL,crypto,structuredClone,TextEncoder,console,Date,Response,webpush:{},Deno:{env:{get:key=>key==='SUPABASE_URL'?'https://example.supabase.co':key==='PAPA_ADMIN_USER_ID'?authUser:'service-test'},serve:h=>handler=h},EdgeRuntime:{waitUntil:()=>{}},fetch:()=>{throw Error('Unexpected network');}});
  vm.runInContext(stripTypeScriptTypes(source),c);
  vm.runInContext(`
   var calls=[],responses={},sessionRows=[],allowed=true,CATALOG_OPS=new Set();

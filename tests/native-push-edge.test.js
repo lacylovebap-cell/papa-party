@@ -10,6 +10,7 @@ import * as rules from '../src/notification-rules.js';
 
 // Shipping handler + actor + API error boundary. Only fetch is replaced; this
 // fixture neither builds artifacts nor replaces the authorization implementation.
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -20,7 +21,7 @@ const result={registrationId:uuid(30),permission:'granted',enabled:true,changed:
 function fixture(options={}){
  let handler;const calls=[],background=[],state={actor:Object.hasOwn(options,'actor')?options.actor:defaultActor,...options};
  const fetch=async(url,init)=>{
-  const path=new URL(url).pathname,body=init.body?JSON.parse(init.body):null;
+  const path=new URL(url).pathname,body=init.body?JSON.parse(init.body):null;if(path.endsWith('/papa_management_room_permission'))return Response.json(true);
   calls.push({path,body,method:init.method});
   if(path==='/rest/v1/rpc/papa_verified_session_actor'){
    if(state.actorError)return Response.json({code:'P0001',message:'private session server detail'},{status:500});
@@ -33,7 +34,7 @@ function fixture(options={}){
   }
   throw Error('Unexpected database/network work: '+path);
  };
- const context=vm.createContext({...core,...access,...patch,...rules,Error,URL,Date,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,...core,...access,...patch,...rules,Error,URL,Date,Response,TextEncoder,crypto,structuredClone,fetch:edgeFetch(fetch),
   CATALOG_OPS:new Set(),Deno:{env:{get:key=>key==='SUPABASE_URL'?'https://native-fixture.invalid':'fixture-service'},serve:fn=>handler=fn},
   EdgeRuntime:{waitUntil:work=>background.push(work)}});
  vm.runInContext(code,context);

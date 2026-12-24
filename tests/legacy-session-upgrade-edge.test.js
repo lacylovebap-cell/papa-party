@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {DEFAULTS,TABLES} from '../src/core.js';
 
 // Load the actual Edge handler without writing or building a deploy bundle.
+import {edgeImports,edgeFetch,edgeApi} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const code=['src/native-player-bindings.js','src/board-policy.js','supabase/functions/party-api/board.ts',
  'src/chat-policy.js','supabase/functions/party-api/chat.ts','src/home-settings.js','src/venue-policy.js','src/new-practice.js',
@@ -38,7 +39,7 @@ function edge({actors={},bound,bindError,expired=[]}={}){
  const calls=[],server=fixture(),sessions=new Map(Object.entries(tokens).map(([key,token])=>[hash(token),{
   key,actor:structuredClone(Object.hasOwn(actors,key)?actors[key]:originalActors[key])
  }]));let handler;
- const context=vm.createContext({URL,crypto,structuredClone,TextEncoder,console,Date,Response,webpush:{},
+ const context=vm.createContext({...edgeDeps,URL,crypto,structuredClone,TextEncoder,console,Date,Response,webpush:{},
   Deno:{env:{get:key=>key==='SUPABASE_URL'?'https://fixture.test':'fixture-only'},serve:value=>handler=value},
   EdgeRuntime:{waitUntil:()=>{}},fetch:()=>{throw Error('Unexpected network');}});
  vm.runInContext(stripTypeScriptTypes(code),context);
@@ -51,7 +52,7 @@ function edge({actors={},bound,bindError,expired=[]}={}){
    streamers:server.streamers.filter(room=>room.spaceId==='space-001'),streamerSettings:server.streamerSettings}});
   return {revision:server.revision,rows,extraQuotas:structuredClone(server.extraQuotas),extraQuotaRights:{}};
  }
- context.mockApi=async(path,body)=>{
+ context.mockApi=edgeApi(async(path,body)=>{
   if(path.includes('papa_accounting_summary'))return {day:body.requested_day||'2026-10-13',timezone:'Asia/Taipei',rolloverHour:19,stored:0,scope:{spaceId:body.requested_space,roomId:body.requested_room},received:0,sung:0,saved:0,reserved:0,available:0,revision:7};
   calls.push({path,body:plain(body)});
   if(path.endsWith('/papa_verified_session_actor')){
@@ -84,7 +85,7 @@ function edge({actors={},bound,bindError,expired=[]}={}){
    return ++server.revision;
   }
   throw Error('Unexpected database RPC: '+path);
- };
+ });
  vm.runInContext('api=async(path,body)=>mockApi(path,body);schedulePush=()=>{};',context);
  const request=async(body,token=tokens.player)=>{const response=await handler({method:'POST',json:async()=>({token,...body})});return {status:response.status,data:await response.json()};};
  return {context,calls,request,sessions};

@@ -10,6 +10,7 @@ import * as rules from '../src/notification-rules.js';
 import * as chat from '../src/chat-policy.js';
 import * as board from '../src/board-policy.js';
 
+import {edgeImports} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const ids={notice:'00000000-0000-4000-8000-000000000001',message:'00000000-0000-4000-8000-000000000002',post:'00000000-0000-4000-8000-000000000003',root:'00000000-0000-4000-8000-000000000004'};
@@ -56,7 +57,7 @@ function fixture(options={}){
   }
   throw Error('Unexpected target endpoint '+path);
  };
- const context=vm.createContext({...core,...access,...patch,...rules,...chat,...board,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,...core,...access,...patch,...rules,...chat,...board,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
   CATALOG_OPS:new Set(),Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture-key'},serve:fn=>handler=fn},
   EdgeRuntime:{waitUntil(){throw Error('Read-only target must not schedule work');}}});
  vm.runInContext(code,context);

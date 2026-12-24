@@ -1,12 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {stripTypeScriptTypes} from 'node:module';
 import * as core from '../src/core.js';import * as access from '../src/access-policy.js';import * as patch from '../src/state-patch.js';import * as rules from '../src/notification-rules.js';
 import * as media from '../src/card-media.js';
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync('supabase/functions/party-api/index.ts','utf8');const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const catalog=fs.readFileSync('supabase/functions/party-api/catalog.ts','utf8'),start=catalog.indexOf('async function catalogRoom('),end=catalog.indexOf('\n}',start)+2;
 const roomCode=stripTypeScriptTypes(catalog.slice(start,end));
 function fixture(role='player',options={}){
  let handler;const calls=[],actor={role,accountId:'11111111-1111-4111-8111-111111111111',spaceId:role==='super_admin'?null:'space-001',playerId:role==='player'?'P1':null,streamerId:role==='streamer_admin'?'papa':null};
- const tasks=[];const fetch=async(url,request)=>{const path=new URL(url).pathname,b=typeof request.body==='string'?JSON.parse(request.body):request.body||null;calls.push({path,b});
+ const tasks=[];const fetch=async(url,request)=>{const path=new URL(url).pathname,b=typeof request.body==='string'?JSON.parse(request.body):request.body||null;if(path.endsWith('/papa_management_room_permission'))return Response.json(true);calls.push({path,b});
   if(path.endsWith('/papa_verified_session_actor'))return Response.json(options.expired?null:actor);
   if(path.endsWith('/papa_streamer_directory')||path.endsWith('/papa_streamer_directory_in_space'))return Response.json([{id:'papa',slug:'papa',active:true,spaceId:'space-001'},{id:'other',slug:'other',active:true,spaceId:'space-001'}]);
   if(path.endsWith('/papa_song_favorite_audience'))return Response.json({counts:{S1:0}});
@@ -24,7 +25,7 @@ function fixture(role='player',options={}){
   if(path.endsWith('/papa_achievement_manual_grant'))return Response.json({ok:true,alreadyRecorded:false});
   if(path.endsWith('/papa_achievement_visibility_set'))return Response.json({ok:true});throw Error('Unexpected '+path);
  };
- const ctx=vm.createContext({...core,...access,...patch,...rules,...media,CATALOG_OPS:new Set(),Error,URL,Response,TextEncoder,Uint8Array,atob,crypto,structuredClone,fetch,EdgeRuntime:{waitUntil:p=>tasks.push(p)},Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture'},serve:fn=>handler=fn}});
+ const ctx=vm.createContext({...edgeDeps,...core,...access,...patch,...rules,...media,CATALOG_OPS:new Set(),Error,URL,Response,TextEncoder,Uint8Array,atob,crypto,structuredClone,fetch:edgeFetch(fetch),EdgeRuntime:{waitUntil:p=>tasks.push(p)},Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture'},serve:fn=>handler=fn}});
  vm.runInContext(code,ctx);vm.runInContext(roomCode,ctx);
  const invoke=async(b={})=>{const r=await handler({method:'POST',json:async()=>({op:'achievements',token:(role==='player'?'player:':role==='streamer_admin'?'streamer:':'admin:')+'fixture',streamer:'papa',playerId:'P1',...b})});return{status:r.status,body:await r.json()};};
  return{calls,invoke,tasks};

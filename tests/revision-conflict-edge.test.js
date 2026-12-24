@@ -13,6 +13,7 @@ import * as rules from '../src/notification-rules.js';
 // Evaluate the actual Edge handler in memory. Only network/auth/data loading
 // are fixtures; revision prechecks, mutation, commit, projection and error
 // response construction run the shipping code. No deployment files are made.
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const source=fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(source.replace(/^import .*;\r?\n/gm,''));
 const conflictText='資料剛更新了，請重新整理後再試一次';
@@ -26,7 +27,7 @@ function fixture(outcome='success'){
  state.queue=[{id:'q1',streamer_id:'papa',playerId:'P1',songId:'s1',title:'Song',artist:'Artist',kind:'saved',status:'waiting',creditCost:1,at:'2026-10-11T00:00:00Z',acceptedAt:'2026-10-11T00:00:00Z',preparationMinutes:0}];
  const who={role:'streamer_admin',streamer_id:'papa',accountId:'00000000-0000-4000-8000-000000000001',spaceId:'space-001'};
  const fetch=async(url,options)=>{
-  const path=new URL(url).pathname;
+  const path=new URL(url).pathname;if(path.endsWith('/papa_management_room_permission'))return Response.json(true);
   if(path.endsWith('/papa_room_operational_commit')){
    attempts++;
    if(outcome==='rejected')return new Response(JSON.stringify({code:'PT409',message:'VERSION_CONFLICT'}),{status:409});
@@ -47,7 +48,7 @@ function fixture(outcome='success'){
   if(path.endsWith('/papa_accounting_summary')){const b=JSON.parse(options.body);return new Response(JSON.stringify({day:b.requested_day||accountingDay(new Date().toISOString(),19),rolloverHour:19,timezone:'Asia/Taipei',scope:{spaceId:b.requested_space,roomId:b.requested_room},...core.stats(core.scopeState(state),new Date().toISOString()),revision:state.revision}));}
   throw Error('Unexpected fixture endpoint');
  };
- const context=vm.createContext({roomBadgeChanges,accountingDay,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,roomBadgeChanges,accountingDay,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch:edgeFetch(fetch),
   Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture-key'},serve:fn=>handler=fn},EdgeRuntime:{waitUntil(){}},
   CATALOG_OPS:new Set(),catalogMetadataView:view=>view,fixtureState:state,fixtureWho:who});
  vm.runInContext(code,context);

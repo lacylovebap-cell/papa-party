@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const lines=source.split(/\r?\n/),line=prefix=>{const found=lines.find(l=>l.startsWith(prefix));assert.ok(found,prefix);return found;};
 function ui(subtab){
  const state={settings:{},players:[{playerId:'P1',name:'不不',ids:[],names:[]}],queue:[{id:'Q1',playerId:'P1',title:'小幸運',status:'completed',at:'2026-10-28T12:00:00Z'}],crowns:[],cards:[],wishes:[],
   ledger:[{id:'L1',playerId:'P1',amount:3,note:'一般 3 首',at:'2026-10-27T12:00:00Z'},{id:'L2',playerId:'P1',amount:-1,note:'提歌',queueId:'Q1',at:'2026-10-28T12:00:00Z'},{id:'L3',playerId:'P1',amount:2,note:'誤登',voided_at:'2026-10-29T00:00:00Z',at:'2026-10-29T00:00:00Z'}]};
- const context=vm.createContext({state,subtab,ledgerFilter:'all',historyView:'all',statusName:{completed:'🎤 已完成',cancelled:'已取消'},pages:{},session:{playerId:'P1'},demo:true,draft:null,noticeLanding:null,ledgerQuery:'',inNativeSpace:()=>false,
+ const context=appContext({state,subtab,ledgerFilter:'all',historyView:'all',statusName:{completed:'🎤 已完成',cancelled:'已取消'},pages:{},session:{playerId:'P1'},demo:true,draft:null,noticeLanding:null,ledgerQuery:'',inNativeSpace:()=>false,
   h:x=>String(x??''),blank:x=>'<p>'+(x||'空')+'</p>',say:()=>'',time:x=>x,timeValue:x=>Date.parse(x),button:(label,action,id='',cls='',extra='')=>'<button data-act="'+action+'" data-id="'+id+'" class="'+cls+'" '+extra+'>'+label+'</button>',
   venuePolicySettings:()=>({current_space:'shengma',radio_enabled:false}),venuePolicyLedgerPool:()=>'shengma',balance:()=>4,storedBalanceHtml:()=>'4 首',playerName:()=>'不不',
   paginate:rows=>({rows,nav:'<div class="pagination"></div>'}),sortControl:()=>'',queueRows:rows=>rows.map(q=>'<article data-queue-id="'+q.id+'"></article>').join('')+'<div class="pagination"></div>',centerWaitingHtml:()=>'',queueRowHtml:(q,manager)=>'<article data-queue-id="'+q.id+'" class="manager-row">'+q.title+'<details class="queue-more"></details></article>',

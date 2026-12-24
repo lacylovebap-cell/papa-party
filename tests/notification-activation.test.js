@@ -8,12 +8,12 @@ function harness(t,{permission='granted',requestPermission,register,getSubscript
  const saved=new Map(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
  const put=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
  t.after(()=>{for(const [name,descriptor] of saved)if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];});
- const documentListeners={},dialogListeners={},requests=[],toasts=[],healthTarget={innerHTML:''},healthButton={disabled:false},errorTarget={textContent:''};
+ const documentListeners={},dialogListeners={},requests=[],toasts=[],pushInput={checked:false},healthTarget={innerHTML:''},healthButton={disabled:false},errorTarget={textContent:''};
  let soundPlays=0,soundBlocked=false;
  let current={role:'player',recipient:'P1',streamer:'papa',spaceId:'space-001',deviceSessionId:'device-one'},prefs=initialPreferences,prompts=0,workerReads=0,workerRegistrations=0,subscriptions=0,inGesture=false;
  const subscription={endpoint:'https://push.example/device',toJSON:()=>({endpoint:'https://push.example/device',keys:{}})};
  const registration={active:{},pushManager:{getSubscription:()=>getSubscription?getSubscription():Promise.resolve(subscription),subscribe:async()=>{subscriptions++;return subscription;}}};
- const dialog={open:false,innerHTML:'',showModal(){this.open=true;errorTarget.textContent='';},close(){const wasOpen=this.open;this.open=false;if(wasOpen)dialogListeners.close?.();},addEventListener(type,fn){dialogListeners[type]=fn;},querySelector(selector){return selector==='[data-notice-health]'?healthTarget:selector==='[data-notice="health"]'?healthButton:selector==='#notice-error'?errorTarget:null;}};
+ const dialog={open:false,innerHTML:'',showModal(){this.open=true;errorTarget.textContent='';},close(){const wasOpen=this.open;this.open=false;if(wasOpen)dialogListeners.close?.();},addEventListener(type,fn){dialogListeners[type]=fn;},querySelector(selector){return selector==='[name="pushEnabled"]'?pushInput:selector==='[data-notice-health]'?healthTarget:selector==='[data-notice="health"]'?healthButton:selector==='#notice-error'?errorTarget:null;}};
  put('document',{hidden:false,body:{append(){}},createElement:()=>dialog,querySelectorAll:()=>[],addEventListener(type,fn){documentListeners[type]=fn;}});
  const notification={permission,requestPermission(){prompts++;assert.equal(inGesture,true,'permission prompt requires the explicit synchronous click');return requestPermission?requestPermission():Promise.resolve('granted');}};
  put('window',{Notification:notification,PushManager:class{},addEventListener(){}});put('Notification',notification);put('isSecureContext',true);
@@ -26,7 +26,7 @@ function harness(t,{permission='granted',requestPermission,register,getSubscript
  const settle=()=>new Promise(setImmediate);
  const click=(action,id)=>{const button={dataset:{notice:action,noticeId:id}};inGesture=true;try{return documentListeners.click({target:{closest:()=>button},preventDefault(){}});}finally{inGesture=false;}};
  const form={id:'notice-settings',values:['pushEnabled'],submit:{disabled:false},querySelector(){return this.submit;}};
- return {get notices(){return notices;},dialog,requests,toasts,errorTarget,healthTarget,notification,registration,subscription,settle,click,form,storage,
+ return {get notices(){return notices;},dialog,requests,toasts,errorTarget,healthTarget,pushInput,notification,registration,subscription,settle,click,form,storage,
   changePush(){dialogListeners.change({target:{name:'pushEnabled'}});},pointer(){documentListeners.pointerdown();},soundPlays:()=>soundPlays,blockSound(value){soundBlocked=value;},
   reload(){dialog.open=false;dialog.innerHTML='';for(const listeners of [documentListeners,dialogListeners])for(const name of Object.keys(listeners))delete listeners[name];notices=create();notices.button();},
   setContext(patch){current={...current,...patch};},prompts:()=>prompts,reads:()=>workerReads,registrations:()=>workerRegistrations,subscriptions:()=>subscriptions,
@@ -36,7 +36,7 @@ function harness(t,{permission='granted',requestPermission,register,getSubscript
 test('settings health is local/on-demand and exposes no automatic test notice or business API read',async t=>{
  const h=harness(t);assert.equal(h.reads(),0);await h.settings();
  assert.equal(h.reads(),1);assert.equal(h.requests.length,0);assert.equal(h.prompts(),0);assert.equal(h.registrations(),0);
- assert.match(h.dialog.innerHTML,/本機推播檢查/);assert.match(h.healthTarget.innerHTML,/通知是否送達需另外測試/);assert.match(h.healthTarget.innerHTML,/尚無紀錄/);
+ assert.match(h.healthTarget.innerHTML,/通知是否送達需另外測試/);assert.match(h.healthTarget.innerHTML,/尚無紀錄/);
  await h.click('health');assert.equal(h.reads(),2);assert.equal(h.requests.length,0);assert.equal(h.healthTarget.innerHTML.includes('https://push.example'),false);
 });
 
@@ -247,9 +247,9 @@ test('a stale refresh cannot overwrite the push checkbox after a successful save
  const refreshing=h.notices.refresh();
  h.changePush();await h.submit();
  await h.settings();
- assert.match(h.dialog.innerHTML,/name="pushEnabled" checked/);
+ assert.equal(h.pushInput.checked,true);
  pending.resolve({rows:[],unread:{},preferences:{pushEnabled:false}});
  await refreshing;
  await h.settings();
- assert.match(h.dialog.innerHTML,/name="pushEnabled" checked/);
+ assert.equal(h.pushInput.checked,true,'舊的讀取結果不能把剛存好的推播設定蓋回去');
 });

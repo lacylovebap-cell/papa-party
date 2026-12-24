@@ -10,6 +10,7 @@ import * as rules from '../src/notification-rules.js';
 import * as chat from '../src/chat-policy.js';
 import * as board from '../src/board-policy.js';
 
+import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();
 const code=stripTypeScriptTypes(fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,''));
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 test('deployment version probe is public, performs no database reads and labels completed center and unfinished transport/native features honestly',async()=>{
@@ -22,7 +23,7 @@ function fixture(options={}){
  const actor={role,accountId:id(10),spaceId:role==='super_admin'?null:'space-001',playerId:role==='player'?'P1':null,streamerId:role==='streamer_admin'?'papa':null};
  const recipient=role==='player'?'P1':role==='super_admin'?'__super__':'__admin__';
  const fetch=async(url,request)=>{
-  const path=new URL(url).pathname,body=request.body?JSON.parse(request.body):null;calls.push({path,body,method:request.method});
+  const path=new URL(url).pathname,body=request.body?JSON.parse(request.body):null;if(path.endsWith('/papa_management_room_permission'))return Response.json(true);calls.push({path,body,method:request.method});
   if(path.endsWith('/papa_verified_session_actor'))return Response.json(options.expired?null:actor);
   if(path.endsWith('/papa_streamer_directory')||path.endsWith('/papa_streamer_directory_in_space'))return Response.json([
    {id:'papa',slug:'papa',display_name:'Room',active:true,spaceId:'space-001'},
@@ -40,7 +41,7 @@ function fixture(options={}){
   if(path.endsWith('/papa_notice_category_read'))return Response.json({version:1,scope,category:body.category_filter,marked:body.notice_ids?.length??8,...options.result});
   throw Error('Unexpected endpoint '+path);
  };
- const context=vm.createContext({...core,...access,...patch,...rules,...chat,...board,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,
+ const context=vm.createContext({...edgeDeps,...core,...access,...patch,...rules,...chat,...board,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch:edgeFetch(fetch),
   CATALOG_OPS:new Set(),Deno:{env:{get:name=>name==='SUPABASE_URL'?'https://db.example':'fixture-key'},serve:fn=>handler=fn},EdgeRuntime:{waitUntil(){throw Error('No background work');}}});
  vm.runInContext(code,context);
  const invoke=async(extra={})=>{const response=await handler({method:'POST',json:async()=>({op:'messageCenter',token:(role==='super_admin'?'admin:':role==='streamer_admin'?'streamer:':'player:')+'fixture',streamer:'papa',category:'system',...extra})});return {status:response.status,body:await response.json()};};

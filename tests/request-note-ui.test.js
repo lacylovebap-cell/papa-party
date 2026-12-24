@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {timeValue,queueConfirmed,queuePrepared,queuePreparation,songSelection} from '../src/core.js';
+import {appDeps,appContext} from './support/app-deps.js';
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),lines=app.split(/\r?\n/);
 const line=prefix=>lines.find(row=>row.startsWith(prefix));
 const escaping='const '+line('const $=').slice(line('const $=').indexOf('h='));
 function harness(){
  let modal;
  const calls=[],settings={livePrice:2990,liveDouble:500},item={songId:'S1',title:'Title',artist:'Artist',creditCost:2};
- const ctx=vm.createContext({session:{playerId:'P1'},state:{settings},demo:false,
+ const ctx=appContext({session:{playerId:'P1'},state:{settings},demo:false,
   songSelection,song:()=>item,crownFor:()=>null,clock:()=> '2026-10-09T01:00:00Z',
   venuePolicySavedSnapshot:()=>({}),shortSongOptions:()=>'',check:()=>'<input name="gift">',
   money:value=>value,button:label=>'<button>'+label+'</button>',
@@ -41,7 +42,7 @@ test('an open confirmation retains the song name the player saw even if backgrou
 });
 test('manager pending queue displays a request note safely as text within original information layout',()=>{
  const q={id:'Q',playerId:'P1',songId:'S1',title:'Title',artist:'Artist',kind:'saved',status:'waiting',awaitingAcknowledgment:true,at:'2026-10-09T01:00:00Z',requestNote:'<script>alert(1)</script>&',items:[{songId:'S1',title:'Title',performances:1}]};
- const ctx=vm.createContext({timeValue,queueConfirmed,queuePrepared,queuePreparation,
+ const ctx=appContext({timeValue,queueConfirmed,queuePrepared,queuePreparation,
   selectedQueue:new Set(),song:()=>({hasLyrics:false}),clock:()=> '2026-10-09T01:00:00Z',
   paginate:rows=>({rows,nav:''}),session:{playerId:'P1'},playerName:()=> 'Player',statusName:{},time:()=> '時間',
   venuePolicyHistoryVenue:()=>null,venuePolicyConsumedPool:()=> 'shengma',venueName:()=> '',button:label=>'<button>'+label+'</button>'
