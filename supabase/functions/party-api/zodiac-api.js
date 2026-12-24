@@ -32,14 +32,17 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
  let workingModel='';
  const callGemini=(day,sign,vocabulary)=>{if(env('ZODIAC_AI_DISABLED')==='true')throw Error('AI_UNAVAILABLE');return ask(buildPrompt(day,sign,vocabulary));};
  // 同一套 Gemini 呼叫（型號輪替、忙線重試）也給小阿碧用；兩個功能的開關分開。
- async function ask(prompt,{temperature=1,maxOutputTokens=8192}={}){
+ // timeoutMs：給排程用（例如歌曲自動分析），Google 一直不回就放棄這次，不要卡到 Edge 被強制關掉。星座不傳，照舊。
+ async function ask(prompt,{temperature=1,maxOutputTokens=8192,timeoutMs=0}={}){
   const key=env('GEMINI_API_KEY'),custom=env('GEMINI_MODEL')||'';
   if(!key)throw Error('AI_UNAVAILABLE');
   const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))],busyRetried=new Set();let lastBusy=0;
   for(let i=0;i<list.length;i++){const model=list[i];
    const generationConfig={responseMimeType:'application/json',temperature,maxOutputTokens};
    if(/^gemini-2\.5-flash/.test(model))generationConfig.thinkingConfig={thinkingBudget:0};
-   const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig})});
+   let response;
+   try{response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig}),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});}
+   catch(error){if(timeoutMs>0&&/abort|timeout/i.test(String(error?.name||'')+String(error?.message||'')))throw Error('AI_TIMEOUT');throw error;}
    if(response.status===404){if(workingModel===model)workingModel='';continue;}
    // 503／500 等是 Google 那邊暫時忙線：等一下再試同一個型號，還不行就換下一個型號。
    if(response.status>=500||response.status===408){lastBusy=response.status;if(!busyRetried.has(model)){busyRetried.add(model);await sleep(1500);list.splice(list.indexOf(model)+1,0,model);}continue;}

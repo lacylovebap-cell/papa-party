@@ -222,3 +222,10 @@ test('zodiac AI JSON tolerant parsing',async()=>{
  assert.deepEqual(parseAiJson('[{"a":2}]'),{a:2});
  assert.throws(()=>parseAiJson('{"a":'),/格式/);
 });
+test('12.24-CAT.1 只有排程傳 timeoutMs：Google 不回就丟 AI_TIMEOUT；星座照舊不設時限',async()=>{
+ let seen=null;const hang=async(url,init)=>{seen=init;const e=new Error('The signal has been aborted');e.name='TimeoutError';throw e;};
+ const z=createZodiacApi({api:async()=>({}),env:k=>({GEMINI_API_KEY:'k'}[k]),fetchImpl:hang,sleep:async()=>{}});
+ await assert.rejects(z.ask('x',{timeoutMs:40000}),/AI_TIMEOUT/);assert.ok(seen.signal,'排程呼叫有帶時限');
+ const plain=createZodiacApi({api:async()=>({}),env:k=>({GEMINI_API_KEY:'k'}[k]),fetchImpl:async(url,init)=>{seen=init;return {status:200,ok:true,json:async()=>({candidates:[{content:{parts:[{text:'{}'}]}}]})};},sleep:async()=>{}});
+ assert.equal(await plain.ask('x'),'{}');assert.equal(seen.signal,undefined,'星座不設時限');
+});

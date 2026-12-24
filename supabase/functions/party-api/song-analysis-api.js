@@ -35,15 +35,19 @@ export function normalizeAnalysis(raw,song){
   feel,caution:clip(j.caution,80),confidence,reliable:hasLyrics&&confidence==='高',status:hasLyrics&&confidence!=='低'?'ok':'partial'};
 }
 
-export function createSongAnalysisApi({api,ask,env}){
+export function createSongAnalysisApi({api,ask,env,now=()=>Date.now()}){
  const rpc=(f,b)=>api('/rest/v1/rpc/'+f,b);
+ // 12.24-CAT.1 Edge 一次最多跑約 150 秒：每首 AI 最多等 40 秒，整批超過 100 秒就先停，剩下的 10 分鐘後下一輪再做。
+ const BUDGET_MS=100000;
  async function run(){
+  const started=now();
   if(env('SONG_ANALYSIS_DISABLED')==='true')return {ok:true,skipped:'disabled'};
   const items=await rpc('papa_song_analysis_claim',{p_limit:3});
   if(!Array.isArray(items)||!items.length)return {ok:true,done:0};
   const vocab=await rpc('papa_song_analysis_vocab',{}).catch(()=>({}));
   let done=0,failed=0;
   for(const song of items){
+   if(now()-started>BUDGET_MS)break;
    try{
     const data=normalizeAnalysis(await ask(buildAnalysisPrompt(song,vocab||{})),song);
     await rpc('papa_song_analysis_finish',{p_variant:song.variantId,p:data});done++;

@@ -27,3 +27,10 @@ test('成功存結果；關掉開關就不做',async()=>{
  const r=await createSongAnalysisApi({api,ask:async()=>JSON.stringify(good),env:()=>''}).run();assert.equal(r.done,1);assert.ok(calls.includes('papa_song_analysis_finish'));
  const off=await createSongAnalysisApi({api,ask:async()=>'',env:k=>k==='SONG_ANALYSIS_DISABLED'?'true':''}).run();assert.equal(off.skipped,'disabled');
 });
+test('12.24-CAT.1 AI 一直不回：40 秒放棄這首（記一次失敗），整批超過 100 秒就停，不會卡到 Edge 被關掉',async()=>{
+ const calls=[];const api=async(p,b)=>{const f=p.split('/').pop();calls.push([f,b]);if(f==='papa_song_analysis_claim')return [{variantId:'v1',title:'a'},{variantId:'v2',title:'b'},{variantId:'v3',title:'c'}];return {};};
+ let t=0,asked=0;const ask=async()=>{asked++;t+=60000;throw Error('AI_TIMEOUT');};
+ const r=await createSongAnalysisApi({api,ask,env:()=>'',now:()=>t}).run();
+ assert.equal(asked,2,'第三首超過時間預算，留給下一輪');assert.equal(r.failed,2);
+ assert.deepEqual(calls.filter(c=>c[0]==='papa_song_analysis_fail').map(c=>c[1]),[{p_variant:'v1',p_error:'AI_TIMEOUT',p_quota:false},{p_variant:'v2',p_error:'AI_TIMEOUT',p_quota:false}]);
+});

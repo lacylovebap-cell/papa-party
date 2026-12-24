@@ -31,3 +31,11 @@ test('sync writes songs only through the room commit, only changed fields, keeps
  assert.match(sql,/revoke all on function public\.papa_catalog_sync_linked_songs[^;]*from public,anon,authenticated/);
  assert.match(sql,/revoke all on function public\.papa_catalog_update_variant_synced[^;]*from public,anon,authenticated/);
 });
+test('12.24-CAT.1 同步改歌名後連結指紋跟著更新（不然歌會跟共同曲庫斷線）；舊資料修好且留回滾表',()=>{
+ const fix=fs.readFileSync(new URL('../supabase/migrations/202612240006_catalog_link_hash_repair.sql',import.meta.url),'utf8');
+ assert.match(fix,/update papa_catalog_song_links l set source_hash=c\.source_hash\s+from papa_catalog_candidates c\s+where l\.streamer_id=link\.streamer_id and l\.song_id=link\.song_id and l\.variant_id=v\.id/);
+ assert.match(fix,/c\.status='approved' and c\.source_hash=papa_catalog_source_hash\(s\.data\) and l\.source_hash<>c\.source_hash/,'只修已核准、而且核准的就是現在這份資料的連結');
+ assert.match(fix,/create table if not exists archive\.papa_catalog_link_hash_repair_20261224/);
+ assert.match(fix,/revoke all on function public\.papa_catalog_sync_linked_songs\(uuid,text\[\],text,text\) from public,anon,authenticated/);
+ assert.match(fix,/perform papa_room_admin_commit\(rev,/,'仍然只透過歌本 commit 改歌');
+});
