@@ -1,0 +1,143 @@
+// 12.25：提1／提滿、一次加好幾首待播、玩家最愛歌曲、排隊中浮窗。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {empty,mutate,publicView,savedQuota,quotaHoldLeft,upgradePlatform} from '../src/core.js';
+import {ownBarRows,ownBarHtml,ownCardQueueHtml,ownRowStage} from '../src/own-bar.js';
+import {createPlayerFavs,validFavIds,PLAYER_FAV_MAX} from '../src/player-favs.js';
+import {queueAddPayload,QUEUE_ADD_MAX} from '../src/queue-add.js';
+import {authorizeManagerOperation} from '../src/access-policy.js';
+import {managerPermissionRequirement} from '../src/management-permissions.js';
+import {scopedOperationalAction,scopedRoomMutationAction} from '../src/state-patch.js';
+import {createRoomDraft,recordRoomDraftAction} from '../src/room-draft.js';
+
+const T=m=>'2026-12-25T12:'+String(m).padStart(2,'0')+':00.000Z',admin={role:'admin'};
+function room(limit=2){
+ let s=empty();const run=(type,data,at=T(0),actor=admin)=>s=mutate(s,{type,data},actor,at);
+ for(const name of ['小晴','阿澤','橘子'])run('player',{name,ids:[name],balance:5});
+ for(const title of ['甲','乙','丙'])run('song',{title,artist:'歌手'});
+ run('song',{title:'半首',artist:'歌手',creditCost:0.5});
+ run('settings',{hourlyLimit:limit});
+ const p=i=>s.players[i].playerId,song=i=>s.songs[i].songId;
+ return {run,p,song,get s(){return s;},ask:(i,at,n=0)=>run('request',{songId:song(n),kind:'saved'},at,{role:'player',playerId:p(i)}),proxy:(i,at,n=0,extra={})=>run('onBehalf',{playerId:p(i),songId:song(n),kind:'saved',giftConfirmed:true,...extra},at),scoped:at=>{const v=publicView(s,admin,at);return v;}};
+}
+const view=(r,i,at)=>publicView(r.s,{role:'player',playerId:r.p(i)},at);
+
+test('提1 占住 1 首：玩家看到少一首，剩下的還能提，再提就滿',()=>{
+ const r=room();r.run('quotaHold',{mode:'one'},T(5));
+ let v=view(r,0,T(6));assert.equal(v.hourlyHold,1);assert.equal(v.hourlyPersonal.commonRemaining,1);assert.equal(v.hourlyReserved,1);
+ assert.equal(Object.hasOwn(v.settings,'quotaHold'),false,'玩家端拿不到設定本身');
+ r.ask(0,T(7));v=view(r,1,T(8));assert.equal(v.hourlyPersonal.commonRemaining,0);
+ assert.throws(()=>r.ask(1,T(9)),/本小時剩餘提歌額度不足/);
+});
+test('提滿：整個小時擋住；補登後自動抵掉，不會多占；玩家自己提的不會抵',()=>{
+ const r=room();r.run('quotaHold',{mode:'full'},T(5));assert.throws(()=>r.ask(0,T(6)),/提歌額度不足/);
+ r.proxy(0,T(10));let q=savedQuota(r.scoped(T(11)),T(11));assert.deepEqual([q.reserved,q.commonRemaining],[2,0]);assert.equal(quotaHoldLeft(r.scoped(T(11)),T(11)).units,1);
+ r.proxy(1,T(12));q=savedQuota(r.scoped(T(13)),T(13));assert.deepEqual([q.reserved,q.commonRemaining],[2,0]);assert.equal(quotaHoldLeft(r.scoped(T(13)),T(13)).units,0);
+ const s=room();s.run('quotaHold',{mode:'one'},T(5));s.ask(0,T(6));assert.equal(quotaHoldLeft(s.scoped(T(7)),T(7)).units,1,'玩家自己提的是另外一首');
+});
+test('按下之前就登記的代播不抵；補登取消後占位會回來；再按一次就取消占位',()=>{
+ const r=room(3);r.proxy(0,T(1));r.run('quotaHold',{mode:'one'},T(5));assert.equal(savedQuota(r.scoped(T(6)),T(6)).commonRemaining,1);
+ r.proxy(1,T(7));assert.equal(quotaHoldLeft(r.scoped(T(8)),T(8)).units,0);
+ r.run('queue',{id:r.s.queue.at(-1).id,operation:'cancel'},T(9));assert.equal(quotaHoldLeft(r.scoped(T(9)),T(9)).units,1);
+ r.run('quotaHold',{mode:'off'},T(10));assert.equal(savedQuota(r.scoped(T(10)),T(10)).commonRemaining,2);
+ assert.equal(Object.hasOwn(r.s.streamerSettings.papa,'quotaHold'),false);
+});
+test('過了整點就失效；補登上一小時的歌不影響這小時的占位',()=>{
+ const r=room();r.run('quotaHold',{mode:'full'},T(50));const next='2026-12-25T13:01:00.000Z';
+ assert.equal(quotaHoldLeft(r.scoped(next),next).units,0);assert.equal(view(r,0,next).hourlyHold,0);
+ r.run('quotaHold',{mode:'one'},next);r.proxy(0,'2026-12-25T13:02:00.000Z',0,{at:T(55)});assert.equal(quotaHoldLeft(r.scoped('2026-12-25T13:03:00.000Z'),'2026-12-25T13:03:00.000Z').units,1);
+});
+test('專屬提歌權的人在提滿時只能多用自己的專屬額度一次',()=>{
+ const r=room();r.run('extraQuota',{player_id:r.p(0),extra_quota:1,enabled:true});r.run('quotaHold',{mode:'full'},T(5));
+ r.ask(0,T(6));assert.throws(()=>r.ask(0,T(7),1),/提歌額度不足/);
+});
+test('提1／提滿的權限與資料檢查：玩家不能按、滿了不能再占、設定頁不能偷改',()=>{
+ const r=room(1);assert.throws(()=>r.run('quotaHold',{mode:'one'},T(5),{role:'player',playerId:r.p(0)}),/請先登入管理/);
+ assert.throws(()=>r.run('quotaHold',{mode:'two'},T(5)),/占位資料不正確/);assert.throws(()=>r.run('quotaHold',{mode:'one',at:'x'},T(5)),/占位資料不正確/);
+ r.ask(0,T(6));assert.throws(()=>r.run('quotaHold',{mode:'one'},T(7)),/已經提滿了/);
+ r.run('settings',{status:'忙碌中',quotaHold:{at:'壞資料',units:99}},T(8));assert.equal(Object.hasOwn(r.s.streamerSettings.papa,'quotaHold'),false);
+ const h=room();h.run('quotaHold',{mode:'one'},T(5));h.run('settings',{status:'忙碌中'},T(6));assert.equal(quotaHoldLeft(h.scoped(T(6)),T(6)).units,1,'改狀態不會把占位弄丟');
+});
+test('只影響按的那位主播',()=>{
+ const r=room();r.run('streamer',{slug:'mi',display_name:'米雪'});r.run('quotaHold',{mode:'full'},T(5));
+ const other=publicView(r.s,{role:'player',playerId:r.p(0)},T(6),'mi');assert.equal(other.hourlyHold,0);assert.equal(other.hourlyPersonal.commonRemaining,2);
+});
+
+test('一次加好幾首：不同玩家同一批送出，每一首照原本代播規則記',()=>{
+ const r=room();const before=r.s.revision;
+ r.run('onBehalfBatch',{rows:[{playerId:r.p(0),songId:r.song(0),kind:'saved',giftConfirmed:true},{playerId:r.p(0),songId:r.song(1),kind:'live',giftConfirmed:true,note:'備註'},{playerId:r.p(1),songId:r.song(2),kind:'saved',giftConfirmed:true,completed:true}]},T(5));
+ assert.deepEqual(r.s.queue.map(q=>[r.s.players.findIndex(p=>p.playerId===q.playerId),q.title,q.kind,q.status]),[[0,'甲','saved','waiting'],[0,'乙','live','pending'],[1,'丙','saved','completed']]);
+ assert.equal(r.s.queue[1].note,'備註');assert.equal(r.s.revision,before+1);assert.equal(r.s.ledger.filter(l=>l.queueId===r.s.queue[2].id&&l.amount===-1).length,1);
+ assert.ok(r.s.queue.every(q=>Object.hasOwn(q,'recordedAt')&&q.created_at===T(5)));
+});
+test('整批其中一首不行就全部不加，並說是第幾首',()=>{
+ const r=room();r.run('ledger',{playerId:r.p(0),amount:-4,note:'剩一首'});const n=r.s.queue.length;
+ assert.throws(()=>r.run('onBehalfBatch',{rows:[0,1].map(i=>({playerId:r.p(0),songId:r.song(i),kind:'saved',giftConfirmed:true}))},T(5)),/第 2 首《乙》：存歌袋空空/);
+ assert.equal(r.s.queue.length,n);
+ assert.throws(()=>r.run('onBehalfBatch',{rows:[]},T(5)),/1 到 20 首/);
+ assert.throws(()=>r.run('onBehalfBatch',{rows:Array.from({length:QUEUE_ADD_MAX+1},()=>({playerId:r.p(0),songId:r.song(0),kind:'live',giftConfirmed:true}))},T(5)),/1 到 20 首/);
+ assert.throws(()=>r.run('onBehalfBatch',{rows:[{}]},T(5),{role:'player',playerId:r.p(0)}),/請先登入管理/);
+});
+test('補登一批提歌會依序抵掉占位',()=>{
+ const r=room();r.run('quotaHold',{mode:'full'},T(5));
+ r.run('onBehalfBatch',{rows:[0,1].map(i=>({playerId:r.p(i),songId:r.song(i),kind:'saved',giftConfirmed:true}))},T(9));
+ const q=savedQuota(r.scoped(T(10)),T(10));assert.deepEqual([q.reserved,q.commonRemaining,quotaHoldLeft(r.scoped(T(10)),T(10)).units],[2,0,0]);
+});
+test('新動作只有主播和總裁能用，歸在待播授權；草稿不能放占位',()=>{
+ const who={role:'streamer_admin',streamer_id:'papa'};
+ for(const type of ['onBehalfBatch','quotaHold']){assert.doesNotThrow(()=>authorizeManagerOperation(who,{op:'mutate',action:{type}},'papa'));assert.equal(managerPermissionRequirement({op:'mutate',action:{type}}),'queue');}
+ for(const op of ['playerFavs','playerFavSet'])assert.equal(managerPermissionRequirement({op}),'queue');
+ assert.equal(scopedOperationalAction({type:'onBehalfBatch'}),true);assert.equal(scopedOperationalAction({type:'quotaHold'}),false);assert.equal(scopedRoomMutationAction({type:'quotaHold'}),true);
+ const state=upgradePlatform(room().s),journal=createRoomDraft(state,'papa');assert.throws(()=>recordRoomDraftAction(state,journal,{type:'quotaHold',data:{mode:'one'}},admin,T(1)),/不能放入草稿/);
+});
+
+test('送出內容跟原本單首代播一樣，空白時間就是當下',()=>{
+ const isoInput=v=>v?new Date(v+':00+08:00').toISOString():'';
+ assert.deepEqual(queueAddPayload({playerId:'p',songId:'s',kind:'saved',at:'',note:''},{venue:'',isoInput}),{playerId:'p',songId:'s',kind:'saved',pairSongId:'',at:'',note:'',selfProvided:false,source:'manual',completed:false,giftConfirmed:true});
+ const full=queueAddPayload({playerId:'p',songId:'s',kind:'live',pairSongId:'x',selfProvided:true,source:'proxy_draw',at:'2026-12-25T20:15',note:'n',completed:true},{venue:'radio',isoInput});
+ assert.deepEqual([full.venue,full.at,full.source,full.selfProvided,full.completed,full.pairSongId],['radio','2026-12-25T12:15:00.000Z','proxy_draw',true,true,'x']);
+ assert.equal(queueAddPayload({playerId:'p',songId:'s',kind:'live',selfProvided:true},{isoInput}).source,'self');
+});
+
+const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const papa={id:'papa',slug:'papa',display_name:'怕怕'},own=(id,extra={})=>({id,playerId:'p1',title:'歌'+id,kind:'saved',status:'waiting',at:T(Number(id)||0),awaitingAcknowledgment:true,...extra});
+test('浮窗：沒點歌就不出現；目前主播以頁面資料為準，其他主播另外讀，先點的排前面',()=>{
+ assert.equal(ownBarHtml([],{h}),'');
+ const queue=[own('3'),own('1',{playerId:'p2'}),own('2',{status:'completed'}),own('4',{voided_at:T(1)})],away=[{...own('9'),streamerId:'papa',name:'怕怕',active:true},{...own('0'),streamerId:'mi',slug:'mi',name:'米雪',active:true,kind:'live',status:'pending'}];
+ const rows=ownBarRows({queue,playerId:'p1',room:papa,away});assert.deepEqual(rows.map(r=>[r.id,r.name]),[['0','米雪'],['3','怕怕']]);
+ assert.deepEqual(ownBarRows({queue,playerId:null,room:papa}),[]);
+});
+test('浮窗：一首直接有換歌、取消；好幾首先收成一行，點開才列出；內容會跳脫',()=>{
+ const rows=ownBarRows({queue:[own('1',{title:'<b>壞</b>'})],playerId:'p1',room:papa}),one=ownBarHtml(rows,{h});
+ assert.match(one,/排隊中/);assert.match(one,/data-ob="swap" data-id="1"/);assert.match(one,/data-ob="cancel" data-id="1"/);assert.match(one,/&lt;b&gt;壞/);assert.doesNotMatch(one,/<b>壞/);
+ const two=ownBarRows({queue:[own('1'),own('2')],playerId:'p1',room:{...papa,active:false}}),closed=ownBarHtml(two,{h});
+ assert.match(closed,/排隊中 2 首/);assert.doesNotMatch(closed,/data-ob="cancel"/);const open=ownBarHtml(two,{h,open:true});assert.equal(open.match(/data-ob="cancel"/g).length,2);assert.doesNotMatch(open,/data-ob="swap"/,'沒開放的主播不能換歌');
+ assert.match(ownBarHtml(two,{h,open:true,busy:true}),/disabled/);
+});
+test('首頁卡片：沒有待播時說一聲，有的話最多列 3 首',()=>{
+ assert.match(ownCardQueueHtml([],{h}),/目前沒有待播/);
+ const rows=ownBarRows({queue:['1','2','3','4'].map(id=>own(id)),playerId:'p1',room:papa}),html=ownCardQueueHtml(rows,{h});
+ assert.match(html,/待播 4 首/);assert.equal(html.match(/data-ob="cancel"/g).length,3);assert.match(html,/data-ob="all"/);
+});
+test('排隊狀態用一句話講清楚',()=>{
+ const now=Date.parse(T(0));
+ assert.equal(ownRowStage(own('1'),now),'等主播回應');assert.equal(ownRowStage(own('1',{kind:'live'}),now),'等確認禮物');
+ assert.equal(ownRowStage(own('1',{awaitingAcknowledgment:false,awaitingPreparation:true}),now),'主播收到了');
+ assert.equal(ownRowStage(own('1',{awaitingAcknowledgment:false,preparationEndsAt:T(5)}),now),'準備中 約 5 分');
+ assert.equal(ownRowStage(own('1',{awaitingAcknowledgment:false,preparationEndsAt:T(0)}),now),'快輪到你了');
+});
+
+test('最愛歌曲：同一位玩家只讀一次，換登入身分就重讀',async()=>{
+ const calls=[];let who='a',clock=0;const favs=createPlayerFavs({api:async b=>{calls.push(b);return {songIds:['s1']};},identity:()=>who,now:()=>clock});
+ assert.equal(favs.get('p1'),null);const [a,b]=await Promise.all([favs.load('p1'),favs.load('p1')]);assert.deepEqual([a,b],[['s1'],['s1']]);await favs.load('p1');assert.equal(calls.length,1);assert.deepEqual(calls[0],{op:'playerFavs',playerId:'p1',management:true});
+ clock=300001;await favs.load('p1');assert.equal(calls.length,2);who='b';assert.equal(favs.get('p1'),null);await favs.load('p1');assert.equal(calls.length,3);
+});
+test('最愛歌曲：畫面先變，沒存成功就還原；滿 20 首會擋；資料不對不採用',async()=>{
+ let fail=false,store=['s1'];const favs=createPlayerFavs({api:async b=>{if(b.op==='playerFavs')return {songIds:store};if(fail){await new Promise(r=>setTimeout(r,8));throw Error('斷線');}store=b.on?[...store,b.songId]:store.filter(x=>x!==b.songId);return {songIds:store};},identity:()=>'a'});
+ await favs.set('p1','s2',true);assert.deepEqual(favs.get('p1'),['s1','s2']);assert.equal(favs.has('p1','s2'),true);
+ fail=true;const job=favs.set('p1','s3',true);await new Promise(r=>setTimeout(r,0));assert.equal(favs.has('p1','s3'),true);await assert.rejects(job,/斷線/);assert.deepEqual(favs.get('p1'),['s1','s2']);
+ fail=false;await favs.set('p1','s1',false);assert.deepEqual(favs.get('p1'),['s2']);
+ store=Array.from({length:PLAYER_FAV_MAX},(_,i)=>'x'+i);await favs.load('p1',true);await assert.rejects(favs.set('p1','more',true),/最多記 20 首/);
+ assert.equal(validFavIds(['a','a']),false);assert.equal(validFavIds([1]),false);assert.equal(validFavIds([]),true);
+ const bad=createPlayerFavs({api:async()=>({songIds:'x'}),identity:()=>'a'});await assert.rejects(bad.load('p'),/不正確/);
+});

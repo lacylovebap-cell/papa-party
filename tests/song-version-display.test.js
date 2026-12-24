@@ -41,5 +41,5 @@ test('selected song labels and queue second line retain the exact version',()=>{
  assert.equal(ctx.label({title:'時光走散',artist:'怕怕',catalogVariantId:'original'}),'時光走散－怕怕（原版）');
  const pick=app.split(/\r?\n/).find(line=>line.startsWith("case 'pickEntity':"));
  assert.match(pick,/songLabel\(record\)/);
- assert.match(app.split(/\r?\n/).find(line=>line.startsWith('function restoreProxyDraft(')),/songLabel\(row\)/);
+ assert.match(app.split(/\r?\n/).find(line=>line.startsWith('const proxySongOptions=')),/songLabel\(s\)/);
 });

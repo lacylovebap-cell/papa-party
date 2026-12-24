@@ -1,6 +1,6 @@
-import {TABLES,scopeState,mutate,captureMutationIds,replayMutationIds,timeValue,stamp} from './core.js?v=12.04-WISH.1';
-import {applyRoomImport} from './room-import.js?v=10.31-THEME.1';
-import {scopedOperationalAction,scopedRoomMutationAction} from './state-patch.js?v=10.31-THEME.1';
+import {TABLES,scopeState,mutate,captureMutationIds,replayMutationIds,timeValue,stamp} from './core.js?v=12.25-ADD.1';
+import {applyRoomImport} from './room-import.js?v=12.25-ADD.1';
+import {scopedOperationalAction,scopedRoomMutationAction} from './state-patch.js?v=12.25-ADD.1';
 
 const MAX_DRAFT_ACTIONS=200,MAX_DRAFT_IDS=2000,MAX_DRAFT_BYTES=6*1024*1024;
 const draftObject=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -11,6 +11,7 @@ function draftAction(action,room){
   ||action.streamer&&action.streamer!==room.streamerId
   ||!scopedOperationalAction(action)&&!scopedRoomMutationAction(action))throw Error('此操作不適用目前主播草稿');
  if(action.type==='extraQuota')throw Error('專屬提歌權請在正式管理頁設定，不能放入草稿');
+ if(action.type==='quotaHold')throw Error('「提1／提滿」請在正式管理頁使用，不能放入草稿');
  if(room.spaceId!=='space-001'&&['player','self'].includes(action.type)&&Object.keys(action.data).some(key=>/password|token|secret/i.test(key)))throw Error('登入資料由帳號管理，不能寫入玩家草稿');
  return {...structuredClone(action),streamer:room.streamerId};
 }

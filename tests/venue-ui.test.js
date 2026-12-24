@@ -8,7 +8,7 @@ import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venueP
 import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8').split(/\r?\n/);
 const take=prefix=>{const value=source.find(line=>line.startsWith(prefix));assert.ok(value,prefix);return value;};
-const functions=['function sortControl(','const venueName=','function venueSelector(','function venueSwitch(','function storedBalanceHtml(','function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName(','function queueSourceShort(','function queueTags(','function queueNoteLine(','function queueKindChangeable(','function queueRows(','function queueRowHtml(','function updateProxyCredits(','async function requestSong(','function editVenue(','function settingsHtml('].map(take).join('\n');
+const functions=['function sortControl(','const venueName=','function venueSelector(','function venueSwitch(','function storedBalanceHtml(','function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName(','function queueSourceShort(','function queueTags(','function queueNoteLine(','function queueKindChangeable(','function queueRows(','function queueRowHtml(','function proxyCredits(','async function requestSong(','function editVenue(','function settingsHtml('].map(take).join('\n');
 const at='2026-10-09T12:30:00Z';
 function harness(settings={}){
  const state={settings:{hourlyLimit:2,...settings},players:[{playerId:'p',name:'玩家'}],songs:[{songId:'s',title:'原本的歌曲',artist:'歌手',creditCost:2}],crowns:[],ledger:[],queue:[]};
@@ -78,12 +78,10 @@ test('history uses its saved venue and exposes the consumed pool only in details
 });
 
 test('proxy player hints use available credits after reservations and follow the explicit venue',()=>{
- const u=harness({radio_enabled:true,current_space:'shengma'}),hint={textContent:''},fields={playerId:{value:'p'},kind:{value:'saved'},venue:{value:'shengma'}};
+ const u=harness({radio_enabled:true,current_space:'shengma'}),plain=value=>JSON.parse(JSON.stringify(value));
  u.state.ledger.push({playerId:'p',amount:8},{playerId:'p',amount:3,storage_pool:'radio'});
  u.state.queue.push({id:'held',playerId:'p',kind:'saved',status:'waiting',creditCost:2,consumed_storage_pool:'shengma'});
- u.ctx.$=selector=>selector==='#proxy-credits'?hint:fields[selector.match(/name=([^\]]+)/)?.[1]];
- u.run('updateProxyCredits(state.songs[0])');assert.equal(hint.textContent,'可用存歌數：6｜保留 2｜本次占 2 首');
- fields.venue.value='radio';u.run('updateProxyCredits(state.songs[0])');assert.match(hint.textContent,/可用存歌數：電台 3｜聲瑪 6/);
- fields.kind.value='live';u.run('updateProxyCredits(state.songs[0])');assert.doesNotMatch(hint.textContent,/本次占/);
- fields.playerId.value='';u.run('updateProxyCredits(state.songs[0])');assert.equal(hint.textContent,'');assert.equal(u.sent.length,0);
+ assert.deepEqual(plain(u.run("proxyCredits('p','shengma')")),{left:6,reserved:2,text:'6'});
+ assert.deepEqual(plain(u.run("proxyCredits('p','radio')")),{left:9,reserved:0,text:'電台 3｜聲瑪 6'});
+ assert.equal(u.sent.length,0);
 });

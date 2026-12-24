@@ -1,0 +1,137 @@
+/* 12.25-ADD.1 排隊中浮窗、我的存歌卡片、新增待播小框、玩家最愛、提1／提滿
+   頁面上的顏色跟著主播主題（--home-*）；彈窗裡用 currentColor，深淺主題都看得清楚。 */
+:root{--qp-acc:var(--home-accent,#b98cf0);--qp-text:var(--home-text,#f1ecf7);--qp-line:color-mix(in srgb,var(--qp-text) 16%,transparent);--qp-fill:color-mix(in srgb,var(--qp-text) 6%,transparent)}
+
+/* ---------- 排隊中浮窗：黏在頁首下緣，跟著每一頁 ---------- */
+#own-bar-slot:empty{display:none}
+#own-bar-slot{max-width:1120px;margin:0 auto;padding:0 13px 8px;box-sizing:border-box}
+@media(min-width:701px){#own-bar-slot{padding:0 22px 9px}}
+html .own-bar{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 7px 6px 11px;border-radius:15px;color:var(--qp-text);
+ background:linear-gradient(120deg,color-mix(in srgb,var(--qp-acc) 26%,var(--home-panel,#1d1728)),color-mix(in srgb,var(--qp-acc) 9%,var(--home-panel,#1d1728)));
+ border:1px solid color-mix(in srgb,var(--qp-acc) 55%,transparent);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--qp-acc) 70%,#000)}
+.ob-tag{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.ob-tag i{width:7px;height:7px;border-radius:50%;background:var(--qp-acc);animation:ob-pulse 1.8s ease-in-out infinite}
+@keyframes ob-pulse{50%{opacity:.35;transform:scale(.72)}}
+@media(prefers-reduced-motion:reduce){.ob-tag i{animation:none}}
+.ob-text{display:flex;flex-direction:column;flex:1 1 0;min-width:0;line-height:1.3;text-align:left}
+.ob-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:800}
+.ob-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;opacity:.78}
+.ob-act{display:inline-flex;gap:5px;flex:none}
+html body :is(#app,#header) .ob-act button{display:inline-grid!important;place-items:center;min-width:0!important;min-height:31px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;box-shadow:none!important;font-size:12px!important;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;color:inherit!important;
+ border:1px solid color-mix(in srgb,var(--qp-text) 30%,transparent)!important;background:color-mix(in srgb,var(--qp-text) 9%,transparent)!important}
+html body :is(#app,#header) .ob-act button.ob-x{color:color-mix(in srgb,#ff4f7b 70%,var(--qp-text))!important;border-color:color-mix(in srgb,#ff5c86 55%,transparent)!important;background:color-mix(in srgb,#ff5c86 10%,transparent)!important}
+html body :is(#app,#header) .ob-act button:disabled{opacity:.45;cursor:progress}
+html body :is(#app,#header) .ob-act button:focus-visible,html body #header .ob-sum:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+html .own-bar.is-many{flex-direction:column;align-items:stretch;gap:0;padding:0}
+html body #header button.ob-sum{display:flex!important;align-items:center;gap:9px;width:100%;min-height:40px!important;margin:0!important;padding:0 12px!important;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;color:inherit!important;text-align:left;cursor:pointer}
+.ob-names{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+.ob-caret{flex:none;font-size:11px;opacity:.85;white-space:nowrap}
+.ob-caret i{font-style:normal}
+.ob-list{max-height:min(46dvh,300px);overflow:auto;padding:0 8px 8px 12px;-webkit-overflow-scrolling:touch}
+.ob-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--qp-line)}
+
+/* ---------- 首頁：我的存歌 ---------- */
+.mc{display:flex;flex-direction:column;gap:7px;container-type:inline-size}
+html #app .mc small{display:block;margin:0;font-size:10.5px;line-height:1.45}
+html #app .mc-nums{display:flex;gap:6px}
+html #app .mc-nums>span{flex:1 1 0;min-width:0;padding:4px 4px 5px;border-radius:12px;border:1px solid var(--qp-line);background:var(--qp-fill);font-size:11px;line-height:1.25;text-align:center;white-space:nowrap}
+html #app .mc-nums small{opacity:.8}
+html #app .mc-nums b{display:inline;margin:0;font-size:15px;line-height:1.15;font-weight:800;color:inherit}
+.mc-queue{padding:2px 9px 3px;border-radius:13px;border:1px solid color-mix(in srgb,var(--qp-acc) 42%,transparent);background:color-mix(in srgb,var(--qp-acc) 9%,transparent);text-align:left}
+html body #app .mc-queue button.mc-queue-t{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:26px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:11px!important;font-weight:700;color:inherit!important;cursor:pointer}
+html body #app .mc-queue button.mc-queue-t:focus-visible{outline:2px solid var(--qp-acc)}
+.mc-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--qp-line)}
+.mc-row .ob-text b{font-size:13px}
+html body #app .mc-row .ob-act button{min-height:28px!important;padding:0 10px!important;font-size:11px!important}
+html #app .mc-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:5px}
+html #app .mc-links>button{margin:0!important;width:100%;min-width:0;min-height:29px!important;padding:0 2px!important;font-size:11.5px!important;white-space:nowrap}
+@container(max-width:260px){
+ .mc-row{flex-wrap:wrap;gap:5px}.mc-row .ob-text{flex:1 1 100%}.mc-row .ob-act{width:100%}html body #app .mc-row .ob-act button{flex:1 1 0}
+}
+
+/* ---------- 玩家中心：快捷鈕一排 ---------- */
+.center-quick{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+html #app .center-quick>button{margin:0!important}
+
+/* 常聽歌單改成點開才看：手機上次數和按鈕不要黏在一起 */
+html dialog#dialog #listening-panel .song{display:flex;align-items:center;gap:8px}
+html dialog#dialog #listening-panel .song>.info{flex:1 1 0;min-width:0}
+html dialog#dialog #listening-panel .song>b{flex:none;font-size:13px;opacity:.85}
+html dialog#dialog #listening-panel .song-actions{display:flex!important;flex:none;flex-wrap:nowrap;gap:6px;max-width:none!important;margin:0!important}
+html dialog#dialog #listening-panel .song-actions>button{margin:0!important;padding:0 12px!important}
+
+/* ---------- 待播：提1／提滿 ---------- */
+html #app .quota-hold{display:inline-flex;align-items:center;gap:0;flex:none;padding:3px;border-radius:999px;border:1px solid var(--qp-line);background:var(--qp-fill)}
+html #app .quota-hold>small{padding:0 4px 0 6px;font-size:10.5px;font-weight:700;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
+html #app .queue-live-tools .quota-hold>button{flex:none;min-width:0!important;min-height:24px!important;height:24px;margin:0!important;padding:0 7px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:11px!important;font-weight:700!important;opacity:.8;white-space:nowrap}
+html #app .queue-live-tools .quota-hold>button.active{opacity:1;color:#fff!important;background:linear-gradient(135deg,#ff7a59,#e8476f)!important;box-shadow:0 2px 9px #e8476f66!important}
+html #app .queue-live-tools .quota-hold>button:disabled{opacity:.35}
+.hold-line{color:color-mix(in srgb,#ff8f6b 70%,var(--qp-text))}
+
+/* ---------- 新增待播小框 ---------- */
+html dialog#dialog:has(.qa-form){width:min(460px,calc(100vw - 20px))}
+html dialog#dialog:has(.qa-form)>.dialog-head{padding:7px 10px 7px 15px!important}
+html dialog#dialog:has(.qa-form)>.dialog-head h2{font-size:15.5px}
+html dialog#dialog:has(.qa-form)>.dialog-head button{min-height:32px!important;height:32px;padding:0 11px!important}
+html dialog#dialog .qa-form>.dialog-actions{padding-top:8px!important}
+html dialog#dialog .qa-form>.dialog-fields{padding-top:10px;padding-bottom:8px}
+.qa{display:flex;flex-direction:column;gap:7px}
+.qa-pick{display:flex;align-items:flex-start;gap:7px}
+.qa-pick>.entity-picker{flex:1 1 0;min-width:0;margin:0!important}
+html dialog#dialog .qa-label{font-size:0!important;line-height:0;margin:0!important}
+html dialog#dialog .qa-label input{margin:0!important;min-height:38px!important;height:38px;padding:0 13px!important;font-size:14px!important;line-height:normal}
+@media(pointer:coarse){html dialog#dialog .qa-label input{font-size:16px!important}}
+.qa .entity-results{margin:5px 0 0;max-height:210px}
+.qa-tools{display:flex;gap:5px;flex:none}
+html dialog#dialog .qa-tools>button{margin:0!important;width:38px;min-width:38px!important;height:38px;min-height:38px!important;padding:0!important;font-size:17px!important;border-radius:12px!important}
+.qa-seg{display:inline-flex;flex:none;padding:2px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
+html dialog#dialog .qa-seg>button{display:block;margin:0!important;padding:0 9px!important;height:28px;min-height:28px!important;border:0!important;border-radius:999px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:11.5px!important;font-weight:700;line-height:28px;white-space:nowrap;cursor:pointer;opacity:.7}
+html dialog#dialog .qa-seg>button[aria-pressed=true]{opacity:1;color:#fff!important;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))!important}
+html dialog#dialog .qa-seg>button:focus-visible,html dialog#dialog .qa-ic:focus-visible,html dialog#dialog .qa-star:focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
+html dialog#dialog .qa-venue>label{position:relative;display:inline-grid;margin:0;width:auto}
+html dialog#dialog .qa-venue input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+html dialog#dialog .qa-venue span{display:grid;place-items:center;height:32px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;opacity:.7}
+html dialog#dialog .qa-venue input:checked+span{opacity:1;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))}
+html dialog#dialog .qa-venue input:focus-visible+span{outline:2px solid var(--qp-acc)}
+html dialog#dialog #proxy-credits{margin:-1px 3px 0;font-size:11px;line-height:1.4}
+#proxy-credits[hidden],.qa-favs[hidden]{display:none!important}
+.qa-favs{display:flex;align-items:center;gap:7px;min-width:0}
+html dialog#dialog .qa-favs-t{flex:none;font-size:11px;font-weight:700;opacity:.9}
+.qa-chips{display:flex;gap:6px;min-width:0;overflow-x:auto;padding:1px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.qa-chips::-webkit-scrollbar{display:none}
+html dialog#dialog .qa-chips>button{display:block;flex:none;max-width:150px;height:30px;min-height:30px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;border:1px solid #f3c95a88!important;background:#f3c95a1f!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+html dialog#dialog .qa-tags{margin:-2px 3px 0;padding:0;border:0;background:none;font-size:11px}
+html dialog#dialog .qa-tags>summary{padding:0;min-height:0;font-size:11px;font-weight:600;opacity:.75}
+html dialog#dialog .qa-list{display:flex;flex-direction:column;gap:6px}
+html dialog#dialog .qa-empty{margin:0;padding:11px 8px;border-radius:12px;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);font-size:12px;line-height:1.5;text-align:center;opacity:.72}
+.qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px 6px 6px 5px;border-radius:13px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
+.qa-row.is-open{border-color:color-mix(in srgb,var(--qp-acc) 60%,transparent)}
+.qa-row.has-problem{border-color:#ff7d9a99}
+.qa-main{flex:1 1 0;min-width:0;line-height:1.35}
+html dialog#dialog .qa-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+html dialog#dialog .qa-sub{display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px;opacity:.86!important}
+.qa-sub em{color:#ff9db4;font-style:normal;font-weight:700}
+.qa-sub i{padding:0 5px;border-radius:6px;background:color-mix(in srgb,currentColor 14%,transparent);font-style:normal;font-size:10.5px}
+html dialog#dialog :is(.qa-ic,.qa-star){display:inline-grid!important;place-items:center;flex:none;width:28px;min-width:0!important;height:34px;min-height:34px!important;margin:0!important;padding:0!important;border:0!important;border-radius:9px!important;background:none!important;box-shadow:none!important;color:inherit;font-size:15px!important;line-height:1;cursor:pointer;opacity:.78}
+html dialog#dialog .qa-star{width:26px;font-size:19px!important}
+html dialog#dialog .qa-star[aria-pressed=true]{color:color-mix(in srgb,#ffb800 80%,var(--qp-text))!important;opacity:1}
+html dialog#dialog .qa-ic[aria-expanded=true]{opacity:1;background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
+.qa-opts{flex:1 1 100%;display:grid;gap:7px;padding:7px 4px 2px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+html dialog#dialog .qa-opts label{margin:0;font-size:11.5px}
+html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){margin:3px 0 0;min-height:36px;height:36px;padding:0 10px;font-size:14px}
+@media(pointer:coarse){html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){font-size:16px}}
+.qa-checks{display:flex;flex-wrap:wrap;gap:2px 16px}
+html dialog#dialog .qa-checks .check-row{display:inline-flex!important;align-items:center;gap:7px;width:auto;min-height:30px;font-size:12.5px}
+html dialog#dialog .qa-checks input{width:17px;height:17px;min-height:0;margin:0}
+.qa-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
+@media(max-width:360px){.qa-two{grid-template-columns:minmax(0,1fr)}}
+html dialog#dialog .qa-opts small{font-size:10.5px;line-height:1.45}
+html dialog#dialog .qa-all{justify-self:start;min-height:28px!important;margin:0!important;padding:0 11px!important;font-size:11.5px!important;font-weight:700}
+html dialog#dialog .qa-form #dialog-error:empty{display:none}
+html dialog#dialog .qa-form>#dialog-error{padding:7px 15px;font-size:12.5px;line-height:1.45}
+
+/* ---------- 玩家最愛 ---------- */
+html dialog#dialog .pf-tip{margin:0 0 9px;font-size:12px}
+.pf-box{display:grid;gap:9px}
+.pf-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,currentColor 11%,transparent)}
+html dialog#dialog #pf-often h3{margin:6px 0 2px;font-size:13px}

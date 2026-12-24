@@ -1,4 +1,4 @@
-import {previewImport,applyImport,scopeState} from './core.js?v=12.04-WISH.1';
+import {previewImport,applyImport,scopeState} from './core.js?v=12.25-ADD.1';
 
 const MAX_ROWS=2000;
 const CHOICES=new Set(['add','update','skip']);

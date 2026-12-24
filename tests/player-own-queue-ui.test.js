@@ -10,15 +10,20 @@ function fixture(){
  class FormData{constructor(form){this.form=form;}has(k){return this.form.fields.has(k);}}
  const ownQueue=createOwnQueue({identity:()=> 'scope',read:async()=>({rows:[row],total:1,revision:5})});
  const ctx=vm.createContext({songSelection,ownQueue,ownQueueCancelJobs,FormData,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'r1',spaceId:'space-001'}},demo:false,draft:null,isAdmin:()=>false,
-  h:x=>String(x??''),button:(x,a)=>'<button data-act="'+a+'">'+x+'</button>',check:()=>'',blank:x=>x,toast:x=>toasts.push(x),refresh:async()=>{},loadOwnQueue:async()=>{reads++;},
+  h:x=>String(x??''),button:(x,a)=>'<button data-act="'+a+'">'+x+'</button>',check:()=>'',blank:x=>x,toast:x=>toasts.push(x),refresh:async()=>{},loadOwnQueue:async()=>{reads++;},reloadOwnBar:async()=>{},
   $:s=>s==='#dialog'?dialog:s==='#modal-form'?current:s==='#dialog-error'?current.error:nodes.get(s),
   api:async b=>{calls.push(structuredClone(b));return callback(b);}
- });vm.runInContext('let ownReplacement=null;'+['modal','crossIdentity','ownQueueIdentity','sendOwnQueueBatch','cancelOwnQueue','openOwnReplacement','ownReplacementActive','searchOwnReplacement','chooseOwnReplacement','quoteOwnReplacement'].map(take).join('\n'),ctx);
+ });vm.runInContext('let ownReplacement=null;'+lines.find(line=>line.startsWith('const ownBatchStale='))+'\n'+['modal','crossIdentity','ownQueueIdentity','sendOwnQueueBatch','cancelOwnQueue','openOwnReplacement','ownReplacementActive','searchOwnReplacement','chooseOwnReplacement','quoteOwnReplacement'].map(take).join('\n'),ctx);
  const run=code=>vm.runInContext(code,ctx);return {ctx,ownQueue,row,calls,toasts,nodes,run,dialog,setResponse:fn=>callback=fn,get form(){return current;},get closed(){return closed;},get reads(){return reads;},async cancel(){await ownQueue.load();ctx.rows=[row];await run('cancelOwnQueue(rows)');return current;},submit(form=current){return form.onsubmit({preventDefault(){},currentTarget:form});}};
 }
 test('cancel review latches uncertain dispatch and refuses retries or another-account submission',async()=>{
  const f=fixture();f.setResponse(async()=>{throw Error('Network interrupted');});const form=await f.cancel();await f.submit(form);assert.match(form.error.textContent,/結果未確認.*勿重複/);await f.submit(form);assert.equal(f.calls.length,1);assert.equal(f.closed,0);
  const other=fixture(),second=await other.cancel();other.ctx.session.accountId='other';await other.submit(second);assert.equal(other.calls.length,0);assert.match(second.error.textContent,/登入或主播已變更/);
+});
+test('剛好有別人動到資料時，取消會換成最新版本自動再送一次；其他錯誤不重送',async()=>{
+ const f=fixture();let n=0;f.setResponse(async b=>({results:b.jobs.map(j=>++n===1?{streamer:j.streamer,ok:false,error:'資料剛更新了，請重新整理後再試一次'}:{streamer:j.streamer,ok:true,count:j.rows.length,revision:7})}));
+ const form=await f.cancel();await f.submit(form);assert.equal(f.calls.length,2);assert.equal(f.calls[1].jobs[0].rows[0].id,'q1');
+ const other=fixture();other.setResponse(async b=>({results:b.jobs.map(j=>({streamer:j.streamer,ok:false,error:'這筆已結束'}))}));const second=await other.cancel();await other.submit(second);assert.equal(other.calls.length,1);assert.match(second.error.textContent,/這筆已結束/);
 });
 test('late cancellation completion cannot close a newly opened modal or mutate its selection',async()=>{
  let resolve;const f=fixture();f.setResponse(()=>new Promise(yes=>resolve=yes));const old=await f.cancel(),pending=f.submit(old);const next=await f.cancel();resolve({results:[{streamer:'r1',ok:true,count:1,revision:6}]});await pending;assert.equal(f.closed,0);assert.equal(f.form,next);assert.equal(f.reads,0);assert.equal(f.toasts.length,0);

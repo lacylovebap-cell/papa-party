@@ -36,6 +36,7 @@ export function eventDescription(event,{playerName=()=>'',songName=()=>'',roomNa
  const labels={candidate_edit:'編輯待審共同資料',independent:'獨立建立另一首歌曲',different_versions:'建立同一作品的不同版本',approve_new:'建立共同歌曲',confirm_same:'確認是同一首共同歌曲',link_variant:'確認是同一首並連到共同歌曲',create_variant:'建立同一首的不同版本',reject:'判定不是同一首',remove:'移除待審候選',unlink:'從共同曲庫分開',merge_family:'整理為同一首的不同版本',split_variant:'分開共同版本',update_variant:'更新共同主資料',lyric_save:'更新共同歌詞',lyric_choice:'修改歌詞來源',batch_add:'從共同曲庫加入歌本',template_change:'修改共用設定',language_filter:'修改語言篩選'};
  if(event.entity_kind==='shared_catalog'||event.actorId)return `${actor}將《${title}》${labels[event.action]||'更新共同曲庫'}${row.rooms?.length?'（'+row.rooms.map(roomName).join('、')+'）':''}`;
  if(['request_failed','failed_request'].includes(event.action))return `${player}提歌《${title}》失敗：本小時提歌額度已滿`;
+ if(event.action==='quotaHold')return `${actor}調整這小時的提歌占位（提1／提滿）`;
  if(event.entity_kind==='extra_quota')return `${actor}${row.enabled?'設定':'停用'}${player}在${roomName(event.streamer_id)}的專屬提歌權${row.enabled?' +'+row.extra_quota:''}`;
  if(event.entity_kind==='song_favorites')return `${actor}${row.favorite?'收藏':'取消收藏'}《${title}》`;
  if(event.action==='newPracticeOrder'&&event.entity_kind==='songs')return `${actor}調整《${title}》的新練歌曲順序`;
@@ -72,7 +73,7 @@ export const actionHints={
  languageFilterSettings:'設定目前主播歌本顯示哪些語言；不改歌曲內容。',
  proxyDraw:'只抽目前主播可用歌曲，填入代播表單；保留已選玩家，儲存後依原使用方式處理。',
  allocate:'將收到的歌單分配為現點與存歌，總首數保持不變。',
- onBehalf:'代玩家補登點歌與實際時間，仍依所選使用方式計算存歌。',
+ onBehalf:'幫玩家加待播，可以一次加好幾首、不同玩家；提歌唱完才扣存歌。',
  queueLyrics:'只在開啟時載入這筆待播的歌詞，玩家不會取得全文。',
  streamerLyrics:'設定目前主播使用的歌詞及私人註記；私人註記不會公開。',
  recordTime:'修改實際生效時間與備註，原始登記時間保留。',

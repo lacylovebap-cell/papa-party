@@ -115,18 +115,18 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     box.disabled = true;
     try {
       board = {...(board || {}), ...(await call({op:'toggle', on:box.checked}))};
-      if (box.checked) { await load(true); open(); toast('已開啟主持，下播時間和當檔主播可在氣泡裡調整'); }
+      if (box.checked) { fabHidden = false; try { localStorage.setItem(HIDE_KEY, '0'); } catch {} await load(true); open(); toast('已開啟主持，下播時間和當檔主播可在氣泡裡調整'); }
       else { close(); toast('已關閉主持'); }
       sync();
     } catch (err) { box.checked = !box.checked; toast(err.message); }
     finally { box.disabled = false; }
   });
 
-  // 待播「主持」旁的 🎙️：氣泡收起後再叫出來
+  // 12.25：🎙️ 已拿掉，氣泡收起後重新勾「主持」就會回來
   document.addEventListener('click', e => { if (e.target.closest?.('[data-host-show]')) setHidden(false); if (e.target.closest?.('[data-host-web]')) { if (board?.boardUrl) openHostWeb(board.boardUrl); else Promise.resolve(load(true)).then(() => board?.boardUrl ? openHostWeb(board.boardUrl) : toast('主持看板暫時打不開，稍後再試')); } });
   function setHidden(v) {
     fabHidden = v; try { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); } catch {}
-    if (v) { close(); toast('氣泡收起來了，按「主持」旁的 🎙️ 可以再打開'); } else { mount(); paint(); open(); }
+    if (v) { close(); toast('氣泡收起來了，重新勾一次「主持」就會再出現'); } else { mount(); paint(); open(); }
     paint();
   }
   // 另開主持端：電腦開新視窗；手機一律用瀏覽器開網頁版，不蓋掉 PA Party

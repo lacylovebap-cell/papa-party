@@ -5,7 +5,7 @@ const songs=new Set(['songSearch','catalogTemplates','catalogConfirmed','catalog
 const reports=new Set(['events','activityPage','listeningHistoryPage']);
 const accountOnly=new Set(['deviceRegister','deviceRefresh','deviceLogout','deviceSwitchSpace','deviceSpacePreferences','nativePushRegister','nativePushDisable','changeManagerPassword','platformManagementSession','platformManagementDetail','platformManageSpace','platformManagementDirectory','platformManagementDependencies','platformStreamerSave','platformDirectory','spaces','spaceResolve','spaceEntry','publicHallTheme','hallThemeEdit','hallThemeSave']);
 const songActions=new Set(['song','songsBulk','restoreSongEdits','lyrics','newPracticeSet','newPracticeOrder','songOrder','wishAdmin']);
-const queueActions=new Set(['queue','onBehalf','streamerDraw','queueOrder']);
+const queueActions=new Set(['queue','onBehalf','onBehalfBatch','streamerDraw','queueOrder','quotaHold']);
 const playerActions=new Set(['player','ledger','allocate','extraQuota','crown','card']);
 export function managerPermissionRequirement(body){
  const op=body?.op;
@@ -13,6 +13,8 @@ export function managerPermissionRequirement(body){
  if(op==='publicRouteSettings'||op==='publicRouteCheck'||op==='publicRouteSave')return 'all';
  if(songs.has(op)||typeof op==='string'&&(op.startsWith('catalog')||/^practice(Get|Save|NoteSave|NoteDelete|ProfileSave|LyricShare|Photos|Photo(Url|Upload|Set|DropVersion|Delete)|Move)$/.test(op)))return 'songs';
  if(reports.has(op))return 'reports';
+ // 主播記的玩家最愛歌曲：加待播時會用到，跟待播同一個授權。
+ if(op==='playerFavs'||op==='playerFavSet')return 'queue';
  if(op==='achievementCollection')return null;
  if(typeof op==='string'&&/^(achievement|medal)/.test(op))return 'players';
  if(op==='playerManagementPage'||op==='playerProvision'||op==='playersArchive'||op==='playerArchive')return 'players';

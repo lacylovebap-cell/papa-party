@@ -226,7 +226,7 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
  let r:any,text:string;try{r=await fetch(SB_URL+path,{method:method||(body?'POST':'GET'),headers,body:body?JSON.stringify(body):undefined});text=await r.text();}catch(error){throw unknownOperationOutcome(error);}
  if(!r.ok){
   const messages:any={DEVICE_SWITCH_SPACE_INVALID:'找不到可使用的空間',DEVICE_SWITCH_ROOM_INVALID:'此登入不適用選擇的主播',DEVICE_SWITCH_MEMBERSHIP_REQUIRED:'你沒有此空間的使用權限',DEVICE_SWITCH_PROFILE_REQUIRED:'此空間的玩家資料尚未建立',DEVICE_SWITCH_IDENTITY_INVALID:'裝置登入已到期，請重新登入',DEVICE_SWITCH_INSTALLATION_INVALID:'裝置登入已到期，請重新登入',DEVICE_SWITCH_INVALID:'裝置資訊不正確',ACCOUNT_DISABLED:'登入已到期，請重新登入',MEMBERSHIP_REQUIRED:'登入已到期，請重新登入',MEMBERSHIP_SUSPENDED:'登入已到期，請重新登入',SESSION_ACCOUNT_MISMATCH:'登入已到期，請重新登入',DEVICE_IDENTITY_MISMATCH:'登入已到期，請重新登入',BOARD_MODERATED:'此留言由管理者隱藏，請聯絡管理者恢復',BOARD_RATE_LIMIT:'留言送得太快，請稍候三秒再試',BOARD_RETRY_CHANGED:'重試內容不同，請重新開啟留言板',CHAT_RATE_LIMIT:'訊息送得太快，請稍候再送',CHAT_MINUTE_LIMIT:'一分鐘內傳太多則了，請稍候再送',CHAT_MEDIA_LIMIT:'一次最多 4 張圖片，或 1 支影片',CHAT_MEDIA_INVALID:'附件格式不正確，請重新選擇',CHAT_REPLY_MISSING:'找不到要回覆或置頂的訊息',CHAT_PIN_LIMIT:'每個對話最多置頂 2 則，請先取消一則',CHAT_PIN_INVALID:'置頂設定不正確',CHAT_BLOCKED:'目前無法傳送訊息',CHAT_REQUEST_REUSED:'訊息重試內容不同，請重新開啟私訊',PLAYER_ARCHIVE_PENDING_QUEUE:'此玩家仍有待播歌曲，請先完成或取消後再封存',PLAYER_ARCHIVE_TARGET_INVALID:'找不到此空間的玩家',PLAYER_ARCHIVE_ACTOR_INVALID:'只有 PA Party總裁可以封存或恢復玩家',VERSION_CONFLICT:'資料剛更新了，請重新整理後再試一次',OPERATION_RECEIPT_REUSED:'這筆送出內容已變更，請關閉後重新開啟',OPERATION_RECEIPT_INPUT_INVALID:'送出識別碼不正確',CATALOG_SELECTION_STALE:'共同資料剛更新，請重新選取後再操作',CATALOG_SOURCE_STALE:'原歌曲剛更新，請重新選取後再審核',CATALOG_CANDIDATE_STALE:'候選歌曲剛更新，請重新選取後再審核',CATALOG_TEMPLATE_MISSING:'這個模板已停用或不存在，請重新選擇',CATALOG_ALREADY_LINKED:'歌曲已建立共同關聯，請重新整理',CATALOG_AMBIGUOUS_TARGET:'存在多筆同版本共同歌曲，請選擇既有目標後再連結',CATALOG_BATCH_DIFFERENT_VERSIONS:'所選歌曲屬於不同版本，請分批處理'};
-  Object.assign(messages,{LISTENING_HISTORY_SCOPE_INVALID:'找不到主播的常聽歌單',LISTENING_HISTORY_ACTOR_INVALID:'無法查看其他玩家的常聽歌單',LISTENING_HISTORY_PLAYER_INVALID:'找不到此玩家',LISTENING_HISTORY_PAGE_INVALID:'常聽歌單分頁資料不正確',SONG_FAVORITES_SCOPE_INVALID:'找不到可收藏的主播空間',SONG_FAVORITES_ACTOR_INVALID:'登入已到期，請重新登入',SONG_FAVORITES_SONG_INVALID:'歌曲已隱藏或更新，請重新選擇',SONG_FAVORITES_INPUT_INVALID:'收藏資料不正確',SONG_FAVORITES_PAGE_INVALID:'收藏分頁資料不正確',NEW_PRACTICE_SCOPE_INVALID:'找不到主播的新練歌曲',NEW_PRACTICE_PAGE_INVALID:'新練歌曲分頁資料不正確',STREAMER_REGISTRY_DUPLICATE:'主播網址已使用',STREAMER_REGISTRY_ACTOR_INVALID:'總裁登入已到期，請重新登入',
+  Object.assign(messages,{LISTENING_HISTORY_SCOPE_INVALID:'找不到主播的常聽歌單',LISTENING_HISTORY_ACTOR_INVALID:'無法查看其他玩家的常聽歌單',LISTENING_HISTORY_PLAYER_INVALID:'找不到此玩家',LISTENING_HISTORY_PAGE_INVALID:'常聽歌單分頁資料不正確',SONG_FAVORITES_SCOPE_INVALID:'找不到可收藏的主播空間',SONG_FAVORITES_ACTOR_INVALID:'登入已到期，請重新登入',SONG_FAVORITES_SONG_INVALID:'歌曲已隱藏或更新，請重新選擇',SONG_FAVORITES_INPUT_INVALID:'收藏資料不正確',SONG_FAVORITES_PAGE_INVALID:'收藏分頁資料不正確',PLAYER_FAV_LIMIT:'每位玩家最多記 20 首最愛',PLAYER_FAV_SONG_INVALID:'這首歌已經不在你的歌本',PLAYER_FAV_PLAYER_INVALID:'找不到這位玩家',PLAYER_FAV_INVALID:'最愛歌曲資料不正確',NEW_PRACTICE_SCOPE_INVALID:'找不到主播的新練歌曲',NEW_PRACTICE_PAGE_INVALID:'新練歌曲分頁資料不正確',STREAMER_REGISTRY_DUPLICATE:'主播網址已使用',STREAMER_REGISTRY_ACTOR_INVALID:'總裁登入已到期，請重新登入',
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
   Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
@@ -248,6 +248,7 @@ function catalogSelectionIds(source:any,room:string,actions:any[]){
  for(const action of actions){const data=action?.data||{};
   if(['request','onBehalf','replaceOwn','streamerDraw','failedRequest','ownQueueQuote'].includes(action?.type))add(data);
   if(action?.type==='allocate'&&Array.isArray(data.items))data.items.forEach(add);
+  if(action?.type==='onBehalfBatch'&&Array.isArray(data.rows))data.rows.slice(0,20).forEach(add);
   if(action?.type==='queue'&&data.operation==='edit'&&(data.songId!==undefined||data.pairSongId!==undefined)){
    const q=source.queue.find((q:any)=>q.streamer_id===room&&q.id===data.id);add({songId:data.songId??q?.songId,pairSongId:data.pairSongId??(data.songId===undefined||data.songId===q?.songId?q?.items?.[1]?.songId:null)});
   }
@@ -963,6 +964,15 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(!Array.isArray(b.songIds)||!b.songIds.length||b.songIds.length>50||b.songIds.some((id:any)=>typeof id!=='string'||!id||id.length>200)||!Number.isInteger(b.page??0)||(b.page??0)<0||(b.page??0)>100000||b.songId!==undefined&&(typeof b.songId!=='string'||!b.songIds.includes(b.songId)))throw Error('收藏名單資料不正確');
   return respond(await api('/rest/v1/rpc/papa_song_favorite_audience',{requested_space:space,requested_room:room.id,actor_context:{role:who.role,account_id:who.accountId,space_id:space,actor_streamer_id:who.role==='streamer_admin'?who.streamer_id:null},song_ids:b.songIds,requested_song:b.songId??null,page_number:b.page??0}));
  }
+ // 12.25-FAV.1 主播幫玩家記的最愛歌曲：每位主播各自一份，玩家端拿不到。
+ if(b.op==='playerFavs'||b.op==='playerFavSet'){
+  if(!isManager(who)||!who.accountId)throw Error('請先登入管理');
+  const room=await catalogRoom(who,b.streamer||'papa',true),scope={p_space:room.spaceId||'space-001',p_room:room.id,p_player:b.playerId};
+  if(typeof b.playerId!=='string'||!b.playerId||b.playerId.length>128)throw Error('玩家資料不正確');
+  if(b.op==='playerFavs')return respond(await api('/rest/v1/rpc/papa_player_song_favs_list',scope));
+  if(typeof b.songId!=='string'||!b.songId||b.songId.length>128||typeof b.on!=='boolean')throw Error('最愛歌曲資料不正確');
+  return respond(await api('/rest/v1/rpc/papa_player_song_fav_set',{...scope,p_song:b.songId,p_on:b.on}));
+ }
  if(['favoritesPage','favoriteSet','favoriteFlags','favoritesSetBatch'].includes(b.op)){
   if(b.token&&!who)throw Error('登入已到期，請重新登入');
   if(who?.role!=='player'||!who.playerId||!who.accountId)throw Error('請先登入玩家');
@@ -1268,7 +1278,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   account_id:who?.accountId||null,space_id:targetSpace,player_bindings:b.playerBindings||[],
   actor_streamer_id:who?.role==='streamer_admin'?who.streamer_id:null,
   streamer_id:scopeState(s,b.streamer||'papa').currentStreamer.id,
-  roomScoped,roomWriteScoped,receipt,action:b.op==='mutate'?b.action?.type+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op}))));
+  roomScoped,roomWriteScoped,receipt,action:b.op==='mutate'?(b.action?.type==='onBehalfBatch'?'onBehalf':b.action?.type)+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op}))));
  }catch(e){if(receiptedRequest&&!operationAttempt.started)e=Object.assign(e,{notCommitted:true,outcome:undefined});return respond(operationErrorResponse(e),400);}});
 
 function checkedListSort(value:any){if(value===undefined)return 'default';if(!['default','newest','oldest'].includes(value))throw Error('排序不正確');return value;}
@@ -1298,9 +1308,9 @@ async function publicLobbyRooms(body:any){
 // 12.05-VISIT.1 主播代點／分配現點成功後，順便替該玩家記「來聽」一天（失敗不影響代點本身）。
 async function proxyVisitAfter(b:any,who:any,space:string,result:any){
  try{
-  const p=b.action?.data?.playerId;
-  if(b.op==='mutate'&&isManager(who)&&['onBehalf','allocate'].includes(b.action?.type)&&typeof p==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(p))
-   await api('/rest/v1/rpc/papa_visit_touch',{p_space:space,p_player:p});
+  if(b.op!=='mutate'||!isManager(who)||!['onBehalf','onBehalfBatch','allocate'].includes(b.action?.type))return result;
+  const rows=b.action.type==='onBehalfBatch'?b.action.data?.rows:[b.action.data],players=new Set((Array.isArray(rows)?rows:[]).slice(0,20).map((row:any)=>row?.playerId).filter((p:any)=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(p)));
+  await Promise.all([...players].map(p=>api('/rest/v1/rpc/papa_visit_touch',{p_space:space,p_player:p}).catch(()=>{})));
  }catch{}
  return result;
 }
