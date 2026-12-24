@@ -13,3 +13,4 @@ deploy-*.html
 /.badge-replay/
 
 /.local-public-route-validation/
+ops/edge-deploy/

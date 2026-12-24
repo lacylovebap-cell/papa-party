@@ -1,5 +1,18 @@
 # Edge Function release files
 
+## 一鍵部署（12.24 起，建議都用這個）
+
+```bash
+node ops/deploy-edge.mjs build 12.25-XXX.1 "一句說明"   # 打包，顯示跟上一版差幾行
+git add -A && git commit -m "..." && git push           # Supabase 要從 GitHub 抓得到這個 commit
+node ops/deploy-edge.mjs files 12.25-XXX.1               # 產生 index.ts＋webpush.ts＋pinyin.ts（含正確 commit）
+node ops/deploy-edge.mjs verify                          # 隨時確認目前程式＝最新 release 檔
+```
+
+部署的函式一定要帶 `webpush.ts` 和 `pinyin.ts`（小阿碧同音字用），`verify_jwt` 必須是 false。
+退回：用 `files` 產生舊版本的部署檔（或照下面的格式手寫），重新部署即可。
+
+
 `party-api-10.28-THEME.<n>.js` / `party-api-10.28-ADMIN.<n>.js` / `party-api-10.29-PRICE.<n>.js` files are the exact party-api bundles for each 10.28 release (ADMIN.1 = THEME.3 plus platform management accounts and safe deletion; ADMIN.2 = ADMIN.1 plus THEME.4–THEME.6: quota divider, opaque dropdowns, themed buttons, decoration motion; ADMIN.4 = ADMIN.2 plus a corrected streamer-login message for streamers in a not-yet-open new Space; CANCEL.1 = ADMIN.4 plus one unified song cancellation with a recorded `cancel_settlement`, an archive-only history operation and two-sided cancel notices)
 (`node build-edge.mjs`, then TypeScript types stripped with `bun build --no-bundle`).
 It was deployed through the Supabase MCP tool, which takes file contents inline; the
