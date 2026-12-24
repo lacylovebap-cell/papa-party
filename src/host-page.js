@@ -1,3 +1,4 @@
+// 12.24-SHARE.84 怕怕來看別人主持的小時：05 分、55 分提醒和整點換檔收益視窗多一個「怕怕不參與」，只關掉她這台，不改資料、不存收益，交給當班主持。
 // 12.24-SHARE.83 加速＋修正：伺服器沒變就快速回「沒變」（帶 fp）；跳窗開著也照樣每分鐘更新（新點歌照樣會響）；只選名字「怕怕」不算，要從 PA Party 打開過（登入證明）才有怕怕的權限
 // 12.21-SHARE.82 打卡表：同一天中間斷開的主持時段（例如 19–20、21–23）預設合併成一張（主持時段寫「19-20、21-23」，現點、收益、麥序、金牌、全麥都加總）；上方「☑ 合併打卡」可取消，改成分段各打一張
 // 12.19-SHARE.81 主持人一律顯示在「我（主持）」（主持本身也是主播時，例如咪醬，不再混在麥序裡）；打卡表麥序不列主持本人
@@ -792,7 +793,7 @@ function hourTick() {
   if (!frozen) { selHour = prev; version = ''; load(true); } // 先停在上一檔，填完再換
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
     (had ? '<p>記得截圖畫面，並確認本檔收益是 <b>' + h(had) + '</b>（不對可以直接改）</p>' : '<p>記得截圖畫面，並填寫本檔收益</p>') +
-    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
+    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2">' + (papaOut(prev) ? '<button type="button" class="hc-b g" data-papa-skip>怕怕不參與</button>' : '') + '<button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>' + (papaOut(prev) ? papaSkipNote() : ''));
 }
 
 // ---------- 選身分 ----------
@@ -889,7 +890,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],.theme-sw,.hc-modal,.hp-seen';
+  const FREE = '[data-papa-skip],[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -1006,6 +1007,8 @@ document.addEventListener('click', async e => {
     return;
   }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
+  // 怕怕不參與：只關掉這台的換檔視窗、畫面回到現在這小時，不存收益、不換檔，交給當班主持
+  if (q('[data-papa-skip]')) { document.querySelector('.hc-modal')?.remove(); selHour = null; version = ''; nextAt = 0; openRow = ''; load(true); }
 });
 let schText = '';
 const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...(board?.ext || []).map(x => ({id:x.id, name:x.name}))];
@@ -1132,11 +1135,16 @@ function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0,
 // ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();
 function notice(icon, title, body) { noticeQ.push({icon, title, body}); showNotice(); }
+// 怕怕只是來看：不是她主持的小時，提醒多一個「怕怕不參與」，只關掉她這台，什麼都不改，交給當班主持（只關視窗，所以選名字「怕怕」也顯示）
+const isPapa = () => host === '怕怕' || tkName() === '怕怕';
+const papaOut = t => isPapa() && (board?.schedule || {})[String(t)]?.host !== '怕怕';
+const papaSkipNote = () => '<p class="hc-muted" style="font-size:12px">只關掉妳這邊，不會改任何資料，主持那邊照常提醒</p>';
 function showNotice() {
   if (!noticeQ.length || document.querySelector('.hc-modal') || picker) return;
   const n = noticeQ.shift();
   const m = document.createElement('div'); m.className = 'hc-modal hc-notice';
-  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p><button type="button" class="hc-b" data-notice-ok>知道了</button></div>';
+  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p>' +
+    (papaOut(hourOf(Date.now())) ? '<div class="row2"><button type="button" class="hc-b g" data-notice-ok>怕怕不參與</button><button type="button" class="hc-b" data-notice-ok>知道了</button></div>' + papaSkipNote() : '<button type="button" class="hc-b" data-notice-ok>知道了</button>') + '</div>';
   m.addEventListener('click', e => {
     e.stopPropagation();
     if (!e.target.closest('[data-notice-ok]')) return;
