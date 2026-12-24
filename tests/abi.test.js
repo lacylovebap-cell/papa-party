@@ -45,12 +45,13 @@ test('找到的原因要講清楚：歌詞真的有、還是 AI 印象',()=>{
 /* ── Edge ── */
 const player={role:'player',accountId:'acc-1',playerId:'P1'},manager={role:'streamer_admin',accountId:'acc-9',streamer_id:'papa'},room={id:'papa',spaceId:'space-001',display_name:'怕怕'};
 const row=(id,title='歌',artist='人')=>({songId:id,title,artist,moods:['失戀'],hit:''});
-function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={}}={}){
+function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',find:true,moods:['療癒']},take=true,off=false,lessons={},titles=[]}={}){
  const notes=[],taught=[];
  const calls=[],asked=[],cache=new Map();let used=0;
  const api=async(path,body)=>{calls.push({path,body});
   if(path.endsWith('papa_song_mood_match')){const rows=find(body);return {rows,total:rows.length};}
   if(path.endsWith('papa_abi_match_rooms'))return Object.fromEntries(body.rooms.map(id=>{const rows=find({...body,requested_room:id});return [id,{rows,total:rows.length}];}));
+  if(path.endsWith('papa_abi_room_titles'))return titles.filter(t=>body.rooms.includes(t.room));
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
   if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}
@@ -202,4 +203,26 @@ test('問「有人會唱曖昧嗎」但沒有叫曖昧的歌：自己判斷是�
  const e=edge({find:b=>(b.want.words||[]).length?[]:[row('m1','暗戀','某人'),row('m2','小情歌','某人')]});
  const r=await e.abi.chat(player,room,{text:'有人會唱曖昧嗎'});
  assert.match(r.reply,/沒有歌名叫《曖昧》的歌喵，不過這幾首是「曖昧」感覺的/);assert.equal(r.rows.length,2);assert.equal(e.asked.length,0);
+});
+
+test('打成同音字也聽得懂：速兒＝素兒、愛妹＝曖昧',async()=>{
+ const py={素:'su',速:'su',兒:'er',曖:'ai',愛:'ai',昧:'mei',妹:'mei',小:'xiao',雛:'chu',菊:'ju',局:'ju'};globalThis.__papaPinyin=c=>py[c]||c;
+ try{
+  const su={id:'su',spaceId:'space-001',display_name:'素兒'};
+  const songs={su:[row('a1','曖昧','楊丞琳')],papa:[]};
+  const e=edge({find:b=>(b.want.words||[]).length?songs[b.requested_room].filter(r=>r.title.includes(b.want.words[0])):songs[b.requested_room],titles:[{room:'su',title:'曖昧',artist:'楊丞琳'}]});
+  let r=await e.abi.chat(player,room,{text:'速兒會唱曖昧嗎'},[su]);
+  assert.match(r.reply,/^會哦！素兒會唱《曖昧》/);assert.deepEqual(r.rows.map(x=>x.songId),['a1']);
+  r=await e.abi.chat(player,room,{text:'素兒會唱愛妹嗎'},[su]);
+  assert.match(r.reply,/^你是說《曖昧》嗎？會哦！素兒會唱《曖昧》/);assert.deepEqual(r.rows.map(x=>x.songId),['a1']);
+  r=await e.abi.chat(player,room,{text:'素兒會唱小幸運嗎'},[su]);assert.match(r.reply,/還沒有《小幸運》/);
+ }finally{delete globalThis.__papaPinyin;}
+});
+test('同音比對：兩個字要全部同音，長名字可以錯一個字',async()=>{
+ const {soundsLike,fuzzyNames,fuzzyTitle}=await import('../src/abi-core.js');const py={素:'su',速:'su',樹:'shu',兒:'er',孩:'hai'};const snd=c=>py[c]||c;
+ assert.equal(soundsLike('速兒','素兒',snd),true);assert.equal(soundsLike('素兒','樹兒',snd),true,'台灣口音 sh＝s');assert.equal(soundsLike('孩兒','素兒',snd),false);
+ assert.equal(fuzzyNames('小雛局會唱嗎',[{name:'小雛菊'}],c=>c).length,1,'三個字錯一個也認得');
+ assert.equal(fuzzyNames('孩兒會唱嗎',[{name:'素兒'}],snd).length,0);
+ assert.equal(fuzzyTitle('晴添',[{title:'晴天'}],c=>c),null,'兩個字的歌名不能隨便猜');
+ assert.equal(fuzzyTitle('告白汽球',[{title:'告白氣球'}],c=>c)?.title,'告白氣球');
 });

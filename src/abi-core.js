@@ -214,3 +214,28 @@ export function sameTitle(row,asked){
  const who=plainTitle(String(asked).slice(0,i)),name=plainTitle(String(asked).slice(i+1));
  return !!name&&name===have&&!!who&&plainTitle(row?.artist).includes(who);
 }
+// 12.24-ABI.4 聽得懂同音字、打錯一個字：sound 把每個字換成讀音（沒有就只比字面）。
+// 台灣口音常不分：捲舌 zh/ch/sh＝z/c/s、ing＝in、eng＝en、n＝l（樹兒＝素兒）。
+const fold=y=>y.replace(/^([zcs])h/,'$1').replace(/^n(?=[aeiouü])/,'l').replace(/ing$/,'in').replace(/eng$/,'en');
+const sylls=(s,sound)=>{const chars=[...String(s||'')];if(typeof sound!=='function')return chars;try{const out=chars.map(c=>fold(String(sound(c)||c).toLowerCase()));return out.length===chars.length?out:chars;}catch{return chars;}};
+// 一樣長，每個字一樣或同音；夠長的話容許一個字整個打錯。
+export function soundsLike(a,b,sound,slack=0){
+ const x=[...String(a||'')],y=[...String(b||'')];if(!x.length||x.length!==y.length)return false;
+ const sx=sylls(a,sound),sy=sylls(b,sound);let off=0;
+ for(let i=0;i<x.length;i++){if(x[i]===y[i]||sx[i]===sy[i])continue;if(++off>slack)return false;}
+ return true;
+}
+// 句子裡的主播名字打成同音字（素兒→速兒）或錯一個字（三個字以上的名字）。
+export function fuzzyNames(text,rooms,sound){
+ const t=String(text||''),chars=[...t],hits=[];
+ for(const r of rooms){const name=String(r?.name||''),n=[...name].length;if(n<2||n>8)continue;
+  for(let i=0;i+n<=chars.length;i++){const part=chars.slice(i,i+n).join('');if(soundsLike(part,name,sound,n>=3?1:0)){hits.push({room:r,part});break;}}}
+ return hits;
+}
+// 歌名打成同音字，或四個字以上的歌名錯一個字：找最像的那首（完全同音優先）。
+export function fuzzyTitle(asked,titles,sound){
+ const want=plainTitle(asked);if([...want].length<2)return null;let best=null;
+ for(const t of titles||[]){const have=plainTitle(t?.title);if(!have||[...have].length!==[...want].length)continue;
+  if(soundsLike(want,have,sound,0))return t;if(!best&&[...want].length>=4&&soundsLike(want,have,sound,1))best=t;}
+ return best;
+}

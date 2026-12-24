@@ -1,11 +1,11 @@
 // 12.11-ABI.1 AI 小阿碧（Edge Function 端）。
 // 簡單的話用規則查（不叫 AI）；比較難懂的才用 Gemini，每人每天與全站每天都有上限，用完自動改回規則。
 // 只把「這句話＋最近幾句對話」送給 Gemini，不送帳號、玩家編號、存歌等資料；資料庫不留對話；只有「聽不懂的問題」與「找不到的歌」會記下是誰問的，只給總裁看要不要教（畫面上有告知）。
-import {askedTitle,sameTitle,parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
+import {askedTitle,sameTitle,fuzzyNames,fuzzyTitle,parseWish,normalizeWant,emptyWant,buildAbiPrompt,normalizeAbi,helpFor,wantLabel,cleanText,sayOne,lessonKey,ownerCommand,noteworthy,CARE_REPLY} from '../../../src/abi-core.js';
 import {taipeiDay} from '../../../src/zodiac-core.js';
 
 export const AI_PER_PERSON=10,AI_PER_DAY=300,ROWS=5;
-export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),random=Math.random}){
+export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),random=Math.random,sound=c=>globalThis.__papaPinyin?.(c)}){
  const pick=a=>a[Math.floor(random()*a.length)%a.length];
  const one=(room,want,{exclude=[],shuffle=false}={})=>api('/rest/v1/rpc/papa_song_mood_match',{requested_space:room.spaceId||'space-001',requested_room:room.id,want,page_limit:ROWS,exclude_ids:exclude,random_choice:shuffle});
  // 價格、標籤、搭配等資料不回傳，只給歌名與「為什麼推薦」，省流量。
@@ -51,6 +51,9 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
  function named(text,rooms,room){
   const hit=rooms.filter(r=>r.name.length>=2&&text.includes(r.name));
   if(hit.length)return {scope:hit,text:hit.reduce((t,r)=>t.split(r.name).join(''),text).trim()};
+  // 打成同音字或錯一個字也認得（素兒→速兒）。
+  const near=fuzzyNames(text,rooms,sound);
+  if(near.length)return {scope:near.map(x=>x.room),text:near.reduce((t,x)=>t.split(x.part).join(''),text).trim()};
   const here=/(這|这)(一)?(位|個|个)?(主播|邊|裡|頁)|這裡的/;return here.test(text)?{scope:[room],text:text.replace(here,'').trim()}:null;
  }
  // 練歌：只看「正在問的這位主播」自己的待練區（練唱中 → 聽熟中 → 想學）。
@@ -96,9 +99,13 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   // 「X 會唱 Y 嗎」：只回答有沒有這一首，有就只出這首的卡片。
   {const q=askedTitle(text);if(q){
    const look=async rs=>{const f=await search(rs,normalizeWant({words:[q.title]}),{per:20});const rows=f.rows.filter(r=>sameTitle(r,q.title));const names=[...new Set(rows.map(r=>rs.find(x=>x.slug===r.room)?.name).filter(Boolean))];return {rows,names};};
-   const hit=await look(scope),song=hit.rows[0]?.title||q.title;
+   let hit=await look(scope),guess='';
+   // 歌名打成同音字（愛妹→曖昧）：用讀音比對歌本裡的歌名，找到就當成那首。
+   if(!hit.rows.length&&[...q.title].length>=2){const list=await api('/rest/v1/rpc/papa_abi_room_titles',{requested_space:scope[0].spaceId||'space-001',rooms:scope.map(r=>r.id).slice(0,20)}).catch(()=>null),t=fuzzyTitle(q.title,Array.isArray(list)?list:[],sound);
+    if(t&&t.title!==q.title){const again=await search(scope,normalizeWant({words:[t.title]}),{per:20}),rows=again.rows.filter(r=>sameTitle(r,t.title));if(rows.length){hit={rows,names:[...new Set(rows.map(r=>scope.find(x=>x.slug===r.room)?.name).filter(Boolean))]};guess=t.title;}}}
+   const song=hit.rows[0]?.title||q.title;
    if(hit.rows.length){const who=many()?(hit.names.length>1?'有 '+hit.names.length+' 位主播會唱《'+song+'》：'+hit.names.join('、'):hit.names[0]+'會唱《'+song+'》'):scope[0].name+'會唱《'+song+'》';
-    return {reply:'會哦！'+who+' 🎤 點下面的卡片就能點歌喵～',rows:hit.rows,total:hit.rows.length,rooms:[],scope:only(),by:'title'};}
+    return {reply:(guess?'你是說《'+guess+'》嗎？':'')+'會哦！'+who+' 🎤 點下面的卡片就能點歌喵～',rows:hit.rows,total:hit.rows.length,rooms:[],scope:only(),by:'title'};}
    // 沒有叫這個名字的歌，而這兩個字其實是心情或主題（例如「曖昧」）：改推這種感覺的歌。
    {const mood=parseWish(q.title);if(mood.kind==='find'&&mood.found&&mood.sure){const want={...mood.want,said:q.title},f=await search(scope,want);if(f.rows.length)return {reply:'沒有歌名叫《'+q.title+'》的歌喵，不過這幾首是「'+wantLabel(want)+'」感覺的，要不要聽聽看：',...f,want,scope:only(),by:'rule'};}}
    if(!q.generic){await note(who,'missing',q.title);
