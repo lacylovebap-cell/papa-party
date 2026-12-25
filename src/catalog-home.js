@@ -32,7 +32,7 @@ export function recentText(row){
  if(row.rule==='skip')return '歌名或歌手沒寫清楚，沒有放進曲庫';
  if(row.rule==='off')return '這首之前從曲庫拿掉過，沒有再放回去';
  if(!v)return '後來又改過，這筆已經不在曲庫';
- if(row.rule==='new')return beside?'跟'+whose(beside)+'只是同名，當成另一首':'新歌，曲庫原本沒有';
+ if(row.rule==='new')return beside?'曲庫也有'+whose(beside)+'，歌手不同，分開放':'新歌，曲庫原本沒有';
  if(row.rule==='unsure')return beside?'跟'+whose(beside)+'很像，AI 不確定是不是同一首，先分開放':'AI 不確定是不是曲庫有的歌，先當成新歌';
  if(row.rule==='cover'||row.rule==='version')return '跟'+(beside?whose(beside):'原本那首')+'是同一首歌，放在一起了'+(isPlain(v)?'':'，標「'+versionName(v)+'」');
  if(row.rule==='fix')return '主播改了錯字，曲庫跟著改好';

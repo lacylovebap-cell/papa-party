@@ -82,7 +82,7 @@ test('頁碼：Enter／跳頁只收正整數，超過就到最後一頁，不會
 test('最近整理：每一種都用一句白話講清楚',()=>{
  const v={title:'聖誕結',artist:'張碧晨',versionLabel:'翻唱'},beside={title:'聖誕結',artist:'陳奕迅'};
  assert.equal(recentText({rule:'new',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'新歌，曲庫原本沒有');
- assert.equal(recentText({rule:'new',title:'勇氣',artist:'棉子',variant:{title:'勇氣',artist:'棉子'},beside:{title:'勇氣',artist:'梁靜茹'}}),'跟梁靜茹的《勇氣》只是同名，當成另一首');
+ assert.equal(recentText({rule:'new',title:'勇氣',artist:'棉子',variant:{title:'勇氣',artist:'棉子'},beside:{title:'勇氣',artist:'梁靜茹'}}),'曲庫也有梁靜茹的《勇氣》，歌手不同，分開放');
  assert.equal(recentText({rule:'cover',title:'聖誕結',artist:'陳奕迅',variant:v,beside}),'跟陳奕迅的《聖誕結》是同一首歌，放在一起了，標「翻唱」');
  assert.equal(recentText({rule:'same',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'曲庫本來就有這首');
  assert.equal(recentText({rule:'same',title:'告白氣求',artist:'周杰倫',variant:{title:'告白氣球',artist:'周杰倫'}}),'曲庫本來就有，就是周杰倫的《告白氣球》');
