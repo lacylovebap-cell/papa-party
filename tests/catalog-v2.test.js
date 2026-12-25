@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 import {empty,mutate,scopeState,balance,usedHour,reservedHour,songPlays,matchesSong} from '../src/core.js';
 import {deriveNotices} from '../src/notification-rules.js';
-import {eventDescription,canonicalLanguage} from '../src/catalog-tools.js';
+import {eventDescription,canonicalLanguage,catalogGroupKey} from '../src/catalog-tools.js';
 test('V2 normalization preserves approved links, exact common uniqueness, local settings and one audit stream',async t=>{
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  await db.exec(`create role anon;create role authenticated;create role service_role;
@@ -69,7 +69,7 @@ test('streamer random self queue never consumes player credit/quota/popularity o
  const hidden=structuredClone(before);hidden.songs[0].hidden=true;assert.throws(()=>mutate(hidden,{type:'streamerDraw',data:{songId:id}},admin,now),/可用/);
 });
 test('language aliases and history summaries are human readable without technical IDs',()=>{
- assert.equal(canonicalLanguage('國語'),'華語');
+ assert.equal(canonicalLanguage('國語'),'華語');assert.equal(catalogGroupKey({title:'Ａ Song！'}),catalogGroupKey({title:'a song'}));
  assert.ok(matchesSong({title:'作品',cat:'國語'},'華語'));assert.ok(matchesSong({title:'作品',cat:'華語'},'國語'));
  assert.equal(eventDescription({action:'request_failed',entity_kind:'request',actor_player_id:'P1',after_data:{songId:'S1'}},{playerName:()=> '森',songName:()=> '愛你'}),'森提歌《愛你》失敗：本小時提歌額度已滿');
  assert.match(eventDescription({entity_kind:'shared_catalog',actor_role:'president',action:'confirm_same',after_data:{titles:['野心家'],rooms:['papa','michelle']}},{roomName:id=>id==='papa'?'怕怕':'米雪'}),/PA Party總裁.*野心家.*怕怕、米雪/);

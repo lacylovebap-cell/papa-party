@@ -16,6 +16,8 @@ export function installSearchShortcuts(root=document,instantSearch={}){
   e.preventDefault();if(!buttons[0].disabled)buttons[0].click();
  });
 }
+// 現在的頁面不用了；還開著或被快取住的上一版 app.js 會來拿，少了它整頁會打不開，下次再拿掉。
+export const catalogGroupKey=row=>String(row?.title||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 export function eventDescription(event,{playerName=()=>'',songName=()=>'',roomName=id=>id}={}){
  const row=event.after_data||event.before_data||{},details=row.details||{};
  event={...event,actor_role:event.actor_role||event.actorId};
