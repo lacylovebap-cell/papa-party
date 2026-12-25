@@ -549,7 +549,7 @@ export function createCatalogHome(ctx){
  // ── 更多 ──
  function menu(){
   const row=(label,tip,section)=>btn(label+'<small>'+tip+'</small>','go',section,'chd-act'),a=view.auto||{};
-  modal('共同曲庫','<div class="chd"><div class="chd-list">'(a.look?row('要妳看一下',a.look+' 首新歌','look'):'')+(a.old?row('舊歌要確認',a.old+' 首，曲庫原本就有的','old'):'')+row('最近加的','主播最近加的歌，點開可以改資料','recent')+row('主播回報的問題',a.issues?a.issues+' 則還沒處理':'目前沒有新的','issues')+row('拿掉的歌','可以放回曲庫','off')+row('語言和歌手類型','主播加歌時可以選的項目','templates')+row('變更紀錄','誰在什麼時候改了什麼','history')+'</div></div>');
+  modal('共同曲庫','<div class="chd"><div class="chd-list">'+(a.look?row('要妳看一下',a.look+' 首新歌','look'):'')+(a.old?row('舊歌要確認',a.old+' 首，曲庫原本就有的','old'):'')+row('最近加的','主播最近加的歌，點開可以改資料','recent')+row('主播回報的問題',a.issues?a.issues+' 則還沒處理':'目前沒有新的','issues')+row('拿掉的歌','可以放回曲庫','off')+row('語言和歌手類型','主播加歌時可以選的項目','templates')+row('變更紀錄','誰在什麼時候改了什麼','history')+'</div></div>');
  }
  function template(kind,id=''){
   const t=ctx.templates(),rows=(kind==='language'?t?.languages:t?.performerTypes)||[],row=id?rows.find(x=>String(x.id)===id):null;
