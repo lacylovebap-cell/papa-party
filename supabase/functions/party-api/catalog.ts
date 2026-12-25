@@ -1,6 +1,6 @@
 // Catalog endpoints use targeted service-role queries. Never call load() or add
 // catalog/lyrics rows to the generic platform snapshot or ordinary read view.
-const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide']);
+const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide']);
 const catalogUuid=(v:any)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const catalogPage=(b:any)=>({limit:Math.max(1,Math.min(50,Math.floor(Number(b.limit)||20))),offset:Math.max(0,Math.min(10000,Math.floor(Number(b.offset)||0)))});
 const catalogActor=(who:any)=>who?.accountId?'verified:'+JSON.stringify({account_id:who.accountId,role:who.role,space_id:who.spaceId||null,actor_streamer_id:who.streamer_id||null,player_id:who.playerId||null}):isSuper(who)?'president':who?.role==='streamer_admin'?'streamer:'+who.streamer_id:'player:'+String(who?.playerId||'anonymous');
@@ -120,10 +120,23 @@ async function catalogOperation(b:any,who:any){
   const room=isSuper(who)&&!b.streamer?null:await catalogRoom(who,b.streamer||who.streamer_id||'papa',true);
   return await api('/rest/v1/rpc/papa_catalog_variant_rooms_v3_in_space',{chosen_variant:b.variantId,page_limit:page.limit,page_offset:page.offset,requested_space:room?room.spaceId||'space-001':null});
  }
- // 12.26-CAT.1 最近整理：系統自動判斷的結果，總裁覺得不對可以改。
+ // 12.26-CAT.1 要總裁看一眼的歌：可能打錯、查不到的。查到、都對的系統自己加，不在這裡。
+ if(op==='catalogChecks'){
+  if(!isSuper(who))throw Error('僅限 PA Party總裁');
+  const r=await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:page.limit,page_offset:page.offset});
+  return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,summary:r.summary||{}};
+ }
+ if(op==='catalogCheckDecide'){
+  if(!isSuper(who))throw Error('僅限 PA Party總裁');
+  if(!catalogUuid(b.checkId)||!Number.isFinite(Date.parse(b.expectedUpdated))||!['save','leave'].includes(b.decision))throw Error('這筆資料剛剛有變動，請重新整理');
+  const fields=b.fields||{};
+  if(typeof fields!=='object'||Array.isArray(fields)||Object.entries(fields).some(([k,v])=>!['title','artist','language','performerType','versionLabel'].includes(k)||typeof v!=='string'||v.length>300||['title','artist'].includes(k)&&!v.trim()))throw Error('歌名和歌手都要寫');
+  return await api('/rest/v1/rpc/papa_catalog_check_decide',{check_id:b.checkId,expected_updated:b.expectedUpdated,action:b.decision,fields,actor_id:catalogActor(who)});
+ }
+ // 最近加進來的：系統自己核對、自己加的歌，總裁覺得不對可以改。
  if(op==='catalogRecent'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
-  const r=await api('/rest/v1/rpc/papa_catalog_recent',{page_limit:page.limit,page_offset:page.offset,only_kind:['same','unsure'].includes(b.kind)?b.kind:''});
+  const r=await api('/rest/v1/rpc/papa_catalog_recent',{page_limit:page.limit,page_offset:page.offset,only_kind:b.kind==='same'?'same':''});
   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,summary:r.summary||{}};
  }
  if(op==='catalogRedecideOptions'){
