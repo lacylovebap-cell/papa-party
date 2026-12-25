@@ -1,6 +1,6 @@
 // 12.25-ADD.2 新增待播，照 1、2、3 做：①選玩家 ②選歌按「加入」③看這次要加的歌，最後一次送出（最多 5 首，可以不同玩家）。
 // 原本的功能都在：場域、新增歌曲、抽一首（可選標籤、自動算自帶）、提歌／現點、自帶、實際時間、備註、補登已完成、半首搭配、扣歌提示。
-import {LOVE_TOP} from './player-loves.js?v=12.25-ADD.2';
+import {LOVE_TOP} from './player-loves.js?v=12.25-FIND.1';
 export const QUEUE_ADD_MAX=5;
 export const queueAddUnits=item=>Number(item?.creditCost??1);
 // 送出去的內容跟原本單首代播一模一樣，多首時整批一起送。
@@ -107,7 +107,8 @@ export function createQueueAdd(deps){
  const usable=x=>x&&!x.deleted&&!x.disabled&&x.active!==false&&x.available!==false;
  function paintTop(){
   const box=$('#qa-top'),more=$('#qa-more');if(!box||!active())return;const id=view.playerId,name=id?playerName(id):'',data=id?loves.get(id):null;
-  more.hidden=!id||!!query();more.textContent=id?'更多'+name+'愛聽的歌 ›':'';
+  // 還沒有資料的玩家，進去是先記歌，不是看更多。
+  const none=data&&!data.favs.length&&!data.known.total&&!data.unknown.total;more.hidden=!id||!!query();more.textContent=id?(none?'記下':'更多')+name+'愛聽的歌 ›':'';
   if(!id||query()){box.innerHTML='';return;}
   if(!data){box.innerHTML='<p class="lv-note">'+(view.loveError?h(view.loveError):'看看'+h(name)+'愛聽什麼…')+'</p>';return;}
   const favs=data.favs.map(f=>song(f.songId)).filter(usable),rows=(favs.length?favs:data.known.rows.map(r=>song(r.songId)).filter(usable)).slice(0,LOVE_TOP);

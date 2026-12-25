@@ -1,9 +1,9 @@
 // 12.25：提1／提滿、一次加好幾首待播、玩家最愛歌曲、排隊中浮窗。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {empty,mutate,publicView,savedQuota,quotaHoldLeft,upgradePlatform} from '../src/core.js';
+import {empty,mutate,publicView,savedQuota,quotaHoldLeft,upgradePlatform,matchesSong} from '../src/core.js';
 import {ownBarRows,ownBarHtml,ownRowStage,rollOwnBar} from '../src/own-bar.js';
-import {createPlayerLoves,validFavIds,PLAYER_FAV_MAX} from '../src/player-loves.js';
+import {createPlayerLoves,createLovesPanel,loveMatches,validFavIds,PLAYER_FAV_MAX} from '../src/player-loves.js';
 import {queueAddPayload,queueAddInsert,QUEUE_ADD_MAX} from '../src/queue-add.js';
 import {authorizeManagerOperation} from '../src/access-policy.js';
 import {managerPermissionRequirement} from '../src/management-permissions.js';
@@ -157,4 +157,36 @@ test('看全部：一次一頁 20 首，直接要那一頁',async()=>{
  const sent=[],loves=createPlayerLoves({api:async b=>{sent.push(b);return {total:41,rows:[{title:'第三頁',artist:'甲',times:1}]};},identity:()=>'a'});
  assert.equal((await loves.page('p1','unknown',2)).total,41);assert.deepEqual(sent,[{op:'playerLoves',playerId:'p1',section:'unknown',page:2,management:true}]);
  await assert.rejects(loves.page('p1','other',0),/頁碼/);await assert.rejects(loves.page('p1','known',-1),/頁碼/);
+});
+test('搜尋歌本記最愛：跟其他選歌欄同一套比對，一模一樣的歌名排第一，歌手在歌名後面',()=>{
+ const songs=[['a','晴天娃娃','甲'],['b','我的晴天','乙'],['c','雨天','晴天樂團'],['d','晴天','丙'],['e','別的歌','丁']].map(([songId,title,artist])=>({songId,title,artist,language:'',type:'',tags:[],aliases:[]}));
+ const ids=q=>loveMatches(songs,q,matchesSong).map(s=>s.songId);
+ assert.deepEqual(ids('晴天'),['d','a','b','c']);assert.deepEqual(ids('  '),[]);assert.deepEqual(ids('沒有這首'),[]);
+ assert.deepEqual(new Set(ids('晴天')),new Set(songs.filter(s=>matchesSong(s,'晴天')).map(s=>s.songId)),'找到的歌跟其他選歌欄一樣，只差順序');
+});
+// 沒有瀏覽器也能確認的部分：搜尋框自己一塊、清單重畫不碰它；記好之後怎麼收尾。
+function lovesScreen(data,songs){
+ const el=()=>({innerHTML:'',hidden:false,value:'',focus(){this.focused=true;}}),box={'.lv-find':el(),'[data-lv-find]':el(),'.lv-wipe':el(),'.lv-hits':el(),'.lv-out':el()},on={};
+ const root={dataset:{},isConnected:true,classList:{add(){}},innerHTML:'',querySelector:q=>box[q],addEventListener:(type,fn)=>{on[type]=fn;}};
+ const said=[],calls=[],loves=createPlayerLoves({api:async b=>{calls.push(b);return b.op==='playerLoves'?structuredClone(data):{songIds:[...data.favs.map(f=>f.songId),b.songId]};},identity:()=>'a',onChange:()=>panel.paint()});
+ const panel=createLovesPanel({document:{defaultView:{matchMedia:()=>({matches:false})}},h:String,loves,song:id=>songs.find(s=>s.songId===id),toast:t=>said.push(t),practice:{has:()=>false},pick:{has:()=>false},search:q=>loveMatches(songs,q,(s,v)=>[s.title,s.artist].join(' ').includes(v.trim()))});
+ const type=(value,extra={})=>{box['[data-lv-find]'].value=value;on.input({type:'input',target:{value,matches:q=>q==='[data-lv-find]'},...extra});};
+ const press=dataset=>on.click({target:{closest:()=>({dataset})}}),wait=()=>new Promise(r=>setTimeout(r,5));
+ return {root,box,on,said,calls,loves,panel,type,press,wait};
+}
+const lovesData=(more={})=>({favs:[{songId:'s1',times:5}],artists:[],known:{total:1,rows:[{songId:'s2',title:'二',artist:'甲',times:2}]},unknown:{total:0,rows:[]},...more});
+const lovesSongs=[['s1','一起走','甲'],['s2','二','甲'],['s3','三','乙'],['s4','四','乙'],['s5','五','丙']].map(([songId,title,artist])=>({songId,title,artist}));
+test('搜尋歌本記最愛：沒點過的歌直接記；搜歌名的記好就收起來，搜歌手的留著接著挑',async()=>{
+ const ui=lovesScreen(lovesData(),lovesSongs);assert.equal(ui.box['.lv-find'].hidden,false);const opening=ui.panel.mount(ui.root,{playerId:'p1'});assert.equal(ui.box['.lv-find'].hidden,true,'資料還沒到先不給搜尋');await opening;assert.equal(ui.box['.lv-find'].hidden,false);
+ ui.type('三');assert.match(ui.box['.lv-hits'].innerHTML,/三.*記成最愛/);assert.doesNotMatch(ui.box['.lv-hits'].innerHTML,/四/);assert.equal(ui.box['.lv-wipe'].hidden,false);
+ ui.press({lv:'mark',id:'s3'});await ui.wait();assert.deepEqual(ui.calls.at(-1),{op:'playerFavSet',songId:'s3',on:true,playerId:'p1',management:true});assert.deepEqual(ui.said,['已記成最愛：三']);assert.equal(ui.box['[data-lv-find]'].value,'');assert.equal(ui.box['.lv-hits'].innerHTML,'');assert.match(ui.box['.lv-out'].innerHTML,/最愛 2 首/);
+ ui.type('乙');ui.press({lv:'mark',id:'s4'});await ui.wait();assert.equal(ui.box['[data-lv-find]'].value,'乙','搜歌手的留著');assert.match(ui.box['.lv-hits'].innerHTML,/已是最愛/);
+ ui.press({lv:'wipe'});assert.equal(ui.box['[data-lv-find]'].value,'');assert.equal(ui.box['.lv-wipe'].hidden,true);assert.equal(ui.box['[data-lv-find]'].focused,true);
+});
+test('搜尋歌本記最愛：注音打到一半不閃「找不到」，按 Enter 不會送出待播，清單沒列到的次數重讀一次',async()=>{
+ const ui=lovesScreen(lovesData({known:{total:30,rows:[{songId:'s2',title:'二',artist:'甲',times:9}]}}),lovesSongs);await ui.panel.mount(ui.root,{playerId:'p1'});
+ ui.type('五');const before=ui.box['.lv-hits'].innerHTML;ui.type('五ㄩ',{isComposing:true});assert.equal(ui.box['.lv-hits'].innerHTML,before);ui.type('五月');assert.match(ui.box['.lv-hits'].innerHTML,/歌本裡找不到這首/);
+ let stopped=0;const key=isComposing=>ui.on.keydown({key:'Enter',isComposing,preventDefault:()=>stopped++,target:{matches:q=>q==='[data-lv-find]',blur(){}}});key(false);assert.equal(stopped,1);key(true);assert.equal(stopped,1,'選字的 Enter 留給輸入法');
+ ui.type('五');ui.calls.length=0;ui.press({lv:'mark',id:'s5'});await ui.wait();assert.deepEqual(ui.calls.map(c=>c.op),['playerFavSet','playerLoves']);
+ await ui.panel.mount(ui.root,{playerId:'p1'});assert.equal(ui.box['[data-lv-find]'].value,'','視窗重開是空的');ui.type('二');await ui.panel.mount(ui.root,{playerId:'p1',keepQuery:true});assert.equal(ui.box['[data-lv-find]'].value,'二','玩家頁背景更新不弄丟打到一半的字');
 });

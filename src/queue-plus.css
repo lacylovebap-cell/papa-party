@@ -221,7 +221,7 @@ html dialog#dialog#dialog .qa-av{color:#fff!important}
 .qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:4px 0}
 /* 小提示往上移，不要蓋住「送出 N 首待播」 */
 body:has(#dialog[open] .qa-form) #toast[data-overlay-feedback]{bottom:calc(92px + env(safe-area-inset-bottom))}
-.qa-row.is-new{border-radius:10px;scroll-margin:14px;animation:qa-new 1.4s ease-out}
+:is(.qa-row,.lv-row).is-new{border-radius:10px;scroll-margin:14px;animation:qa-new 1.4s ease-out}
 @keyframes qa-new{0%,45%{background:color-mix(in srgb,var(--qp-acc) 34%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--qp-acc) 34%,transparent)}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
 .qa-row.has-problem .qa-main b{color:color-mix(in srgb,#ff4f7b 68%,currentColor)}
 .qa-main{flex:1 1 0;min-width:0;padding-right:4px;line-height:1.35}
@@ -250,7 +250,17 @@ html dialog#dialog .qa-sheet-head h3{flex:1;min-width:0;margin:0;overflow:hidden
 /* ---------- 玩家愛聽的歌（彈窗和玩家頁共用） ---------- */
 .lv-cap{display:flex;align-items:center;gap:8px;margin:9px 0 1px;font-size:12.5px;line-height:1.4}
 .lv-cap>b{flex:1;font-size:14px}.lv-cap>span{opacity:.72}
-.lv>.lv-cap:not(:first-child){margin-top:16px}
+.lv-out>.lv-cap:not(:first-child){margin-top:16px}
+/* 搜尋自己的歌本，直接記成最愛 */
+.lv-find{position:relative;margin:7px 0 4px}.lv-find[hidden]{display:none}
+html body :is(dialog#dialog#dialog,#app#app) .lv-find>input{display:block;width:100%;height:42px;min-height:42px!important;margin:0!important;padding:0 44px 0 13px!important;border-radius:13px!important;font-size:15px!important;line-height:normal}
+@media(pointer:coarse){html body :is(dialog#dialog#dialog,#app#app) .lv-find>input{font-size:16px!important}}
+.lv-find>input::-webkit-search-cancel-button{display:none}
+html body :is(dialog#dialog#dialog,#app#app) .lv-wipe[hidden]{display:none!important}
+html body :is(dialog#dialog#dialog,#app#app) .lv-wipe:not([hidden]){position:absolute;top:0;right:0;display:grid!important;place-items:center;width:42px;min-width:0!important;height:42px;min-height:42px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:15px!important;line-height:1;opacity:.75}
+.lv-hits:not(:empty){margin:6px 0 12px;padding:1px 10px;border:1px solid color-mix(in srgb,var(--qp-acc) 40%,transparent);border-radius:14px;background:color-mix(in srgb,var(--qp-acc) 8%,transparent)}
+.lv-hits>.lv-row:first-child{border-top:0}
+html body :is(dialog#dialog#dialog,#app#app) .lv-hits .lv-add.is-in{opacity:1!important}
 .lv-note{margin:3px 0 5px!important;font-size:12.5px!important;line-height:1.5;opacity:.78}
 .lv-row{display:flex;align-items:center;gap:8px;min-height:47px;padding:4px 0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .lv-cap+.lv-row{border-top:0}

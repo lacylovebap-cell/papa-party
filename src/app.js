@@ -13,7 +13,7 @@ import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {createZodiac} from './zodiac.js?v=12.11-ABI.1';
 import {createAbi} from './abi.js?v=12.25-GAME.1';
 import {installFunFx} from './fun-fx.js?v=12.05-FIX.2';
-import {createWhatsNew} from './whats-new.js?v=12.25-GAME.1';
+import {createWhatsNew} from './whats-new.js?v=12.25-FIND.1';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {showCongrats} from './congrats.js?v=12.20-CONGRATS.1';
 import {createWelcome} from './welcome.js?v=12.06-WELCOME.1';
@@ -59,8 +59,8 @@ import {newPracticeSongs,isNewPracticeSong,newPracticeDate,newPracticeSongTags,N
 import {createSongFavorites} from './song-favorites.js?v=10.20-WEB.1';
 import {ownBarRows,ownBarHtml,ownRowTitle,ownRowStage,rollOwnBar} from './own-bar.js?v=12.25-ADD.2';
 import {centerTab,centerHeroHtml,centerNavHtml,centerStatsHtml,centerProfileHtml,centerCollectionHtml,centerShelfHead} from './player-center.js?v=12.25-ADD.2';
-import {createPlayerLoves,createLovesPanel} from './player-loves.js?v=12.25-ADD.2';
-import {createQueueAdd} from './queue-add.js?v=12.25-ADD.2';
+import {createPlayerLoves,createLovesPanel,loveMatches} from './player-loves.js?v=12.25-FIND.1';
+import {createQueueAdd} from './queue-add.js?v=12.25-FIND.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
@@ -549,7 +549,7 @@ const welcome=createWelcome({document,getMe:()=>me(),getPlayerId:()=>session?.pl
 const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'player',getAccount:()=>isAdmin()?('m-'+(admin?.accountId||admin?.streamerSlug||'')):('p-'+(session?.accountId||session?.loginId||session?.playerId||'guest'))});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./announce.css?v=12.04-WISH.1',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./wish-gold.css?v=12.24-WISH.6',import.meta.url).href;document.head.append(css);}
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.25-ADD.2',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.25-FIND.1',import.meta.url).href;document.head.append(css);}
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),loggedIn:!!session,login:()=>loginDialog(),identity:crossIdentity()+(isAdmin()?':m:'+(admin?.accountId||''):'')}),saveSelf:data=>dispatch('self',data),songSelection,revision:()=>state.revision,refresh:()=>refresh(true),liveFeeText});
@@ -1532,11 +1532,11 @@ function editQueue(id){
 const localLoves=id=>{const rows=oftenSongs(id).map(r=>({songId:r.songId,title:r.title,artist:r.artist,times:r.listenedCount})),by=new Map();for(const r of rows)for(const name of r.artist.split(/[／/、,，&＆]/).map(x=>x.trim()).filter(Boolean))by.set(name,(by.get(name)||0)+r.times);return {favs:[],artists:[...by].map(([name,times])=>({name,times})).sort((a,b)=>b.times-a.times).slice(0,6),known:{rows:rows.slice(0,10),total:rows.length},unknown:{rows:[],total:0},all:{known:rows,unknown:[]}};};
 const playerLoves=createPlayerLoves({api,identity:()=>JSON.stringify([admin?.accountId,admin?.sessionId||admin?.token,state.currentStreamer?.spaceId,state.currentStreamer?.id,demo,!!draft]),local:id=>demo||draft?localLoves(id):null,onChange:id=>{lovesDialogPanel.paint();lovesPagePanel.paint();queueAdd.refresh(id);}});
 const lovesPractice={has:row=>practiceZone.items().some(x=>row.variantId&&x.variantId===row.variantId||wishNorm(x.title)===wishNorm(row.title)&&wishNorm(x.artist)===wishNorm(row.artist)),add:row=>practiceZone.addSong({...(row.variantId?{variantId:row.variantId}:{}),title:row.title,artist:row.artist,lang:row.lang||'華語'})};
-const lovesDeps=pick=>({document,h,loves:playerLoves,song,artistLabel:songArtistLabel,toast:t=>toast(t),practice:lovesPractice,pick});
+const lovesDeps=pick=>({document,h,loves:playerLoves,song,search:q=>loveMatches(state.songs.filter(s=>!s.streamer_id||s.streamer_id===state.currentStreamer?.id),q,matchesSong),artistLabel:songArtistLabel,toast:t=>toast(t),practice:lovesPractice,pick});
 const lovesDialogPanel=createLovesPanel(lovesDeps({has:(id,playerId)=>queueAdd.has(id,playerId),toggle:(id,playerId)=>queueAdd.toggle(id,playerId)}));
 // 玩家頁按「加入」就直接打開新增待播，玩家和歌都帶好。
 const lovesPagePanel=createLovesPanel(lovesDeps({has:()=>false,toggle:(id,playerId)=>queueAdd.open({draft:{playerId,rows:[]},songId:id})}));
-function mountLovesPage(){const box=$('#loves-panel');if(box&&route==='admin'&&isAdmin()&&selectedPlayer)lovesPagePanel.mount(box,{playerId:selectedPlayer}).catch(()=>{});}
+function mountLovesPage(){const box=$('#loves-panel');if(box&&route==='admin'&&isAdmin()&&selectedPlayer)lovesPagePanel.mount(box,{playerId:selectedPlayer,keepQuery:true}).catch(()=>{});}
 // 12.25-ADD.2 新增待播，照 1、2、3 做（src/queue-add.js）；多首整批一起成功或一起不成立。
 const proxySongOptions=()=>state.songs.filter(s=>!s.deleted&&!s.disabled&&s.active!==false&&s.available!==false).map(s=>[s.songId,(s.hidden?'◉ 隱藏 · ':'')+songLabel(s)]);
 function proxyCredits(playerId,venue){const left=pool=>Math.max(0,balance(state,playerId,pool)-reservedCredits(state,playerId,pool)),reserved=reservedCredits(state,playerId,venue);return venue==='radio'?{left:left('radio')+left('shengma'),reserved,text:'電台 '+left('radio')+'｜聲瑪 '+left('shengma')}:{left:left('shengma'),reserved,text:String(left('shengma'))};}
