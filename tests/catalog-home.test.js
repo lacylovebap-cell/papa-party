@@ -93,6 +93,12 @@ test('曲庫原本的歌分開看，不跟新歌混在一起',async()=>{
  assert.match(html,/舊歌要確認 1 首/);assert.doesNotMatch(html,/data-ch-card/);u.home.go('old');await tick();await tick();assert.equal(u.calls.at(-1).kind,'library');const page=u.home.html();assert.match(page,/曲庫裡的歌 · 2 位主播在唱/);assert.match(page,/男歌手<small>查到的<\/small>/);
  await u.home.act('lookType','o1:男歌手');assert.deepEqual(plain(u.calls.at(-1).fields),{performerType:'男歌手'});assert.equal(u.home.state().auto.old,0);
 });
+test('舊歌像打錯字：只問打錯的地方，不列換成別的歌手；新歌照樣都列',async()=>{
+ const options=[{title:'不作你的朋友',artist:'S.H.E'},{title:'不做你的朋友',artist:'高旭'},{title:'不做你的朋友',artist:'Eddie Chen'}],base={title:'不做你的朋友',artist:'S.H.E',performerType:'團體／樂團',found:{kind:'title',options}};
+ assert.deepEqual(plain(lookCard({...base,kind:'library'}).choices.map(c=>[c.label,c.fields])),[['《不作你的朋友》',{title:'不作你的朋友'}]]);assert.equal(lookCard({...base,kind:'song'}).choices.length,3);
+ assert.deepEqual(plain(lookCard({kind:'library',title:'鹿港小鎮',artist:'或大佑',found:{kind:'singer',options:[{title:'鹿港小鎮',artist:'羅大佑'},{title:'鹿港小城',artist:'或大佑'}]}}).choices.map(c=>c.fields)),[{artist:'羅大佑'}]);
+ assert.equal(lookCard({kind:'library',title:'紅豆',artist:'王非',found:{kind:'title',options:[{title:'紅荳',artist:'王菲'}]}}).choices.length,1,'只有別的寫法也要給她看');
+});
 test('舊歌整批核對的時候：說還在查，不會寫成有很多新歌；分類寫的是曲庫寫的，不是主播選的',async()=>{
  const old=look({kind:'ok',type:{typed:'女歌手',found:'男歌手'}},{id:'o2',kind:'library',title:'流星',artist:'鄭鈞',performerType:'女歌手',streamerId:undefined,streamerCount:1}),auto={total:3,look:0,old:1,queued:0,oldQueued:1786,issues:0},u=setup({reply:{catalogReviewList:{...xmas,auto,checks:[]},catalogChecks:{items:[old],total:1,summary:auto}}}),html=await u.open();
  assert.match(html,/新歌都核對好了/);assert.doesNotMatch(html,/正在核對|1786/);u.home.go('old');await tick();await tick();const page=u.home.html();assert.match(page,/女歌手<small>曲庫寫的<\/small>/);assert.doesNotMatch(page,/主播選的/);assert.match(page,/其他舊歌還在慢慢核對，剩 1786 首/);

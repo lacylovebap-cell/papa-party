@@ -1,4 +1,4 @@
-// 共同曲庫（12.26-CAT.2）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
+// 共同曲庫（12.26-CAT.3）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
 // 新歌的核對在資料庫和伺服器那邊自己跑，這裡不查、不在背景讀資料；
 // 只有打開這一頁、搜尋、翻頁、按按鈕的時候才讀。樣式寫在這個檔案裡，沒打開這一頁就不會下載。
 const KINDS={original:'原版',cover:'翻唱',live:'現場版',dj:'DJ版',remix:'改編版'};
@@ -51,7 +51,9 @@ export function marks(a,b){
 // 一張卡片：問什麼、有哪些可以按。choices 按下去就是答案；fields 是要改的欄位，空的就是照原本。
 export function lookCard(row){
  const f=row.found||{},typed=['','其他'].includes(row.performerType||'')?'':row.performerType,library=row.kind==='library',one=!several(row.artist);
- const choices=(f.options||[]).map(o=>{const sameT=o.title===row.title,sameA=o.artist===row.artist;return {label:sameT?o.artist:sameA?'《'+o.title+'》':'《'+o.title+'》'+o.artist,title:o.title,artist:o.artist,type:o.type||'',sameA,fields:{...(sameT?{}:{title:o.title}),...(sameA?{}:{artist:o.artist})}};}).filter(c=>Object.keys(c.fields).length);
+ const all=(f.options||[]).map(o=>{const sameT=o.title===row.title,sameA=o.artist===row.artist;return {label:sameT?o.artist:sameA?'《'+o.title+'》':'《'+o.title+'》'+o.artist,title:o.title,artist:o.artist,type:o.type||'',sameA,fields:{...(sameT?{}:{title:o.title}),...(sameA?{}:{artist:o.artist})}};}).filter(c=>Object.keys(c.fields).length);
+ // 曲庫原本的歌已經有人在唱了：只問那個像打錯的地方，不列「換成別的歌手」那種用不到的
+ const near=library?all.filter(c=>f.kind==='title'?c.sameA:f.kind==='singer'?c.title===row.title:true):all,choices=near.length?near:all;
  const keep={label:library?'沒打錯':'沒打錯，加進曲庫',artist:row.artist,sameA:true,type:'',fields:{}};
  if(f.cover&&f.kind!=='ok')return {why:'版本寫「'+(row.versionLabel||'')+'」，是'+f.cover.singer+'翻唱的嗎？',compare:null,choices:[{...keep,label:'對，'+f.cover.singer+'翻唱'},{...keep,label:'不是，就是'+f.cover.original+'唱的',fields:{versionLabel:''}}],keep:null,typed};
  if(f.kind==='singer'||f.kind==='title')return {why:f.kind==='singer'?'歌手可能打錯了':'歌名可能打錯了',compare:choices[0]||null,choices,keep:{...keep,label:'沒打錯'},typed};
