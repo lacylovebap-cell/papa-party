@@ -2,7 +2,7 @@
 // 只用免費、不用金鑰的公開查詢：Apple 的 iTunes Search（歌名、歌手）、維基資料（男歌手／女歌手／團體）。不用 AI，不花錢。
 // 只送歌名和歌手，不送主播、玩家的任何資料；只比對文字，不存封面、試聽、歌詞。
 // 規則只有一條：查到的跟主播打的一樣才自動加；有一點不一樣、或查不到，就留給總裁看，這裡不替她猜。
-import {toSimple} from './han-simple.js';
+import {toSimple,hasSimple,toTraditional,usual} from './han-simple.js';
 
 const PAIR=/[（(【〈《<\[「『“"][^()（）【】〈〉《》<>\[\]「」『』“”"]*[）)】〉》>\]」』”"]/gu;
 const SPLIT=/[／\/、,，;；&＆+＋×|]|\s(?:feat|ft|with|and|和|與|x|vs)\.?\s/iu;
@@ -60,6 +60,27 @@ export function judgeSong({title,artist,aka={}},rows){
 // 查到的歌手名字整理成曲庫的寫法：JOLIN蔡依林 → 蔡依林、新樂塵符 & 李思雨 → 新樂塵符/李思雨
 export const tidySinger=artist=>singersOf(artist).map(x=>{const m=x.match(/^[A-Za-z][A-Za-z .'-]*\s*([\u3400-\u9fff]{2,})$/u)||x.match(/^([\u3400-\u9fff]{2,})\s*[A-Za-z][A-Za-z .'-]*$/u);return m&&!/^(dj|mc)\s*[\u3400-\u9fff]/i.test(x)?m[1]:x;}).join('/');
 
+// ── 主播貼簡體字（告白气球 周杰伦）──
+// 曲庫都是繁體，照原字放進去就會多出一首一樣的。查到的正式寫法只差在繁簡 → 照正式的；
+// 沒有正式的繁體寫法（guess）→ 照對照表換，但不自動加，給總裁看一眼。曲庫認識的歌手、日文歌都不動。
+const HAN=/\p{Script=Han}/u,KANA=/[ぁ-ゖァ-ヺ]/u;
+// 這些字平常也會用，但正式寫法是右邊這個的時候，照正式的才對（以后的以后 → 以後的以後）
+const CLEAR=new Set('後幾於雲裡麵隻乾幹醜鬥穀鬆餘係繫徵製準衝睏嚮傭僕捨願託築範錶鬱莊');
+const formalOf=(typed,right)=>{const a=[...typed],b=[...right].filter(c=>HAN.test(c));let i=0;if(a.filter(c=>HAN.test(c)).length!==b.length)return '';const out=a.map(c=>HAN.test(c)?b[i++]:c);return a.every((c,k)=>!HAN.test(c)||c===out[k]||c===toSimple(out[k]))?usual(out.join('')):'';};
+export function traditional({title,artist,known={}},rows){
+ if(KANA.test(title+artist))return null;
+ let guess=false,wrong=hasSimple(title+artist);
+ const titles=rows.flatMap(r=>[bareTitle(r[0]),String(r[0])]),names=rows.flatMap(r=>singersOf(tidySinger(r[1]))),mine=singersOf(artist);
+ const turn=(text,list)=>{
+  const right=list.map(x=>formalOf(text,x)).find(x=>x&&!hasSimple(x));
+  if(right){const from=[...text];if([...right].some((c,i)=>c!==from[i]&&CLEAR.has(c)))wrong=true;return right;}
+  if(hasSimple(text)){guess=true;return toTraditional(text);}
+  return text;
+ };
+ const t=turn(title,titles),who=mine.map(x=>known[x]?x:turn(x,names)),a=who.every((x,i)=>x===mine[i])?artist:who.join('/');
+ return wrong&&(t!==title||a!==artist)?{title:t,artist:a,guess}:null;
+}
+
 // ── 維基資料：這位歌手是男生、女生還是團體 ──
 const MALE='Q6581097',FEMALE='Q6581072',HUMAN='Q5';
 const GROUPS=new Set(['Q215380','Q216337','Q641066','Q5741069','Q2088357','Q9212979','Q56816954','Q109940','Q7628270','Q105756498','Q1141470','Q4438121','Q14073567','Q98807719','Q281643','Q19464263']);
@@ -98,7 +119,8 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   return readSingerTypes(names,j?.results?.bindings);
  }
  // 查一首。只有「都對」才回 ok。given：總裁的手機代查的結果（伺服器被 Apple 擋的時候用），有給就不再查。
- async function look(item,given=null){
+ // formal：主播打的是簡體字，已經換成繁體再比一次（typed 是他原本打的）
+ async function look(item,given=null,formal=null){
   const hints=item.hints||{},title=String(item.title||''),artist=String(item.artist||''),song={title,artist,aka:hints.aka||{}},bare=bareTitle(title),mine=singersOf(artist);
   let rows=[...(hints.rows||[]).filter(r=>Array.isArray(r)&&r[0]),...(given||[])],result=judgeSong(song,rows);
   const more=async(term,limit,lang)=>{rows=[...rows,...await songs(term,limit,lang)];result=judgeSong(song,rows);};
@@ -110,7 +132,18 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   if(!sure())await more(bare,25,lang);
   if(!sure()&&hints.near?.length)await more(bare+' '+hints.near[0],5);
   if(!given&&result.kind==='none')await more(mine.join(' '),25);
-  const options=(result.options||[]).map(o=>({title:o.title,artist:o.id?o.artist:tidySinger(o.artist),...(o.id?{id:o.id}:{})})).filter((o,i,all)=>all.findIndex(x=>loose(x.title)===loose(o.title)&&fold(x.artist)===fold(o.artist))===i&&!(plain(o.title)===plain(title)&&plain(o.artist)===plain(artist))).slice(0,4);
+  // 簡體字：換成正式的繁體寫法再比一次；曲庫有的就接上，沒有的就用繁體放進去
+  if(item.rule!=='library'&&item.language!=='日語'){
+   const from=formal?.typed||{title,artist},right=!formal||formal.guess&&formal.pass<2?traditional({...from,known:hints.types||{}},rows):null;
+   if(right&&(right.title!==title||right.artist!==artist)){
+    const use={...(right.title!==from.title?{title:right.title}:{}),...(right.artist!==from.artist?{artist:right.artist}:{})},again=await rpc('papa_catalog_check_hints',{title_text:right.title,artist_text:right.artist});
+    return await look({...item,title:right.title,artist:right.artist,hints:again||{}},result.kind==='none'&&!given?null:rows.filter(r=>!r[2]),{typed:from,use,guess:right.guess,pass:(formal?.pass||0)+1});
+   }
+   if(right&&!right.guess)formal={...formal,guess:false};
+  }
+  const guess=!!formal?.guess&&!result.match?.id&&(result.kind==='none'||result.kind==='ok');
+  if(guess&&result.kind==='ok')result={kind:formal.use.title?'title':'singer'};
+  const options=[...(guess?[{title,artist}]:[]),...(result.options||[]).map(o=>({title:o.title,artist:o.id?o.artist:tidySinger(o.artist),...(o.id?{id:o.id}:{})})).filter((o,i,all)=>all.findIndex(x=>loose(x.title)===loose(o.title)&&fold(x.artist)===fold(o.artist))===i&&!(plain(o.title)===plain(title)&&plain(o.artist)===plain(artist)))].slice(0,4);
   // 曲庫本來就有的歌：總裁都審過了，只有很像打錯字的才拿出來問；查不到、別人也唱過的不吵她
   if(item.rule==='library'){const wrong=result.kind==='singer'&&result.typo||result.kind==='title'&&!result.extra;return {ok:!wrong,fields:{},official:'',found:{kind:result.kind,...(wrong?{options}:{})}};}
   // 歌手類型：曲庫認識這位歌手就照曲庫的；不認識才查維基資料
@@ -120,14 +153,17 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   if(unknown.length)Object.assign(types,await wiki(unknown).catch(()=>({})));
   for(const o of options)if(types[o.artist])o.type=types[o.artist];
   const typed=TYPES.includes(item.performer)?item.performer:'',known=mine.length===1?types[mine[0]]||'':'';
-  const type=mine.length!==1||hints.types?.[mine[0]]||known&&(!typed||typed===known)?null:{typed,found:known};
+  const type=mine.length!==1||result.match?.id||hints.types?.[mine[0]]||known&&(!typed||typed===known)?null:{typed,found:known};
   const version=item.versionClear===false,ok=result.kind==='ok'&&!type&&!version;
-  const fields={};
+  // 版本寫在歌名裡的（告白气球DJ版）：歌名換掉的時候，版本要留著；版本寫簡體字的（粤语版）也換
+  const turned=formal&&!formal.guess?formal.use:{},label=item.rule!=='cover'?toTraditional(item.label||''):'',withLabel=x=>label&&(x.title||hasSimple(item.label))?{title,...x,versionLabel:label}:x;
   // 曲庫其實有這首，只是寫法不同（癡心絕對＝痴心絕對）→ 接到曲庫那首
-  if(result.match?.id)Object.assign(fields,{title:result.match.title,artist:result.match.artist});
+  const fields={...withLabel({...turned,...(result.match?.id?{title:result.match.title,artist:result.match.artist}:{})})};
+  // 要給總裁看的：不管她按哪個答案，簡體字都換成繁體，寫在歌名裡的版本也留著
+  const use={...(label&&!item.typed?.versionLabel?{versionLabel:label}:{}),...withLabel(turned)};
   if(mine.length===1&&known&&!typed)fields.performerType=known;
   return {ok,fields,official:result.match&&!result.match.id&&plain(result.match.title)!==plain(bare)?result.match.title:'',
-   found:{kind:result.kind,...(item.rule==='cover'&&item.original?{cover:{singer:artist,original:String(item.original)}}:{}),...(options.length&&result.kind!=='ok'?{options}:{}),...(type?{type}:{}),...(version?{version:true}:{})}};
+   found:{kind:result.kind,...(item.rule==='cover'&&item.original?{cover:{singer:artist,original:String(item.original)}}:{}),...(options.length&&result.kind!=='ok'?{options}:{}),...(type?{type}:{}),...(version?{version:true}:{}),...(!ok&&Object.keys(use).length?{use}:{})}};
  }
  const save=(item,answer)=>rpc('papa_catalog_check_save',{check_id:item.id,source:item.source||'',ok:answer.ok,fields:answer.fields,found_data:answer.found,official_title:answer.official});
  // 總裁打開頁面時，手機幫忙查好的那一首

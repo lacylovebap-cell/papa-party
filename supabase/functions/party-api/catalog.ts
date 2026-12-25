@@ -131,7 +131,10 @@ async function catalogOperation(b:any,who:any){
   if(!catalogUuid(b.checkId)||!Number.isFinite(Date.parse(b.expectedUpdated))||!['save','leave'].includes(b.decision))throw Error('這筆資料剛剛有變動，請重新整理');
   const fields=b.fields||{};
   if(typeof fields!=='object'||Array.isArray(fields)||Object.entries(fields).some(([k,v])=>!['title','artist','language','performerType','versionLabel'].includes(k)||typeof v!=='string'||v.length>300||['title','artist'].includes(k)&&!v.trim()))throw Error('歌名和歌手都要寫');
-  return await api('/rest/v1/rpc/papa_catalog_check_decide',{check_id:b.checkId,expected_updated:b.expectedUpdated,action:b.decision,fields,actor_id:catalogActor(who)});
+  // 主播貼簡體字的：不管按哪個答案，放進曲庫的都是繁體（found.use 是核對時查到的正式寫法）；她自己改的字優先
+  const use=b.decision==='save'?(await api('/rest/v1/papa_catalog_checks?id=eq.'+b.checkId+'&variant_id=is.null&select=found'))?.[0]?.found?.use:null,picked:any={...(use||{}),...fields};
+  if(!picked.title&&!('versionLabel' in fields))delete picked.versionLabel;
+  return await api('/rest/v1/rpc/papa_catalog_check_decide',{check_id:b.checkId,expected_updated:b.expectedUpdated,action:b.decision,fields:picked,actor_id:catalogActor(who)});
  }
  // 伺服器被公開資料庫擋住的時候，總裁打開頁面，用她的手機查一下再交回來；對不對還是伺服器判斷。
  if(op==='catalogCheckDevice'){

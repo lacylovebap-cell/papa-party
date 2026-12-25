@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import {createFullSchemaDb} from './support/full-schema-db.js';
 import {createPostgrestFetch} from './support/postgrest-fetch.js';
 import {loadEdge} from './support/edge-harness.js';
-import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf,readSingerTypes,singerQuery,createSongCheck} from '../supabase/functions/party-api/song-check.js';
+import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf,readSingerTypes,singerQuery,createSongCheck,traditional} from '../supabase/functions/party-api/song-check.js';
+import {hasSimple,toTraditional} from '../supabase/functions/party-api/han-simple.js';
 
 // ── 比對文字 ──
 const judge=(title,artist,rows)=>judgeSong({title,artist},rows),kind=(...a)=>judge(...a).kind,first=(...a)=>{const r=judge(...a);return [r.kind,r.options?.[0]?.title,r.options?.[0]?.artist];};
@@ -37,6 +38,18 @@ test('歌手類型：同名有男有女就當不知道；太短的英文名不�
  const row=(n,i,g,t,o='Q177220')=>({n:{value:n},i:{value:'http://x/'+i},...(g?{g:{value:'http://x/'+g}}:{}),ts:{value:t.split(' ').map(x=>'http://x/'+x).join(' ')},os:{value:'http://x/'+o}});
  assert.deepEqual(readSingerTypes(['光良','順子','理想混蛋','張杰','路人'],[row('光良','Q1','Q6581097','Q5'),row('順子','Q2','Q6581072','Q5'),row('順子','Q3','Q6581097','Q5'),row('理想混蛋','Q4','','Q215380',''),row('張杰','Q5a','Q6581097','Q5'),row('張杰','Q6','Q6581072','Q5','Q82594')]),{光良:'男歌手',理想混蛋:'團體／樂團',張杰:'男歌手'});
  assert.equal(singerQuery(['JS','G']),'');assert.match(singerQuery(['張傑']),/"張傑"@zh-tw .*"张杰"@zh-hans/);assert.doesNotMatch(singerQuery(['a"} DROP {"b']),/[^\\]"\} DROP/,'名字裡有引號也不會變成指令');
+});
+
+test('主播貼簡體字：換成查到的正式繁體寫法；台灣平常用的字、日文歌、曲庫認識的歌手都不動',()=>{
+ for(const x of ['周杰倫','林隆璇','嘻哈庄腳情','皇后','小峰峰','台北','陶喆','A-Lin'])assert.equal(hasSimple(x),false,x);for(const x of ['周杰伦','告白气球','听海','张韶涵'])assert.equal(hasSimple(x),true,x);
+ assert.deepEqual(['当你','分钟','历史','邓紫棋','周杰伦'].map(toTraditional),['當你','分鐘','歷史','鄧紫棋','周杰倫']);
+ const t=(title,artist,rows,known)=>{const r=traditional({title,artist,known},rows);return r&&[r.title,r.artist,r.guess];};
+ assert.deepEqual(t('告白气球','周杰伦',[['別首歌','別人'],['告白氣球','周杰倫']]),['告白氣球','周杰倫',false]);
+ assert.deepEqual(t('以后的以后','庄心妍',[['以後的以後 (Live)','莊心妍']]),['以後的以後','莊心妍',false],'后、庄平常也會用，但正式寫法不是這個');
+ assert.deepEqual(t('黑发','某某',[['黑髮','某某']]),['黑髮','某某',false],'发有兩個，照查到的');assert.deepEqual(t('心里的话','邓紫棋',[['心裏的話','G.E.M. 鄧紫棋']]),['心裡的話','鄧紫棋',false],'用台灣平常的寫法');
+ assert.deepEqual(t('刀剑如梦','周华健、李度',[['刀劍如夢','周華健 & 李度']]),['刀劍如夢','周華健/李度',false]);assert.deepEqual(t('Love 爱','Someone',[['LOVE愛','Someone']]),['Love 愛','Someone',false],'英文照主播打的');
+ assert.deepEqual(t('没有人听过','某某',[]),['沒有人聽過','某某',true],'查不到：照字換，但要給總裁看');assert.deepEqual(t('新歌','吉克隽逸',[['新歌','吉克雋逸']],{吉克隽逸:'女歌手'}),null,'曲庫認識的歌手照曲庫的寫法');
+ for(const [a,b,row] of [['你那麼愛她','林隆璇',['你那麼愛她','林隆璇']],['學貓叫','小潘潘/小峰峰',['學貓叫','小潘潘 & 小峯峯(陳峯)']],['癡心絕對','李聖傑',['痴心絕對','李聖傑']],['台灣的心跳聲','蔡依林',['臺灣的心跳聲','JOLIN蔡依林']],['残酷な夜に輝け','LiSA',['残酷な夜に輝け','LiSA']],['Super Star','S.H.E',['SUPER STAR','S.H.E']]])assert.equal(t(a,b,[row]),null,a);
 });
 
 // ── 整條路 ──
@@ -156,6 +169,22 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
   for(let i=0;i<7;i++){await q("update papa_catalog_checks set not_before=now() where state='queued'");await run();}r=await state('f1');assert.deepEqual([r.check,r.found.kind],['look','offline']);
   net.state.down=false;await save('f2','papa','新歌','理想混蛋');await run();assert.equal((await state('f2')).type,'團體／樂團');
  });
+});
+
+test('主播貼簡體字：接到曲庫原本那首，不會多出一首簡體的；曲庫沒有的用繁體放進去',async t=>{
+ const w=await world(t),{q,save,old,state,run,active}=w;const ball=await old('告白氣球','周杰倫'),rice=await old('稻香','周杰倫');await old('口袋的天空','張韶涵',{type:'女歌手'});const n=await active();
+ const go=async(id,...a)=>{const r=await save(id,'papa',...a);assert.equal(r.check,'queued');await run();return await state(id);};
+ let r=await go('s1','稻香','周杰伦',{artistType:'男歌手'});assert.deepEqual([r.by,r.vid],['auto:same',rice.id]);r=await go('s2','告白气球','周杰伦');assert.deepEqual([r.by,r.vid],['auto:same',ball.id]);assert.equal(await active(),n,'一首都沒有多');
+ r=await go('s3','告白气球DJ版','周杰伦');assert.deepEqual([r.by,r.title,r.artist,r.ver,r.family],['auto:version','告白氣球','周杰倫','DJ版',ball.family],'寫在歌名裡的版本不能弄丟');
+ r=await go('s4','山海','草东没有派对',{version:'粤语版'});assert.deepEqual([r.by,r.title,r.artist,r.ver,r.type],['auto:new','山海','草東沒有派對','粵語版','團體／樂團'],'歌手和版本寫簡體的也換');
+ r=await go('s5','隐形的翅膀','张韶涵');assert.deepEqual([r.by,r.title,r.artist,r.type],['auto:new','隱形的翅膀','張韶涵','女歌手']);r=await go('s6','魔镜里的童话','张韶涵');assert.deepEqual([r.by,r.title,r.artist],['auto:new','魔鏡裡的童話','張韶涵'],'先用簡體查不到，換成繁體就查到了');
+ assert.equal((await q("select data->>'title' t from papa_v2_entities where kind='songs' and id='s2'"))[0].t,'告白气球','主播自己歌本上的字，系統不會偷改');
+ // 還是要她看的：不管按哪個答案，進曲庫的都是繁體
+ const edge=loadEdge(w.db,{adminUser:null}),boss=(await edge.call({streamer:'papa',op:'adminLogin',password:'president-secret-2026'})).body.token;assert.ok(boss);
+ const answer=async(row,fields={})=>{const x=await edge.call({op:'catalogCheckDecide',streamer:'papa',token:boss,checkId:row.checkId,expectedUpdated:row.at,decision:'save',fields});assert.equal(x.status,200,JSON.stringify(x.body));return await state(row.id);};
+ r=await go('s7','勇气','某甲',{artistType:'男歌手'});assert.deepEqual([r.check,r.found.kind,r.found.use],['look','others',{title:'勇氣'}]);r=await answer({...r,id:'s7'});assert.deepEqual([r.title,r.artist,r.type],['勇氣','某甲','男歌手']);
+ r=await go('s8','没有人听过','某乙',{artistType:'男歌手'});assert.deepEqual([r.check,r.found.kind,r.found.options[0].title,r.found.use],['look','none','沒有人聽過',undefined]);r=await answer({...r,id:'s8'},{title:'沒有人聽過'});assert.deepEqual([r.title,r.artist],['沒有人聽過','某乙']);
+ assert.equal((await q('select title,artist,version_label from papa_catalog_variants where active')).some(x=>hasSimple(x.title+x.artist)),false);
 });
 
 test('曲庫原本的歌上鎖：自動的部分一個字都改不了；總裁自己可以改',async t=>{
