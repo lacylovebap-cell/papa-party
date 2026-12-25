@@ -9,11 +9,14 @@ import {drawSong} from '../src/fate.js';
 import {appDeps,appContext} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const segment=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end));
-test('new queue draws by the same homepage tag rules and preserves the chosen player',()=>{
- const picker={value:'',closest:()=>null,dispatchEvent:()=>{}},player={value:'player-unchanged'};
- const context=appContext({Event,drawSong,drawnStreamerSong:null,toast:()=>{},state:{currentStreamer:{id:'papa'},songs:[{songId:'sweet',title:'甜歌',tags:['甜歌'],streamer_id:'papa'},{songId:'sad',title:'傷感',tags:['傷感'],streamer_id:'papa'},{songId:'other',title:'其他主播',tags:['甜歌'],streamer_id:'b'}]},$:sel=>sel.includes('songId')?picker:sel==='#proxy-fate-category'?{querySelectorAll:()=>[{value:'tag:甜歌'}]}:player});
- vm.runInContext(source.split(/\r?\n/).find(x=>x.startsWith('function drawForStreamer()')),context);
- vm.runInContext('drawForStreamer()',context);assert.equal(picker.value,'sweet');assert.equal(player.value,'player-unchanged');
+test('抽一首：跟首頁骰子同一套標籤規則，只抽這位主播現在能唱的；抽到先交出去看，不會自己排進清單',()=>{
+ const base={artist:'甲',streamer_id:'papa',active:true},songs=[{songId:'sweet',title:'甜一',tags:['甜歌'],...base},{songId:'sweet2',title:'甜二',tags:['甜歌'],...base},{songId:'sad',title:'傷感',tags:['傷感'],...base},{songId:'hide',title:'藏起來',tags:['甜歌'],...base,hidden:true},{songId:'off',title:'停用',tags:['甜歌'],...base,active:false},{songId:'other',title:'其他主播',tags:['甜歌'],...base,streamer_id:'b'}];
+ const recorded=[],context=appContext({drawSong,drawnStreamerSong:null,__drawRecord:id=>recorded.push(id),state:{currentStreamer:{id:'papa'},songs,queue:[]}});
+ vm.runInContext(segment('function drawForStreamer({','document.addEventListener(\'toggle\''),context);const draw=options=>vm.runInContext('drawForStreamer('+JSON.stringify(options||{})+')',context);
+ for(let n=0;n<40;n++){const got=draw({tags:['tag:甜歌']});assert.ok(['sweet','sweet2'].includes(got.songId));assert.equal(got.names.length,14);assert.ok(got.names.every(name=>['甜一','甜二','傷感'].includes(name)),'滾動時閃過的也只有能唱的歌');}
+ assert.equal(recorded.length,40,'每次骰都要記，三天內少抽到');
+ for(let n=0;n<20;n++)assert.equal(draw({tags:['tag:甜歌'],skip:['sweet']}).songId,'sweet2','已經排在下面的不再抽到');
+ assert.equal(draw({tags:['tag:甜歌'],skip:['sweet','sweet2']}),null);assert.equal(draw({tags:['tag:沒有這個']}),null);
 });
 function contextWithCatalog(values){
  for(const view of [values.catalogView,values.sharedBrowse].filter(Boolean)){view.membership??='missing';view.membershipViews??=new Map();view.sort??='default';view.versionLabel??='';view.versionKind??='';view.filterOptions??={};view.selectedRows??=new Map();}

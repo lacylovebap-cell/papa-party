@@ -1,5 +1,8 @@
 // 12.25-GAME.3 阿碧遊戲屋「歌歌躲貓貓」：小浮窗（可縮成泡泡），11 種玩法。
 // 每一題答完都列出誰會唱，直接加入愛聽、提歌、現點；出題與小魚記帳在伺服器（gameHome／gameStart／gameFinish），愛聽、提歌、現點、許願沿用原本的接口與規則。
+// 12.25-DICE.1 多一個「阿碧骰子」（dice-game.js），不出題、不記小魚。
+import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
+import {createDiceGame} from './dice-game.js?v=12.25-DICE.1';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const asset=path=>new URL('../assets/'+path,import.meta.url).href;
 const FACE=asset('abi/face.webp'),BLINK=asset('abi/face-blink.webp'),sticker=name=>asset('stickers/'+name+'.webp');
@@ -50,7 +53,7 @@ export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵�
 
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.25-GAME.5',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.25-DICE.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
@@ -60,6 +63,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const $=selector=>dialog.querySelector(selector),body=$('.gm-body'),layer=$('.gm-layer');
  const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
  let S=blank(),session=0,roundId=0,noteTimer=0,blinkTimer=0,intent='';
+ const dice=createDiceGame({window:win});
 
  /* ── 身分：玩家用玩家登入、主播端用主播登入；換帳號就整個重來 ── */
  const identityOf=kind=>{const c=context();return kind+'|'+(kind==='manager'?c.managerIdentity:c.playerIdentity);};
@@ -90,7 +94,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  }
  async function open(kind){
   const c=context();
-  if(c.demo)return toast('小遊戲要用正式帳號玩，試用畫面不會記小魚');
+  // 試用畫面沒有連線，只有阿碧骰子能玩。
+  if(c.demo){if(S.identity!=='demo')S=blank('demo');S.screen='dice';await styled;return show();}
   if(kind==='auto')kind=c.player?'player':c.manager?'manager':'player';
   if(kind==='player'&&!c.player){toast('先登入玩家帳號，小魚才會幫你存起來');return c.login();}
   if(kind==='manager'&&!c.manager)return toast('請先登入主播帳號');
@@ -101,7 +106,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(!S.wallet&&!S.homeLoading&&S.screen!=='play')await loadHome();
  }
  function restore(){
-  if(current())return show();
+  if(current()||S.identity==='demo')return show();
   hide('close');session++;roundId++;S=blank();toast('登入身分換了，請重新打開小遊戲');
  }
 
@@ -300,14 +305,16 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   win.clearTimeout(noteTimer);noteTimer=win.setTimeout(()=>el.classList.remove('gm-on'),2600);
  }
  const shownWallet=()=>S.wallet?S.wallet.balance+(S.screen==='play'||S.save?.state==='saving'&&S.screen==='result'?S.score:0):null;
- function paintBubble(){bubble.querySelector('span').textContent='🐟 '+(shownWallet()??'…');}
+ function paintBubble(){bubble.querySelector('span').textContent=S.screen==='dice'?'🎲':'🐟 '+(shownWallet()??'…');}
  const markOf=el=>el?.dataset?.gm&&dialog.contains(el)?[el.dataset.gm,el.dataset.v||'',el.dataset.r||'',el.dataset.kind||''].join('|'):'';
  function paint(top=false){
   paintBubble();
   if(!dialog.open)return;
   const focus=markOf(document.activeElement),keep=body.scrollTop;
-  $('.gm-title').textContent=S.screen==='hub'?'阿碧遊戲屋':GAMES[S.game][1];
-  $('.gm-wallet').textContent='🐟 '+(shownWallet()??'…');
+  $('.gm-title').textContent=S.screen==='hub'?'阿碧遊戲屋':S.screen==='dice'?'阿碧骰子':GAMES[S.game][1];
+  $('.gm-wallet').textContent='🐟 '+(shownWallet()??'…');$('.gm-wallet').hidden=S.identity==='demo';
+  // 骰子頁自己畫自己的：正在滾的時候小魚數字更新，不會打斷動畫。
+  if(S.screen==='dice'){if(!body.querySelector('.dg-tray')){dice.mount(body);body.scrollTop=0;}return;}
   body.innerHTML=S.screen==='hub'?hubHtml():S.screen==='setup'?setupHtml():S.screen==='play'?playHtml():resultHtml();
   S.anim=false;S.shake=false;body.scrollTop=top?0:keep;
   if(focus&&!S.box)[...body.querySelectorAll('[data-gm]')].find(el=>markOf(el)===focus&&!el.disabled)?.focus({preventScroll:true});
@@ -321,7 +328,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function hubHtml(){
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';
   const tile=id=>'<button type="button" class="gm-b gm-tile" data-gm="game" data-v="'+id+'"><i aria-hidden="true">'+GAMES[id][0]+'</i><span>'+GAMES[id][1]+'<small>'+GAMES[id][2]+'</small></span></button>';
-  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天拿了 '+h(S.wallet.today)+'／'+h(S.wallet.cap)+' 🐟':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')+boardHtml();
+  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天拿了 '+h(S.wallet.today)+'／'+h(S.wallet.cap)+' 🐟':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')
+   +'<h3 class="gm-sec">骰一骰</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>'+boardHtml();
  }
  function setupHtml(){
   const back='<button type="button" class="gm-back" data-gm="hub">← 換遊戲</button>';
@@ -458,7 +466,11 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   min:()=>hide('min'),
   close:()=>hide('close'),
   reload:()=>loadHome(),
-  hub:()=>{const saved=leave();S.screen='hub';S.error='';paint(true);return saved.then(loadHome);},
+  dice:()=>{S.screen='dice';S.error='';paint(true);},
+  diceRoll:()=>dice.roll(),
+  diceCount:({v})=>dice.setCount(Number(v)),
+  diceSound:()=>dice.toggleSound(),
+  hub:()=>{if(S.identity==='demo')return note('cat-en','試用畫面只有阿碧骰子能玩');const saved=leave();S.screen='hub';S.error='';paint(true);return saved.then(loadHome);},
   game:({v})=>{S.game=v;S.screen='setup';S.error='';paint(true);},
   setup:()=>{leave();S.screen='setup';S.error='';paint(true);},
   pick:({v})=>{if(S.game==='who')S.mode=v;else S.target=v;return start();},

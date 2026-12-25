@@ -1,24 +1,22 @@
 // 小動畫：擲骰子、點歌愛心、線條小貓彩蛋。純前端，0 流量。
+import {diceHtml,createDiceSound,rollFace,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
 const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
-export function installFunFx({document,toast=()=>{},window=globalThis}){
+export function installFunFx({document,toast=()=>{},window=globalThis,muted=()=>false}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=12.05-FIX.2',import.meta.url).href;document.head.append(css);
- // 1) 擲骰子：先滾 0.7 秒（骰子本人滾、有骰子聲）再真的抽；「這命我不要」也一樣讓骰子重新滾
- function rattle(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=window.__paAC||(window.__paAC=new AC());if(ctx.state==='suspended')ctx.resume();const t0=ctx.currentTime;
-  const burst=(t,len,freq,vol)=>{const buf=ctx.createBuffer(1,Math.max(1,Math.floor(ctx.sampleRate*len)),ctx.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*(1-k/d.length);const src=ctx.createBufferSource();src.buffer=buf;const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;const g=ctx.createGain();g.gain.value=vol;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);};
-  for(let i=0;i<9;i++)burst(t0+i*0.07+Math.random()*0.015,0.035,1200+Math.random()*2200,0.22);
-  burst(t0+0.66,0.09,500,0.4);}catch{}}
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);
+ // 1) 擲骰子：阿碧骰子先滾一下、喵一聲，停下來才真的抽；「這命我不要」也一樣讓骰子重新滾。骰子只是動畫，停在哪一面跟抽到什麼歌無關；剛好停在阿碧那面會多冒愛心。
+ const sound=createDiceSound({window,muted});let rolling=false;
  document.addEventListener('click',e=>{
-  const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b)return;
-  if(b.dataset.ffBusy==='1'){e.preventDefault();e.stopImmediatePropagation();return;}
-  if(b.dataset.ffRolled==='1')return;
-  rattle();
-  if(reduce())return;
+  const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b||b.dataset.ffRolled==='1')return;
+  if(rolling){e.preventDefault();e.stopImmediatePropagation();return;}
+  const die=b.matches('.dice-button')?b:document.querySelector('#app .dice-button'),face=rollFace(),still=!die||reduce();
+  const show=options=>{if(!die)return;die.innerHTML=diceHtml({face,...options});die.dataset.face=String(face);};
+  sound.roll(face===1?1:0,{ms:still?0:ROLL_MS});
+  if(still){show({happy:face===1});return;}
   e.preventDefault();e.stopImmediatePropagation();
-  const die=document.querySelector('.dice-button')||b;
-  die.classList.add('ff-rolling');b.dataset.ffBusy='1';
-  setTimeout(()=>{die.classList.remove('ff-rolling');delete b.dataset.ffBusy;b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},700);
+  rolling=true;show({from:Number(die.dataset.face)||1});
+  setTimeout(()=>{rolling=false;show({happy:face===1,cls:'is-landed'});if(face===1&&die.isConnected)hearts(die);b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},ROLL_MS);
  },true);
  // 2) 點歌成功：從送出按鈕（或畫面中央）飄出小愛心
  function hearts(el){if(reduce())return;const r=el?.getBoundingClientRect?.()||{left:window.innerWidth/2-20,top:window.innerHeight/2,width:40,height:0};

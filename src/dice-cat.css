@@ -1,0 +1,46 @@
+/* 12.25-DICE.1 阿碧骰子：真的立體骰子，1 點是阿碧的頭（原圖），2～6 是小貓爪印（src/dice-cat.js）
+   1em＝骰子邊長，顏色跟著主播主題。相對兩面加起來是 7：正 1 背 6、右 3 左 4、上 2 下 5 */
+.ad{--ad-acc:var(--qp-acc,#b98cf0);--ad-edge:color-mix(in srgb,var(--ad-acc) 40%,#6b4a7e);--ad-pip:color-mix(in srgb,var(--ad-acc) 62%,#3d2352);--ad-side:color-mix(in srgb,var(--ad-acc) 16%,#f4eaf5);
+ position:relative;display:inline-block;flex:none;width:1em;height:1em;line-height:0;-webkit-perspective:4.6em;perspective:4.6em;vertical-align:middle}
+.ad-cube{position:absolute;inset:0;display:block;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(-24deg) rotateX(0deg) rotateY(0deg) rotateZ(0deg) var(--ad-face,rotateX(0deg) rotateY(0deg))}
+.ad-cube>*{position:absolute;inset:0;display:block;box-sizing:border-box;border-radius:.22em;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+/* 裡面塞一個小一號的方塊，圓角的縫才不會看穿 */
+.ad-cube>ad-core{--z:.45em;inset:.05em;border-radius:0;background:color-mix(in srgb,var(--ad-edge) 58%,#f3e8f5)}
+/* 爪印用遮罩畫，顏色才能跟著主題 */
+.ad-cube>ad-side{--paw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 2.4 22 19.6'%3E%3Cellipse cx='12' cy='16.6' rx='6.3' ry='5'/%3E%3Cellipse cx='4' cy='11' rx='2.5' ry='3'/%3E%3Cellipse cx='9' cy='6.2' rx='2.7' ry='3.3'/%3E%3Cellipse cx='15' cy='6.2' rx='2.7' ry='3.3'/%3E%3Cellipse cx='20' cy='11' rx='2.5' ry='3'/%3E%3C/svg%3E");--d:.29em .26em no-repeat;border:.032em solid var(--ad-edge);background:#fffaf7 no-repeat}
+.ad-cube>ad-side:not(:nth-of-type(1))::before{content:'';position:absolute;inset:0;background:var(--ad-pip);-webkit-mask:var(--m);mask:var(--m)}
+.ad-cube>:nth-of-type(1){transform:translateZ(var(--z,.5em))}
+.ad-cube>:nth-of-type(2){transform:rotateX(90deg) translateZ(var(--z,.5em))}
+.ad-cube>:nth-of-type(3){transform:rotateY(90deg) translateZ(var(--z,.5em))}
+.ad-cube>:nth-of-type(4){transform:rotateY(-90deg) translateZ(var(--z,.5em))}
+.ad-cube>:nth-of-type(5){transform:rotateX(-90deg) translateZ(var(--z,.5em))}
+.ad-cube>:nth-of-type(6){transform:rotateY(180deg) translateZ(var(--z,.5em))}
+.ad-cube>ad-side:nth-of-type(1){background-image:url('../assets/abi/face.webp?v=4');background-size:.75em auto;background-position:50% 42%}
+.ad.is-happy .ad-cube>ad-side:nth-of-type(1){background-image:url('../assets/abi/face-blink.webp?v=4')}
+.ad-cube>ad-side:is(:nth-of-type(3),:nth-of-type(4)){background-color:var(--ad-side)}
+.ad-cube>ad-side:nth-of-type(2){--m:var(--paw) 18% 18%/var(--d),var(--paw) 82% 82%/var(--d)}
+.ad-cube>ad-side:nth-of-type(3){--m:var(--paw) 13% 13%/var(--d),var(--paw) 50% 50%/var(--d),var(--paw) 87% 87%/var(--d)}
+.ad-cube>ad-side:nth-of-type(4){--m:var(--paw) 18% 18%/var(--d),var(--paw) 82% 18%/var(--d),var(--paw) 18% 82%/var(--d),var(--paw) 82% 82%/var(--d)}
+.ad-cube>ad-side:nth-of-type(5){--d:.27em .24em no-repeat;--m:var(--paw) 13% 13%/var(--d),var(--paw) 87% 13%/var(--d),var(--paw) 50% 50%/var(--d),var(--paw) 13% 87%/var(--d),var(--paw) 87% 87%/var(--d)}
+.ad-cube>ad-side:nth-of-type(6){--d:.27em .24em no-repeat;--m:var(--paw) 20% 9%/var(--d),var(--paw) 20% 50%/var(--d),var(--paw) 20% 91%/var(--d),var(--paw) 80% 9%/var(--d),var(--paw) 80% 50%/var(--d),var(--paw) 80% 91%/var(--d)}
+/* 滾：整顆翻滾、跳四下，每次落地壓扁一點；時間和 dice-cat.js 的 ROLL_MS 對齊 */
+.ad.is-rolling{animation:ad-hop var(--ad-ms,.95s) linear both;transform-origin:50% 100%}
+.ad.is-rolling>.ad-cube{animation:ad-tumble var(--ad-ms,.95s) cubic-bezier(.3,.52,.5,1) both}
+@keyframes ad-tumble{from{transform:rotateX(-16deg) rotateY(-24deg) var(--ad-from) var(--ad-face)}}
+@keyframes ad-hop{0%{transform:scale(1.14,.82);animation-timing-function:ease-out}15%{transform:translateY(-.62em) scale(.95,1.07);animation-timing-function:ease-in}30%{transform:scale(1.15,.82);animation-timing-function:ease-out}42%{transform:translateY(-.4em) scale(.97,1.04);animation-timing-function:ease-in}55%{transform:scale(1.11,.87);animation-timing-function:ease-out}65%{transform:translateY(-.2em);animation-timing-function:ease-in}75%{transform:scale(1.07,.92);animation-timing-function:ease-out}82%{transform:translateY(-.08em);animation-timing-function:ease-in}90%{transform:scale(1.04,.95)}100%{transform:none}}
+/* 停下來：彈一下 */
+.ad.is-landed{animation:ad-land .5s cubic-bezier(.3,1.7,.5,1)}
+@keyframes ad-land{0%{transform:scale(1.2,.76)}45%{transform:translateY(-.13em) scale(.95,1.06)}}
+/* 只有骰子的按鈕（首頁、新增待播、跨主播）：影子和光暈用漸層墊在下面。
+   外層不能用 filter 或透明度：Safari 那一系的瀏覽器會把立體骰子畫成一塊素色 */
+html :is(#app,dialog#dialog#dialog) button:is(.dice-button,.qd-btn):has(>.ad){filter:none!important;background:radial-gradient(46% 11% at 52% 90%,#0009,#0000),radial-gradient(closest-side,color-mix(in srgb,var(--sk-acc,var(--qp-acc,#b98cf0)) 46%,transparent),transparent)!important}
+/* 放在文字按鈕裡的小骰子（這命我不要、星座抽歌） */
+button>.ad.is-tiny{font-size:1.45em;margin:-.2em .12em -.1em 0}
+/* 骰盤：一次好幾顆，從旁邊丟進來 */
+.ad-tray{position:relative;overflow:hidden}
+.ad-spot{position:absolute;display:block;width:1em;height:1em;margin:-.5em 0 0 -.5em;line-height:0}
+.ad-spot>.ad{position:absolute;inset:0;rotate:var(--tilt,0deg)}
+.ad-shade{display:block;position:absolute;left:4%;right:-4%;bottom:-.09em;height:.17em;border-radius:50%;background:#0006;filter:blur(.05em)}
+.is-throwing>.ad-spot{animation:ad-throw var(--ad-ms,.95s) cubic-bezier(.2,.7,.4,1) both}
+@keyframes ad-throw{from{transform:translate(var(--dx,0),120%)}}
+@media(prefers-reduced-motion:reduce){.ad,.ad>.ad-cube,.ad-spot{animation:none!important}}

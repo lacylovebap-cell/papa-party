@@ -167,85 +167,168 @@ html #app#app .queue-live-tools .quota-hold>button{flex:none;min-width:0!importa
 html #app#app .queue-live-tools .quota-hold>button.active{opacity:1;color:#fff!important;background:linear-gradient(135deg,#ff7a59,#e8476f)!important;box-shadow:0 2px 9px #e8476f66!important}
 html #app#app .queue-live-tools .quota-hold>button:disabled{opacity:.35}
 
-/* ---------- 新增待播：1 玩家、2 歌曲、3 這次要加的歌 ---------- */
-html dialog#dialog:has(.qa-form){width:min(460px,calc(100vw - 16px))}
-html dialog#dialog:has(.qa-form)>.dialog-head{gap:9px;padding:8px 10px 8px 15px!important}
-html dialog#dialog:has(.qa-form)>.dialog-head h2{font-size:17px;flex:1 1 auto}
-html dialog#dialog:has(.qa-form)>.dialog-head>button{min-height:32px!important;height:32px;padding:0 11px!important}
-html dialog#dialog .qa-form>.dialog-fields{padding:9px 10px 10px}
-html dialog#dialog .qa-form>.dialog-actions{padding:8px 10px max(10px,env(safe-area-inset-bottom))!important}
+/* ---------- 新增待播：玩家和歌名在同一格，下面直接是清單 ---------- */
 html dialog#dialog#dialog .qa-form>.dialog-actions>[data-act=close],html dialog#dialog#dialog .qa-form.is-sheet>.dialog-actions>[type=submit],html dialog#dialog#dialog .qa-form:not(.is-sheet)>.dialog-actions>.qa-done{display:none!important}
-html dialog#dialog#dialog :is(.qa-form>.dialog-actions>[type=submit],.qa-done){display:block;width:100%;min-height:48px!important;margin:0!important;padding:0 14px!important;border:0!important;border-radius:15px!important;background:var(--qp-main)!important;color:#fff!important;font-size:16px!important;font-weight:800;box-shadow:0 8px 20px -10px color-mix(in srgb,var(--qp-acc) 80%,#000)!important}
+html dialog#dialog#dialog :is(.qa-form>.dialog-actions>[type=submit],.qa-done){display:block;width:100%;min-height:40px!important;margin:0!important;padding:0 14px!important;border:0!important;border-radius:13px!important;background:var(--qp-main)!important;color:#fff!important;font-size:15px!important;font-weight:800;box-shadow:0 8px 20px -10px color-mix(in srgb,var(--qp-acc) 80%,#000)!important}
 html dialog#dialog#dialog .qa-form>.dialog-actions>[type=submit].is-empty{background:color-mix(in srgb,currentColor 12%,transparent)!important;color:inherit!important;opacity:.6;box-shadow:none!important}
-.qa{display:flex;flex-direction:column;gap:8px}
+.qa{display:flex;flex-direction:column;gap:4px}
 :is(.qa,.qa-sheet)[hidden],.qa [hidden]{display:none!important}
-.qa-step{padding:9px 10px;border:1px solid color-mix(in srgb,currentColor 13%,transparent);border-radius:17px;background:color-mix(in srgb,currentColor 4%,transparent)}
-html dialog#dialog .qa-step>h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14.5px;line-height:1.4}
-html dialog#dialog .qa-step>h3>span{margin-left:auto;font-size:12.5px;font-weight:500;opacity:.75}
-.qa-no{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--qp-main);color:#fff;font-style:normal;font-size:12.5px;font-weight:800;line-height:1}
-/* 搜尋框跟編號、「抽一首」同一排，搜尋結果往下整排展開 */
-.qa-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px}
-.qa-line>.entity-picker{display:contents}
-.qa-line .qa-label{grid-column:2;grid-row:1}.qa-line>:is(.qa-ghost,.queue-action-hint){grid-column:3;grid-row:1}
-.qa-line .entity-results{grid-column:1/-1;grid-row:2;max-height:min(36dvh,250px);margin:0;overflow:auto}
-.qa-line .entity-results:not(:empty){margin-top:7px}
+/* 手機：玩家一排、歌名和骰子一排；寬一點就全部同一排（有開電台的廳存歌字比較長，玩家還是自己一排）。搜尋結果都往下整排展開 */
+.qa-find{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
+.qa-find>.entity-picker{display:contents}
+html dialog#dialog#dialog .qa-find>.queue-action-hint{display:contents!important}
+.qa-find [data-entity-kind=playerId]>.qa-label,.qa-find>.qa-who{grid-area:1/1/auto/-1}
+.qa-find [data-entity-kind=playerId]>.entity-results{grid-area:2/1/auto/-1}
+.qa-find [data-entity-kind=songId]>.qa-label{grid-area:3/1}
+.qa-find .qd-btn{grid-area:3/2}
+.qa-find [data-entity-kind=songId]>.entity-results{grid-area:4/1/auto/-1}
+.qa-find .entity-results{max-height:min(36dvh,250px);margin:0;overflow:auto}
+.qa-find .entity-results:not(:empty){margin-top:6px}
 html dialog#dialog .qa-label{font-size:0!important;line-height:0;margin:0!important}
-html dialog#dialog .qa-label input{width:100%;margin:0!important;min-height:42px!important;height:42px;padding:0 13px!important;border-radius:13px!important;font-size:15px!important;line-height:normal}
-@media(pointer:coarse){html dialog#dialog .qa-label input{font-size:16px!important}}
+html dialog#dialog .qa-find [data-entity-kind=songId]>.qa-label,html dialog#dialog#dialog .qa-find .qd-btn{margin:7px 0 0!important}
+@media(min-width:480px){
+ .qa-find:not(.is-wide){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ .qa-find:not(.is-wide) [data-entity-kind=playerId]>.qa-label,.qa-find:not(.is-wide)>.qa-who{grid-area:1/1}
+ .qa-find:not(.is-wide) [data-entity-kind=songId]>.qa-label{grid-area:1/2}
+ .qa-find:not(.is-wide) .qd-btn{grid-area:1/3}
+ .qa-find:not(.is-wide) [data-entity-kind]>.entity-results{grid-area:2/1/auto/-1}
+ html dialog#dialog .qa-find:not(.is-wide) [data-entity-kind=songId]>.qa-label,html dialog#dialog#dialog .qa-find:not(.is-wide) .qd-btn{margin:0!important}
+}
+html dialog#dialog#dialog .qa-label input{width:100%;margin:0!important;min-height:40px!important;height:40px;padding:0 12px!important;border-radius:12px!important;border-color:var(--sl-line)!important;background:var(--sl-fill)!important;font-size:14px!important;line-height:normal}
+html dialog#dialog#dialog .qa-label input:focus{border-color:var(--qp-acc)!important}
+@media(pointer:coarse){html dialog#dialog#dialog .qa-label input{font-size:16px!important}}
 /* 搜尋結果整列都能按；右邊明確寫「加入」 */
-html dialog#dialog#dialog .qa-line .entity-option{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px!important;margin:0!important;padding:4px 2px 4px 6px!important;border:0!important;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:14px!important;line-height:1.35;text-align:left}
-html dialog#dialog#dialog .qa-line .entity-option:first-child{border-top:0!important}
-.qa-line .entity-option::after{content:'加入';flex:none;padding:7px 15px;border-radius:11px;background:var(--qp-main);color:#fff;font-size:13px;font-weight:800;line-height:1.3}
-#qa-find-player .entity-option::after{content:'選這位'}
-.qa-who{display:flex;align-items:center;gap:9px}
-.qa-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 70%,#d0507f),color-mix(in srgb,var(--qp-acc) 55%,#43208a));color:#fff;font-size:15px;font-weight:800;line-height:1}
-.qa-t{flex:1 1 0;min-width:0;line-height:1.35}
-html dialog#dialog .qa-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
-html dialog#dialog .qa-t small{display:block;margin:0;font-size:12px;line-height:1.4;opacity:.8}
-.qa-two{display:flex;gap:7px;margin-top:7px}
-.qa-two>button{flex:1 1 0;overflow:hidden;text-overflow:ellipsis}
+html dialog#dialog#dialog .qa-find .entity-option{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px!important;margin:0!important;padding:4px 2px 4px 6px!important;border:0!important;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:14px!important;line-height:1.35;text-align:left}
+html dialog#dialog#dialog .qa-find .entity-option:first-child{border-top:0!important}
+.qa-find .entity-option::after{content:'加入';flex:none;padding:7px 15px;border-radius:11px;background:var(--qp-main);color:#fff;font-size:13px;font-weight:800;line-height:1.3}
+.qa-find [data-entity-kind=playerId] .entity-option::after{content:'選這位'}
+/* 選好的玩家：左邊名字和存歌，右邊寫「換人」；一整塊都能按 */
+html dialog#dialog#dialog .qa-who{display:flex;align-items:center;gap:7px;width:100%;min-width:0!important;height:40px;min-height:40px!important;margin:0!important;padding:0 6px 0 12px!important;border:1px solid color-mix(in srgb,var(--qp-acc) 46%,transparent)!important;border-radius:12px!important;background:linear-gradient(100deg,color-mix(in srgb,var(--qp-acc) 22%,transparent),color-mix(in srgb,var(--qp-acc) 8%,transparent))!important;box-shadow:none!important;color:inherit!important;font-weight:400;text-align:left}
+.qa-who>*{pointer-events:none}
+.qa-t{flex:1 1 0;min-width:0;line-height:1.25}
+html dialog#dialog .qa-t :is(b,small){display:block;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html dialog#dialog .qa-t b{font-size:14.5px;font-weight:700}
+html dialog#dialog#dialog .qa-t small{font-size:11.5px;line-height:1.35;opacity:1;color:var(--sl-soft)}
+.qa-swap{flex:none;padding:6px 8px;border-radius:9px;background:color-mix(in srgb,var(--qp-text) 11%,transparent);color:var(--sl-ink);font-size:12px;font-style:normal;font-weight:700;line-height:1.2}
+@media(hover:hover){html dialog#dialog#dialog .qa-who:hover .qa-swap{background:color-mix(in srgb,var(--qp-text) 19%,transparent)}}
+@media(min-width:480px){.qa-find:not(.is-wide) .qa-id{display:none}}
+/* 最愛：一排小標籤，按一下加入，再按一下拿掉 */
+.qa-favs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+html dialog#dialog .qa-favs>small{margin:0;font-size:12px;font-weight:700}
+html dialog#dialog#dialog .qa-fav{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0!important;height:30px;min-height:30px!important;margin:0!important;padding:0 9px 0 11px!important;border:1px solid color-mix(in srgb,var(--qp-acc) 52%,transparent)!important;border-radius:99px!important;background:color-mix(in srgb,var(--qp-acc) 15%,transparent)!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;font-weight:700;line-height:1.2}
+.qa-fav>span{min-width:0;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa-fav>:is(em,i){flex:none;font-style:normal}
+.qa-fav>em{padding:1px 5px;border-radius:6px;background:var(--sl-unit);color:var(--sl-ink);font-size:11px;font-weight:800}
+.qa-fav>i{font-weight:900;opacity:.85}
+html dialog#dialog#dialog .qa-fav.is-in{border-color:color-mix(in srgb,#2fbf88 70%,transparent)!important;background:color-mix(in srgb,#2fbf88 20%,transparent)!important}
+/* 細細一排：只抽某些標籤、骰子音效、歌本沒有？新增 */
+.qa-thin{display:flex;align-items:center;gap:0 10px;margin-top:3px}
+html dialog#dialog#dialog .qa-thin>.queue-action-hint{display:contents!important}
+html dialog#dialog#dialog .qa-link{flex:none;min-width:0!important;height:26px;min-height:26px!important;margin:0!important;padding:0 3px!important;border:0!important;border-radius:8px!important;background:none!important;box-shadow:none!important;color:var(--sl-soft)!important;font-size:12.5px!important;font-weight:600;line-height:1.2;white-space:nowrap;opacity:1}
+html dialog#dialog#dialog #qa-tags-btn{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+html dialog#dialog#dialog .qa-link.is-set{color:var(--sl-link)!important;font-weight:800;opacity:1}
+html dialog#dialog#dialog .qa-new{margin-left:auto!important}
+@media(hover:hover){html dialog#dialog#dialog .qa-link:hover{opacity:1;background:color-mix(in srgb,currentColor 9%,transparent)!important}}
+@media(pointer:coarse){html dialog#dialog#dialog .qa-link{height:34px;min-height:34px!important}html dialog#dialog#dialog .qa-fav{height:34px;min-height:34px!important}}
+html dialog#dialog#dialog :is(.qa-find,.qa-thin) .action-help{display:none!important}
+html dialog#dialog .qa-tags{margin:4px 0 0;padding:0;border:0;background:none;font-size:12px}
+html dialog#dialog .qa-tags>small{display:block;margin:5px 2px 0;font-size:11.5px}
 html dialog#dialog#dialog :is(.qa-ghost,.lv-ghost,.lv-more){min-width:0!important;min-height:38px!important;margin:0!important;padding:0 11px!important;border-radius:12px!important;border:1px solid color-mix(in srgb,currentColor 24%,transparent)!important;background:color-mix(in srgb,currentColor 7%,transparent)!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;font-weight:700;line-height:1.2;white-space:nowrap}
-html dialog#dialog#dialog .qa-line .qa-ghost{min-height:42px!important}
-html dialog#dialog#dialog :is(.qa-line,.qa-two) .action-help{display:none!important}
-.qa-line>.queue-action-hint{display:flex;margin:0}
-.qa-two>.queue-action-hint{display:flex;flex:1 1 0;min-width:0;margin:0}.qa-two>.queue-action-hint>button{flex:1 1 0}
-html dialog#dialog .qa-tags{margin:8px 2px 0;padding:0;border:0;background:none;font-size:12px}
-html dialog#dialog .qa-tags>summary{padding:0;min-height:0;font-size:12px;font-weight:600;opacity:.75}
+.qa-list{padding:2px 2px 0}
 .qa-seg{display:inline-flex;flex:none;padding:2px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
-html dialog#dialog#dialog .qa-seg>button{display:block;min-width:0!important;margin:0!important;padding:0 10px!important;height:30px;min-height:30px!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;line-height:1;opacity:.72;white-space:nowrap}
+html dialog#dialog#dialog .qa-seg>button{display:block;min-width:0!important;margin:0!important;padding:0 10px!important;height:30px;min-height:30px!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;line-height:1;opacity:.94;white-space:nowrap}
 html dialog#dialog#dialog .qa-seg>button[aria-pressed=true]{opacity:1;color:#fff!important;background:var(--qp-main)!important}
-html dialog#dialog#dialog .qa-av{color:#fff!important}
-.qa-group{display:flex;align-items:center;gap:7px;padding:6px 0 0;font-size:13px;font-weight:700}
-.qa-group .qa-av{width:23px;height:23px;font-size:11.5px}
+.qa-group{display:flex;align-items:center;gap:7px;padding:5px 0 0;font-size:13px;font-weight:700}
+.qa-group>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html dialog#dialog .qa-group>small{flex:none;margin:0 0 0 auto;font-size:12px;font-weight:500}
 .qa-row+.qa-group{margin-top:6px;padding-top:9px;border-top:1px dashed color-mix(in srgb,currentColor 26%,transparent)}
-.qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:4px 0}
+.qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
+.qa-row+.qa-row{border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+/* 歌名優先：放得下就同一排，放不下整組按鈕換到歌名下面，不擋歌名 */
+.qa-tools{display:flex;align-items:center;gap:3px;flex:none;max-width:100%;margin-left:auto}
+.qa-tick{position:relative;display:inline-flex;flex:none;cursor:pointer}
+html dialog#dialog .qa-tick{margin:0}
+html dialog#dialog#dialog .qa-tick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.qa-tick span{display:inline-flex;align-items:center;gap:3px;height:27px;padding:0 5px 0 4px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:9px;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap}
+.qa-tick span::before{content:'';display:grid;place-items:center;box-sizing:border-box;width:14px;height:14px;border:1.5px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:4px;font-size:10px;font-weight:900;line-height:1}
+.qa-tick input:checked+span{border-color:color-mix(in srgb,var(--qp-acc) 70%,currentColor);background:color-mix(in srgb,var(--qp-acc) 24%,transparent)}
+.qa-tick input:checked+span::before{content:'✓';border:0;background:var(--qp-main);color:#fff}
+.qa-tick input:focus-visible+span{outline:2px solid var(--qp-acc);outline-offset:1px}
+@media(hover:hover){.qa-tick:hover span{background:color-mix(in srgb,currentColor 9%,transparent)}.qa-tick:hover input:checked+span{background:color-mix(in srgb,var(--qp-acc) 32%,transparent)}}
+html dialog#dialog#dialog .qa-row .qa-seg>button{height:25px;min-height:25px!important;padding:0 7px!important;border-radius:8px!important;font-size:11.5px!important}
+.qa-row .qa-seg{padding:1px;border-radius:9px}
+html dialog#dialog#dialog .qa-row .qa-when{position:relative;color:var(--sl-ink)!important;min-height:27px!important;height:27px;padding:0 6px!important;border-radius:9px!important;font-size:11.5px!important;white-space:nowrap}
+html dialog#dialog#dialog .qa-row .qa-when[aria-expanded=true]{background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
+/* 有寫時間或備註：右上角一顆小點 */
+.qa-when.is-set::after{content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--qp-acc)}
+html dialog#dialog#dialog .qa-row [data-qa=drop]{width:22px;height:27px;min-height:27px!important;font-size:13px!important}
+@media(pointer:coarse){.qa-tick span{height:34px;padding:0 8px 0 7px}html dialog#dialog#dialog .qa-row .qa-seg>button{height:32px;min-height:32px!important}html dialog#dialog#dialog .qa-row :is(.qa-when,[data-qa=drop]){height:34px;min-height:34px!important}}
+html dialog#dialog#dialog .qa-half{flex:1 1 100%;min-height:34px!important}
+html dialog#dialog#dialog .qa-half.is-todo{border-color:color-mix(in srgb,#ff4f7b 75%,transparent)!important;background:color-mix(in srgb,#ff4f7b 11%,transparent)!important}
 /* 小提示往上移，不要蓋住「送出 N 首待播」 */
-body:has(#dialog[open] .qa-form) #toast[data-overlay-feedback]{bottom:calc(92px + env(safe-area-inset-bottom))}
+body:has(#dialog[open] .pa-slim) #toast[data-overlay-feedback]{bottom:calc(92px + env(safe-area-inset-bottom))}
 :is(.qa-row,.lv-row).is-new{border-radius:10px;scroll-margin:14px;animation:qa-new 1.4s ease-out}
 @keyframes qa-new{0%,45%{background:color-mix(in srgb,var(--qp-acc) 34%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--qp-acc) 34%,transparent)}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
-.qa-row.has-problem .qa-main b{color:color-mix(in srgb,#ff4f7b 68%,currentColor)}
-.qa-main{flex:1 1 0;min-width:0;padding-right:4px;line-height:1.35}
+.qa-row.has-problem .qa-main b{color:var(--sl-bad)}
+.qa-main{flex:1 1 auto;min-width:0;max-width:100%;line-height:1.35}
+/* 手機：按鈕一定在第二排，小註記就跟歌名同一排，省一行 */
+@media(max-width:479px){.qa-main{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:1px 7px}}
 html dialog#dialog .qa-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
 html dialog#dialog .qa-sub{display:flex;flex-wrap:wrap;gap:2px 5px;margin:0;font-size:11.5px;line-height:1.45}
 html dialog#dialog .qa-sub:empty{display:none}
-.qa-sub em{color:color-mix(in srgb,#ff4f7b 68%,currentColor);font-style:normal;font-weight:700}
-.qa-sub i{padding:0 6px;border-radius:6px;background:color-mix(in srgb,currentColor 14%,transparent);font-style:normal}
+.qa-sub em{color:var(--sl-bad);font-style:normal;font-weight:700}
+.qa-sub i{padding:0 6px;border-radius:6px;background:color-mix(in srgb,currentColor 11%,transparent);font-style:normal}
+.qa-sub .is-unit{background:var(--sl-unit);color:var(--sl-ink);font-weight:800}
+.qa-sub :is(.is-crown,.is-warn){background:color-mix(in srgb,#ffb800 26%,transparent);font-weight:700}
+.qa-sub .is-love{background:color-mix(in srgb,#ff5c9a 26%,transparent);font-weight:700}
+.qa-sub .is-tag{border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:none}
+.qa-sub .is-note{max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:479px){.qa-sub .is-note{max-width:13em}}
+html dialog#dialog .qd-t>.qa-sub{display:flex;margin-top:3px;opacity:1}
 html dialog#dialog#dialog :is(.qa-ic,.lv-ic,.lv-star,.lv-grip){display:inline-grid!important;place-items:center;flex:none;width:32px;min-width:0!important;height:38px;min-height:38px!important;margin:0!important;padding:0!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:16px!important;line-height:1;opacity:.85}
 html dialog#dialog#dialog .qa-ic[aria-expanded=true]{opacity:1;background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
 .qa-opts{flex:1 1 100%;display:grid;gap:9px;margin:3px 0 5px;padding:10px 11px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
 html dialog#dialog .qa-opts label{margin:0;font-size:12.5px}
 html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){margin:4px 0 0;width:100%;min-height:38px;height:38px;padding:0 10px;font-size:14px}
 @media(pointer:coarse){html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){font-size:16px}}
-.qa-checks{display:flex;flex-wrap:wrap;gap:4px 18px}
-html dialog#dialog .qa-checks .check-row{display:inline-flex!important;align-items:center;gap:8px;width:auto;min-height:30px;font-size:13.5px}
-html dialog#dialog .qa-checks input{width:19px;height:19px;min-height:0;margin:0}
 html dialog#dialog .qa-opts small{font-size:11.5px;line-height:1.5}
-html dialog#dialog#dialog .qa-next{display:block;width:100%;margin-top:7px!important}
-html dialog#dialog .qa-form>#dialog-error{padding:7px 15px;font-size:13px;line-height:1.45;color:color-mix(in srgb,#ff4f7b 60%,currentColor)}
+html dialog#dialog#dialog .qa-form>#dialog-error{padding:6px 15px;font-size:12.5px;line-height:1.45}
 html dialog#dialog .qa-form #dialog-error:empty{display:none}
-html dialog#dialog#dialog :is(.qa-ghost,.qa-ic,.qa-done,.qa-seg>button,.lv-add,.lv-ghost,.lv-more,.lv-ic,.lv-star,.lv-grip,.entity-option):focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
+html dialog#dialog#dialog :is(.qa-ghost,.qa-ic,.qa-done,.qa-who,.qa-fav,.qa-link,.qa-seg>button,.lv-add,.lv-ghost,.lv-more,.lv-ic,.lv-star,.lv-grip,.entity-option):focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
 .qa-sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 html dialog#dialog .qa-sheet-head h3{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px}
+
+/* ---------- 抽一首：抽到的那張卡（骰子本人在 dice-cat.css） ---------- */
+/* 抽一首：就一顆骰子，剛打開時自己歪兩下，看得出來可以按 */
+html dialog#dialog#dialog .qa-find .qd-btn{display:grid!important;place-items:center;width:44px;min-width:0!important;height:40px;min-height:40px!important;padding:0!important;border:0!important;box-shadow:none!important;line-height:1;animation:sk-dice 1.5s ease-in-out .5s 2}
+.qd-btn .ad{font-size:31px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+@media(hover:hover){.qd-btn:hover .ad{transform:rotate(-14deg) scale(1.12)}}
+.qd-btn:active .ad{transform:rotate(18deg) scale(.86)}
+/* 抽到的那張卡 */
+.qd-card{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:0 10px;margin-top:9px;padding:8px 9px 8px 10px;border:1.5px solid color-mix(in srgb,var(--qp-acc) 62%,transparent);border-radius:15px;background:linear-gradient(120deg,color-mix(in srgb,var(--qp-acc) 24%,transparent),color-mix(in srgb,var(--qp-acc) 9%,transparent))}
+.qd-stage{position:relative;height:56px}
+.qd-stage>.ad{position:absolute;left:6px;bottom:8px;font-size:39px}
+.qd-shadow{position:absolute;left:10px;right:10px;bottom:0;height:6px;border-radius:50%;background:#0000004d;filter:blur(2px)}
+.qd-t{min-width:0;min-height:62px;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
+html dialog#dialog .qd-t>:is(small,b){display:block;margin:0}
+html dialog#dialog .qd-cap{font-size:12px;font-weight:700}
+html dialog#dialog .qd-name{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+html dialog#dialog .qd-by{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.qd-act{grid-column:1/-1;display:flex;gap:7px;margin-top:7px}
+html dialog#dialog#dialog .qd-act>button{flex:1 1 0;min-height:38px!important;font-size:14px!important}
+html dialog#dialog#dialog .qd-act>.lv-add{flex-grow:1.35}
+html dialog#dialog#dialog .qd-act>button:disabled{opacity:.4;cursor:progress}
+@media(min-width:480px){.qd-card{grid-template-columns:54px minmax(0,1fr) auto}.qd-act{grid-column:3;margin:0}html dialog#dialog#dialog .qd-act>button{flex:none}}
+.is-rolling .qd-shadow{animation:qd-shadow .95s linear both}
+html dialog#dialog .is-rolling .qd-name{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes qd-shadow{0%,30%,55%,75%,90%,100%{transform:none;opacity:1}15%{transform:scale(.55);opacity:.45}42%{transform:scale(.68);opacity:.55}65%{transform:scale(.82);opacity:.75}}
+/* 落地、加進去：歌名跳出來、旁邊冒小星星或愛心 */
+.is-fresh .qd-name{animation:qd-pop .42s cubic-bezier(.3,1.7,.5,1)}
+@keyframes qd-pop{from{opacity:0;transform:translateY(7px) scale(.86)}}
+.qd-sparks{position:absolute;left:26px;bottom:30px;color:color-mix(in srgb,#ffc94d 78%,var(--qp-acc));pointer-events:none}
+.qd-sparks i{position:absolute;font-style:normal;font-size:15px;line-height:1;opacity:0;--a:calc(-160deg + var(--n)*35deg);animation:qd-spark .7s ease-out var(--since,0ms)}
+@keyframes qd-spark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(16px) rotate(calc(-1*var(--a))) scale(.3)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(47px) rotate(calc(-1*var(--a))) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.qd-card *,.qa-find .qd-btn,.qd-btn .ad{animation:none!important;transition:none!important}}
 
 /* ---------- 玩家愛聽的歌（彈窗和玩家頁共用） ---------- */
 .lv-cap{display:flex;align-items:center;gap:8px;margin:9px 0 1px;font-size:12.5px;line-height:1.4}

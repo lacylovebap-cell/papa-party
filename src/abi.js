@@ -5,6 +5,8 @@ import {hitLabel,askedLocal} from './abi-core.js?v=12.25-GAME.1';
 import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
 const KEY='pa-abi-pos',SOUND='pa-abi-sound',LOG='pa-abi-log',SIZE=58;
+// 有沒有把小阿碧關靜音（沒動過不算）：首頁骰子的喵聲跟著這個開關。
+export const abiMuted=(window,manager)=>{try{return window.localStorage.getItem(SOUND+(manager?'-m':''))==='0';}catch{return false;}};
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{},local=()=>null}){
  const mini=catHtml({part:'head',cls:'still'});

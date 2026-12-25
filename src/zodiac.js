@@ -1,6 +1,7 @@
 // 12.06-ZODIAC.2 每日星座運勢 × 音樂指南 × 各主播獨立抽歌。
 // 玩家：只看自己的星座（伺服器用登入者的生日換算，前端沒有星座選擇器）。
 // 主播：十二星座總覽，點哪個才算哪個。抽歌／點歌／提歌全部沿用既有的跨主播 API（不另建流程）。
+import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
 import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.11-ABI.1';
 import {birthdayValue} from './welcome.js?v=12.06-WELCOME.1';
 
@@ -66,7 +67,7 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
    rows.map(r=>{const on=selected.has(r.streamerId),off=r.status==='paused';return '<label class="zd-room '+(on?'on':'')+(off?' off':'')+'"><input type="checkbox" data-zd-room="'+h(r.streamerId)+'" '+(on?'checked':'')+'><span class="zd-room-name">'+h(r.name)+'</span><span class="zd-state '+(off?'off':'on')+'">'+(off?'暫停點歌':h(STATUS_NAME[r.status]||'在線'))+'</span><small>存歌 '+h(r.storedCredits)+' 首</small></label>';}).join('');
   const listHtml=rows.length&&!rooms.error?'<div class="zd-rooms">'+list+'</div>':list;
   return '<section class="zd-card"><div class="zd-row"><h3>♬ 選擇想聽的主播</h3><span class="zd-tools"><button type="button" data-zd="all">全選</button><button type="button" data-zd="none">清除</button></span></div>'+listHtml+
-   '<button type="button" class="zd-go" data-zd="draw" '+(selected.size&&!drawing?'':'disabled')+'>'+(drawing?'抽歌中…':'🎲 為已選主播抽歌')+'</button><small class="zd-quiet">每位主播只會從自己的歌本抽，最多 '+MAX_ROOMS+' 位。</small></section>';
+   '<button type="button" class="zd-go" data-zd="draw" '+(selected.size&&!drawing?'':'disabled')+'>'+(drawing?'抽歌中…':diceHtml({cls:'is-tiny'})+'為已選主播抽歌')+'</button><small class="zd-quiet">每位主播只會從自己的歌本抽，最多 '+MAX_ROOMS+' 位。</small></section>';
  }
  function resultHtml(){
   const cards=[...selected].map(id=>({room:rooms.rows.find(r=>r.streamerId===id),r:results.get(id)})).filter(x=>x.room&&x.r);
@@ -84,7 +85,7 @@ export function createZodiac({document,api,toast=()=>{},context,saveSelf,songSel
   return '<article class="zd-rc">'+head+'<div class="zd-song"><span class="zd-disc" aria-hidden="true"></span><div><b>《'+h(s.title)+'》</b><small>'+h(s.artist||'')+'</small></div></div>'+
    '<div class="zd-tags">'+chips(r.matched,'on')+'</div><p class="zd-reason">'+h(r.reason)+(r.relaxed?'（已放寬部分條件）':'')+'</p>'+pair+
    (r.message?'<p class="zd-msg '+(r.ok?'ok':'bad')+'">'+h(r.message)+'</p>':'')+
-   '<div class="zd-actions"><button type="button" data-zd="redraw" data-room="'+h(room.streamerId)+'" '+(r.busy?'disabled':'')+'>🎲 重抽</button>'+
+   '<div class="zd-actions"><button type="button" data-zd="redraw" data-room="'+h(room.streamerId)+'" '+(r.busy?'disabled':'')+'>'+diceHtml({cls:'is-tiny'})+'重抽</button>'+
    '<button type="button" class="primary" data-zd="live" data-room="'+h(room.streamerId)+'" '+(a.live&&!busy?'':'disabled')+'>點歌</button>'+
    '<button type="button" class="primary" data-zd="saved" data-room="'+h(room.streamerId)+'" '+(a.saved&&!busy?'':'disabled')+'>提歌</button></div>'+
    (!a.live||!a.saved?'<small class="zd-quiet">'+h(!a.live?a.reason:'提歌：'+a.reason)+'</small>':'')+'</article>';

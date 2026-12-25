@@ -45,11 +45,6 @@ html #app .toolbar .ledger-gold-btn.on{color:#fff!important;border-color:transpa
 .admin-row.is-gold{background:linear-gradient(90deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 10%,transparent),transparent 70%)}
 .admin-row .wish-gold-tag{vertical-align:2px;margin-left:2px}
 .ledger-gold-wish{white-space:nowrap;font-size:12px;font-weight:700;opacity:.8;margin-left:4px}
-.ledger-gold-check{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;row-gap:2px;padding:10px 12px;border-radius:12px;cursor:pointer;
- background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 9%,transparent);border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 28%,transparent)}
-.ledger-gold-check input{width:18px;height:18px;margin:0;accent-color:var(--pm-acc,#9b6bd8)}
-.ledger-gold-check span{font-weight:800}
-.ledger-gold-check small{grid-column:2;font-size:12px;opacity:.72;line-height:1.45}
 
 /* 12.24-WISH.6 金牌月統計（存歌 → 🥇 金牌）：一格一個月，手機可以左右滑；顏色跟著主播主題，深淺色都適用。 */
 .ledger-gold-months{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(112px,1fr);gap:8px;margin:8px 0 6px;padding:2px 2px 6px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}

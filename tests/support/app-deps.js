@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import * as playerCenter from '../../src/player-center.js';
 import {ownRowTitle,ownRowStage} from '../../src/own-bar.js';
 import {listenedSongs} from '../../src/listening-history.js';
+import {diceHtml} from '../../src/dice-cat.js';
 
 const source=fs.readFileSync(new URL('../../src/app.js',import.meta.url),'utf8');
 // 從 app.js 取一個單行 const 箭頭函式的原文來執行，跟正式程式一模一樣。
@@ -18,9 +19,10 @@ function constArrow(name){
 }
 const songArtistLabel=new Function('return '+constArrow('songArtistLabel'))();
 const songLabel=new Function('songArtistLabel','return '+constArrow('songLabel'))(songArtistLabel);
+const crossAvatar=new Function('h','return '+constArrow('crossAvatar'))(x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
 
 export const appDeps={
- songArtistLabel,songLabel,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
+ songArtistLabel,songLabel,crossAvatar,diceHtml,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
  // 下面是畫面狀態的預設值：測試沒特別指定時，用一般玩家、沒有篩選的狀態。
  publicRouteContext:null,songUntaggedOnly:false,catalogPageBusy:false,
  managementPage:()=>false,balAfterLedger:()=>'',queueBal:()=>'',queueHostNoteLine:()=>'',
