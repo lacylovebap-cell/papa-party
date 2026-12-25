@@ -1,3 +1,4 @@
+// 12.26-SHARE.85 匯班表：只框好幾天的格子（沒框日期列）會每 4 格分成一天，並問第一欄是哪一天（先跟預排班表比對自動判斷）；「小葵葵」也算主持小葵
 // 12.26-SHARE.84 匯班表：「小＋主持名字」（小樹兒、小烈子）不管寫在這一檔哪一格都算主持，不再被當成找不到的新主播；主持格空白或寫成主播時改用這位當主持
 // 12.24-SHARE.83 加速＋修正：伺服器沒變就快速回「沒變」（帶 fp）；跳窗開著也照樣每分鐘更新（新點歌照樣會響）；只選名字「怕怕」不算，要從 PA Party 打開過（登入證明）才有怕怕的權限
 // 12.21-SHARE.82 打卡表：同一天中間斷開的主持時段（例如 19–20、21–23）預設合併成一張（主持時段寫「19-20、21-23」，現點、收益、麥序、金牌、全麥都加總）；上方「☑ 合併打卡」可取消，改成分段各打一張
@@ -15,7 +16,7 @@
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.84';
+import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -944,7 +945,7 @@ document.addEventListener('click', async e => {
     return act({act: mode === 'on' ? 'lineup' : 'unassigned', ids});
   }
   if ((el = q('[data-swap]'))) { document.querySelector('.hc-modal')?.remove(); const d = await act({act:'swapHost', hour:el.dataset.swap}); if (d) toast('已改成妳主持，也通知總裁了'); return; }
-  if (q('[data-sch-open]')) { schText = ''; schStart = null; schGuess = null; return schModal(); }
+  if (q('[data-sch-open]')) { schText = ''; schStart = null; schGuess = null; schDay = null; schDayGuess = undefined; return schModal(); }
   if (q('[data-sch-add]')) {
     const r = schParse();
     for (const n of r.unknown || []) await act({act:'addExt', name:n}, false);
@@ -1011,6 +1012,7 @@ document.addEventListener('click', async e => {
 let schText = '';
 const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...(board?.ext || []).map(x => ({id:x.id, name:x.name}))];
 let schStart = null;
+let schDay = null, schDayGuess; // 好幾天一起貼但沒框到日期列：第一欄是哪一天（null＝自動判斷）
 const schFull = () => (board?.scheduleFull || []).includes(host) && (host !== '怕怕' || papaOk());
 // 沒寫時段時：拿貼上的內容去跟預排班表比，自己抓最像的開始時間；都對不上就回 null（要問主持）
 const SCH_HOURS = [19,20,21,22,23,0]; // 營業時間的開始整點（加班的時段用左上角改時段加）
@@ -1037,11 +1039,24 @@ function schAutoStart() {
   }
   return best && best.hit >= 1 && best.hit >= Math.ceil(best.have / 2) ? {h: best.h, sure: true} : {h: null, sure: false};
 }
+// 好幾天一起貼、沒有日期列：拿前一天／今晚／明天去跟預排班表比，最像的當第一欄；都對不上就用今晚
+function schAutoDay(st) {
+  const r0 = parseSchedule(schText, schPeople(), Date.now(), {startHour: st, hosts: board?.hosts || []});
+  if (!r0.multi) return null;
+  let best = null;
+  for (const k of [-1, 0, 1]) {
+    const d = new Date(Date.parse(r0.shiftDay + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+    const {score, hit} = schScore(parseSchedule(schText, schPeople(), Date.now(), {startHour: st, hosts: board?.hosts || [], startDay: d}).items);
+    if (hit >= 1 && (!best || score > best.score)) best = {d, score};
+  }
+  return best?.d ?? null;
+}
 const schParse = () => {
   if (!schText.trim()) return {items:[], unknown:[]};
   if (schStart == null && !schGuess) schGuess = schAutoStart();
   const st = schStart ?? schGuess?.h ?? new Date(hourOf(Date.now()) + TZ).getUTCHours();
-  const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st, hosts: board?.hosts || []});
+  if (schDay == null && schDayGuess === undefined) schDayGuess = schAutoDay(st);
+  const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st, hosts: board?.hosts || [], startDay: schDay ?? schDayGuess ?? null});
   r.needStart = r.noTime && schStart == null && !schGuess?.sure;
   for (const x of r.items || []) {
     x.off = !bizHour(Date.parse(x.hour)); // 營業時間外（01:00 以後、沒加班）不收
@@ -1064,7 +1079,7 @@ const SCH_HOW = '<ol class="sch-how">' +
   '<li>複製：電腦按 <kbd>Ctrl</kbd>+<kbd>C</kbd>（Mac 是 <kbd>⌘</kbd>+<kbd>C</kbd>）；手機長按選取範圍 →「複製」。</li>' +
   '<li>回到這裡點下面的框，貼上：<kbd>Ctrl</kbd>+<kbd>V</kbd>（Mac <kbd>⌘</kbd>+<kbd>V</kbd>）；手機長按 →「貼上」。</li>' +
   '<li>看下面的預覽沒問題，按「套用」。</li></ol>' +
-  '<p class="hc-muted">貼過來看起來歪歪的是正常的，系統是一格一格讀的。不要截圖，要複製格子本身。</p>';
+  '<p class="hc-muted">貼過來看起來歪歪的是正常的，系統是一格一格讀的。不要截圖，要複製格子本身。只框幾天的格子（沒框日期列）也可以，系統會問第一欄是哪一天。</p>';
 function schPreview() {
   const r = schParse();
   if (!schText.trim()) return SCH_HOW;
@@ -1083,7 +1098,13 @@ function schPreview() {
     ' <select id="hc-sch-start">' + (r.needStart ? '<option value="">選時間</option>' : '') +
     SCH_HOURS.map(v => '<option value="' + v + '"' + (v === cur && !r.needStart ? ' selected' : '') + '>' + String(v).padStart(2, '0') + ':00</option>').join('') +
     '</select>' + (r.needStart ? '' : ' 開始（不對可以改）') + '</div>' : '';
-  return startSel + (r.unknown.length ? '<div class="sch-warn">名單裡找不到：<em>' + r.unknown.map(h).join('、') + '</em><button type="button" class="hc-link" data-sch-add>全部加進其他主播</button><button type="button" class="hc-link" data-ask-new>通知總裁</button></div>' : '') +
+  // 沒框到日期列卻貼了好幾天：問第一欄是哪一天（先自動判斷）
+  const daySel = r.multi ? '<div class="sch-start">沒框到日期那一列，第一欄是 <select id="hc-sch-day">' +
+    Array.from({length: 11}, (_, i) => {
+      const t = Date.parse(r.shiftDay + 'T00:00:00Z') + (i - 3) * 864e5, v = new Date(t).toISOString().slice(0, 10), d = new Date(t);
+      return '<option value="' + v + '"' + (v === r.firstDay ? ' selected' : '') + '>' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '（' + WD[d.getUTCDay()] + '）</option>';
+    }).join('') + '</select>（不對可以改）</div>' : '';
+  return startSel + daySel + (r.unknown.length ? '<div class="sch-warn">名單裡找不到：<em>' + r.unknown.map(h).join('、') + '</em><button type="button" class="hc-link" data-sch-add>全部加進其他主播</button><button type="button" class="hc-link" data-ask-new>通知總裁</button></div>' : '') +
     '<div class="sch-list">' + out + '</div>';
 }
 function schModal() {
@@ -1096,7 +1117,7 @@ function schModal() {
 }
 document.addEventListener('input', e => {
   if (e.target.id === 'hc-sch') {
-    schText = e.target.value; schGuess = null;
+    schText = e.target.value; schGuess = null; schDayGuess = undefined;
     $('hc-sch-pv').innerHTML = schPreview();
     const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]');
     if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; }
@@ -1113,6 +1134,7 @@ document.addEventListener('input', e => {
   if (t.id === 'hc-checkin') { clearTimeout(padTimer); padTimer = setTimeout(() => { const v = JSON.stringify({t:t.value, b:ckHash(checkinAuto())}); board.mine.checkinOverride = v; act({act:'checkin', value:v}, false); }, 1200); }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'hc-sch-day') { schDay = e.target.value || null; $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
   if (e.target.id === 'hc-sch-start') { schStart = e.target.value === '' ? null : Number(e.target.value); $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
   const t = e.target;
   if (t.dataset.note) act({act:'note', subject:t.dataset.note, value:t.value});
