@@ -123,7 +123,7 @@ async function catalogOperation(b:any,who:any){
  // 12.26-CAT.1 要總裁看一眼的歌：可能打錯、查不到的。查到、都對的系統自己加，不在這裡。
  if(op==='catalogChecks'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
-  const r=await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:page.limit,page_offset:page.offset});
+  const r=await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:page.limit,page_offset:page.offset,only_library:b.kind==='library'});
   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,summary:r.summary||{}};
  }
  if(op==='catalogCheckDecide'){

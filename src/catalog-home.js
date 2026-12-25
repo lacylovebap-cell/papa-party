@@ -97,7 +97,7 @@ html body #app#app .ch small,html dialog#dialog#dialog .chd small{color:inherit!
 .ch-look-top{display:flex;align-items:center;gap:9px;padding:0 2px}
 .ch-look-top img{width:30px;height:32px;object-fit:contain}
 .ch-look-top h3{font-size:16.5px;line-height:1.35}
-.ch-look-top h3 b{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:5px;padding:0 6px;border-radius:999px;background:var(--qp-main);color:#fff;font-size:13px}
+html body #app#app .ch .ch-look-top h3 b{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:5px;padding:0 6px;border-radius:999px;background:var(--qp-main);color:#fff!important;font-size:13px}
 .ch-card{display:grid;gap:10px;padding:13px;border-radius:18px;border:1px solid color-mix(in srgb,var(--qp-acc) 42%,transparent);background:linear-gradient(150deg,color-mix(in srgb,var(--qp-acc) 16%,transparent),color-mix(in srgb,var(--qp-acc) 5%,transparent));transition:opacity .22s,transform .22s}
 .ch-card.gone{opacity:0;transform:translateX(26px)}
 .ch-card-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:center}
@@ -107,8 +107,9 @@ html body #app#app .ch small,html dialog#dialog#dialog .chd small{color:inherit!
 .ch-pair{display:grid;gap:5px;padding:9px 11px;border-radius:13px;background:color-mix(in srgb,var(--qp-text) 6%,transparent)}
 .ch-pair>div{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;align-items:baseline;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
 .ch-pair small{font-size:12.5px}
-.ch-pair mark{padding:0 2px;border-radius:5px;color:inherit;background:color-mix(in srgb,#ff4d6d 38%,transparent);font-weight:700}
-.ch-pair .ok mark{background:color-mix(in srgb,#22c98b 40%,transparent)}
+html body #app#app .ch .ch-pair :is(span,mark){color:var(--qp-text)!important;opacity:1}
+.ch-pair mark{padding:0 2px;border-radius:5px;background:color-mix(in srgb,#ff4d6d 28%,transparent);font-weight:700}
+.ch-pair .ok mark{background:color-mix(in srgb,#22c98b 27%,transparent)}
 .ch-answer{display:flex;flex-wrap:wrap;gap:8px}
 .ch-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px;padding:0 2px;font-size:13px}
 .ch-list{display:grid}
@@ -124,7 +125,7 @@ html body #app#app .ch small,html dialog#dialog#dialog .chd small{color:inherit!
 .ch-row+.ch-row{margin-top:3px}
 .ch-row>input{flex:none}
 .ch-ver{display:inline-block;margin-left:7px;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--qp-acc) 24%,transparent);font-size:12px;font-weight:700;line-height:1.6;white-space:nowrap}
-.ch-have{flex:none;font-size:12.5px;opacity:.78;white-space:nowrap}
+html body #app#app .ch .ch-have{flex:none;color:var(--qp-text)!important;font-size:12.5px;opacity:.9;white-space:nowrap}
 .ch-note{padding:22px 6px;text-align:center;font-size:14px;opacity:.82}
 .ch-back{display:flex;align-items:center;gap:10px}
 .ch-back h2{font-size:17px}
@@ -167,7 +168,7 @@ html body #app#app .ch button:focus-visible,html dialog#dialog#dialog .chd butto
 @media(pointer:coarse){html body #app#app .ch input[type=search]{font-size:16px!important}}
 @media(max-width:380px){.ch-tools{gap:5px;flex-wrap:nowrap}html body #app#app .ch .ch-seg>button{padding:0 6px!important}html body #app#app .ch .ch-tools>button{padding:0 10px!important}.ch-song{grid-template-columns:40px minmax(0,1fr);gap:0 10px}.ch-song>.ch-art{width:40px;height:40px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){.ch-card{transition:none}}
-@media(min-width:760px){.ch-look .ch-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.ch-seg{flex:0 1 auto}html body #app#app .ch .ch-seg>button{padding:0 18px!important}.ch-filter{grid-template-columns:repeat(4,minmax(0,1fr))}.ch-list.two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}.ch-list.two>.ch-song:nth-child(2){border-top:0}}
+@media(min-width:760px){.ch-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.ch-seg{flex:0 1 auto}html body #app#app .ch .ch-seg>button{padding:0 18px!important}.ch-filter{grid-template-columns:repeat(4,minmax(0,1fr))}.ch-list.two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}.ch-list.two>.ch-song:nth-child(2){border-top:0}}
 .chd{display:grid;gap:12px;color:var(--qp-text)}
 .chd :is(h3,p){margin:0!important}
 .chd-who{font-size:14.5px;line-height:1.6}
@@ -208,7 +209,7 @@ export function createCatalogHome(ctx){
  const btn=(label,verb,value='',cls='',extra='')=>'<button type="button" class="'+cls+'" data-act="cat" data-id="'+verb+'" data-v="'+h(value)+'" '+extra+'>'+label+'</button>';
  const page=()=>({page:0,items:[],total:0,hasMore:false,loaded:false,loading:false,error:'',gen:0});
  const fresh=()=>({section:'home',auto:null,filters:{},home:{...page(),q:'',member:'all',language:'',kind:'',lyrics:'all',sort:'newest',open:false,picking:false,picked:new Map()},
-  look:page(),recent:{...page(),kind:''},issues:{...page(),status:'pending'},off:{...page(),q:''},history:page(),templates:page()});
+  look:{...page(),kind:''},recent:{...page(),kind:''},issues:{...page(),status:'pending'},off:{...page(),q:''},history:page(),templates:page()});
  let view=fresh(),owner='',found=new Map(),asking=new Map();
  const superAdmin=()=>ctx.isSuper();
  const who=id=>ctx.streamerName(id)||'主播';
@@ -218,7 +219,7 @@ export function createCatalogHome(ctx){
  // ── 讀資料 ──
  const READ={
   home:s=>api({op:'catalogReviewList',status:'families',withAuto:true,q:s.q,language:s.language,versionKind:s.kind,versionLabel:'',membership:s.member,sort:s.sort,lyricsFilter:s.lyrics,limit:SIZE,offset:s.page*SIZE,management:true}),
-  look:s=>api({op:'catalogChecks',limit:10,offset:s.page*10,management:true}),
+  look:s=>api({op:'catalogChecks',kind:s.kind,limit:10,offset:s.page*10,management:true}),
   recent:s=>api({op:'catalogRecent',kind:s.kind,limit:SIZE,offset:s.page*SIZE,management:true}),
   issues:s=>api({op:'catalogIssues',status:s.status,limit:SIZE,offset:s.page*SIZE,management:true}),
   off:s=>api({op:'catalogSearch',inactive:true,q:s.q,limit:SIZE,offset:s.page*SIZE,management:true}),
@@ -231,7 +232,7 @@ export function createCatalogHome(ctx){
    if(ctx.offline())throw Error('預覽模式看不到正式的共同曲庫');
    const r=await READ[name](s);if(mine!==view||gen!==s.gen)return;
    Object.assign(s,{items:r.items||[],total:r.total||0,hasMore:!!r.hasMore});
-   if(name==='home'){for(const f of s.items)for(const v of f.variants||[]){const id=String(v.variantId||v.id);found.set(id,{...v,variantId:id,title:v.title||f.title,tagged:showVersion(v,f.variants)});}if(r.filters)view.filters=r.filters;if(r.auto){view.auto=r.auto;Object.assign(view.look,{items:r.checks||[],total:r.auto.look||0,page:0,loaded:false});asking.clear();void help(r.stuck||[]);}}
+   if(name==='home'){for(const f of s.items)for(const v of f.variants||[]){const id=String(v.variantId||v.id);found.set(id,{...v,variantId:id,title:v.title||f.title,tagged:showVersion(v,f.variants)});}if(r.filters)view.filters=r.filters;if(r.auto){view.auto=r.auto;Object.assign(view.look,{kind:'',items:r.checks||[],total:r.auto.look||0,page:0,loaded:false});asking.clear();void help(r.stuck||[]);}}
    if(name==='off')for(const v of s.items)found.set(String(v.variantId||v.id),v);
    if((name==='recent'||name==='look')&&r.summary)view.auto=r.summary;
   }catch(error){if(mine!==view||gen!==s.gen)return;s.error=error.message;}
@@ -268,7 +269,7 @@ export function createCatalogHome(ctx){
  const cat='<img src="./assets/abi/face.webp?v=4" alt="" width="40" height="42" loading="lazy">';
  function statusHtml(){
   if(!superAdmin()||!view.auto||home().q)return '';const a=view.auto,s=view.look;
-  const more='<div class="ch-do">'+btn('最近加的 '+(a.total||0)+' 首 ›','go','recent')+(a.issues?btn('主播回報 '+a.issues+' 則 ›','go','issues'):'')+'</div>';
+  const more='<div class="ch-do">'+btn('最近加的 '+(a.total||0)+' 首 ›','go','recent')+(a.old?btn('舊歌要確認 '+a.old+' 首 ›','go','old'):'')+(a.issues?btn('主播回報 '+a.issues+' 則 ›','go','issues'):'')+'</div>';
   if(a.look&&s.items.length)return lookHtml(s.items.slice(0,3),a.look)+(a.look>3?'<div class="ch-foot">'+btn('全部 '+a.look+' 首一起看 ›','go','look')+'</div>':'')+'<div class="ch-ok">'+cat+'<p>其他新歌都核對好了</p>'+more+'</div>';
   return '<div class="ch-ok">'+cat+'<p>'+(a.queued?'正在核對 '+a.queued+' 首新歌<small>一兩分鐘就好，不用等</small>':'新歌都核對好了<small>歌名、歌手查過是對的，才會加進來</small>')+'</p>'+more+'</div>';
  }
@@ -314,8 +315,9 @@ export function createCatalogHome(ctx){
  }
  const back=title=>'<div class="ch-back">'+btn('‹ 回曲庫','go','home')+'<h2>'+h(title)+'</h2></div>';
  function lookPage(){
-  const s=view.look;
-  return back('要妳看一下')+(s.items.length?lookHtml(s.items,s.total):note(s,'都看完了，沒有要妳看的歌'))+pager(s,10);
+  const s=view.look,a=view.auto||{},old=s.kind==='library';
+  return back('要妳看一下')+(a.old||old?'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','新加的',a.look],['library','曲庫原本的',a.old]].map(([id,label,n])=>btn(label+' '+(n||0),'lookKind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>':'')
+   +(s.items.length?'<div class="ch-cards">'+s.items.map(cardHtml).join('')+'</div>':note(s,'都看完了，沒有要妳看的歌'))+pager(s,10);
  }
  function recentHtml(){
   const s=view.recent;
@@ -360,6 +362,7 @@ export function createCatalogHome(ctx){
   el.querySelector('[data-ch-body]').innerHTML=homeBody();
  }
  function go(section){
+  if(section==='old'||section==='look')view.look.kind=section==='old'?'library':'';if(section==='old')section='look';
   if(!READ[section]||!superAdmin()&&!['home','issues'].includes(section))return;
   view.section=section;if(section!=='home'){view[section].page=0;view[section].loaded=false;}
   if(at().loaded)paint({top:true});else void load();
@@ -396,10 +399,10 @@ export function createCatalogHome(ctx){
   let r;try{r=await api({op:'catalogCheckDecide',checkId:row.id,expectedUpdated:row.updatedAt,decision,fields,management:true});}catch(error){if(card)delete card.dataset.busy;if(/變動|重新整理/.test(error.message))void load();throw error;}
   asking.delete(row.id);const changed=fields.title||fields.artist;
   toast(decision==='leave'?'好，不放進曲庫。主播的歌本照樣能用':r?.learned?'改好了，也記住了：下次有人打「'+row.artist+'」會自己改成「'+fields.artist+'」':r?.merged?'改好了，跟曲庫那首合在一起':changed?'改好了'+(r?.synced?'，'+who(row.streamerId)+'的歌本也改好了':''):row.kind==='library'?'好，不改':'加進曲庫了');
-  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);if(view.auto)view.auto.look=Math.max(0,(view.auto.look||0)-1);
+  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);const left=row.kind==='library'?'old':'look';if(view.auto)view.auto[left]=Math.max(0,(view.auto[left]||0)-1);
   card?.classList.add('gone');if(changed)ctx.refresh();
   // 手上的看完了、或記住了一個錯字（別首可能也跟著好了）→ 重讀一次；不然只收掉這張卡片，不多讀資料
-  setTimeout(()=>{if(r?.learned||r?.again||!view.look.items.length&&(view.auto?.look||0)>0){void load();return;}paint();},card?230:0);
+  setTimeout(()=>{if(r?.learned||r?.again||!view.look.items.length&&(view.auto?.[left]||0)>0){void load();return;}paint();},card?230:0);
  }
  async function answer(id,which){
   const row=lookRow(id);if(!row)return;const c=lookCard(row),choice=which==='keep'?c.keep:c.choices[Number(which)];if(!choice)return;
@@ -546,7 +549,7 @@ export function createCatalogHome(ctx){
  // ── 更多 ──
  function menu(){
   const row=(label,tip,section)=>btn(label+'<small>'+tip+'</small>','go',section,'chd-act'),a=view.auto||{};
-  modal('共同曲庫','<div class="chd"><div class="chd-list">'+(a.look?row('要妳看一下',a.look+' 首','look'):'')+row('最近加的','主播最近加的歌，點開可以改資料','recent')+row('主播回報的問題',a.issues?a.issues+' 則還沒處理':'目前沒有新的','issues')+row('拿掉的歌','可以放回曲庫','off')+row('語言和歌手類型','主播加歌時可以選的項目','templates')+row('變更紀錄','誰在什麼時候改了什麼','history')+'</div></div>');
+  modal('共同曲庫','<div class="chd"><div class="chd-list">'(a.look?row('要妳看一下',a.look+' 首新歌','look'):'')+(a.old?row('舊歌要確認',a.old+' 首，曲庫原本就有的','old'):'')+row('最近加的','主播最近加的歌，點開可以改資料','recent')+row('主播回報的問題',a.issues?a.issues+' 則還沒處理':'目前沒有新的','issues')+row('拿掉的歌','可以放回曲庫','off')+row('語言和歌手類型','主播加歌時可以選的項目','templates')+row('變更紀錄','誰在什麼時候改了什麼','history')+'</div></div>');
  }
  function template(kind,id=''){
   const t=ctx.templates(),rows=(kind==='language'?t?.languages:t?.performerTypes)||[],row=id?rows.find(x=>String(x.id)===id):null;
@@ -570,6 +573,7 @@ export function createCatalogHome(ctx){
   case 'member':return ['all','missing','added'].includes(value)&&home().member!==value?setHome({member:value}):undefined;
   case 'filter':home().open=!home().open;return paint({top:true});
   case 'menu':return menu();
+  case 'lookKind':view.look.kind=value;view.look.page=0;view.look.items=[];return load();
   case 'kind':view.recent.kind=value;view.recent.page=0;return load();
   case 'issueKind':view.issues.status=value;view.issues.page=0;return load();
   case 'page':return turn(at().page+Number(value));

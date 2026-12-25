@@ -63,7 +63,7 @@ drop table if exists papa_catalog_checks;
 drop function if exists papa_catalog_look_notice();
 drop function if exists papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text);
 drop function if exists papa_catalog_song_text(text,text,uuid,text,text,text);
-drop function if exists papa_catalog_check_page(int,int);
+drop function if exists papa_catalog_check_page(int,int,boolean);
 drop function if exists papa_catalog_check_due();
 drop function if exists papa_catalog_check_later(uuid,text);
 drop function if exists papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text);

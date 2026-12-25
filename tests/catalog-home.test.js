@@ -82,7 +82,12 @@ test('伺服器被擋住的時候：總裁打開頁面，手機代查一次，�
 });
 test('歌名、歌手裡的特殊字元在卡片裡也只當文字；超過 3 首另外開一頁看',async()=>{
  const bad=look({kind:'others',options:[{title:'<img src=x>',artist:'<b>壞</b>'}]},{title:'<img src=x>',artist:'"><script>'}),rows=[bad,look({kind:'none'},{id:'k2'}),look({kind:'none'},{id:'k3'}),look({kind:'none'},{id:'k4'})],u=withLook(rows,{catalogChecks:{items:rows,total:4,hasMore:false,summary:{look:4}}}),html=await u.open();
- assert.doesNotMatch(html,/<img src=x>|<b>壞|<script>/);assert.equal((html.match(/data-ch-card=/g)||[]).length,3);assert.match(html,/全部 4 首一起看/);u.home.go('look');await tick();await tick();assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogChecks',limit:10,offset:0,management:true});assert.equal((u.home.html().match(/data-ch-card=/g)||[]).length,4);
+ assert.doesNotMatch(html,/<img src=x>|<b>壞|<script>/);assert.equal((html.match(/data-ch-card=/g)||[]).length,3);assert.match(html,/全部 4 首一起看/);u.home.go('look');await tick();await tick();assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogChecks',kind:'',limit:10,offset:0,management:true});assert.equal((u.home.html().match(/data-ch-card=/g)||[]).length,4);
+});
+test('曲庫原本的歌分開看，不跟新歌混在一起',async()=>{
+ const old=look({kind:'ok',type:{typed:'',found:'男歌手'}},{id:'o1',kind:'library',title:'All For You',artist:'周興哲',performerType:'其他',streamerId:undefined,streamerCount:2}),u=setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:0,old:1,queued:0,issues:0},checks:[]},catalogChecks:{items:[old],total:1,summary:{look:0,old:1}},catalogCheckDecide:{ok:true}}}),html=await u.open();
+ assert.match(html,/舊歌要確認 1 首/);assert.doesNotMatch(html,/data-ch-card/);u.home.go('old');await tick();await tick();assert.equal(u.calls.at(-1).kind,'library');const page=u.home.html();assert.match(page,/曲庫裡的歌 · 2 位主播在唱/);assert.match(page,/男歌手<small>查到的<\/small>/);
+ await u.home.act('lookType','o1:男歌手');assert.deepEqual(plain(u.calls.at(-1).fields),{performerType:'男歌手'});assert.equal(u.home.state().auto.old,0);
 });
 
 test('一首的小字只寫有用的；一首只有原版就不標「原版」，有好幾個版本才標',async()=>{
