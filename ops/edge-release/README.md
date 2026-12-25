@@ -130,3 +130,8 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 
 （網站檔案的版本字樣是 12.25-GAME.4、GAME.5：GAME.3 的網址在部署完成前先被抓過一次，換一個新字樣避免有人拿到舊快取；GAME.5 只調淺色主題的粉色，伺服器都沒有差別。
 以後要確認有沒有部署完，抓網址時自己加 `?check=隨機字`，不要先抓正式的 `?v=` 網址。）
+
+12.26-FATE.1 = GAME.3 plus `drawAvoid` 記錄「骰到這首」時多回 `sungAt`（這位主播 14 天內最後一次唱這首的時間，沒有是誰點的），
+給首頁抽歌卡片寫「幾天前唱過」。先套 `202612260001_draw_sung_at.sql`（沒套也不會壞，只是玩家看不到幾天前唱過）；
+同一批的 `202612260002_game_board_together.sql` 讓本週小魚榜主播和玩家排在同一張（只改資料庫函式，party-api 不用動）。
+退回：重新部署 `party-api-12.25-GAME.3.js`；資料庫可以不動，要拆的話用 `ops/draw-sung-at-rollback-20261226.sql`、`ops/game-board-together-rollback-20261226.sql`。

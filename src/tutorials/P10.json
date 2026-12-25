@@ -13,10 +13,10 @@
  "audience": "player",
  "status": "published",
  "file": "P10.json",
- "version": "12.25-DICE.1",
+ "version": "12.26-FATE.1",
  "missing": "",
  "intro": "首頁還有幾個好用的功能：看價錢、讓系統幫你挑歌、看排行榜、逛共同歌本。",
- "reviewedAt": "2026-12-25",
+ "reviewedAt": "2026-12-26",
  "reviewedBy": "總裁確認上線",
  "steps": [
   {
