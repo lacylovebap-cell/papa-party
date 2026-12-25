@@ -11,7 +11,7 @@ import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf,readSinge
 const judge=(title,artist,rows)=>judgeSong({title,artist},rows),kind=(...a)=>judge(...a).kind,first=(...a)=>{const r=judge(...a);return [r.kind,r.options?.[0]?.title,r.options?.[0]?.artist];};
 test('歌名歌手都對才算對：括號說明、英文名、繁簡、數字寫法不影響',()=>{
  for(const [t,a,row] of [['I Do','王心凌',['I Do (電視劇《微笑pasta》插曲)','王心凌']],['檸檬草的味道','蔡依林',['檸檬草的味道','JOLIN蔡依林']],['BOBEE(保庇)','王彩樺',['保庇 (Bobee)','王彩樺']],['愛情三十六計','蔡依林',['愛情36計','JOLIN蔡依林']],
-  ['如果你是我的傳說','劉德華',['如果妳是我的傳說 (國)','劉德華']],['癡心絕對','李聖傑',['痴心絕對','李聖傑']],['學貓叫','小潘潘/小峰峰',['學貓叫','小潘潘 & 小峯峯(陳峯)']],['等你下課','周杰倫/楊瑞代',['等你下課 (with 楊瑞代)','周杰倫']],['他不懂','張傑',['他不懂','張杰']],['My Heart Will Go On','Celine Dion',['My Heart Will Go On','Céline Dion']],['Spotlight','頑童',['SPOTLIGHT','頑童MJ116']],['從別後','AZA微唱團',['從別後 (《鬥破蒼穹》特別篇片尾曲) [女聲版]','AZA微唱團']]])assert.equal(kind(t,a,[row]),'ok',t);
+  ['如果你是我的傳說','劉德華',['如果妳是我的傳說 (國)','劉德華']],['癡心絕對','李聖傑',['痴心絕對','李聖傑']],['學貓叫','小潘潘/小峰峰',['學貓叫','小潘潘 & 小峯峯(陳峯)']],['等你下課','周杰倫/楊瑞代',['等你下課 (with 楊瑞代)','周杰倫']],['他不懂','張傑',['他不懂','張杰']],['仗著','陳壹千',['仗着','陳壹千']],['My Heart Will Go On','Celine Dion',['My Heart Will Go On','Céline Dion']],['Spotlight','頑童',['SPOTLIGHT','頑童MJ116']],['從別後','AZA微唱團',['從別後 (《鬥破蒼穹》特別篇片尾曲) [女聲版]','AZA微唱團']]])assert.equal(kind(t,a,[row]),'ok',t);
 });
 test('打錯字：歌手錯一個字、歌名錯一兩個字都抓得到，還給得出正確的',()=>{
  assert.deepEqual(first('魔鏡裡的童話','張紹涵',[['魔鏡裡的童話','張韶涵']]),['singer','魔鏡裡的童話','張韶涵']);
@@ -144,6 +144,11 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
   const [n]=await q("select body,count(*) over()::int n from papa_notifications where recipient='__super__' and entity_id='catalog-review'");assert.match(n.body,/^共同曲庫有 \d+ 首新歌要妳看一下$/);assert.equal(n.n,1,'還沒看之前只留一則');
   await assert.rejects(decide({...await state('d2'),at:'2020-01-01T00:00:00Z'},'save',{}),/STALE/);await assert.rejects(decide(await state('d2'),'save',{artist:' '}),/INVALID/);await decide(await state('d2'),'save',{performerType:'男歌手'});assert.equal((await page()).total,0);
  });
+ await t.test('別的地方先處理掉、歌刪掉的，卡片自己不見',async()=>{
+  await save('h1','papa','風錯過雨','某某',{artistType:'男歌手'});await save('h2','tree','勇氣','某某',{artistType:'男歌手'});await run();assert.equal((await page()).summary.look,2);
+  await q("delete from papa_v2_entities where kind='songs' and id='h1'");assert.deepEqual((await page()).rows.map(x=>x.title),['勇氣']);
+  const c=(await q("select id,source_hash h,updated_at::text u from papa_catalog_candidates where song_id='h2'"))[0];await rpc('papa_catalog_review_page_submit',['independent',[c.id],{[c.id]:c.h},{[c.id]:c.u},'president',null,{}]);assert.equal((await page()).summary.look,0,'用舊畫面審過也算');
+ });
  await t.test('查詢服務暫時連不上：放著等一下再查，越等越久，不會亂加；一整天都不行才問她',async()=>{
   net.state.down=true;await save('f1','papa','風錯過雨','小藍背心');assert.deepEqual(await run(),{ok:true,passed:0,asked:0,later:1});r=await state('f1');assert.deepEqual([r.check,r.status],['queued','pending']);assert.equal(await rpc('papa_catalog_check_due'),false);
   assert.deepEqual((await page()).stuck,[],'剛試過先不急');await q("update papa_catalog_checks set updated_at=now()-interval '2 minutes' where state='queued'");assert.deepEqual((await page()).stuck.map(x=>[x.title,x.artist]),[['風錯過雨','小藍背心']],'伺服器連不上的，她打開頁面時手機可以代查');
@@ -165,6 +170,7 @@ test('曲庫原本的歌上鎖：自動的部分一個字都改不了；總裁�
  const [{id}]=await q("insert into papa_catalog_checks(variant_id) values($1) returning id",[before[1].id]);await run();let k=(await q('select state,found,updated_at::text "at" from papa_catalog_checks where id=$1',[id]))[0];assert.deepEqual([k.state,k.found.kind,k.found.options[0].artist],['look','others','胡艾彤']);assert.equal(await shot(),s0);
  assert.ok((await rpc('papa_catalog_check_page',[10,0])).rows.every(x=>x.kind==='song'),'舊歌不混在新歌裡');const p=await rpc('papa_catalog_check_page',[10,0,true]);assert.deepEqual([p.rows.length,p.rows[0].kind,p.rows[0].title,p.summary.old],[1,'library','大叔不要跑',1]);
  await save('b1','michelle','大叔不要跑','蕭全');const n=await active(),done=await rpc('papa_catalog_check_decide',[id,k.at,'save',{artist:'胡艾彤'},'president']);assert.deepEqual([done.merged,done.variantId],[true,before[2].id]);assert.equal(await active(),n-1);
+ const [{id:id2}]=await q("insert into papa_catalog_checks(variant_id,state,found) values($1,'look','{\"kind\":\"ok\"}') returning id",[before[0].id]);assert.equal((await rpc('papa_catalog_check_page',[10,0,true])).total,1);await q('update papa_catalog_variants set updated_at=clock_timestamp() where id=$1',[before[0].id]);assert.equal((await rpc('papa_catalog_check_page',[10,0,true])).total,0,'她自己改過資料，卡片就不用留');void id2;
  assert.equal((await q('select body from papa_notifications where entity_id=$1',['catalog-review'])).some(x=>/大叔/.test(x.body)),false);
  assert.equal((await q("select count(*)::int n from papa_release_backups where release='12.26-CAT.1-before'"))[0].n,1,'上線前有備份');
 });

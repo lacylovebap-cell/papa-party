@@ -4,6 +4,7 @@
 -- 想連資料都回到上線前：papa_release_backups 的 12.26-CAT.1-before 有當時每一首歌、每一個連結。
 begin;
 select cron.unschedule('papa-catalog-check') where exists(select 1 from cron.job where jobname='papa-catalog-check');
+drop trigger if exists papa_catalog_look_notice_t on papa_catalog_checks;
 drop trigger if exists papa_catalog_link_moved_t on papa_catalog_song_links;
 drop trigger if exists papa_catalog_link_gone_t on papa_catalog_song_links;
 drop trigger if exists papa_catalog_auto_lock_t on papa_catalog_variants;
@@ -59,11 +60,11 @@ begin
  end;
  return NEW;
 end $function$;
-drop table if exists papa_catalog_checks;
 drop function if exists papa_catalog_look_notice();
 drop function if exists papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text);
 drop function if exists papa_catalog_song_text(text,text,uuid,text,text,text);
 drop function if exists papa_catalog_check_page(int,int,boolean);
+drop function if exists papa_catalog_checks_open();
 drop function if exists papa_catalog_check_due();
 drop function if exists papa_catalog_check_later(uuid,text);
 drop function if exists papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text);
@@ -90,6 +91,7 @@ drop function if exists papa_catalog_version_clear(text);
 drop function if exists papa_catalog_artist_canonical(text);
 drop function if exists papa_catalog_artist_set(text);
 drop function if exists papa_catalog_version_key(text,text);
+drop table if exists papa_catalog_checks;
 drop index if exists papa_catalog_variant_artist_key,papa_catalog_variant_off_key,papa_catalog_candidate_auto;
 drop trigger if exists papa_catalog_pending_notice_t on papa_catalog_candidates;
 create trigger papa_catalog_pending_notice_t after insert on papa_catalog_candidates referencing new table as new_rows for each statement execute function papa_catalog_pending_notice();

@@ -13,7 +13,7 @@ export const plain=s=>String(s??'').normalize('NFKC').toLowerCase().normalize('N
 // 只差在繁簡、你妳、數字寫法的，算同一個字：痴＝癡、三十六＝36
 const DIGIT={零:0,〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},UNIT={十:10,百:100,千:1000};
 const number=run=>{const c=[...run];if(!c.some(x=>UNIT[x]))return c.map(x=>DIGIT[x]).join('');let total=0,one=0;for(const x of c){if(UNIT[x]){total+=(one||1)*UNIT[x];one=0;}else one=DIGIT[x];}return String(total+one);};
-export const fold=s=>toSimple(plain(s)).replace(/妳/g,'你');
+export const fold=s=>toSimple(plain(s)).replace(/妳/g,'你').replace(/着/g,'著');
 const loose=s=>fold(s).replace(/[零〇一二三四五六七八九十百千]{2,}/gu,number);
 // 去掉括號裡的說明：《I Do (電視劇《微笑pasta》插曲)》→ I Do
 export const bareTitle=title=>{let a=String(title??''),b;for(let i=0;i<6;i++){b=a.replace(PAIR,' ');if(b===a)break;a=b;}a=a.replace(/[（(【\[][^）)】\]]*$/u,' ').replace(/\s-\s.*$/,'').trim();return fold(a)?a:String(title??'');};

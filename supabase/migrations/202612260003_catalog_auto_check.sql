@@ -365,18 +365,24 @@ end $$;
 create or replace function papa_catalog_check_due() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from papa_catalog_checks where state='queued' and not_before<=now()); $$;
 
 -- ── 要總裁看一眼的 ──
+-- 還需要看的：歌還在、還沒有人處理過；曲庫舊歌的話，還在曲庫、查完之後沒有人改過。別的地方先處理掉的，這裡自己就不見。
+create or replace function papa_catalog_checks_open() returns setof papa_catalog_checks language sql stable security definer set search_path=public as $$
+ select k.* from papa_catalog_checks k where k.state='look' and case when k.variant_id is null
+  then exists(select 1 from papa_catalog_candidates c join papa_v2_entities e on e.kind='songs' and e.id=c.song_id and e.data->>'streamer_id'=c.streamer_id where c.id=k.candidate_id and c.status='pending' and c.source_hash=k.source_hash)
+  else exists(select 1 from papa_catalog_variants v where v.id=k.variant_id and v.active and v.updated_at<=k.updated_at) end;
+$$;
 -- only_library：false 主播新加的；true 曲庫本來就有的（整批核對時找到怪怪的）。分開看，新歌才不會被淹沒。
 create or replace function papa_catalog_check_page(page_limit int default 10,page_offset int default 0,only_library boolean default false) returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare rows_json jsonb;n int;
 begin
  if page_limit is null or page_offset is null or page_limit<1 or page_limit>50 or page_offset<0 or page_offset>10000 then raise exception 'CATALOG_PAGE_LIMIT';end if;
- select count(*) into n from papa_catalog_checks where state='look' and (variant_id is not null)=coalesce(only_library,false);
+ select count(*) into n from papa_catalog_checks_open() where (variant_id is not null)=coalesce(only_library,false);
  select coalesce(jsonb_agg(row_json order by created_at desc,id),'[]') into rows_json from (
   select k.id,k.created_at,jsonb_strip_nulls(jsonb_build_object('id',k.id,'kind',case when k.variant_id is null then 'song' else 'library' end,'updatedAt',k.updated_at,'at',k.created_at,
    'title',coalesce(c.title,v.title),'artist',coalesce(c.artist,v.artist),'versionLabel',coalesce(c.version_label,v.version_label),'language',coalesce(c.language_text,v.language_text),'performerType',coalesce(c.performer_type_text,v.performer_type_text),
    'streamerId',c.streamer_id,'streamerCount',case when v.id is not null then (select count(distinct l.streamer_id) from papa_catalog_song_links l where l.variant_id=v.id) end,'found',k.found)) row_json
-  from papa_catalog_checks k left join papa_catalog_candidates c on c.id=k.candidate_id left join papa_catalog_variants v on v.id=k.variant_id
-  where k.state='look' and (k.variant_id is not null)=coalesce(only_library,false) order by k.created_at desc,k.id limit page_limit offset page_offset) q;
+  from papa_catalog_checks_open() k left join papa_catalog_candidates c on c.id=k.candidate_id left join papa_catalog_variants v on v.id=k.variant_id
+  where (k.variant_id is not null)=coalesce(only_library,false) order by k.created_at desc,k.id limit page_limit offset page_offset) q;
  -- stuck：伺服器查過但連不上的，她打開頁面時可以用手機代查
  return jsonb_build_object('rows',rows_json,'total',n,'hasMore',page_offset+page_limit<n,'summary',papa_catalog_auto_summary(),
   'stuck',(select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'artist',x.artist) order by x.created_at),'[]') from (select k.id,c.title,papa_catalog_artist_canonical(c.artist) artist,k.created_at from papa_catalog_checks k join papa_catalog_candidates c on c.id=k.candidate_id where k.state='queued' and k.tries>0 and k.not_before>now() and k.updated_at<now()-interval '90 seconds' order by k.created_at limit 5) x));
@@ -507,7 +513,7 @@ declare n int;msg text;hit uuid;
 begin
  begin
   if new.state<>'look' or new.candidate_id is null or tg_op='UPDATE' and old.state='look' then return null;end if;
-  select count(*) into n from papa_catalog_checks where state='look' and candidate_id is not null;
+  select count(*) into n from papa_catalog_checks_open() where candidate_id is not null;
   msg='共同曲庫有 '||n||' 首新歌要妳看一下';
   select id into hit from papa_notifications where recipient='__super__' and entity_id='catalog-review' and read_at is null order by created_at desc limit 1;
   if hit is not null then update papa_notifications set body=msg where id=hit;
@@ -522,7 +528,7 @@ create trigger papa_catalog_look_notice_t after insert or update of state on pap
 -- ── 最近加進來的：系統自己核對、自己加的歌，覺得不對可以改 ──
 -- 曲庫本來就有、直接接上的佔大多數，不用特別看，所以分開算（same）。
 create or replace function papa_catalog_auto_summary() returns jsonb language sql stable security definer set search_path=public as $$
- select x.j||jsonb_build_object('look',(select count(*) from papa_catalog_checks where state='look' and candidate_id is not null),'old',(select count(*) from papa_catalog_checks where state='look' and variant_id is not null),'queued',(select count(*) from papa_catalog_checks where state='queued'),'issues',(select count(*) from papa_catalog_issue_reports where status='pending'))
+ select x.j||jsonb_build_object('look',(select count(*) from papa_catalog_checks_open() where candidate_id is not null),'old',(select count(*) from papa_catalog_checks_open() where variant_id is not null),'queued',(select count(*) from papa_catalog_checks where state='queued'),'issues',(select count(*) from papa_catalog_issue_reports where status='pending'))
  from (select jsonb_build_object('total',count(*) filter(where r not in ('same','exact')),'same',count(*) filter(where r in ('same','exact'))) j
  from (select substr(reviewed_by,6) r from papa_catalog_candidates where reviewed_by like 'auto:%' and reviewed_by<>'auto:gone' and reviewed_at>now()-interval '30 days') y) x;
 $$;
@@ -575,7 +581,7 @@ end $$;
 
 revoke all on function papa_catalog_version_key(text,text),papa_catalog_artist_set(text),papa_catalog_artist_canonical(text),papa_catalog_version_clear(text),papa_catalog_one_char_apart(text,text),papa_catalog_language_name(text),papa_catalog_performer_name(text),papa_catalog_performer_of(text),papa_catalog_human_touched(uuid),
  papa_catalog_look_alikes(text,text),papa_catalog_tidy_variant(uuid),papa_catalog_link_moved(),papa_catalog_auto_lock(),papa_catalog_auto_plan(papa_catalog_candidates),papa_catalog_auto_apply(papa_catalog_candidates,jsonb,text),papa_catalog_auto_judge(uuid),
- papa_catalog_check_hints(text,text,uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int,uuid),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int,boolean),papa_catalog_song_text(text,text,uuid,text,text,text),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),papa_catalog_look_notice(),
+ papa_catalog_check_hints(text,text,uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int,uuid),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_checks_open(),papa_catalog_check_page(int,int,boolean),papa_catalog_song_text(text,text,uuid,text,text,text),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),papa_catalog_look_notice(),
  papa_catalog_auto_summary(),papa_catalog_recent(int,int,text),papa_catalog_redecide_options(uuid),papa_catalog_redecide(uuid,timestamptz,text,uuid,jsonb,text) from public,anon,authenticated;
 grant execute on function papa_catalog_auto_judge(uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int,uuid),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int,boolean),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),
  papa_catalog_auto_summary(),papa_catalog_recent(int,int,text),papa_catalog_redecide_options(uuid),papa_catalog_redecide(uuid,timestamptz,text,uuid,jsonb,text) to service_role;
