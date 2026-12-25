@@ -11,10 +11,10 @@
   "audience": "player",
   "status": "published",
   "file": "P06.json",
-  "version": "11.02-TUTORIAL.5",
+  "version": "12.25-ADD.2",
   "missing": "",
   "intro": "第一次來怎麼登入、怎麼改自己的名稱與密碼。",
-  "reviewedAt": "2026-11-02",
+  "reviewedAt": "2026-12-25",
   "reviewedBy": "總裁確認上線",
   "steps": [
     {
@@ -60,7 +60,7 @@
     {
       "id": "self",
       "title": "改名稱與密碼",
-      "text": "到「玩家中心」→「我的名稱與密碼」，可以改顯示名稱與密碼。新密碼留空就是不改。",
+      "text": "到「玩家中心 → 總覽」最下面的「我的資料」，按「修改名稱、密碼」，可以改顯示名稱與密碼。新密碼留空就是不改。",
       "buttons": [
         [
           "顯示名稱",

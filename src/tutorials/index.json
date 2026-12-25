@@ -67,7 +67,8 @@
    "歷史",
    "取消",
    "恢復",
-   "存歌"
+   "存歌",
+   "紀錄"
   ],
   "audience": "player",
   "status": "published",
@@ -87,8 +88,8 @@
    "加入待播",
    "提1",
    "提滿",
-   "最愛歌曲",
-   "一次多首"
+   "愛聽的歌",
+   "抽一首"
   ],
   "audience": "streamer",
   "status": "published",
@@ -148,7 +149,9 @@
    "玩家",
    "權限",
    "額外額度",
-   "批量"
+   "批量",
+   "愛聽的歌",
+   "最愛"
   ],
   "audience": "streamer",
   "status": "published",
@@ -253,7 +256,8 @@
    "許願",
    "我的最愛",
    "收藏",
-   "想聽"
+   "想聽",
+   "愛聽"
   ],
   "audience": "player",
   "status": "published",

@@ -4,15 +4,16 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'},SHUER={role:'主播',name:'樹兒'},XIAOBAI={role:'玩家',name:'小白'};
 export const WHATS_NEW=[
- // ── 12/25 排隊中浮窗、加待播更快、提1／提滿 ──
+ // ── 12/25 排隊中浮窗、玩家中心、加待播更快 ──
  {id:'2026-12-25-own-bar-player',date:'2026-12-25',aud:'player',title:'🎵 排隊中的歌，在哪一頁都能換歌、取消',parts:[
   {sub:'排隊中浮窗',text:'有點歌或提歌時，每一頁最上面都會顯示正在排的歌，可以直接換歌或取消。',by:XIAOBAI},
-  {sub:'我的存歌',text:'首頁的「我的存歌」可以直接看待播、換歌和取消。',by:PAPA},
-  {sub:'我最常聽的歌',text:'玩家中心的「我最常聽的歌」改成點開再看，畫面更清爽。',by:PAPA},
+  {sub:'我的存歌',text:'首頁可以切換最常聽、最愛、紀錄，直接按提歌或現點。',by:PAPA},
+  {sub:'跨主播點歌',text:'首頁大圖右下角多了一顆小按鈕，按了就能跨主播點歌。',by:PAPA},
+  {sub:'玩家中心',text:'重新排成總覽、愛聽、紀錄、收藏，最常聽和最愛放在一起。',by:PAPA},
  ]},
  {id:'2026-12-25-queue-add-streamer',date:'2026-12-25',aud:'streamer',title:'⭐ 加待播更快了',parts:[
-  {sub:'玩家最愛歌曲',text:'可以幫每位玩家記下最愛的歌，加待播時點一下就帶入。',by:MICHELLE},
-  {sub:'一次加好幾首',text:'「新增待播」變小了，還能一次加好幾首，不同玩家也可以。',by:PAPA},
+  {sub:'玩家愛聽的歌',text:'可以記下每位玩家的最愛並排順序，他點過、你還不會的歌也能加入待練區。',by:MICHELLE},
+  {sub:'新增待播',text:'照 1、2、3 做，一次最多加 5 首，不同玩家也可以。',by:PAPA},
   {sub:'提1／提滿',text:'還沒空輸入時，先按「提1」或「提滿」占住這小時的額度，玩家就不會重複提。',by:SHUER},
  ]},
  // ── 12/24 小阿碧更聰明 ──

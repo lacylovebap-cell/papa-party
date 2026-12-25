@@ -62,10 +62,14 @@ export function createQueueAdd(deps){
   if(playerId&&playerId!==view.playerId)setPlayer(playerId);
   if(songId){
    const draw=view.form.dataset.requestSource==='proxy_draw';delete view.form.dataset.requestSource;
-   add(songId,{draw});clearPicker('songId');picker('songId').querySelector('[data-entity-query]').blur();
+   const added=add(songId,{draw})&&view.rows.find(r=>r.songId===songId&&r.playerId===view.playerId);clearPicker('songId');picker('songId').querySelector('[data-entity-query]').blur();
+   if(added)view.fresh={key:added.key,at:Date.now()};
+   paint();if(added)$('#qa-cart [data-key="'+added.key+'"]')?.scrollIntoView?.({block:'nearest'});return;
   }
   paint();
  }
+ // 搜到、抽到的歌進了下面的清單：捲到看得見的地方並亮一下（重畫時接著亮），不用另外跳提示。
+ const freshness=row=>{const age=view.fresh?.key===row.key?Date.now()-view.fresh.at:9999;return age<1400?[' is-new',' style="animation-delay:-'+Math.max(0,age)+'ms"']:['',''];};
  function setPlayer(playerId){
   clearError();view.playerId=playerId;view.loveError='';if(!playerId)return;
   // 先選歌、後選玩家也可以：還沒有主人的歌都算這位玩家的。
@@ -87,9 +91,9 @@ export function createQueueAdd(deps){
  const badges=(row,s)=>[row.source==='proxy_draw'?'🎲 自帶':row.selfProvided?'自帶':'',row.completed?'已唱完':'',row.at?row.at.slice(5,16).replace('T',' ').replace('-','/'):'',row.note?'有備註':'',row.kind==='saved'&&s.cost!==1&&!s.problem?'占 '+text(s.cost)+' 首':''].filter(Boolean).map(t=>'<i>'+h(t)+'</i>').join('');
  const subHtml=(row,s)=>(s.problem?'<em>'+h(s.problem)+'</em>':'')+badges(row,s);
  function rowHtml(row,s){
-  const half=queueAddUnits(s.item)===0.5,open=view.opened===row.key,sub=subHtml(row,s);
+  const half=queueAddUnits(s.item)===0.5,open=view.opened===row.key,sub=subHtml(row,s),[fresh,since]=freshness(row);
   const pairs=half?[['','請選：唱兩次或搭配半首'],...((s.item.shortMode||'repeat')!=='pair'?[[row.songId,'本首唱兩次（1 首）']]:[]),...(s.item.pairSongIds||[]).map(song).filter(Boolean).map(x=>[x.songId,'搭配：'+songLabel(x)])]:[];
-  return '<article class="qa-row'+(open?' is-open':'')+(s.problem?' has-problem':'')+'" data-key="'+row.key+'"><div class="qa-main"><b>'+h(s.item?.title||'歌曲已更新')+'</b><small class="qa-sub">'+sub+'</small></div><div class="qa-seg" role="group" aria-label="使用方式">'+kinds.map(([id,name])=>'<button type="button" data-qa="kind" data-kind="'+id+'" aria-pressed="'+(row.kind===id)+'">'+name+'</button>').join('')+'</div><button type="button" class="qa-ic" data-qa="more" aria-expanded="'+open+'" aria-label="補登、自帶、時間、備註" title="補登、自帶、時間、備註">⋯</button><button type="button" class="qa-ic" data-qa="drop" aria-label="移除" title="移除">✕</button>'
+  return '<article class="qa-row'+(open?' is-open':'')+(s.problem?' has-problem':'')+fresh+'" data-key="'+row.key+'"'+since+'><div class="qa-main"><b>'+h(s.item?.title||'歌曲已更新')+'</b><small class="qa-sub">'+sub+'</small></div><div class="qa-seg" role="group" aria-label="使用方式">'+kinds.map(([id,name])=>'<button type="button" data-qa="kind" data-kind="'+id+'" aria-pressed="'+(row.kind===id)+'">'+name+'</button>').join('')+'</div><button type="button" class="qa-ic" data-qa="more" aria-expanded="'+open+'" aria-label="補登、自帶、時間、備註" title="補登、自帶、時間、備註">⋯</button><button type="button" class="qa-ic" data-qa="drop" aria-label="移除" title="移除">✕</button>'
    +(open?'<div class="qa-opts">'+(half?'<label>演唱方式<select data-qa-field="pairSongId">'+pairs.map(([id,name])=>'<option value="'+h(id)+'"'+(id===row.pairSongId?' selected':'')+'>'+h(name)+'</option>').join('')+'</select></label>':'')
     +'<div class="qa-checks"><label class="check-row"><input type="checkbox" data-qa-field="completed"'+(row.completed?' checked':'')+'>已經唱完，只是補登</label><label class="check-row"><input type="checkbox" data-qa-field="selfProvided"'+(row.selfProvided?' checked':'')+'>自帶的歌</label></div>'
     +'<label>什麼時候唱的（空白＝現在）<input type="datetime-local" data-qa-field="at" value="'+h(row.at)+'"></label><label>備註<input type="text" maxlength="1000" data-qa-field="note" value="'+h(row.note)+'" autocomplete="off"></label>'

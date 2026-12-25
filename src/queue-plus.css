@@ -4,6 +4,12 @@
 :root{--qp-acc:var(--home-accent,#b98cf0);--qp-text:var(--home-text,#f1ecf7);--qp-line:color-mix(in srgb,var(--qp-text) 14%,transparent);--qp-fill:color-mix(in srgb,var(--qp-text) 6%,transparent);
  --qp-main:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))}
 
+/* 待播頁「加入待播」「收到」旁邊的問號原本是空圈圈（舊規則把字級設成 0），補回「?」 */
+html body #app#app :is(.queue-add-row,.queue-row) button.action-help{display:inline-grid!important;place-items:center!important;place-content:center!important;text-align:center!important;font:800 11px/18px system-ui,sans-serif!important}
+
+/* 沒有設主題的主播，後台最上面那條原本是白底白字；有主題的不變 */
+html:not(.skin-a) body .admin-banner{background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent,#785397) 22%,transparent),transparent 70%),var(--home-panel,#1d1728)}
+
 /* ---------- 排隊中浮窗：黏在頁首下緣，跟著每一頁 ---------- */
 #own-bar-slot:empty{display:none}
 #own-bar-slot{max-width:1120px;margin:0 auto;padding:0 13px 8px;box-sizing:border-box}
@@ -206,6 +212,10 @@ html dialog#dialog#dialog .qa-av{color:#fff!important}
 .qa-group .qa-av{width:23px;height:23px;font-size:11.5px}
 .qa-row+.qa-group{margin-top:6px;padding-top:9px;border-top:1px dashed color-mix(in srgb,currentColor 26%,transparent)}
 .qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:4px 0}
+/* 小提示往上移，不要蓋住「送出 N 首待播」 */
+body:has(#dialog[open] .qa-form) #toast[data-overlay-feedback]{bottom:calc(92px + env(safe-area-inset-bottom))}
+.qa-row.is-new{border-radius:10px;scroll-margin:14px;animation:qa-new 1.4s ease-out}
+@keyframes qa-new{0%,45%{background:color-mix(in srgb,var(--qp-acc) 34%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--qp-acc) 34%,transparent)}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
 .qa-row.has-problem .qa-main b{color:color-mix(in srgb,#ff4f7b 68%,currentColor)}
 .qa-main{flex:1 1 0;min-width:0;padding-right:4px;line-height:1.35}
 html dialog#dialog .qa-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
