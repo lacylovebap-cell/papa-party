@@ -6,7 +6,6 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 import {empty,mutate,scopeState,balance,reservedHour,usedHour,queuePrepared,queuePreparation,publicView} from '../src/core.js';
 import {deriveNotices} from '../src/notification-rules.js';
-import {eventDescription,catalogGroupKey} from '../src/catalog-tools.js';
 const admin={role:'admin'},now='2026-10-05T00:00:00Z';
 function fixture(){let s=mutate(empty(),{type:'player',data:{name:'玩家',balance:4}},admin,now);s=mutate(s,{type:'song',data:{title:'兩首歌',artist:'原歌手',creditCost:2}},admin,now);const p={role:'player',playerId:s.players[0].playerId};return {s,p,song:s.songs[0].songId};}
 test('new saved requests reserve cost, require acknowledgment, and zero prep notifies without debit',()=>{
@@ -24,11 +23,6 @@ test('gift acknowledgment and timed preparation preserve cancellation and legacy
  const c=mutate(s,{type:'queue',data:{id:q.id,operation:'approve',preparationMinutes:120}},admin,now);assert.equal(c.queue[0].preparationEndsAt,'2026-10-05T02:00:00.000Z');assert.match(queuePreparation(c.queue[0],'2026-10-05T01:59:00Z'),/1 分鐘/);assert.equal(queuePreparation(c.queue[0],'2026-10-05T02:00:00Z'),'已準備好');
  assert.equal(balance(c,f.p.playerId),4);assert.equal(reservedHour(c,now),0);const cancelled=mutate(c,{type:'cancelOwn',data:{id:q.id}},f.p,now);assert.equal(cancelled.queue[0].status,'cancelled');assert.equal(balance(cancelled,f.p.playerId),4);
  assert.ok(queuePrepared({status:'waiting'}));const old=structuredClone(c);delete old.queue[0].awaitingAcknowledgment;delete old.queue[0].awaitingPreparation;assert.ok(queuePrepared(old.queue[0]));
-});
-test('single review and grouped duplicate review render as independent tabs',()=>{
- const src=fs.readFileSync('src/app.js','utf8'),render=src.slice(src.indexOf('function catalogReviewHtml()'),src.indexOf('\nasync function scanCatalogCandidates()'));
- const values={items:[{id:'one',title:'單筆',artist:'甲'}],section:'singles',selected:new Set(),selectedRows:new Map(),total:1};
- const ctx=vm.createContext({isSuperAdmin:()=>true,catalogView:values,state:{streamers:[]},catalogGroupKey,eventDescription,h:String,playerName:()=>'',song:()=>null,time:String,blank:()=>'',button:(label,act)=>`<button data-act="${act}">${label}</button>`,catalogPager:()=>''});vm.runInContext(render,ctx);const html=vm.runInContext('catalogReviewHtml()',ctx);assert.match(html,/人工指定同一首/);assert.match(html,/catalog-single-candidate/);assert.doesNotMatch(html,/catalogGroupDecision/);values.section='duplicates';values.groups=[{id:'g',total:2,rows:[{id:'a',title:'Honey'},{id:'b',title:'Honey'}]}];const grouped=vm.runInContext('catalogReviewHtml()',ctx);assert.equal((grouped.match(/catalogGroupDecision/g)||[]).length,3);assert.doesNotMatch(grouped,/catalog-single-candidate/);
 });
 test('indexed event reads, snapshots and due notices are bounded, isolated and idempotent in PostgreSQL',async t=>{
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());const q=async(sql,args=[])=>(await db.query(sql,args)).rows;

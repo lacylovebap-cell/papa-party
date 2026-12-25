@@ -190,7 +190,7 @@ export function createCatalogHome(ctx){
  }
  function autoHtml(){
   if(!superAdmin()||!view.auto)return '';const a=view.auto;
-  return '<div class="ch-auto"><p>✓ 新歌都自動整理好了<small>主播加的歌會自己放進曲庫，不用審核'+(a.waiting?'。還有 '+a.waiting+' 首 AI 正在看':'')+'</small></p>'
+  return '<div class="ch-auto"><p>'+(a.waiting?'還有 '+a.waiting+' 首新歌，AI 正在看<small>其他的都自動放好了，這'+(a.waiting>1?'幾':'')+'首看完也會自己放進去':'✓ 新歌都自動整理好了<small>主播加的歌會自己放進曲庫，不用審核')+'</small></p>'
    +btn('最近新加 '+(a.total||0)+' 首 ›','go','recent')+(a.issues?btn('主播回報 '+a.issues+' 則 ›','go','issues'):'')+'</div>';
  }
  function pager(s){
@@ -222,7 +222,7 @@ export function createCatalogHome(ctx){
  const back=title=>'<div class="ch-back">'+btn('‹ 回曲庫','go','home')+'<h2>'+h(title)+'</h2></div>';
  function recentHtml(){
   const s=view.recent,a=view.auto||{};
-  return back('最近整理')+'<p class="ch-intro">主播加的歌，系統已經自己放好了。覺得放錯，按「改」就好。'+(a.waiting?'還有 '+a.waiting+' 首同歌名的歌，AI 正在看，大約 20 分鐘內會放好。':'')+'</p>'
+  return back('最近整理')+'<p class="ch-intro">主播加的歌，系統已經自己放好了。覺得放錯，按「改」就好。'+(a.waiting?'還有 '+a.waiting+' 首 AI 正在看，看完會自己放好。':'')+'</p>'
    +'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','新加的'],['unsure','AI 不確定的'],['same','本來就有的']].map(([id,label])=>btn(label+(id==='unsure'&&a.unsure?' '+a.unsure:''),'kind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>'
    +(s.items.length?'<div class="ch-list">'+s.items.map(row=>{const v=row.variant||row;return '<div class="ch-item"><div><b>'+h(v.title)+'</b> '+h(v.artist||'')+(isPlain(v)?'':chip(v))+'<p>'+h(recentText(row))+'</p><small>'+h(who(row.streamerId))+'加的 · '+h(shortTime(row.at))+'</small></div><div class="ch-do">'+btn('改','fix',row.id,'','aria-label="改《'+h(v.title)+'》"')+'</div></div>';}).join('')+'</div>':note(s,s.kind==='unsure'?'沒有不確定的歌':'最近沒有新加的歌'))+pager(s);
  }

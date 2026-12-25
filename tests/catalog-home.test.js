@@ -29,7 +29,8 @@ const xmas=families(['f1','聖誕結',{id:'v1',artist:'陳奕迅'},{id:'v2',arti
 test('打開只讀一次；總裁看得到自動整理了幾首，主播看不到',async()=>{
  const u=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,unsure:1,waiting:2,issues:1}}}}),html=await u.open();
  assert.equal(u.calls.length,1,'打開一頁只有一次讀取');assert.deepEqual(plain(u.calls[0]),{op:'catalogReviewList',status:'families',withAuto:true,q:'',language:'',versionKind:'',versionLabel:'',membership:'all',sort:'newest',lyricsFilter:'all',limit:20,offset:0,management:true});
- assert.match(html,/新歌都自動整理好了/);assert.match(html,/最近新加 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/還有 2 首 AI 正在看/);assert.match(html,/data-id="menu"/);
+ assert.match(html,/還有 2 首新歌，AI 正在看/);assert.doesNotMatch(html,/整理好了/,'AI 還沒看完就不說都好了');assert.match(html,/最近新加 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/data-id="menu"/);
+ const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,unsure:0,waiting:0,issues:0}}}}),done=await calm.open();assert.match(done,/✓ 新歌都自動整理好了/);assert.doesNotMatch(done,/AI 正在看|主播回報/);
  u.home.html();u.home.html();await tick();assert.equal(u.calls.length,1,'畫面重畫不會再讀');
  const s=setup({president:false,reply:{catalogReviewList:xmas}}),mine=await s.open();
  assert.doesNotMatch(mine,/自動整理|data-id="menu"|主播回報/);assert.match(mine,/我回報過的問題/);
