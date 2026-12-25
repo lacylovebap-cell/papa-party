@@ -352,8 +352,8 @@ export function createCatalogHome(ctx){
   const count=r=>found.get(r.variantId)?.streamerCount||0,first=[...rows].sort((a,b)=>count(b)-count(a))[0],families=[...new Map(rows.map(r=>[r.familyId,r])).values()];
   const names=rows.map(r=>[r.variantId,songName(r)]),one=ids.length===2?'這兩筆':'這 '+ids.length+' 筆',alike=new Set(rows.map(r=>String(r.artist||'').toLowerCase().replace(/\s+/g,'')+'|'+versionName(r))).size===1||families.length<2;
   modal('合併','<div class="chd"><ul class="chd-list" style="margin:0;padding-left:20px">'+rows.map(r=>'<li>'+h(songName(r))+(count(r)?'<small> · '+count(r)+' 位主播在唱</small>':'')+'</li>').join('')+'</ul><p class="chd-who">'+one+'是？</p><div class="chd-list">'
-   +'<label class="chd-opt"><input type="radio" name="how" value="same" '+(alike?'checked':'')+'><span>完全一樣，重複了<small>只留一筆，用另外幾筆的主播會自動接過來</small></span></label>'+'<div data-ch-keep '+(alike?'':'hidden')+'>'+nativeSelect('keep','留下哪一筆',names,first.variantId)+'</div>'
-   +(families.length>1?'<label class="chd-opt"><input type="radio" name="how" value="versions" '+(alike?'':'checked')+'><span>同一首歌，只是不同人唱或不同版本<small>都留著，放在同一首底下</small></span></label>':'')+'</div><p class="chd-who">主播自己的歌本、標籤、歌詞都不會變。</p></div>',async f=>{
+   +'<label class="chd-opt"><input type="radio" name="how" value="same" '+(alike?'checked':'')+'><span>完全一樣，重複了<small>只留一筆，用另外幾筆的主播會自動接過來，歌名照留下的那筆</small></span></label>'+'<div data-ch-keep '+(alike?'':'hidden')+'>'+nativeSelect('keep','留下哪一筆',names,first.variantId)+'</div>'
+   +(families.length>1?'<label class="chd-opt"><input type="radio" name="how" value="versions" '+(alike?'':'checked')+'><span>同一首歌，只是不同人唱或不同版本<small>都留著，放在同一首底下</small></span></label>':'')+'</div><p class="chd-who">主播自己的標籤、歌詞和備註都不會變。</p></div>',async f=>{
    if(ctx.offline())throw Error('預覽模式不能改正式的共同曲庫');
    const expectedVersions=versionsOf(rows);
    if(f.get('how')==='versions'){
