@@ -1,7 +1,8 @@
-// 12.25-GAME.1 阿碧遊戲屋。出題與記帳都在資料庫函式裡；這裡只檢查輸入、用伺服器驗過的身分呼叫。
+// 12.25-GAME.3 阿碧遊戲屋。出題與記帳都在資料庫函式裡；這裡只檢查輸入、用伺服器驗過的身分呼叫。
 export const GAME_OPS=new Set(['gameHome','gameStart','gameFinish']);
 export const GAME_MESSAGES={GAME_ACTOR_INVALID:'請重新登入後再玩',GAME_INPUT_INVALID:'遊戲資料不正確',GAME_PLAYER_ONLY:'這個遊戲只有玩家端能玩',GAME_ROOM_INVALID:'這位主播的歌本暫時不能出題',GAME_ROUND_LIMIT:'今天玩好多局了，休息一下明天再來喵',GAME_NOT_ENOUGH_SONGS:'這個範圍的歌還不夠出題，換一個試試',GAME_ROUND_MISSING:'找不到這一局，請重新開始',GAME_SCORE_INVALID:'分數資料不正確',GAME_ROUND_EXPIRED:'這一局放太久了，請重新開始'};
 const SPACE='space-001';
+const GAMES=new Set(['sneak','who','image','emoji','cat','mask','cards','chain','find','work','year']);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 
 export function createGameApi({api}){
@@ -19,7 +20,7 @@ export function createGameApi({api}){
   if(b.op==='gameHome')return api('/rest/v1/rpc/papa_game_home',common);
   if(b.op==='gameStart'){
    const mode=b.mode??'',target=b.target??'';
-   if(!['sneak','who','image'].includes(b.game)||!['','easy','hard'].includes(mode)||typeof target!=='string'||target.length>80)throw Error(GAME_MESSAGES.GAME_INPUT_INVALID);
+   if(!GAMES.has(b.game)||!['','easy','hard'].includes(mode)||typeof target!=='string'||target.length>80)throw Error(GAME_MESSAGES.GAME_INPUT_INVALID);
    return api('/rest/v1/rpc/papa_game_round_start',{...common,game:b.game,mode,target});
   }
   if(b.op==='gameFinish'){

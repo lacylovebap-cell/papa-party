@@ -29,10 +29,17 @@ test('沒登入、其他空間、亂填的內容都擋掉',async()=>{
  await assert.rejects(api.handle(null,{op:'gameHome'}),/請先登入/);
  await assert.rejects(api.handle({role:'player',playerId:'P1'},{op:'gameHome'}),/請先登入/);
  await assert.rejects(api.handle({...player,spaceId:'space-002'},{op:'gameHome'}),/還沒開放/);
- for(const body of [{game:'x'},{game:'who',mode:'brutal'},{game:'sneak',target:5},{game:'sneak',target:'a'.repeat(81)}])await assert.rejects(api.handle(player,{op:'gameStart',...body}),/遊戲資料不正確/);
+ for(const body of [{game:'x'},{game:['emoji']},{game:'who',mode:'brutal'},{game:'sneak',target:5},{game:'sneak',target:'a'.repeat(81)}])await assert.rejects(api.handle(player,{op:'gameStart',...body}),/遊戲資料不正確/);
  for(const body of [{round:'1',score:10},{round,score:141},{round,score:-1},{round,score:1.5},{round,score:'10'}])await assert.rejects(api.handle(player,{op:'gameFinish',...body}),/分數資料不正確/);
  assert.equal(calls.length,0);
  assert.ok(Object.keys(GAME_MESSAGES).every(k=>k.startsWith('GAME_')));
+});
+
+test('每一種玩法都送得到資料庫',async()=>{
+ calls.length=0;
+ const games=['sneak','who','image','emoji','cat','mask','cards','chain','find','work','year'];
+ for(const game of games)await api.handle({role:'player',accountId:account,playerId:'P1'},{op:'gameStart',game,mode:game==='who'?'easy':'',target:game==='sneak'?'papa':''});
+ assert.deepEqual(calls.map(([,body])=>body.game),games);
 });
 
 test('任何主播端帳號都能玩（不需要管理授權），其他管理操作照舊',()=>{

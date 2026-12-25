@@ -122,3 +122,8 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 
 12.25-GAME.2 = GAME.1 plus 修正：遊戲三個 op 驗身分時不帶「目前頁面的主播」（原本主播停在別人的頁面開遊戲會回「請先登入」，
 網站可能因此把主播登出）。無資料庫變更。退回：`party-api-12.25-GAME.1.js`（要整個拿掉遊戲用 `party-api-12.25-ADD.2.js`）。
+
+12.25-GAME.3 = GAME.2 plus 「歌歌躲貓貓」八種新玩法（`gameStart` 多認得 emoji、cat、mask、cards、chain、find、work、year；op 沒有增加）。
+需要先套 `202612250004_song_game_more.sql`、`202612250005_song_game_clue_words.sql`，並匯入 `papa_catalog_game_facts`
+（內容在私人 repo papa-ai-hub 的 `projects/pa-party-song-game/題庫/`，不放這裡；表是空的時候新玩法會回「歌還不夠出題」，舊玩法照常）。
+退回：先退前端，再重新部署 `party-api-12.25-GAME.2.js`；資料庫可以不動（舊版只會出原本三種），要拆的話用 `ops/song-game-more-rollback-20261225.sql`。
