@@ -115,3 +115,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 `202612250001_player_song_favs.sql`；`202612250002_host_board_quota_hold.sql` 讓主持看板跟著算占位。
 退回：重新部署 `party-api-12.24-CAT.1.js`；資料庫是新增的，不用跟著退（要拆的話用 `ops/player-song-favs-rollback-20261225.sql`
 和 `ops/host-board-quota-hold-rollback-20261225.sql`）。
+
+12.25-GAME.1 = ADD.2 plus 阿碧遊戲屋「歌歌躲貓貓」（op `gameHome`／`gameStart`／`gameFinish`：偷藏了沒、歌歌找主人、意象猜歌，
+猜歌賺小魚；只開放 `space-001`）。需要先套 `202612250003_song_game.sql`（只新增兩張表與函式）。
+退回：重新部署 `party-api-12.25-ADD.2.js`；資料庫是新增的，不用跟著退（要拆的話用 `ops/song-game-rollback-20261225.sql`）。

@@ -15,6 +15,7 @@ import {managementRpcRequest} from './management-rpc.js';
 import {createManagementProvision,MANAGEMENT_PROVISION_MESSAGES} from './management-provision.js';
 import {createThemeApi} from './theme-api.js';
 import {createZodiacApi} from './zodiac-api.js';
+import {createGameApi,GAME_OPS,GAME_MESSAGES} from './game-api.js';
 import {createAbiApi} from './abi-api.js';
 import {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES} from './practice-api.js';
 import {createSongAnalysisApi} from './song-analysis-api.js';
@@ -229,7 +230,7 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
   Object.assign(messages,{LISTENING_HISTORY_SCOPE_INVALID:'找不到主播的常聽歌單',LISTENING_HISTORY_ACTOR_INVALID:'無法查看其他玩家的常聽歌單',LISTENING_HISTORY_PLAYER_INVALID:'找不到此玩家',LISTENING_HISTORY_PAGE_INVALID:'常聽歌單分頁資料不正確',SONG_FAVORITES_SCOPE_INVALID:'找不到可收藏的主播空間',SONG_FAVORITES_ACTOR_INVALID:'登入已到期，請重新登入',SONG_FAVORITES_SONG_INVALID:'歌曲已隱藏或更新，請重新選擇',SONG_FAVORITES_INPUT_INVALID:'收藏資料不正確',SONG_FAVORITES_PAGE_INVALID:'收藏分頁資料不正確',PLAYER_FAV_LIMIT:'每位玩家最多記 20 首最愛',PLAYER_FAV_SONG_INVALID:'這首歌已經不在你的歌本',PLAYER_FAV_PLAYER_INVALID:'找不到這位玩家',PLAYER_FAV_INVALID:'最愛歌曲資料不正確',NEW_PRACTICE_SCOPE_INVALID:'找不到主播的新練歌曲',NEW_PRACTICE_PAGE_INVALID:'新練歌曲分頁資料不正確',STREAMER_REGISTRY_DUPLICATE:'主播網址已使用',STREAMER_REGISTRY_ACTOR_INVALID:'總裁登入已到期，請重新登入',
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
-  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
+  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
   let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
   if(snapshotInvalid)throw Object.assign(Error('通知列表已更新，請重新讀取第一頁'),{code:'NOTICE_SNAPSHOT_INVALID',rpcRejected:true});
   if(conflict)throw Object.assign(revisionConflictError(),{rpcRejected:rejected});
@@ -619,6 +620,8 @@ const themeApi=createThemeApi({api,publicBase:SB_URL,isSuper,isManager,managerRo
 const publicAppHomes=createPublicAppHomes({api});
 const zodiacApi=createZodiacApi({api:(path:string,body?:unknown)=>api(path,body),env:(k:string)=>Deno.env.get(k)});
 const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.8,maxOutputTokens:1024}),env:(k:string)=>Deno.env.get(k)});
+let gameApiInstance:any=null;
+const gameApi=()=>gameApiInstance||=createGameApi({api:(path:string,body?:unknown)=>api(path,body)});
 let songAnalysisInstance:any=null;
 const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048,timeoutMs:40000}),env:(k:string)=>Deno.env.get(k)});
 let practiceApiInstance:any=null;
@@ -651,6 +654,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   const everyone=(await api('/rest/v1/rpc/papa_streamer_directory',{})).filter((r:any)=>r.active&&(r.spaceId||'space-001')==='space-001');
   return respond(await abiApi.chat(who,room,b,everyone));
  }
+ if(typeof GAME_OPS!=='undefined'&&GAME_OPS.has(b.op))return respond(await gameApi().handle(who,b));
  if(typeof PRACTICE_OPS!=='undefined'&&PRACTICE_OPS.has(b.op))return respond(await practiceApi().handle(who,b));
  if(b.op==='themeAccess')return respond(await themeApi.access(who,b));
  if(b.op==='themeUpload')return respond(await themeApi.upload(who,b));

@@ -158,6 +158,11 @@ html[data-theme-v2="light"] .zd-music::after{opacity:.06}
 @keyframes zd-twinkle{50%{opacity:.15;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.zd-hero-entry,.zd-hero-entry::after,.zd-hero-entry i{animation:none}}
 .pm-zodiac{background:linear-gradient(110deg,color-mix(in srgb,var(--home-accent,#b69cf0) 16%,transparent),transparent 75%)!important}
+/* 12.25-GAME.1 首頁「娛樂」小選單：按鈕和旁邊的「跨主播點歌」同一排、同樣式（queue-plus.css） */
+.gm-fun-menu[hidden]{display:none}
+.gm-fun-menu{position:absolute;right:0;bottom:calc(100% + 10px);display:grid;gap:6px;width:max-content;min-width:172px;padding:8px;border-radius:18px;border:1px solid var(--home-line,#4a3679);background:linear-gradient(var(--home-panel,#191326),var(--home-panel,#191326)),var(--home-background,#14101f);box-shadow:0 12px 30px -8px #000a}
+.hero-entries .gm-fun-menu button{justify-content:flex-start;width:100%;min-height:38px;height:auto;margin:0;padding:0 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text,#f6f0ff) 14%,transparent);background:color-mix(in srgb,var(--home-text,#f6f0ff) 6%,transparent);color:var(--home-text,#f6f0ff);box-shadow:none;font-size:14px;font-weight:700;white-space:nowrap}
+.hero-entries .gm-fun-menu button:hover{background:color-mix(in srgb,var(--home-accent,#b69cf0) 20%,transparent);border-color:var(--home-accent,#b69cf0)}
 .pm-zodiac .pm-ico{position:relative;background:radial-gradient(circle at 35% 30%,#fff7,transparent 55%),linear-gradient(135deg,var(--home-accent,#b69cf0),#ff9fcd)!important;animation:zd-entry-pulse 2.4s ease-in-out infinite}
 .pm-zodiac .pm-ico::after{content:'✦';position:absolute;right:-3px;top:-4px;font-size:10px;color:#ffe9a8;text-shadow:0 0 6px #ffe59a;animation:zd-twinkle 1.6s ease-in-out infinite}
 @keyframes zd-entry-pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--home-accent,#b69cf0) 25%,transparent),0 0 16px color-mix(in srgb,var(--home-accent,#b69cf0) 70%,transparent)}}

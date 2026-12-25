@@ -1,0 +1,164 @@
+/* 12.25-GAME.1 阿碧遊戲屋。顏色全部跟主播主題（--home-*），深淺色都可讀；選擇器用 .gm- 不影響全站。
+   按鈕與輸入框用 #gm-dialog：網站預設皮膚 skin.css 的權重很高，只用 class 會被蓋掉。 */
+html dialog.gm-dialog,html #gm-bubble{
+ --gm-acc:var(--home-accent,#b69cf0);--gm-text:var(--home-text,#f6f0ff);--gm-panel:var(--home-panel,#1f1830);--gm-bg:var(--home-background,#140f22);
+ --gm-btn:var(--home-button,#8a62d6);--gm-btn-text:var(--home-buttonText,#fff);
+ --gm-pink:color-mix(in srgb,var(--gm-acc) 45%,#ff6fb5);--gm-strong:color-mix(in srgb,var(--gm-acc) 45%,var(--gm-text));
+ --gm-sub:color-mix(in srgb,var(--gm-text) 70%,transparent);--gm-line:color-mix(in srgb,var(--gm-text) 16%,transparent);
+ --gm-soft:color-mix(in srgb,var(--gm-text) 6%,transparent);--gm-chip:color-mix(in srgb,var(--gm-acc) 17%,transparent);
+ --gm-drop:color-mix(in srgb,var(--gm-acc) 34%,transparent);--gm-butter:color-mix(in srgb,#ffd35c 24%,transparent);
+ --gm-good:#5fd6a6;--gm-bad:#ff91a6;color-scheme:dark}
+html[data-theme-v2="light"] dialog.gm-dialog,html[data-theme-v2="light"] .gm-bubble{
+ --gm-pink:color-mix(in srgb,var(--gm-acc) 40%,#c2246c);--gm-strong:color-mix(in srgb,var(--gm-acc) 40%,var(--gm-text));
+ --gm-butter:color-mix(in srgb,#ffd35c 48%,transparent);--gm-good:#0d6f4a;--gm-bad:#b4254a;color-scheme:light}
+
+html dialog.gm-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 20px));height:min(700px,calc(100% - 40px));height:min(700px,calc(100dvh - 40px));max-width:none;max-height:none;padding:0;border:0;border-radius:28px;background:transparent;color:var(--gm-text);box-shadow:none;overflow:visible;font-size:15px;line-height:1.55;text-align:left}
+html dialog.gm-dialog:not([open]){display:none}
+html dialog.gm-dialog::backdrop{background:rgba(14,6,30,.62)}
+.gm-win{position:relative;display:flex;flex-direction:column;box-sizing:border-box;height:100%;overflow:hidden;border-radius:28px;border:2px solid var(--gm-line);
+ background:radial-gradient(color-mix(in srgb,var(--gm-acc) 15%,transparent) 2px,transparent 2.6px) 0 0/26px 26px,linear-gradient(var(--gm-panel),var(--gm-panel)),var(--gm-bg);box-shadow:0 24px 60px #0008}
+.gm-dialog.gm-enter .gm-win{animation:gm-appear .22s ease-out}
+#gm-dialog *,.gm-bubble{box-sizing:border-box}
+#gm-dialog h2,#gm-dialog h3,#gm-dialog p{margin:0;letter-spacing:0;color:inherit}
+#gm-dialog small{font-size:12.5px;color:var(--gm-sub)}
+
+.gm-head{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:2px solid var(--gm-line);background:var(--gm-soft)}
+.gm-face{width:36px;height:38px;object-fit:contain;flex:none}
+#gm-dialog .gm-title{flex:1;min-width:0;font-size:19px;line-height:1.3;color:var(--gm-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-wallet{background:var(--gm-butter);border-radius:99px;padding:2px 10px;font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gm-body{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:12px 12px 30px}
+
+/* 按鈕：像可以按下去的軟糖。蓋掉全站按鈕的固定高度、滑過底色和不換行 */
+html #gm-dialog button{font-family:inherit;letter-spacing:0;text-transform:none}
+html #gm-dialog .gm-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;height:auto;margin:0;padding:8px 12px;border:2px solid var(--gm-line);border-radius:18px;background:var(--gm-soft);color:var(--gm-text);box-shadow:0 4px 0 var(--gm-drop);font-size:15px;font-weight:600;line-height:1.35;white-space:normal;overflow:visible;overflow-wrap:anywhere;cursor:pointer}
+@media (hover:hover){html #gm-dialog .gm-b:hover{background:var(--gm-chip);border-color:var(--gm-acc);color:var(--gm-text)}}
+html #gm-dialog .gm-b:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--gm-drop)}
+html #gm-dialog .gm-b:disabled{opacity:.5;cursor:default;box-shadow:none}
+html #gm-dialog .gm-go,html #gm-dialog .gm-go:hover{background:var(--gm-btn);border-color:transparent;color:var(--gm-btn-text)}
+@media (hover:hover){html #gm-dialog .gm-go:hover{filter:brightness(1.06)}}
+html #gm-dialog .gm-full{display:flex;width:100%;margin-top:14px;min-height:48px;font-size:16px}
+html #gm-dialog .gm-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;min-width:0;min-height:0;margin:0;padding:0;border:2px solid var(--gm-line);border-radius:50%;background:var(--gm-soft);color:var(--gm-text);box-shadow:none;font-size:14px;line-height:1}
+html #gm-dialog .gm-back{display:inline-flex;align-items:center;min-height:30px;height:auto;margin:0;padding:3px 12px;border:0;border-radius:99px;background:var(--gm-chip);color:var(--gm-text);box-shadow:none;font-size:13px;line-height:1.3;white-space:nowrap}
+html #gm-dialog button:focus-visible,html #gm-dialog select:focus-visible,html #gm-dialog input:focus-visible,html #gm-bubble:focus-visible{outline:3px solid var(--gm-acc);outline-offset:2px}
+
+.gm-lead,.gm-fine,.gm-cap{text-align:center;color:var(--gm-sub);font-size:13px}
+.gm-lead{margin-bottom:10px!important}.gm-fine{margin-top:16px!important}.gm-cap{margin-top:10px!important}
+#gm-dialog .gm-sec{font-size:15px;margin:6px 4px 8px}
+html #gm-dialog .gm-tile{display:flex;justify-content:flex-start;gap:14px;width:100%;margin-bottom:12px;padding:12px 16px;text-align:left;font-size:17px}
+.gm-tile i,.gm-lvl i{font-style:normal;font-size:30px;line-height:1.2}
+.gm-tile small,.gm-lvl small{display:block;font-weight:400}
+#gm-dialog .gm-ask-big{text-align:center;font-size:19px;margin:20px 0 14px}
+.gm-pick{display:grid;gap:12px}
+.gm-rooms{grid-template-columns:repeat(3,minmax(0,1fr))}
+html #gm-dialog .gm-rooms .gm-b,html #gm-dialog .gm-who .gm-b{flex-direction:column;gap:4px;min-height:76px;padding:8px 4px}
+html #gm-dialog .gm-rooms .gm-all{grid-column:1/-1;flex-direction:row;min-height:50px}
+html #gm-dialog .gm-lvl{flex-direction:column;gap:4px;min-height:96px;padding:14px;font-size:20px}
+
+.gm-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 30px}
+.gm-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:13.5px;text-align:center}
+.gm-paws{display:flex;flex:1;min-width:0;gap:2px;color:var(--gm-line)}
+.gm-paws span{display:flex;flex:0 1 21px;min-width:0;height:21px}
+.gm-paws svg{width:100%;height:100%}
+.gm-paws .gm-hit{color:var(--gm-pink)}
+.gm-paws .gm-miss{color:var(--gm-sub)}
+.gm-paws .gm-now{color:var(--gm-acc);animation:gm-wiggle 1.3s ease-in-out infinite}
+.gm-score{background:var(--gm-butter);border-radius:99px;padding:2px 12px;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+.gm-panel{position:relative;background:linear-gradient(var(--gm-soft),var(--gm-soft)),var(--gm-panel);border:2px solid var(--gm-line);border-radius:26px;padding:14px;box-shadow:0 6px 0 var(--gm-drop)}
+.gm-card{padding:18px 12px 16px;text-align:center}
+.gm-done{margin-top:30px}
+.gm-ear{position:absolute;top:-25px;width:54px;height:29px;overflow:visible}
+.gm-ear-l{left:22px}.gm-ear-r{right:22px}
+.gm-ear path{fill:var(--gm-panel);stroke:var(--gm-line);stroke-width:2}
+.gm-ear path+path{fill:var(--gm-chip);stroke:none}
+.gm-song{font-size:27px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.gm-song.gm-sm{font-size:17px}
+.gm-by{color:var(--gm-sub);font-size:14px;font-weight:400}
+#gm-dialog .gm-ask{margin-top:10px;font-size:16px}
+.gm-ask em{font-style:normal;font-weight:700;color:var(--gm-pink);font-size:21px}
+.gm-ans{display:flex;flex-wrap:wrap;justify-content:center;gap:11px 8px;margin-top:14px}
+html #gm-dialog .gm-halves .gm-b{flex:1 1 calc(50% - 8px);max-width:calc(50% - 4px);min-height:56px}
+html #gm-dialog .gm-who .gm-b{flex:0 0 calc(33.33% - 6px)}
+html #gm-dialog .gm-ans .gm-b.gm-picked{border-color:var(--gm-acc);background:var(--gm-chip);box-shadow:0 4px 0 var(--gm-acc)}
+html #gm-dialog .gm-ans .gm-b.gm-right{opacity:1;border-color:var(--gm-good);background:color-mix(in srgb,var(--gm-good) 22%,transparent)}
+html #gm-dialog .gm-ans .gm-b.gm-wrong{opacity:1;border-color:var(--gm-bad);background:color-mix(in srgb,var(--gm-bad) 22%,transparent)}
+html #gm-dialog .gm-ans .gm-b.gm-cut{opacity:.35;text-decoration:line-through;box-shadow:none}
+.gm-clues{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-bottom:9px}
+.gm-clues span{font-size:20px;background:var(--gm-chip);border-radius:99px;padding:4px 16px;transform:rotate(-2deg)}
+.gm-clues span:nth-child(even){transform:rotate(2deg);background:var(--gm-butter)}
+.gm-hints{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+html #gm-dialog .gm-hint-btn{display:inline-flex;align-items:center;gap:4px;min-height:32px;height:auto;margin:0;padding:3px 12px;border:2px dashed var(--gm-acc);border-radius:99px;background:transparent;color:var(--gm-text);box-shadow:none;font-size:14px}
+html #gm-dialog .gm-hint-btn:disabled{opacity:.4}
+#gm-dialog .gm-hint{margin-top:10px;color:var(--gm-strong)}
+
+.gm-fb{margin-top:18px}
+#gm-dialog .gm-fb h3{font-size:19px;line-height:1.35}
+.gm-verdict{display:flex;align-items:center;gap:10px}
+.gm-verdict img{width:80px;height:auto;flex:none}
+.gm-verdict div{min-width:0;overflow-wrap:anywhere}
+#gm-dialog .gm-ok{color:var(--gm-good)}#gm-dialog .gm-no{color:var(--gm-bad)}
+.gm-nb{white-space:nowrap}
+.gm-pop{animation:gm-pop .45s cubic-bezier(.3,1.6,.5,1)}
+.gm-owners{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;text-align:left}
+.gm-owners li{display:flex;align-items:center;gap:6px;margin:0;background:var(--gm-chip);border-radius:16px;padding:6px 8px 9px}
+.gm-owners .gm-nm{flex:1;min-width:0;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+#gm-dialog .gm-owners .gm-nm small{display:block;font-size:11.5px;word-break:normal}
+html #gm-dialog .gm-mini{flex:none;min-height:32px;padding:3px 10px;border-radius:13px;font-size:13.5px;box-shadow:0 3px 0 var(--gm-drop);white-space:nowrap;background:linear-gradient(var(--gm-soft),var(--gm-soft)),var(--gm-panel)}
+html #gm-dialog .gm-heart{min-width:40px;font-size:17px;color:var(--gm-pink)}
+html #gm-dialog .gm-heart[aria-pressed="true"]{background:var(--gm-pink);border-color:var(--gm-pink);color:#fff}
+.gm-has{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.gm-has>span,.gm-to{display:inline-flex;align-items:center;gap:5px;background:var(--gm-chip);border-radius:99px;padding:3px 12px 3px 4px;white-space:nowrap}
+.gm-av{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;color:#3b2853;text-shadow:none}
+.gm-has .gm-av,.gm-to .gm-av{width:24px;height:24px;font-size:13px}
+.gm-av0{background:#ffc4df}.gm-av1{background:#bce1ff}.gm-av2{background:#c6eebd}.gm-av3{background:#ffd8a8}.gm-av4{background:#dac8ff}.gm-av5{background:#fff0a8}
+.gm-big{font-size:38px;font-weight:700;line-height:1.2;color:var(--gm-pink)}
+.gm-card .gm-paws{justify-content:center;margin-top:10px}
+.gm-done img{display:inline-block;height:auto}
+.gm-row{display:flex;gap:10px;margin-top:14px}
+html #gm-dialog .gm-row .gm-b{flex:1;min-height:48px}
+.gm-lost{list-style:none;margin:6px 0 0;padding:0}
+.gm-lost>li{margin:0;padding:10px 0;border-bottom:2px dashed var(--gm-line);text-align:center}
+.gm-lost>li:last-child{border:0}
+.gm-board{margin-top:16px;box-shadow:none}
+#gm-dialog .gm-board h3{font-size:15px}
+.gm-board ol{list-style:none;margin:8px 0 0;padding:0}
+.gm-board li{display:flex;justify-content:space-between;gap:8px;margin:0;border-radius:12px;padding:4px 10px;font-variant-numeric:tabular-nums}
+.gm-board li.gm-me{background:var(--gm-chip);color:var(--gm-strong);font-weight:700}
+.gm-loading{display:grid;justify-items:center;gap:12px;padding:56px 0;color:var(--gm-sub)}
+.gm-loading img{width:110px;height:auto;animation:gm-bob 1.6s ease-in-out infinite}
+#gm-dialog .gm-error{text-align:center;color:var(--gm-bad);margin:10px 0}
+
+/* 點歌框：在遊戲裡直接開 */
+.gm-layer:empty{display:none}
+.gm-veil{position:absolute;inset:0;z-index:3;border-radius:28px;background:rgba(14,6,30,.55)}
+.gm-sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(var(--gm-panel),var(--gm-panel)),var(--gm-bg);border:2px solid var(--gm-line);border-radius:28px;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));text-align:center;animation:gm-up .22s ease-out}
+#gm-dialog .gm-sheet h3{font-size:18px;color:var(--gm-strong)}
+.gm-to{margin:8px 0}
+#gm-dialog .gm-cost{font-size:13.5px;background:var(--gm-chip);border-radius:14px;padding:8px 10px;margin:10px 0;white-space:pre-line;min-height:38px}
+#gm-dialog .gm-cost.gm-warn{color:var(--gm-bad)}
+#gm-dialog .gm-field{display:block;text-align:left;font-size:13.5px;font-weight:600;margin:10px 0 0;color:inherit}
+html #gm-dialog .gm-field input,html #gm-dialog .gm-field select{display:block;width:100%;min-height:40px;margin-top:4px;padding:6px 12px;border:2px solid var(--gm-line);border-radius:14px;background:var(--theme-input,var(--gm-bg));color:var(--gm-text);font-size:16px;font-weight:400}
+
+.gm-toast{position:absolute;left:50%;top:58px;z-index:6;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 28px);padding:4px 16px 4px 8px;border:2px solid var(--gm-pink);border-radius:99px;background:linear-gradient(var(--gm-panel),var(--gm-panel)),var(--gm-bg);box-shadow:0 8px 24px #0006;font-size:14px;line-height:1.4;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-10px);transition:opacity .25s,transform .25s,visibility .25s}
+.gm-toast.gm-on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.gm-toast img{width:40px;height:auto;flex:none}
+
+/* 縮小後的泡泡放左下角，避開右邊的訊息、小阿碧、主持泡泡；高度壓在左下角「開啟音效與通知」提示（離底 76px）之下 */
+html #gm-bubble{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:901;width:56px;height:56px;min-width:0;min-height:0;margin:0;padding:4px;border:3px solid var(--gm-pink);border-radius:50%;background:linear-gradient(var(--gm-panel),var(--gm-panel)),var(--gm-bg);color:var(--gm-text);box-shadow:0 8px 22px #0006;cursor:pointer;animation:gm-bob 2.6s ease-in-out infinite;display:block;overflow:visible}
+@media (hover:hover){html #gm-bubble:hover{border-color:var(--gm-acc)}}
+html #gm-bubble[hidden]{display:none}
+.gm-bubble img{width:100%;height:auto}
+.gm-bubble span{position:absolute;left:28px;top:-4px;padding:0 7px;border:1px solid var(--gm-line);border-radius:99px;background:linear-gradient(var(--gm-butter),var(--gm-butter)),var(--gm-panel);font-size:11.5px;line-height:1.6;white-space:nowrap}
+
+@keyframes gm-appear{from{opacity:0;transform:translateY(14px) scale(.93)}}
+@keyframes gm-up{from{transform:translateY(100%)}}
+@keyframes gm-bob{50%{transform:translateY(-3px)}}
+@keyframes gm-wiggle{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg) scale(1.15)}}
+@keyframes gm-pop{from{transform:scale(.3) rotate(-14deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){#gm-dialog *,.gm-bubble{animation:none!important;transition:none!important}}
+@media print{.gm-bubble{display:none!important}}
+/* 很窄的手機：標題不被切掉、名字不斷行 */
+@media (max-width:360px){
+ .gm-head{gap:5px;padding:8px}.gm-face{width:30px;height:32px}#gm-dialog .gm-title{font-size:16.5px}.gm-wallet{padding:2px 7px;font-size:12.5px}
+ html #gm-dialog .gm-ic{width:30px;height:30px}.gm-body{padding-left:8px;padding-right:8px}.gm-fb{padding:12px 10px}.gm-verdict img{width:62px}
+ .gm-owners li{gap:4px;padding:6px 6px 9px}.gm-owners .gm-av{width:24px;height:24px;font-size:13px}html #gm-dialog .gm-mini{padding:3px 7px;font-size:12.5px}html #gm-dialog .gm-heart{min-width:32px}
+}

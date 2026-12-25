@@ -4,6 +4,14 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'},SHUER={role:'主播',name:'樹兒'},XIAOBAI={role:'玩家',name:'小白'};
 export const WHATS_NEW=[
+ // ── 12/25 小遊戲「歌歌躲貓貓」 ──
+ {id:'2026-12-25-song-game-player',date:'2026-12-25',aud:'player',title:'🐾 新增小遊戲「歌歌躲貓貓」',parts:[
+  {sub:'從首頁「娛樂」進去',text:'首頁大圖右下角的「🎠 娛樂」點開就有「🐾 小遊戲」；原本的「今日星座」也收在這裡。偷藏了沒、歌歌找主人、意象猜歌，猜歌賺小魚。',by:PAPA},
+  {sub:'喜歡的歌直接收藏、提歌、現點',text:'猜完可以直接收藏、提歌或現點，遊戲不會中斷；歌本裡沒有的歌可以直接許願。',by:PAPA},
+ ]},
+ {id:'2026-12-25-song-game-streamer',date:'2026-12-25',aud:'streamer',title:'🐾 新增小遊戲「歌歌躲貓貓」',parts:[
+  {sub:'待播頁多了「🐾 小遊戲」',text:'沒歌的時候可以玩歌歌找主人、意象猜歌賺小魚（訊息泡泡「動態」裡的「娛樂」也能打開）。',by:PAPA},
+ ]},
  // ── 12/25 排隊中浮窗、玩家中心、加待播更快 ──
  {id:'2026-12-25-own-bar-player',date:'2026-12-25',aud:'player',title:'🎵 排隊中的歌，在哪一頁都能換歌、取消',parts:[
   {sub:'排隊中浮窗',text:'有點歌或提歌時，每一頁最上面都會顯示正在排的歌，可以直接換歌或取消。',by:XIAOBAI},

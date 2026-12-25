@@ -15,6 +15,8 @@ export function managerPermissionRequirement(body){
  if(reports.has(op))return 'reports';
  // 主播記的玩家最愛歌曲：加待播時會用到，跟待播同一個授權。
  if(['playerLoves','playerFavSet','playerFavOrder'].includes(op))return 'queue';
+ // 阿碧遊戲屋只動自己的小魚，任何主播端帳號都能玩。
+ if(op==='gameHome'||op==='gameStart'||op==='gameFinish')return null;
  if(op==='achievementCollection')return null;
  if(typeof op==='string'&&/^(achievement|medal)/.test(op))return 'players';
  if(op==='playerManagementPage'||op==='playerProvision'||op==='playersArchive'||op==='playerArchive')return 'players';
