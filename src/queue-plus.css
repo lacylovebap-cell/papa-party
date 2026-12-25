@@ -10,6 +10,13 @@ html body #app#app :is(.queue-add-row,.queue-row) button.action-help{display:inl
 /* 沒有設主題的主播，後台最上面那條原本是白底白字；有主題的不變 */
 html:not(.skin-a) body .admin-banner{background:linear-gradient(135deg,color-mix(in srgb,var(--home-accent,#785397) 22%,transparent),transparent 70%),var(--home-panel,#1d1728)}
 
+/* 第一次來會跳的「開啟音效與通知」：頁首有毛玻璃，fixed 會跟著頁首跑，原本半截跑到畫面外、也會蓋到排隊中的按鈕。
+   改成固定在畫面左下角，避開右邊的泡泡。 */
+html body #header#header .notice-first-setup{left:12px;right:auto;bottom:auto;top:calc(100vh - 76px);top:calc(100dvh - 76px - env(safe-area-inset-bottom,0px));transform:translateY(-100%);
+ background:var(--home-panel,#21192d);border-color:color-mix(in srgb,var(--qp-acc) 55%,transparent)}
+html body #header#header .notice-first-setup>button{min-height:36px!important;padding:0 13px!important;border-radius:999px!important;box-shadow:none!important;font-size:13px!important;font-weight:700!important;color:var(--qp-text)!important;background:var(--qp-fill)!important;border:1px solid var(--qp-line)!important}
+html body #header#header .notice-first-setup>button:first-child{color:#fff!important;background:var(--qp-main)!important;border-color:transparent!important}
+
 /* ---------- 排隊中浮窗：黏在頁首下緣，跟著每一頁 ---------- */
 #own-bar-slot:empty{display:none}
 #own-bar-slot{max-width:1120px;margin:0 auto;padding:0 13px 8px;box-sizing:border-box}
