@@ -1,6 +1,8 @@
-/* 12.25-ADD.1 排隊中浮窗、我的存歌卡片、新增待播小框、玩家最愛、提1／提滿
-   頁面上的顏色跟著主播主題（--home-*）；彈窗裡用 currentColor，深淺主題都看得清楚。 */
-:root{--qp-acc:var(--home-accent,#b98cf0);--qp-text:var(--home-text,#f1ecf7);--qp-line:color-mix(in srgb,var(--qp-text) 16%,transparent);--qp-fill:color-mix(in srgb,var(--qp-text) 6%,transparent)}
+/* 12.25-ADD.2 排隊中浮窗、我的存歌、新增待播三步驟、玩家愛聽的歌、提1／提滿、玩家中心
+   顏色都跟著主播主題（--home-*）；彈窗裡用 currentColor，深淺主題都看得清楚。
+   #app#app、#dialog#dialog 是刻意的：淺色主題的共用按鈕規則權重很高，這裡要蓋得過。 */
+:root{--qp-acc:var(--home-accent,#b98cf0);--qp-text:var(--home-text,#f1ecf7);--qp-line:color-mix(in srgb,var(--qp-text) 14%,transparent);--qp-fill:color-mix(in srgb,var(--qp-text) 6%,transparent);
+ --qp-main:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))}
 
 /* ---------- 排隊中浮窗：黏在頁首下緣，跟著每一頁 ---------- */
 #own-bar-slot:empty{display:none}
@@ -9,129 +11,246 @@
 html .own-bar{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 7px 6px 11px;border-radius:15px;color:var(--qp-text);
  background:linear-gradient(120deg,color-mix(in srgb,var(--qp-acc) 26%,var(--home-panel,#1d1728)),color-mix(in srgb,var(--qp-acc) 9%,var(--home-panel,#1d1728)));
  border:1px solid color-mix(in srgb,var(--qp-acc) 55%,transparent);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--qp-acc) 70%,#000)}
-.ob-tag{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.ob-tag{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;font-weight:700;white-space:nowrap}
 .ob-tag i{width:7px;height:7px;border-radius:50%;background:var(--qp-acc);animation:ob-pulse 1.8s ease-in-out infinite}
 @keyframes ob-pulse{50%{opacity:.35;transform:scale(.72)}}
-@media(prefers-reduced-motion:reduce){.ob-tag i{animation:none}}
 .ob-text{display:flex;flex-direction:column;flex:1 1 0;min-width:0;line-height:1.3;text-align:left}
 .ob-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:800}
-.ob-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;opacity:.78}
+.ob-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;opacity:.8}
 .ob-act{display:inline-flex;gap:5px;flex:none}
-html body :is(#app,#header) .ob-act button{display:inline-grid!important;place-items:center;min-width:0!important;min-height:31px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;box-shadow:none!important;font-size:12px!important;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;color:inherit!important;
+html body #header#header .ob-act button{display:inline-grid!important;place-items:center;min-width:0!important;min-height:32px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;box-shadow:none!important;font-size:12px!important;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;color:inherit!important;
  border:1px solid color-mix(in srgb,var(--qp-text) 30%,transparent)!important;background:color-mix(in srgb,var(--qp-text) 9%,transparent)!important}
-html body :is(#app,#header) .ob-act button.ob-x{color:color-mix(in srgb,#ff4f7b 70%,var(--qp-text))!important;border-color:color-mix(in srgb,#ff5c86 55%,transparent)!important;background:color-mix(in srgb,#ff5c86 10%,transparent)!important}
-html body :is(#app,#header) .ob-act button:disabled{opacity:.45;cursor:progress}
-html body :is(#app,#header) .ob-act button:focus-visible,html body #header .ob-sum:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+html body #header#header .ob-act button.ob-x{color:color-mix(in srgb,#ff4f7b 70%,var(--qp-text))!important;border-color:color-mix(in srgb,#ff5c86 55%,transparent)!important;background:color-mix(in srgb,#ff5c86 10%,transparent)!important}
+html body #header#header .ob-act button:disabled{opacity:.45;cursor:progress}
+html body #header#header :is(.ob-act button,.ob-sum,.ob-all):focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
 html .own-bar.is-many{flex-direction:column;align-items:stretch;gap:0;padding:0}
-html body #header button.ob-sum{display:flex!important;align-items:center;gap:9px;width:100%;min-height:40px!important;margin:0!important;padding:0 12px!important;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;color:inherit!important;text-align:left;cursor:pointer}
-.ob-names{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
-.ob-caret{flex:none;font-size:11px;opacity:.85;white-space:nowrap}
+html body #header#header button.ob-sum{display:flex!important;align-items:center;gap:9px;width:100%;min-height:40px!important;margin:0!important;padding:0 12px!important;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;color:inherit!important;text-align:left;cursor:pointer}
+.ob-run{flex:1 1 0;min-width:0;overflow:hidden}
+.ob-roll{display:inline-flex;white-space:nowrap;font-size:13.5px;font-weight:700}
+.ob-roll em{padding-right:16px;font-style:normal}
+.ob-roll:not([data-rolling]) em:last-child{padding-right:0}
+.ob-run.is-rolling{-webkit-mask:linear-gradient(90deg,#0000,#000 12px,#000 calc(100% - 16px),#0000);mask:linear-gradient(90deg,#0000,#000 12px,#000 calc(100% - 16px),#0000)}
+.is-rolling .ob-roll{will-change:transform;animation:ob-roll 12s linear infinite}
+.is-rolling .ob-roll em{padding-right:26px!important}
+.ob-sum:is(:hover,:focus-visible) .ob-roll{animation-play-state:paused}
+@keyframes ob-roll{to{transform:translateX(-50%)}}
+.ob-caret{flex:none;font-size:11.5px;opacity:.9;white-space:nowrap}
 .ob-caret i{font-style:normal}
-.ob-list{max-height:min(46dvh,300px);overflow:auto;padding:0 8px 8px 12px;-webkit-overflow-scrolling:touch}
+.ob-list{padding:0 8px 0 12px}
 .ob-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--qp-line)}
+html body #header#header button.ob-all{display:block;width:100%;min-height:38px!important;margin:0!important;padding:0 12px!important;border:0!important;border-top:1px solid var(--qp-line)!important;border-radius:0 0 14px 14px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;text-align:center;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.ob-tag i,.is-rolling .ob-roll{animation:none}.ob-run.is-rolling{overflow-x:auto}}
 
-/* ---------- 首頁：我的存歌 ---------- */
-.mc{display:flex;flex-direction:column;gap:7px;container-type:inline-size}
-html #app .mc small{display:block;margin:0;font-size:10.5px;line-height:1.45}
-html #app .mc-nums{display:flex;gap:6px}
-html #app .mc-nums>span{flex:1 1 0;min-width:0;padding:4px 4px 5px;border-radius:12px;border:1px solid var(--qp-line);background:var(--qp-fill);font-size:11px;line-height:1.25;text-align:center;white-space:nowrap}
-html #app .mc-nums small{opacity:.8}
-html #app .mc-nums b{display:inline;margin:0;font-size:15px;line-height:1.15;font-weight:800;color:inherit}
-.mc-queue{padding:2px 9px 3px;border-radius:13px;border:1px solid color-mix(in srgb,var(--qp-acc) 42%,transparent);background:color-mix(in srgb,var(--qp-acc) 9%,transparent);text-align:left}
-html body #app .mc-queue button.mc-queue-t{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:26px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:11px!important;font-weight:700;color:inherit!important;cursor:pointer}
-html body #app .mc-queue button.mc-queue-t:focus-visible{outline:2px solid var(--qp-acc)}
-.mc-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--qp-line)}
-.mc-row .ob-text b{font-size:13px}
-html body #app .mc-row .ob-act button{min-height:28px!important;padding:0 10px!important;font-size:11px!important}
-html #app .mc-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:5px}
-html #app .mc-links>button{margin:0!important;width:100%;min-width:0;min-height:29px!important;padding:0 2px!important;font-size:11.5px!important;white-space:nowrap}
-@container(max-width:260px){
- .mc-row{flex-wrap:wrap;gap:5px}.mc-row .ob-text{flex:1 1 100%}.mc-row .ob-act{width:100%}html body #app .mc-row .ob-act button{flex:1 1 0}
+/* ---------- 首頁大圖右下角：兩顆小按鈕並排，不佔版面 ---------- */
+.hero-entries{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:5px}
+html body #app#app .hero-entries>button{position:relative!important;right:auto!important;bottom:auto!important;display:inline-flex!important;align-items:center;justify-content:center;min-width:0!important;min-height:23px!important;height:23px;margin:0!important;padding:0 8px!important;border-radius:99px!important;border:1px solid #ffffff59!important;font-size:10px!important;font-weight:700!important;letter-spacing:0!important;line-height:1!important;white-space:nowrap;color:#fff!important;cursor:pointer;
+ background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 70%,#1a1030cc),color-mix(in srgb,var(--qp-acc) 34%,#8b3f74cc))!important;box-shadow:0 3px 10px -4px #000!important}
+/* 看起來小，手指按得到的範圍大一點 */
+.hero-entries>button::before{content:'';position:absolute;inset:-9px -2px}
+.hero-entries .zd-hero-entry i{font-size:8px!important}
+html body #app#app .hero-entries>button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* ---------- 一首歌一列：首頁我的存歌、玩家中心共用 ---------- */
+html #app#app .pc-song{display:flex!important;align-items:center;gap:8px;min-height:50px;margin:0;padding:5px 0!important;border:0;border-top:1px solid var(--qp-line);background:none}
+html #app#app .pc-song:first-child{border-top:0}
+html #app#app .pc-t{display:block;flex:1 1 0;min-width:0;text-align:left;line-height:1.35}
+html #app#app .pc-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:700;line-height:1.35}
+html #app#app .pc-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:12px;line-height:1.4;opacity:.78}
+html #app#app .pc-song>.song-actions{display:flex!important;flex:none;flex-wrap:nowrap;gap:6px;width:auto;max-width:none!important;margin:0!important}
+html #app#app .pc-song>.song-actions>button{flex:none;min-width:0!important;min-height:32px!important;margin:0!important;padding:0 12px!important;font-size:12.5px!important}
+html #app#app .pc-song>.favorite-song{flex:none;width:28px;min-width:28px!important;min-height:36px!important;margin:0 0 0 -4px!important;font-size:21px!important}
+html #app#app .pc-song>input[type=checkbox]{flex:none;width:19px;height:19px;min-height:0;margin:0 3px 0 0;accent-color:var(--qp-acc)}
+html #app#app .pc-none{margin:0;padding:12px 2px;font-size:13px;line-height:1.5;opacity:.78}
+.lv-no{flex:none;width:18px;text-align:center;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;color:color-mix(in srgb,#ffb800 72%,var(--qp-text))}
+html body :is(dialog#dialog#dialog,#app#app) .lv-no{color:color-mix(in srgb,#ffb800 74%,var(--qp-text))}
+
+/* 切換格、分類、整排按鈕 */
+html #app#app :is(.pc-seg,.pc-tabs){display:flex;gap:2px;margin:0;padding:3px;border:1px solid var(--qp-line);border-radius:14px;background:color-mix(in srgb,var(--qp-text) 5%,transparent)}
+html #app#app :is(.pc-seg,.pc-tabs)>button{flex:1 1 0;min-width:0!important;min-height:34px!important;margin:0!important;padding:0 4px!important;border:0!important;border-radius:11px!important;background:none!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:13.5px!important;font-weight:600;opacity:.78;white-space:nowrap}
+html #app#app :is(.pc-seg,.pc-tabs)>button.active{opacity:1;color:#fff!important;font-weight:800;background:var(--qp-main)!important}
+html #app#app .pc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+html #app#app .pc-chips>button{min-width:0!important;min-height:32px!important;margin:0!important;padding:0 13px!important;border-radius:99px!important;border:1px solid var(--qp-line)!important;background:none!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:13px!important;font-weight:600;white-space:nowrap}
+html #app#app .pc-chips>button.active{color:#fff!important;border-color:transparent!important;background:var(--qp-main)!important}
+html #app#app :is(.mc-all,.pc-wide){display:block;width:100%;min-height:38px!important;margin:4px 0 0!important;padding:0 10px!important;border-radius:12px!important;font-size:13px!important;font-weight:700}
+html #app#app :is(.mc-all,.pc-link){border:0!important;background:none!important;box-shadow:none!important;color:color-mix(in srgb,var(--qp-acc) 48%,var(--qp-text))!important}
+html #app#app .pc-link{min-width:0!important;min-height:30px!important;margin:0!important;padding:0 4px!important;font-size:13px!important;font-weight:700;white-space:nowrap}
+html #app#app :is(.pc-seg,.pc-tabs,.pc-chips,.pc-stats,.pc-shelf,.pc-money)>button:focus-visible,html #app#app :is(.mc-all,.pc-link,.pc-wide):focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+
+/* ---------- 首頁：我的存歌（手機改成整排，右邊才放得下提歌、現點） ---------- */
+.mc{display:flex;flex-direction:column;gap:9px;text-align:left}
+html #app#app .mc-pills{display:inline-flex;gap:5px;margin-left:auto}
+html #app#app .mc-pills>span{padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--qp-text) 9%,transparent);font-size:12px;line-height:1.4;white-space:nowrap}
+html #app#app .mc-pills b{display:inline;margin:0;font-size:14px;font-weight:800;color:inherit}
+html #app#app .mc-held{display:block;margin:-4px 0 0;font-size:11.5px;opacity:.75}
+@media(max-width:700px){
+ html #app#app .custom-home>:is(.home-module-fate,.home-module-credits){grid-column:1/-1}
+ html #app#app .mini-pair{grid-template-columns:minmax(0,1fr)}
+ /* 今天聽什麼：骰子和分類放同一排，整張卡矮一截 */
+ html #app#app :is(.home-module-fate,.mini-pair) .fate-toolbar{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 9px}
+ html #app#app :is(.home-module-fate,.mini-pair) .fate-toolbar select{flex:1 1 0;min-width:0;width:auto;margin:0}
+ html #app#app :is(.home-module-fate,.mini-pair) .fate-toolbar .dice-button{flex:none;margin:-6px 4px -4px 0!important;font-size:36px!important}
+ html #app#app :is(.home-module-fate,.mini-pair) .fate{padding:9px 12px}
 }
 
-/* ---------- 玩家中心：快捷鈕一排 ---------- */
-.center-quick{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
-html #app .center-quick>button{margin:0!important}
-
-/* 常聽歌單改成點開才看：手機上次數和按鈕不要黏在一起 */
-html dialog#dialog #listening-panel .song{display:flex;align-items:center;gap:8px}
-html dialog#dialog #listening-panel .song>.info{flex:1 1 0;min-width:0}
-html dialog#dialog #listening-panel .song>b{flex:none;font-size:13px;opacity:.85}
-html dialog#dialog #listening-panel .song-actions{display:flex!important;flex:none;flex-wrap:nowrap;gap:6px;max-width:none!important;margin:0!important}
-html dialog#dialog #listening-panel .song-actions>button{margin:0!important;padding:0 12px!important}
+/* ---------- 玩家中心 ---------- */
+.pc{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:640px;margin:0 auto}
+html #app#app .pc-hero{position:relative;overflow:hidden;padding:17px 16px 15px;border-radius:22px;color:#fff;border:1px solid color-mix(in srgb,var(--qp-acc) 45%,transparent);
+ background:radial-gradient(120% 150% at 100% 0,color-mix(in srgb,var(--qp-acc) 78%,#d0507f) 0,color-mix(in srgb,var(--qp-acc) 58%,#3a1f63) 45%,color-mix(in srgb,var(--qp-acc) 24%,#1b1130) 100%);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--qp-acc) 80%,#000)}
+.pc-hero::after{content:'';position:absolute;right:-46px;top:-60px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#ffffff2e,transparent 68%);pointer-events:none}
+.pc-id{display:flex;align-items:center;gap:13px;min-width:0}
+.pc-id>div{flex:1 1 0;min-width:0}
+.pc-av{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:50%;font-size:23px;font-weight:800;background:#ffffff24;box-shadow:inset 0 0 0 2px #ffffff66}
+html #app#app .pc-hero h2{margin:0;font-size:21px;line-height:1.25;color:#fff;overflow-wrap:anywhere}
+html #app#app .pc-hero small{color:#fff;opacity:.88;font-size:12.5px;line-height:1.45}
+.pc-money{position:relative;z-index:1;display:flex;gap:9px;margin-top:14px}
+html #app#app .pc-money>button{flex:1 1 0;display:block;min-width:0!important;min-height:0!important;margin:0!important;padding:8px 12px!important;border:0!important;border-radius:14px!important;background:#00000033!important;box-shadow:none!important;color:#fff!important;text-align:left;font-size:13px!important}
+html #app#app .pc-money small{display:block}
+html #app#app .pc-money b{font-size:25px;line-height:1.15;font-weight:800;color:#fff}
+html #app#app .pc-held{margin:8px 2px 0;font-size:12px;color:#fff;opacity:.88}
+.pc-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pc-tags>span{padding:3px 10px;border-radius:99px;background:#ffffff26;color:#fff;font-size:12px}
+.pc-tags .exclusive-quota{background:#ffd45c2e;color:#ffe9a8}
+html #app#app .pc-tabs>button{min-height:38px!important;font-size:14.5px!important}
+.pc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html #app#app .pc-stats>button{display:block;min-width:0!important;min-height:62px!important;margin:0!important;padding:8px 2px!important;border:1px solid var(--qp-line)!important;border-radius:16px!important;background:color-mix(in srgb,var(--qp-acc) 9%,var(--home-panel,#1d1728))!important;box-shadow:none!important;color:var(--qp-text)!important;text-align:center}
+html #app#app .pc-stats b{display:block;font-size:20px;line-height:1.3;font-weight:800;font-variant-numeric:tabular-nums}
+html #app#app .pc-stats small{display:block;font-size:12px;opacity:.78}
+html #app#app .pc .pc-card{margin:0;padding:14px 15px}
+html #app#app .pc .section-head{margin-bottom:7px}
+html #app#app .pc .section-head h2{font-size:16.5px}
+html #app#app .pc-wide{margin-top:9px!important;min-height:42px!important}
+.pc-facts{margin:0}
+.pc-facts>div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--qp-line);font-size:13.5px}
+.pc-facts>div:first-child{border-top:0}
+.pc-facts dt{flex:none;opacity:.72}.pc-facts dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.pc-shelf{display:grid}
+html #app#app .pc-shelf>button{display:flex;align-items:center;gap:12px;width:100%;min-height:58px!important;margin:0!important;padding:6px 2px!important;border:0!important;border-top:1px solid var(--qp-line)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--qp-text)!important;text-align:left}
+html #app#app .pc-shelf>button:first-child{border-top:0!important}
+.pc-shelf i{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--qp-acc) 20%,transparent);font-style:normal;font-size:19px}
+.pc-shelf span{flex:1;min-width:0}.pc-shelf b{display:block;font-size:15px}.pc-shelf small{font-size:12.5px;opacity:.75}.pc-shelf em{font-style:normal;font-size:19px;opacity:.6}
+.pc-back{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+html #app#app .pc-back h2{margin:0;font-size:17px}
+.pc-else{margin-top:14px;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--qp-text) 26%,transparent)}
+html #app#app .pc-else h3{margin:0 0 3px;font-size:13.5px;line-height:1.45}
+/* 排隊卡 */
+.oq-head{display:inline-flex;align-items:center;gap:12px;margin-left:auto}
+.oq-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}
+html #app#app .own-queue-row.pc-song{display:flex!important}
+html #app#app .own-queue-row .actions{display:flex!important;flex:none;flex-wrap:nowrap;gap:6px;margin:0!important;grid-column:auto}
+html #app#app .own-queue-row .actions>button{min-width:0!important;min-height:32px!important;margin:0!important;padding:0 11px!important;font-size:12.5px!important}
+html #app#app .own-queue-row .actions>button.danger{background:none!important;color:color-mix(in srgb,#ff4f7b 74%,var(--qp-text))!important;border:1px solid color-mix(in srgb,#ff5c86 50%,transparent)!important;box-shadow:none!important}
+.own-queue-row .own-queue-select{flex:none;margin:0}
+/* 紀錄 */
+html #app#app .pc .player-history-all>.song{border-bottom:0}
+html #app#app .pc-song .player-record-title{font-size:14.5px}
+html #app#app .mc .mc-all{margin-top:-5px!important}
+html #app#app .pc-song .player-record-amount{font-size:inherit;font-weight:700}
+html #app#app .pc .player-history{margin:0}
+@media(max-width:350px){html #app#app .pc-song>.song-actions>button{padding:0 9px!important}.pc-stats{gap:6px}}
 
 /* ---------- 待播：提1／提滿 ---------- */
-html #app .quota-hold{display:inline-flex;align-items:center;gap:0;flex:none;padding:3px;border-radius:999px;border:1px solid var(--qp-line);background:var(--qp-fill)}
-html #app .quota-hold>small{padding:0 4px 0 6px;font-size:10.5px;font-weight:700;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
-html #app .queue-live-tools .quota-hold>button{flex:none;min-width:0!important;min-height:24px!important;height:24px;margin:0!important;padding:0 7px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:11px!important;font-weight:700!important;opacity:.8;white-space:nowrap}
-html #app .queue-live-tools .quota-hold>button.active{opacity:1;color:#fff!important;background:linear-gradient(135deg,#ff7a59,#e8476f)!important;box-shadow:0 2px 9px #e8476f66!important}
-html #app .queue-live-tools .quota-hold>button:disabled{opacity:.35}
-.hold-line{color:color-mix(in srgb,#ff8f6b 70%,var(--qp-text))}
+html #app#app .quota-hold{display:inline-flex;align-items:center;gap:0;flex:none;padding:3px;border-radius:999px;border:1px solid var(--qp-line);background:var(--qp-fill)}
+html #app#app .queue-live-tools .quota-hold>button{flex:none;min-width:0!important;min-height:26px!important;height:26px;margin:0!important;padding:0 9px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:11.5px!important;font-weight:700!important;opacity:.85;white-space:nowrap}
+html #app#app .queue-live-tools .quota-hold>button.active{opacity:1;color:#fff!important;background:linear-gradient(135deg,#ff7a59,#e8476f)!important;box-shadow:0 2px 9px #e8476f66!important}
+html #app#app .queue-live-tools .quota-hold>button:disabled{opacity:.35}
 
-/* ---------- 新增待播小框 ---------- */
-html dialog#dialog:has(.qa-form){width:min(460px,calc(100vw - 20px))}
-html dialog#dialog:has(.qa-form)>.dialog-head{padding:7px 10px 7px 15px!important}
-html dialog#dialog:has(.qa-form)>.dialog-head h2{font-size:15.5px}
-html dialog#dialog:has(.qa-form)>.dialog-head button{min-height:32px!important;height:32px;padding:0 11px!important}
-html dialog#dialog .qa-form>.dialog-actions{padding-top:8px!important}
-html dialog#dialog .qa-form>.dialog-fields{padding-top:10px;padding-bottom:8px}
-.qa{display:flex;flex-direction:column;gap:7px}
-.qa-pick{display:flex;align-items:flex-start;gap:7px}
-.qa-pick>.entity-picker{flex:1 1 0;min-width:0;margin:0!important}
+/* ---------- 新增待播：1 玩家、2 歌曲、3 這次要加的歌 ---------- */
+html dialog#dialog:has(.qa-form){width:min(460px,calc(100vw - 16px))}
+html dialog#dialog:has(.qa-form)>.dialog-head{gap:9px;padding:8px 10px 8px 15px!important}
+html dialog#dialog:has(.qa-form)>.dialog-head h2{font-size:17px;flex:1 1 auto}
+html dialog#dialog:has(.qa-form)>.dialog-head>button{min-height:32px!important;height:32px;padding:0 11px!important}
+html dialog#dialog .qa-form>.dialog-fields{padding:9px 10px 10px}
+html dialog#dialog .qa-form>.dialog-actions{padding:8px 10px max(10px,env(safe-area-inset-bottom))!important}
+html dialog#dialog#dialog .qa-form>.dialog-actions>[data-act=close],html dialog#dialog#dialog .qa-form.is-sheet>.dialog-actions>[type=submit],html dialog#dialog#dialog .qa-form:not(.is-sheet)>.dialog-actions>.qa-done{display:none!important}
+html dialog#dialog#dialog :is(.qa-form>.dialog-actions>[type=submit],.qa-done){display:block;width:100%;min-height:48px!important;margin:0!important;padding:0 14px!important;border:0!important;border-radius:15px!important;background:var(--qp-main)!important;color:#fff!important;font-size:16px!important;font-weight:800;box-shadow:0 8px 20px -10px color-mix(in srgb,var(--qp-acc) 80%,#000)!important}
+html dialog#dialog#dialog .qa-form>.dialog-actions>[type=submit].is-empty{background:color-mix(in srgb,currentColor 12%,transparent)!important;color:inherit!important;opacity:.6;box-shadow:none!important}
+.qa{display:flex;flex-direction:column;gap:8px}
+:is(.qa,.qa-sheet)[hidden],.qa [hidden]{display:none!important}
+.qa-step{padding:9px 10px;border:1px solid color-mix(in srgb,currentColor 13%,transparent);border-radius:17px;background:color-mix(in srgb,currentColor 4%,transparent)}
+html dialog#dialog .qa-step>h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14.5px;line-height:1.4}
+html dialog#dialog .qa-step>h3>span{margin-left:auto;font-size:12.5px;font-weight:500;opacity:.75}
+.qa-no{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--qp-main);color:#fff;font-style:normal;font-size:12.5px;font-weight:800;line-height:1}
+/* 搜尋框跟編號、「抽一首」同一排，搜尋結果往下整排展開 */
+.qa-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px}
+.qa-line>.entity-picker{display:contents}
+.qa-line .qa-label{grid-column:2;grid-row:1}.qa-line>:is(.qa-ghost,.queue-action-hint){grid-column:3;grid-row:1}
+.qa-line .entity-results{grid-column:1/-1;grid-row:2;max-height:min(36dvh,250px);margin:0;overflow:auto}
+.qa-line .entity-results:not(:empty){margin-top:7px}
 html dialog#dialog .qa-label{font-size:0!important;line-height:0;margin:0!important}
-html dialog#dialog .qa-label input{margin:0!important;min-height:38px!important;height:38px;padding:0 13px!important;font-size:14px!important;line-height:normal}
+html dialog#dialog .qa-label input{width:100%;margin:0!important;min-height:42px!important;height:42px;padding:0 13px!important;border-radius:13px!important;font-size:15px!important;line-height:normal}
 @media(pointer:coarse){html dialog#dialog .qa-label input{font-size:16px!important}}
-.qa .entity-results{margin:5px 0 0;max-height:210px}
-.qa-tools{display:flex;gap:5px;flex:none}
-html dialog#dialog .qa-tools>button{margin:0!important;width:38px;min-width:38px!important;height:38px;min-height:38px!important;padding:0!important;font-size:17px!important;border-radius:12px!important}
-.qa-seg{display:inline-flex;flex:none;padding:2px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
-html dialog#dialog .qa-seg>button{display:block;margin:0!important;padding:0 9px!important;height:28px;min-height:28px!important;border:0!important;border-radius:999px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:11.5px!important;font-weight:700;line-height:28px;white-space:nowrap;cursor:pointer;opacity:.7}
-html dialog#dialog .qa-seg>button[aria-pressed=true]{opacity:1;color:#fff!important;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))!important}
-html dialog#dialog .qa-seg>button:focus-visible,html dialog#dialog .qa-ic:focus-visible,html dialog#dialog .qa-star:focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
-html dialog#dialog .qa-venue>label{position:relative;display:inline-grid;margin:0;width:auto}
-html dialog#dialog .qa-venue input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
-html dialog#dialog .qa-venue span{display:grid;place-items:center;height:32px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;opacity:.7}
-html dialog#dialog .qa-venue input:checked+span{opacity:1;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 82%,#4b2a80),color-mix(in srgb,var(--qp-acc) 52%,#43208a))}
-html dialog#dialog .qa-venue input:focus-visible+span{outline:2px solid var(--qp-acc)}
-html dialog#dialog #proxy-credits{margin:-1px 3px 0;font-size:11px;line-height:1.4}
-#proxy-credits[hidden],.qa-favs[hidden]{display:none!important}
-.qa-favs{display:flex;align-items:center;gap:7px;min-width:0}
-html dialog#dialog .qa-favs-t{flex:none;font-size:11px;font-weight:700;opacity:.9}
-.qa-chips{display:flex;gap:6px;min-width:0;overflow-x:auto;padding:1px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.qa-chips::-webkit-scrollbar{display:none}
-html dialog#dialog .qa-chips>button{display:block;flex:none;max-width:150px;height:30px;min-height:30px!important;margin:0!important;padding:0 11px!important;border-radius:999px!important;border:1px solid #f3c95a88!important;background:#f3c95a1f!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
-html dialog#dialog .qa-tags{margin:-2px 3px 0;padding:0;border:0;background:none;font-size:11px}
-html dialog#dialog .qa-tags>summary{padding:0;min-height:0;font-size:11px;font-weight:600;opacity:.75}
-html dialog#dialog .qa-list{display:flex;flex-direction:column;gap:6px}
-html dialog#dialog .qa-empty{margin:0;padding:11px 8px;border-radius:12px;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);font-size:12px;line-height:1.5;text-align:center;opacity:.72}
-.qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px 6px 6px 5px;border-radius:13px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
-.qa-row.is-open{border-color:color-mix(in srgb,var(--qp-acc) 60%,transparent)}
-.qa-row.has-problem{border-color:#ff7d9a99}
-.qa-main{flex:1 1 0;min-width:0;line-height:1.35}
-html dialog#dialog .qa-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-html dialog#dialog .qa-sub{display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px;opacity:.86!important}
-.qa-sub em{color:#ff9db4;font-style:normal;font-weight:700}
-.qa-sub i{padding:0 5px;border-radius:6px;background:color-mix(in srgb,currentColor 14%,transparent);font-style:normal;font-size:10.5px}
-html dialog#dialog :is(.qa-ic,.qa-star){display:inline-grid!important;place-items:center;flex:none;width:28px;min-width:0!important;height:34px;min-height:34px!important;margin:0!important;padding:0!important;border:0!important;border-radius:9px!important;background:none!important;box-shadow:none!important;color:inherit;font-size:15px!important;line-height:1;cursor:pointer;opacity:.78}
-html dialog#dialog .qa-star{width:26px;font-size:19px!important}
-html dialog#dialog .qa-star[aria-pressed=true]{color:color-mix(in srgb,#ffb800 80%,var(--qp-text))!important;opacity:1}
-html dialog#dialog .qa-ic[aria-expanded=true]{opacity:1;background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
-.qa-opts{flex:1 1 100%;display:grid;gap:7px;padding:7px 4px 2px;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-html dialog#dialog .qa-opts label{margin:0;font-size:11.5px}
-html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){margin:3px 0 0;min-height:36px;height:36px;padding:0 10px;font-size:14px}
+/* 搜尋結果整列都能按；右邊明確寫「加入」 */
+html dialog#dialog#dialog .qa-line .entity-option{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px!important;margin:0!important;padding:4px 2px 4px 6px!important;border:0!important;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:14px!important;line-height:1.35;text-align:left}
+html dialog#dialog#dialog .qa-line .entity-option:first-child{border-top:0!important}
+.qa-line .entity-option::after{content:'加入';flex:none;padding:7px 15px;border-radius:11px;background:var(--qp-main);color:#fff;font-size:13px;font-weight:800;line-height:1.3}
+#qa-find-player .entity-option::after{content:'選這位'}
+.qa-who{display:flex;align-items:center;gap:9px}
+.qa-av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 70%,#d0507f),color-mix(in srgb,var(--qp-acc) 55%,#43208a));color:#fff;font-size:15px;font-weight:800;line-height:1}
+.qa-t{flex:1 1 0;min-width:0;line-height:1.35}
+html dialog#dialog .qa-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+html dialog#dialog .qa-t small{display:block;margin:0;font-size:12px;line-height:1.4;opacity:.8}
+.qa-two{display:flex;gap:7px;margin-top:7px}
+.qa-two>button{flex:1 1 0;overflow:hidden;text-overflow:ellipsis}
+html dialog#dialog#dialog :is(.qa-ghost,.lv-ghost,.lv-more){min-width:0!important;min-height:38px!important;margin:0!important;padding:0 11px!important;border-radius:12px!important;border:1px solid color-mix(in srgb,currentColor 24%,transparent)!important;background:color-mix(in srgb,currentColor 7%,transparent)!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;font-weight:700;line-height:1.2;white-space:nowrap}
+html dialog#dialog#dialog .qa-line .qa-ghost{min-height:42px!important}
+html dialog#dialog#dialog :is(.qa-line,.qa-two) .action-help{display:none!important}
+.qa-line>.queue-action-hint{display:flex;margin:0}
+.qa-two>.queue-action-hint{display:flex;flex:1 1 0;min-width:0;margin:0}.qa-two>.queue-action-hint>button{flex:1 1 0}
+html dialog#dialog .qa-tags{margin:8px 2px 0;padding:0;border:0;background:none;font-size:12px}
+html dialog#dialog .qa-tags>summary{padding:0;min-height:0;font-size:12px;font-weight:600;opacity:.75}
+.qa-seg{display:inline-flex;flex:none;padding:2px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
+html dialog#dialog#dialog .qa-seg>button{display:block;min-width:0!important;margin:0!important;padding:0 10px!important;height:30px;min-height:30px!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;line-height:1;opacity:.72;white-space:nowrap}
+html dialog#dialog#dialog .qa-seg>button[aria-pressed=true]{opacity:1;color:#fff!important;background:var(--qp-main)!important}
+html dialog#dialog#dialog .qa-av{color:#fff!important}
+.qa-group{display:flex;align-items:center;gap:7px;padding:6px 0 0;font-size:13px;font-weight:700}
+.qa-group .qa-av{width:23px;height:23px;font-size:11.5px}
+.qa-row+.qa-group{margin-top:6px;padding-top:9px;border-top:1px dashed color-mix(in srgb,currentColor 26%,transparent)}
+.qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:4px 0}
+.qa-row.has-problem .qa-main b{color:color-mix(in srgb,#ff4f7b 68%,currentColor)}
+.qa-main{flex:1 1 0;min-width:0;padding-right:4px;line-height:1.35}
+html dialog#dialog .qa-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+html dialog#dialog .qa-sub{display:flex;flex-wrap:wrap;gap:2px 5px;margin:0;font-size:11.5px;line-height:1.45}
+html dialog#dialog .qa-sub:empty{display:none}
+.qa-sub em{color:color-mix(in srgb,#ff4f7b 68%,currentColor);font-style:normal;font-weight:700}
+.qa-sub i{padding:0 6px;border-radius:6px;background:color-mix(in srgb,currentColor 14%,transparent);font-style:normal}
+html dialog#dialog#dialog :is(.qa-ic,.lv-ic,.lv-star,.lv-grip){display:inline-grid!important;place-items:center;flex:none;width:32px;min-width:0!important;height:38px;min-height:38px!important;margin:0!important;padding:0!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:16px!important;line-height:1;opacity:.85}
+html dialog#dialog#dialog .qa-ic[aria-expanded=true]{opacity:1;background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
+.qa-opts{flex:1 1 100%;display:grid;gap:9px;margin:3px 0 5px;padding:10px 11px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
+html dialog#dialog .qa-opts label{margin:0;font-size:12.5px}
+html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){margin:4px 0 0;width:100%;min-height:38px;height:38px;padding:0 10px;font-size:14px}
 @media(pointer:coarse){html dialog#dialog .qa-opts :is(input:not([type=checkbox]),select){font-size:16px}}
-.qa-checks{display:flex;flex-wrap:wrap;gap:2px 16px}
-html dialog#dialog .qa-checks .check-row{display:inline-flex!important;align-items:center;gap:7px;width:auto;min-height:30px;font-size:12.5px}
-html dialog#dialog .qa-checks input{width:17px;height:17px;min-height:0;margin:0}
-.qa-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px}
-@media(max-width:360px){.qa-two{grid-template-columns:minmax(0,1fr)}}
-html dialog#dialog .qa-opts small{font-size:10.5px;line-height:1.45}
-html dialog#dialog .qa-all{justify-self:start;min-height:28px!important;margin:0!important;padding:0 11px!important;font-size:11.5px!important;font-weight:700}
+.qa-checks{display:flex;flex-wrap:wrap;gap:4px 18px}
+html dialog#dialog .qa-checks .check-row{display:inline-flex!important;align-items:center;gap:8px;width:auto;min-height:30px;font-size:13.5px}
+html dialog#dialog .qa-checks input{width:19px;height:19px;min-height:0;margin:0}
+html dialog#dialog .qa-opts small{font-size:11.5px;line-height:1.5}
+html dialog#dialog#dialog .qa-next{display:block;width:100%;margin-top:7px!important}
+html dialog#dialog .qa-form>#dialog-error{padding:7px 15px;font-size:13px;line-height:1.45;color:color-mix(in srgb,#ff4f7b 60%,currentColor)}
 html dialog#dialog .qa-form #dialog-error:empty{display:none}
-html dialog#dialog .qa-form>#dialog-error{padding:7px 15px;font-size:12.5px;line-height:1.45}
+html dialog#dialog#dialog :is(.qa-ghost,.qa-ic,.qa-done,.qa-seg>button,.lv-add,.lv-ghost,.lv-more,.lv-ic,.lv-star,.lv-grip,.entity-option):focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
+.qa-sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+html dialog#dialog .qa-sheet-head h3{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px}
 
-/* ---------- 玩家最愛 ---------- */
-html dialog#dialog .pf-tip{margin:0 0 9px;font-size:12px}
-.pf-box{display:grid;gap:9px}
-.pf-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,currentColor 11%,transparent)}
-html dialog#dialog #pf-often h3{margin:6px 0 2px;font-size:13px}
+/* ---------- 玩家愛聽的歌（彈窗和玩家頁共用） ---------- */
+.lv-cap{display:flex;align-items:center;gap:8px;margin:9px 0 1px;font-size:12.5px;line-height:1.4}
+.lv-cap>b{flex:1;font-size:14px}.lv-cap>span{opacity:.72}
+.lv>.lv-cap:not(:first-child){margin-top:16px}
+.lv-note{margin:3px 0 5px!important;font-size:12.5px!important;line-height:1.5;opacity:.78}
+.lv-row{display:flex;align-items:center;gap:8px;min-height:47px;padding:4px 0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.lv-cap+.lv-row{border-top:0}
+.lv-t{flex:1 1 0;min-width:0;line-height:1.35;text-align:left}
+html body .lv-t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}
+html body .lv-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:12px;line-height:1.4;opacity:.78}
+html body :is(dialog#dialog#dialog,#app#app) .lv-add{flex:none;min-width:0!important;min-height:36px!important;margin:0!important;padding:0 16px!important;border:0!important;border-radius:12px!important;background:var(--qp-main)!important;color:#fff!important;font-size:13.5px!important;font-weight:800;line-height:1;white-space:nowrap;box-shadow:0 4px 12px -6px color-mix(in srgb,var(--qp-acc) 80%,#000)!important}
+html body :is(dialog#dialog#dialog,#app#app) .lv-add.is-in{padding:0 11px!important;background:none!important;box-shadow:none!important;color:color-mix(in srgb,#1fa673 62%,currentColor)!important;border:1px solid color-mix(in srgb,#2fbf88 55%,transparent)!important;font-size:12.5px!important}
+html body #app#app :is(.lv-ghost,.lv-more){min-width:0!important;min-height:36px!important;margin:0!important;padding:0 12px!important;border-radius:12px!important;border:1px solid var(--qp-line)!important;background:color-mix(in srgb,var(--qp-text) 6%,transparent)!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:12.5px!important;font-weight:700;white-space:nowrap}
+html body :is(dialog#dialog#dialog,#app#app) .lv-ghost.is-in{color:color-mix(in srgb,#1fa673 62%,currentColor)!important;border-color:color-mix(in srgb,#2fbf88 55%,transparent)!important;opacity:1}
+html body :is(dialog#dialog#dialog,#app#app) .lv-more{display:block;width:100%;margin-top:5px!important;min-height:40px!important}
+html body #app#app :is(.lv-ic,.lv-star,.lv-grip){display:inline-grid!important;place-items:center;flex:none;width:32px;min-width:0!important;height:38px;min-height:38px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:16px!important;line-height:1;opacity:.85}
+html body :is(dialog#dialog#dialog,#app#app) .lv-star{width:30px;font-size:20px!important}
+html body :is(dialog#dialog#dialog,#app#app) .lv-star[aria-pressed=true]{color:color-mix(in srgb,#ffb800 82%,var(--qp-text))!important;opacity:1}
+.lv-drag{padding:3px 2px 3px 8px;margin-top:5px;border:1px solid color-mix(in srgb,currentColor 14%,transparent)!important;border-radius:14px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.lv-drag:nth-child(-n+3){border-color:color-mix(in srgb,#ffb800 48%,transparent)!important}
+.lv-drag.is-moving{position:relative;z-index:2;border-color:var(--qp-acc)!important;box-shadow:0 10px 22px -8px #000c;background:color-mix(in srgb,var(--qp-acc) 26%,var(--home-panel,#241a35))}
+html body :is(dialog#dialog#dialog,#app#app) .lv-grip{width:40px;font-size:20px!important;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.lv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.lv-chips>span{padding:4px 11px;border-radius:99px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:12.5px}

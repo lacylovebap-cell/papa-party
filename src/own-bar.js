@@ -1,6 +1,7 @@
 // 12.25-BAR.1 玩家「排隊中」浮窗：有點歌／提歌才出現，跟著頁首固定在最上面，每一頁都看得到。
 // 目前主播的歌用頁面本來就有的資料（免費、即時）；其他主播的歌才另外讀一次自己的待播。
-
+// 排再多首，平常都只有一行（歌名跑馬燈），展開最多列 3 首，其他到玩家中心處理。
+export const OWN_BAR_SHOW=3;
 export const ownRowTitle=row=>Array.isArray(row.items)&&row.items.length?row.items.map(i=>i.title+(i.performances>1?' ×'+i.performances:'')).join(' ＋ '):row.title;
 // 小字狀態：一眼看得懂現在排到哪。
 export function ownRowStage(row,now=Date.now()){
@@ -17,16 +18,20 @@ export function ownBarRows({queue=[],playerId,room,away=[]}){
  const at=r=>{const n=Date.parse(r.at);return Number.isFinite(n)?n:0;};
  return rows.sort((a,b)=>at(a)-at(b)||String(a.id).localeCompare(String(b.id)));
 }
+export const ownRowActions=(r,{h,busy=false})=>'<span class="ob-act">'+(r.active?'<button type="button" data-ob="swap" data-id="'+h(r.id)+'"'+(busy?' disabled':'')+'>換歌</button>':'')+'<button type="button" class="ob-x" data-ob="cancel" data-id="'+h(r.id)+'"'+(busy?' disabled':'')+'>取消</button></span>';
+export const ownRowText=(r,{h,now})=>'<span class="ob-text"><b>'+h(ownRowTitle(r))+'</b><small>'+h(r.name)+' · '+(r.kind==='saved'?'提歌':'現點')+' · '+h(ownRowStage(r,now))+'</small></span>';
 export function ownBarHtml(rows,{h,now,open=false,busy=false}){
  if(!rows.length)return '';
- const off=busy?' disabled':'';
- const actions=r=>'<span class="ob-act">'+(r.active?'<button type="button" data-ob="swap" data-id="'+h(r.id)+'"'+off+'>換歌</button>':'')+'<button type="button" class="ob-x" data-ob="cancel" data-id="'+h(r.id)+'"'+off+'>取消</button></span>';
- const line=r=>'<span class="ob-text"><b>'+h(ownRowTitle(r))+'</b><small>'+h(r.name)+' · '+(r.kind==='saved'?'提歌':'現點')+' · '+h(ownRowStage(r,now))+'</small></span>';
- if(rows.length===1)return '<section class="own-bar" role="status" aria-label="我正在排的歌"><span class="ob-tag"><i></i>排隊中</span>'+line(rows[0])+actions(rows[0])+'</section>';
- return '<section class="own-bar is-many'+(open?' is-open':'')+'" aria-label="我正在排的歌"><button type="button" class="ob-sum" data-ob="toggle" aria-expanded="'+open+'"><span class="ob-tag"><i></i>排隊中 '+rows.length+' 首</span><span class="ob-names">'+h(rows.map(ownRowTitle).join('、'))+'</span><span class="ob-caret">'+(open?'收起':'換歌／取消')+' <i aria-hidden="true">'+(open?'▴':'▾')+'</i></span></button>'+(open?'<div class="ob-list">'+rows.map(r=>'<div class="ob-row">'+line(r)+actions(r)+'</div>').join('')+'</div>':'')+'</section>';
+ if(rows.length===1)return '<section class="own-bar" role="status" aria-label="我正在排的歌"><span class="ob-tag"><i></i>排隊中</span>'+ownRowText(rows[0],{h,now})+ownRowActions(rows[0],{h,busy})+'</section>';
+ const names=rows.map(r=>'<em>'+h(ownRowTitle(r))+'</em>').join(''),more=rows.length-OWN_BAR_SHOW;
+ return '<section class="own-bar is-many'+(open?' is-open':'')+'" aria-label="我正在排的歌"><button type="button" class="ob-sum" data-ob="toggle" aria-expanded="'+open+'"><span class="ob-tag"><i></i>排隊中 '+rows.length+' 首</span><span class="ob-run"><span class="ob-roll">'+names+'</span></span><span class="ob-caret">'+(open?'收起':'展開')+' <i aria-hidden="true">'+(open?'▴':'▾')+'</i></span></button>'
+  +(open?'<div class="ob-list">'+rows.slice(0,OWN_BAR_SHOW).map(r=>'<div class="ob-row">'+ownRowText(r,{h,now})+ownRowActions(r,{h,busy})+'</div>').join('')+'</div><button type="button" class="ob-all" data-ob="all">'+(more>0?'還有 '+more+' 首，':'')+'到玩家中心管理 ›</button>':'')+'</section>';
 }
-// 首頁「我的存歌」卡片裡的待播：直接換歌／取消；最多先列 3 首，其他點「全部」看。
-export function ownCardQueueHtml(rows,{h,now,limit=3}){
- if(!rows.length)return '<small class="muted mc-none">目前沒有待播的歌</small>';
- return '<div class="mc-queue"><button type="button" class="mc-queue-t" data-ob="all"><span class="ob-tag"><i></i>待播 '+rows.length+' 首</span><span>全部 ›</span></button>'+rows.slice(0,limit).map(r=>'<div class="mc-row"><span class="ob-text"><b>'+h(ownRowTitle(r))+'</b><small>'+h(r.name)+' · '+h(ownRowStage(r,now))+'</small></span><span class="ob-act">'+(r.active?'<button type="button" data-ob="swap" data-id="'+h(r.id)+'">換歌</button>':'')+'<button type="button" class="ob-x" data-ob="cancel" data-id="'+h(r.id)+'">取消</button></span></div>').join('')+'</div>';
+// 跑馬燈：歌名放不下才跑，放得下就靜靜排著；頁面重畫時接著原本的位置跑，不會一直從頭。
+export function rollOwnBar(root,now=Date.now()){
+ const box=root?.querySelector?.('.ob-run'),roll=box?.querySelector('.ob-roll');if(!roll||roll.dataset.rolling)return;
+ if(roll.scrollWidth<=box.clientWidth+2)return;
+ const seconds=Math.max(6,Math.round(roll.scrollWidth/38));roll.dataset.rolling='1';box.classList.add('is-rolling');
+ for(const em of [...roll.children]){const copy=em.cloneNode(true);copy.setAttribute('aria-hidden','true');roll.append(copy);}
+ roll.style.animationDuration=seconds+'s';roll.style.animationDelay='-'+(now/1000%seconds).toFixed(2)+'s';
 }

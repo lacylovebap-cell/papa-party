@@ -3,35 +3,38 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-import {appDeps,appContext} from './support/app-deps.js';
+import {appDeps,appContext,takeApp} from './support/app-deps.js';
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
-const lines=source.split(/\r?\n/),line=prefix=>{const found=lines.find(l=>l.startsWith(prefix));assert.ok(found,prefix);return found;};
 function ui(subtab){
- const state={settings:{},players:[{playerId:'P1',name:'不不',ids:[],names:[]}],queue:[{id:'Q1',playerId:'P1',title:'小幸運',status:'completed',at:'2026-10-28T12:00:00Z'}],crowns:[],cards:[],wishes:[],
+ const state={settings:{},players:[{playerId:'P1',name:'不不',ids:[],names:[]}],songs:[{songId:'S1',title:'小幸運',artist:'田馥甄'}],queue:[{id:'Q1',playerId:'P1',songId:'S1',title:'小幸運',status:'completed',at:'2026-10-28T12:00:00Z'}],crowns:[],cards:[],wishes:[],
   ledger:[{id:'L1',playerId:'P1',amount:3,note:'一般 3 首',at:'2026-10-27T12:00:00Z'},{id:'L2',playerId:'P1',amount:-1,note:'提歌',queueId:'Q1',at:'2026-10-28T12:00:00Z'},{id:'L3',playerId:'P1',amount:2,note:'誤登',voided_at:'2026-10-29T00:00:00Z',at:'2026-10-29T00:00:00Z'}]};
  const context=appContext({state,subtab,ledgerFilter:'all',historyView:'all',statusName:{completed:'🎤 已完成',cancelled:'已取消'},pages:{},session:{playerId:'P1'},demo:true,draft:null,noticeLanding:null,ledgerQuery:'',inNativeSpace:()=>false,
   h:x=>String(x??''),blank:x=>'<p>'+(x||'空')+'</p>',say:()=>'',time:x=>x,timeValue:x=>Date.parse(x),button:(label,action,id='',cls='',extra='')=>'<button data-act="'+action+'" data-id="'+id+'" class="'+cls+'" '+extra+'>'+label+'</button>',
   venuePolicySettings:()=>({current_space:'shengma',radio_enabled:false}),venuePolicyLedgerPool:()=>'shengma',balance:()=>4,storedBalanceHtml:()=>'4 首',playerName:()=>'不不',
   paginate:rows=>({rows,nav:'<div class="pagination"></div>'}),sortControl:()=>'',queueRows:rows=>rows.map(q=>'<article data-queue-id="'+q.id+'"></article>').join('')+'<div class="pagination"></div>',centerWaitingHtml:()=>'',queueRowHtml:(q,manager)=>'<article data-queue-id="'+q.id+'" class="manager-row">'+q.title+'<details class="queue-more"></details></article>',
-  listeningOverviewHtml:()=>'',isSuperAdmin:()=>false,venueSwitch:()=>'',playerArchiveView:{pending:new Set()},favoritesPanelHtml:()=>'',crownsHtml:()=>'冠歌內容',orderedCards:x=>x,photoHtml:()=>'',wishRows:()=>'許願內容'});
- vm.runInContext(['function playerTabs(','function playerCenterNav(','function queueRowOnly(','function managerHistoryRow(','function playerHistoryHtml(','function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName('].map(line).join('\n'),context);
+  song:id=>state.songs.find(x=>x.songId===id),creditText:String,crownFor:()=>null,clock:()=>'2026-10-30T00:00:00Z',favoriteButton:()=>'',streakOf:()=>null,venueName:x=>x,isSuperAdmin:()=>false,venueSwitch:()=>'',playerArchiveView:{pending:new Set()},favoritesPanelHtml:()=>'',crownsHtml:()=>'冠歌內容',orderedCards:x=>x,photoHtml:()=>'',wishRows:()=>'許願內容'});
+ vm.runInContext(takeApp('function playerTabs(','const medalCountKey=','function playerCenterHtml(','function queueRowOnly(','const shortTime=','function playerTimeline(','const RECORD_VIEWS=','const recordView=','function playerRecordsHtml(','function managerHistoryRow(','function playerHistoryHtml(','function ledgerRows(','function ledgerItemHtml(','function playerLedgerItemHtml(','function ledgerSongName(','function loveSongHtml(','const oftenSongs='),context);
  return code=>vm.runInContext(code,context);
 }
-test('player nav: 總覽｜點歌歷史｜我的最愛｜勳章 then 更多 holding 冠歌、卡片、許願; no player 存歌 tab',()=>{
+test('玩家中心四個分頁：總覽、愛聽、紀錄、收藏；勳章、冠歌、卡片、許願都在收藏裡',()=>{
  const html=ui('overview')('playerTabs("P1")'),nav=html.match(/<nav[\s\S]*<\/nav>/)[0];
- assert.deepEqual([...nav.matchAll(/data-act="subtab" data-id="(\w+)"/g)].map(m=>m[1]),['overview','queue','favorites','achievements','crowns','cards','wishes']);
- assert.match(nav,/<details class="player-more-tabs"><summary[^>]*>更多/);assert.doesNotMatch(nav,/data-id="ledger"/);
- const crowns=ui('crowns')('playerTabs("P1")');assert.match(crowns,/player-more-tabs active"><summary[^>]*>👑 冠歌/);
+ assert.deepEqual([...nav.matchAll(/data-act="subtab" data-id="(\w+)"/g)].map(m=>m[1]),['overview','favorites','queue','collection']);assert.match(nav,/data-id="overview" class="active" aria-current="page"/);
+ assert.match(html,/pc-hero[\s\S]*不不[\s\S]*存歌/);assert.match(html,/愛聽的歌/);assert.match(html,/我的資料/);
+ const shelf=ui('collection')('playerTabs("P1")');for(const k of ['achievements','crowns','cards','wishes'])assert.match(shelf,new RegExp('data-act="subtab" data-id="'+k+'"'));
+ const crowns=ui('crowns')('playerTabs("P1")');assert.match(crowns,/data-id="collection" class="active"/);assert.match(crowns,/‹ 收藏/);assert.match(crowns,/冠歌內容/);assert.match(ui('wishes')('playerTabs("P1")'),/還沒有許願/);
 });
-test('streamer view of a player keeps the original tab row including 存歌',()=>{
- const html=ui('overview')('playerTabs("P1",true)');assert.doesNotMatch(html,/player-more-tabs/);assert.match(html,/data-id="ledger"/);assert.doesNotMatch(html,/data-id="favorites"/);
+test('主播看玩家：原本的分頁都在，多一頁「愛聽的歌」',()=>{
+ const html=ui('overview')('playerTabs("P1",true)');assert.doesNotMatch(html,/pc-hero|pc-tabs/);assert.deepEqual([...html.match(/player-center-tabs">([\s\S]*?)<\/div>/)[1].matchAll(/data-id="(\w+)"/g)].map(m=>m[1]),['overview','loves','queue','achievements','crowns','cards','wishes','ledger']);
+ assert.match(ui('loves')('playerTabs("P1",true)'),/id="loves-panel" data-player="P1"/);
 });
-test('點歌歷史: balance, then 全部紀錄 timeline, 存歌明細 with ＋／− filter',()=>{
+test('紀錄：一排分類，點歌和存歌在同一條時間軸，歌可以直接再提一次',()=>{
  const run=ui('queue');run("historyView='all'");const all=run('playerTabs("P1")');
- assert.match(all,/目前剩餘存歌<b>4 首<\/b>/);assert.match(all,/全部紀錄[\s\S]*存歌明細/);assert.doesNotMatch(all,/點歌紀錄/);
- const timeline=all.slice(all.indexOf('player-history-all'));assert.deepEqual([...timeline.matchAll(/data-(queue|ledger)-id="(\w+)"/g)].map(m=>m[2]),['L3','Q1','L1']);assert.match(timeline,/data-queue-id="Q1"[^]*?小幸運 <small>· 現點<\/small>[^]*?player-record-amount negative">-1 首<\/span>/);assert.doesNotMatch(timeline,/怕怕|已完成/);
- run("historyView='queue'");assert.match(run('playerTabs("P1")'),/player-history-all/);
+ assert.deepEqual([...all.matchAll(/data-act="recordView" data-id="(\w+)"/g)].map(m=>m[1]),['all','songs','ledger','in','out']);
+ const timeline=all.slice(all.indexOf('player-history-all'));assert.deepEqual([...timeline.matchAll(/data-(queue|ledger)-id="(\w+)"/g)].map(m=>m[2]),['L3','Q1','L1']);
+ assert.match(timeline,/data-queue-id="Q1"[^]*?小幸運<\/b>[^]*?· 現點<\/small>[^]*?player-record-amount negative">扣 1 首<\/span>[^]*?data-act="request" data-id="S1"[^]*?data-kind="saved"[^]*?data-kind="live"/);assert.doesNotMatch(timeline,/怕怕|已完成/);
+ run("historyView='songs'");const songs=run('playerTabs("P1")');assert.match(songs,/data-queue-id="Q1"/);assert.doesNotMatch(songs,/data-ledger-id/);
  run("historyView='ledger'");const l=run('playerTabs("P1")');assert.equal((l.match(/data-ledger-id=/g)||[]).length,3);assert.doesNotMatch(l,/data-queue-id/);assert.doesNotMatch(l,/💾 存歌/);assert.match(l,/提歌 <small>· 🎵 小幸運<\/small>/);assert.match(l,/僅保留紀錄/);
+ run("ledgerFilter='in'");assert.match(run('playerTabs("P1")'),/data-act="recordView" data-id="in" class="active"/);run("ledgerFilter='all'");
  assert.deepEqual([...run('ledgerRows("P1",false,"in")').matchAll(/data-ledger-id="(\w+)"/g)].map(m=>m[1]),['L3','L1']);
  assert.deepEqual([...run('ledgerRows("P1",false,"out")').matchAll(/data-ledger-id="(\w+)"/g)].map(m=>m[1]),['L2']);
  assert.doesNotMatch(run('ledgerRows("P1",true)'),/🎵/);

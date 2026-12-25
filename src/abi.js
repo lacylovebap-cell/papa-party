@@ -1,7 +1,7 @@
 // 12.11-ABI.1 AI 小阿碧：首頁、歌本、主播待播等頁面隨時都在的浮動小貓。
 // 問歌 → 伺服器回歌曲編號 → 這裡只顯示目前歌本真的有的歌；點歌／提歌／加入待播全部沿用原本流程。
 // 對話只留在這個分頁，關掉分頁、換帳號就清掉；不輪詢、不存資料庫。
-import {hitLabel,askedLocal} from './abi-core.js?v=12.24-ABI.6';
+import {hitLabel,askedLocal} from './abi-core.js?v=12.25-ADD.2';
 import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
 const KEY='pa-abi-pos',SOUND='pa-abi-sound',LOG='pa-abi-log',SIZE=58;

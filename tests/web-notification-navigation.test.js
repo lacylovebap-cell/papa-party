@@ -11,13 +11,13 @@ import {timeValue,queueConfirmed,queuePrepared,queuePreparation} from '../src/co
 // Execute the shipping app's navigation and render functions. Keep normal view
 // rendering and unrelated API refreshes outside this harness; target planning,
 // auth deferral, URL mutation and asynchronous landing guards remain real.
-import {appDeps} from './support/app-deps.js';
+import {appDeps,takeApp} from './support/app-deps.js';
 const app=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const start=app.indexOf('function render(){');
 const end=app.indexOf('\nasync function loginDialog()',start);
 assert.ok(start>=0&&end>start,'the app navigation integration is present');
 const integration=app.slice(start,end);
-const queueRendering=app.split(/\r?\n/).filter(line=>['function playerHistoryHtml(','function playerCenterNav(','function queueRowOnly(','function managerHistoryRow(','function renderCenter(','function playerTabs(','function queueKindChangeable(','function queueRows(','function queueRowHtml(','function paginate(','function sortControl(','const statusName='].some(prefix=>line.startsWith(prefix))).join('\n');
+const queueRendering=takeApp('function playerHistoryHtml(','const medalCountKey=','function playerCenterHtml(','function queueRowOnly(','const shortTime=','function playerTimeline(','const RECORD_VIEWS=','const recordView=','function playerRecordsHtml(','function managerHistoryRow(','function renderCenter(','function playerTabs(','function queueKindChangeable(','function queueRows(','function queueRowHtml(','function paginate(','function sortControl(','const statusName=');
 const target=(changes={})=>({version:1,spaceId:'space-001',streamerId:'papa',streamerSlug:'papa',section:'center',entityType:'completed',entityId:'q15',notificationId:'notice-1',...changes});
 const queues=()=>Array.from({length:26},(_,i)=>({id:'q'+i,streamer_id:'papa',playerId:'P1',status:i<5?'waiting':'completed',at:new Date(Date.UTC(2026,0,i+1)).toISOString()}));
 
@@ -43,7 +43,7 @@ function harness(overrides={}){
   clock:()=> '2026-10-12T00:00:00Z',song:id=>context.state.songs.find(row=>row.songId===id),me:()=>context.state.players.find(row=>row.playerId===context.session?.playerId),card:(_title,body)=>'<section>'+body+'</section>',blank:()=>'<p>沒有資料</p>',selectedQueue:new Set(),
   messenger:{open:async()=>{effects.chat++;},close(){},refresh(){},sync(){}},chat:{open:async()=>{effects.chat++;}},board:{open:async()=>{effects.board++;}},
   managementEntry:{sync(){},state:()=>({ready:true})},platformDirectory:{sync(){},clear(){}},managementPage:()=>false,inNativeSpace:()=>false,syncThemeDecor(){},updateAppStart(){},roomContextHref:()=>location.href,appInstall:{prepareSource(){}},
-  applyHomeTheme(){},header(){},loadVisibleFavoriteFlags(){},loadFavoriteAudience(){},loadFavorites(){},loadListeningOverview(){},achievementPanel:{load:async()=>{}},medalManagement:{load:async()=>{}},activityPage:{load:async()=>{}},loadPlayerManagement(){},syncPhotoCarousel(){},
+  applyHomeTheme(){},header(){},loadVisibleFavoriteFlags(){},loadFavoriteAudience(){},loadFavorites(){},loadLovedTab(){},mountLovesPage(){},syncOwnBar(){},creditText:String,balance:()=>0,achievementPanel:{load:async()=>{}},medalManagement:{load:async()=>{}},activityPage:{load:async()=>{}},loadPlayerManagement(){},syncPhotoCarousel(){},
   ...Object.fromEntries(['Admin','Center','Home','CommonBook','Book','Gallery'].map(view=>['render'+view,function(){effects.banners=[];effects.views.push({view,route:context.route,tab:context.tab,subtab:context.subtab});}])),
   ...overrides
  });

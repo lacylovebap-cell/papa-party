@@ -964,22 +964,32 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(!Array.isArray(b.songIds)||!b.songIds.length||b.songIds.length>50||b.songIds.some((id:any)=>typeof id!=='string'||!id||id.length>200)||!Number.isInteger(b.page??0)||(b.page??0)<0||(b.page??0)>100000||b.songId!==undefined&&(typeof b.songId!=='string'||!b.songIds.includes(b.songId)))throw Error('收藏名單資料不正確');
   return respond(await api('/rest/v1/rpc/papa_song_favorite_audience',{requested_space:space,requested_room:room.id,actor_context:{role:who.role,account_id:who.accountId,space_id:space,actor_streamer_id:who.role==='streamer_admin'?who.streamer_id:null},song_ids:b.songIds,requested_song:b.songId??null,page_number:b.page??0}));
  }
- // 12.25-FAV.1 主播幫玩家記的最愛歌曲：每位主播各自一份，玩家端拿不到。
- if(b.op==='playerFavs'||b.op==='playerFavSet'){
+ // 12.25-LOVE.1 主播看這位玩家愛聽的歌：最愛（主播自己記的、可排序）＋點過的（同一個廳，只給歌名歌手次數）。玩家端拿不到。
+ if(['playerLoves','playerFavSet','playerFavOrder'].includes(b.op)){
   if(!isManager(who)||!who.accountId)throw Error('請先登入管理');
   const room=await catalogRoom(who,b.streamer||'papa',true),scope={p_space:room.spaceId||'space-001',p_room:room.id,p_player:b.playerId};
   if(typeof b.playerId!=='string'||!b.playerId||b.playerId.length>128)throw Error('玩家資料不正確');
-  if(b.op==='playerFavs')return respond(await api('/rest/v1/rpc/papa_player_song_favs_list',scope));
+  if(b.op==='playerLoves'){
+   const section=b.section??'summary',page=b.page??0;
+   if(!['summary','known','unknown'].includes(section)||!Number.isSafeInteger(page)||page<0||page>5000)throw Error('愛聽的歌分頁資料不正確');
+   return respond(await api('/rest/v1/rpc/papa_player_loves',{...scope,p_section:section,p_offset:page*20}));
+  }
+  if(b.op==='playerFavOrder'){
+   if(!Array.isArray(b.songIds)||!b.songIds.length||b.songIds.length>20||new Set(b.songIds).size!==b.songIds.length||b.songIds.some((id:any)=>typeof id!=='string'||!id||id.length>128))throw Error('最愛歌曲順序不正確');
+   return respond(await api('/rest/v1/rpc/papa_player_song_fav_order',{...scope,p_songs:b.songIds}));
+  }
   if(typeof b.songId!=='string'||!b.songId||b.songId.length>128||typeof b.on!=='boolean')throw Error('最愛歌曲資料不正確');
   return respond(await api('/rest/v1/rpc/papa_player_song_fav_set',{...scope,p_song:b.songId,p_on:b.on}));
  }
- if(['favoritesPage','favoriteSet','favoriteFlags','favoritesSetBatch'].includes(b.op)){
+ if(['favoritesPage','favoriteSet','favoriteFlags','favoritesSetBatch','lovedElsewhere'].includes(b.op)){
   if(b.token&&!who)throw Error('登入已到期，請重新登入');
   if(who?.role!=='player'||!who.playerId||!who.accountId)throw Error('請先登入玩家');
   const room=await catalogRoom(who,b.streamer||'papa');
   if((room.spaceId||'space-001')!=='space-001')throw Error('此 Space 的資料頁尚未開放');
   const context={role:'player',account_id:who.accountId,player_id:who.playerId,space_id:room.spaceId||'space-001',streamer_id:room.id};
   const common={requested_space:room.spaceId||'space-001',requested_room:room.id,actor_context:context};
+  // 12.25-LOVE.1 在別的主播收藏過／聽過、這位主播也會唱的歌（玩家自己的資料）。
+  if(b.op==='lovedElsewhere')return respond(await api('/rest/v1/rpc/papa_player_elsewhere',common));
   if(b.op==='favoritesSetBatch'){if(!Array.isArray(b.songIds)||!b.songIds.length||b.songIds.length>50||new Set(b.songIds).size!==b.songIds.length||b.songIds.some((id:any)=>typeof id!=='string'||!id||id.length>128)||typeof b.favorite!=='boolean')throw Error('收藏歌曲清單不正確');return respond(await api('/rest/v1/rpc/papa_song_favorites_set_batch',{...common,song_ids:b.songIds,requested_favorite:b.favorite}));}
   if(b.op==='favoriteSet'){
    if(typeof b.songId!=='string'||!b.songId||b.songId.length>128||typeof b.favorite!=='boolean')throw Error('收藏資料不正確');

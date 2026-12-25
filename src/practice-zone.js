@@ -125,5 +125,7 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
  async function addFromCatalog(row){if(items().some(i=>i.variantId&&i.variantId===row.variantId)){toast('這首已經在待練區');return;}await run(async()=>{await persist([{id:uid(),source:'catalog',stage:'want',tags:[],addedAt:new Date().toISOString(),...row},...items()]);toast('已加入待練區（想學）');});}
  if(typeof document!=='undefined'){document.addEventListener('click',click);document.addEventListener('change',change);}
  async function addMany(rows){const have=new Set(items().filter(i=>i.variantId).map(i=>i.variantId)),fresh=[];for(const r of rows){if(!r.variantId||have.has(r.variantId))continue;have.add(r.variantId);fresh.push({id:uid(),source:'catalog',stage:'want',tags:[],addedAt:new Date().toISOString(),...r});}if(!fresh.length){toast('這些歌都已經在待練區');return 0;}let ok=0;await run(async()=>{await persist([...fresh,...items()]);ok=fresh.length;toast('已加入待練區 '+ok+' 首（想學）');});return ok;}
- return {html,items,addFromCatalog,addMany};
+ // 12.25：從「玩家點過、你還不會」直接加進來；有共同曲庫版本就帶版本，沒有就當自行新增。
+ async function addSong(row){const same=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();if(items().some(i=>row.variantId&&i.variantId===row.variantId||same(i.title,row.title)&&same(i.artist,row.artist))){toast('這首已經在待練區');return;}await persist([{id:uid(),source:row.variantId?'catalog':'manual',stage:'want',tags:[],due:'',lyrics:'',note:'',addedAt:new Date().toISOString(),...row},...items()]);toast('已放進待練區（想學）');}
+ return {html,items,addFromCatalog,addMany,addSong};
 }
