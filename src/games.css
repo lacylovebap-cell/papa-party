@@ -10,7 +10,7 @@ html dialog.gm-dialog,html #gm-bubble{
  --gm-note:color-mix(in srgb,var(--gm-acc) 28%,var(--gm-text));--gm-edge:color-mix(in srgb,var(--gm-acc) 55%,var(--gm-text));--gm-pop:color-mix(in srgb,var(--gm-pink) 55%,var(--gm-text));
  --gm-good:#5fd6a6;--gm-bad:#ff91a6;color-scheme:dark}
 html[data-theme-v2="light"] dialog.gm-dialog,html[data-theme-v2="light"] .gm-bubble{
- --gm-pink:color-mix(in srgb,var(--gm-acc) 40%,#c2246c);--gm-strong:color-mix(in srgb,var(--gm-acc) 40%,var(--gm-text));--gm-sub:color-mix(in srgb,var(--gm-text) 92%,transparent);
+ --gm-pink:color-mix(in srgb,var(--gm-acc) 40%,#c2246c);--gm-strong:color-mix(in srgb,var(--gm-acc) 40%,var(--gm-text));--gm-sub:color-mix(in srgb,var(--gm-text) 92%,transparent);--gm-pop:var(--gm-pink);
  --gm-butter:color-mix(in srgb,#ffd35c 48%,transparent);--gm-good:#0d6f4a;--gm-bad:#b4254a;color-scheme:light}
 
 html dialog.gm-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 20px));height:min(700px,calc(100% - 40px));height:min(700px,calc(100dvh - 40px));max-width:none;max-height:none;padding:0;border:0;border-radius:28px;background:transparent;color:var(--gm-text);box-shadow:none;overflow:visible;font-size:15px;line-height:1.55;text-align:left}
