@@ -50,7 +50,7 @@ export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵�
 
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.25-GAME.3',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.25-GAME.4',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
