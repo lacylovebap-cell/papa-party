@@ -1,3 +1,4 @@
+// 12.26-SHARE.84 匯班表：「小＋主持名字」（小樹兒、小烈子）不管寫在這一檔哪一格都算主持，不再被當成找不到的新主播；主持格空白或寫成主播時改用這位當主持
 // 12.24-SHARE.83 加速＋修正：伺服器沒變就快速回「沒變」（帶 fp）；跳窗開著也照樣每分鐘更新（新點歌照樣會響）；只選名字「怕怕」不算，要從 PA Party 打開過（登入證明）才有怕怕的權限
 // 12.21-SHARE.82 打卡表：同一天中間斷開的主持時段（例如 19–20、21–23）預設合併成一張（主持時段寫「19-20、21-23」，現點、收益、麥序、金牌、全麥都加總）；上方「☑ 合併打卡」可取消，改成分段各打一張
 // 12.19-SHARE.81 主持人一律顯示在「我（主持）」（主持本身也是主播時，例如咪醬，不再混在麥序裡）；打卡表麥序不列主持本人
@@ -14,7 +15,7 @@
 // 一個畫面：這小時麥序（PA Party 主播自動；其他主播由主持手動：提歌圓點、忙碌、現點、金牌、備注）、
 // 未排檔、主持自己收的歌、任務、麥序記事本（自動存、上一步／下一步、歷史版本、快捷）、打卡表一鍵複製。
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
-import {parseSchedule} from './host-schedule.js?v=12.15-SHARE.48';
+import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.84';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -1029,7 +1030,7 @@ let schGuess = null;   // {h, sure}
 function schAutoStart() {
   let best = null;
   for (const h0 of SCH_HOURS) {
-    const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: h0});
+    const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: h0, hosts: board?.hosts || []});
     if (!r.noTime) return null;
     const {score, hit, have} = schScore(r.items);
     if (!best || score > best.score) best = {h: h0, score, hit, have};
@@ -1040,7 +1041,7 @@ const schParse = () => {
   if (!schText.trim()) return {items:[], unknown:[]};
   if (schStart == null && !schGuess) schGuess = schAutoStart();
   const st = schStart ?? schGuess?.h ?? new Date(hourOf(Date.now()) + TZ).getUTCHours();
-  const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st});
+  const r = parseSchedule(schText, schPeople(), Date.now(), {startHour: st, hosts: board?.hosts || []});
   r.needStart = r.noTime && schStart == null && !schGuess?.sure;
   for (const x of r.items || []) {
     x.off = !bizHour(Date.parse(x.hour)); // 營業時間外（01:00 以後、沒加班）不收

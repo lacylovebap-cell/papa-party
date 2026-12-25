@@ -1,4 +1,4 @@
-// 12.14-SHARE.8 主持看板：讀「從 Excel／騰訊文檔複製的整週班表」
+// 12.14-SHARE.8 主持看板：讀「從 Excel／騰訊文檔複製的整週班表」（12.26-SHARE.84：「小＋主持名字」在這一檔哪一格都算主持）
 // 格式：一列日期（12/14、12/15…），每天佔 4 格：第 1 格主持（可能寫成「小＋名字」），右邊 3 格是當檔主播；
 // 每個時段（19:00-20:00）佔 2 列；00:00 以後算前一天的夜班（實際是隔天凌晨）。
 const TZ = 8 * 3600e3;
@@ -26,8 +26,12 @@ export function matchName(raw, people, {host = false} = {}) {
   return null;
 }
 
-export function parseSchedule(text, people, now = Date.now(), {startHour = null} = {}) {
+export function parseSchedule(text, people, now = Date.now(), {startHour = null, hosts = []} = {}) {
   const rows = String(text || '').replace(/\r/g, '').split('\n').map(r => r.split('\t'));
+  // 12.26：主持會寫成「小＋主持名字」（小樹兒、小烈子）。這種寫法不管在這一檔的哪一格，都算這一檔的主持，不算新主播
+  const hostSet = new Set((hosts || []).map(clean).filter(Boolean));
+  // 例：小樹兒→樹兒、小烈子→烈子、小小葵→小葵（單寫「小葵」是主播小葵）
+  const hostMark = n => (n.length > 2 && n.startsWith('小') && hostSet.has(n.slice(1)) ? n.slice(1) : '');
   const nowTw = new Date(now + TZ);
   const year = nowTw.getUTCFullYear(), month = nowTw.getUTCMonth() + 1;
   let days = null;
@@ -70,20 +74,29 @@ export function parseSchedule(text, people, now = Date.now(), {startHour = null}
   for (const day of days) {
     for (const s of slots) {
       const base = Date.UTC(day.y, day.m - 1, day.d, s.h) - TZ + (s.h < 6 ? 24 * 3600e3 : 0);
-      const hostRaw = clean(s.rows[0][day.col]);
-      const hostP = hostRaw ? matchName(hostRaw, people, {host: true}) : null;
+      let hostRaw = clean(s.rows[0][day.col]);
       const names = [], ids = [], miss = [];
       s.rows.forEach((r, ri) => {
         for (let c = day.col + 1; c < day.end; c++) names.push(r[c]);
         if (ri > 0) names.push(r[day.col]);
       });
+      // 「小＋主持」寫在主持格以外（例如第二列）：當這一檔的主持，不放進麥序、也不算找不到
+      let mark = '';
+      const rest = [];
       for (const raw of names.map(clean).filter(Boolean)) {
+        const mk = hostMark(raw);
+        if (mk) { if (!mark) mark = mk; } else rest.push(raw);
+      }
+      // 主持格空白，或主持格沒有用「小＋主持」寫法（其實是主播）：就用「小＋主持」那位當主持，主持格的名字改當主播
+      if (mark && !hostMark(hostRaw)) { if (hostRaw) rest.unshift(hostRaw); hostRaw = '小' + mark; }
+      const hostP = hostRaw ? matchName(hostRaw, people, {host: true}) : null;
+      for (const raw of rest) {
         const p = matchName(raw, people);
         if (p) { if (!ids.includes(p.id)) ids.push(p.id); }
         else { miss.push(raw); unknown.set(raw, (unknown.get(raw) || 0) + 1); }
       }
       if (!hostRaw && !ids.length && !miss.length) continue;
-      items.push({hour: new Date(base).toISOString(), date: day.m + '/' + day.d, h: s.h, host: hostP?.name || hostRaw.replace(/^小(?=..)/, ''), hostRaw, ids, miss});
+      items.push({hour: new Date(base).toISOString(), date: day.m + '/' + day.d, h: s.h, host: hostMark(hostRaw) || hostP?.name || hostRaw.replace(/^小(?=..)/, ''), hostRaw, ids, miss});
     }
   }
   return {items, unknown: [...unknown.keys()], noTime, single: !!days[0].single};
