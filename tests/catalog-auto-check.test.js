@@ -24,12 +24,14 @@ test('同歌名但是別人唱的：不說打錯，只列出查到的是誰；�
  assert.deepEqual(first('心願便利貼','元若藍/吳忠明',[['心願便利貼','元若藍 & 大Q秉洛']]),['singer','心願便利貼','元若藍 & 大Q秉洛'],'一起唱的有一位對不上');
  assert.equal(kind('愛X無限大','元若藍',[['心願便利貼','元若藍 & 大Q秉洛']]),'none');assert.equal(kind('隨便','某人',[]),'none');
  assert.equal(kind('第一天','孫燕姿',[['第一天 (伴奏)','別人']]),'others');
+ assert.equal(judgeSong({title:'查某囡仔',artist:'李千那',aka:{李千那:['李千娜']}},[['查某囡仔','李千娜']]).kind,'ok','改過名字、用別名的是同一位');
+ assert.deepEqual(first('雞拔毛<1:30>','阿忠布袋戲',[['雞拔毛','阿忠布袋戲']]),['title','雞拔毛','阿忠布袋戲'],'歌名後面多打的東西要看一下');
  assert.deepEqual(first('你的眼睛背叛了你的心','鄭中基',[['你的眼睛背叛你的心','鄭中基','lib'],['你的眼睛背叛了你的心','鄭中基']]),['twin','你的眼睛背叛你的心','鄭中基'],'查得到，但曲庫有一首幾乎一樣的：問一下');
 });
 test('名字的比法：胡66 跟胡6 不一樣、陳奕 不等於 陳奕迅；查到的名字整理成曲庫的寫法',()=>{
  assert.equal(sameSinger('胡66','胡6'),false);assert.equal(sameSinger('陳奕','陳奕迅'),false);assert.equal(nearSinger('陳奕','陳奕迅'),true);assert.equal(sameSinger('A-Lin','A-Lin 黃麗玲'),true);assert.equal(nearSinger('張傑','張震'),false,'兩個字的名字差一個字就是別人');
  assert.deepEqual(['JOLIN蔡依林','yihuik苡慧','新樂塵符 & 李思雨','DJ小魚兒','胡66','S.H.E'].map(tidySinger),['蔡依林','苡慧','新樂塵符/李思雨','DJ小魚兒','胡66','S.H.E']);
- assert.equal(bareTitle('《道別》'),'《道別》');assert.deepEqual(singersOf('伍佰 & China Blue'),['伍佰','China Blue']);
+ assert.equal(bareTitle('《道別》'),'《道別》');assert.deepEqual(singersOf('伍佰 & China Blue'),['伍佰','China Blue']);assert.deepEqual(singersOf('蔡恩雨（cover菲道爾/DIOR大穎）'),['蔡恩雨']);
 });
 test('歌手類型：同名有男有女就當不知道；太短的英文名不查',()=>{
  const row=(n,i,g,t,o='Q177220')=>({n:{value:n},i:{value:'http://x/'+i},...(g?{g:{value:'http://x/'+g}}:{}),ts:{value:t.split(' ').map(x=>'http://x/'+x).join(' ')},os:{value:'http://x/'+o}});
@@ -40,7 +42,7 @@ test('歌手類型：同名有男有女就當不知道；太短的英文名不�
 // ── 整條路 ──
 const ROOMS=[['papa','怕怕'],['tree','樹兒'],['michelle','米雪']],META={streamers:ROOMS.map(([id,display_name])=>({id,slug:id,display_name,active:true})),streamerSettings:{}};
 // 假的公開資料庫：[歌名, 歌手]；WIKI 是歌手性別
-const SONGS=[['隱形的翅膀','張韶涵'],['魔鏡裡的童話','張韶涵'],['口袋的天空','張韶涵'],['你的背包','陳奕迅'],['聖誕結','陳奕迅'],['聖誕結','張碧晨'],['毒藥','蕭秉治'],['痴心絕對','李聖傑'],['愛情36計','JOLIN蔡依林'],['大叔不要跑','胡艾彤'],['大叔不要跑','PF Music'],['勇氣','梁靜茹'],['勇氣','棉子'],['Super Star','S.H.E'],['風錯過雨','小藍背心'],['新歌','理想混蛋'],['山海','草東沒有派對'],['晚風','周林楓'],['稻香','周杰倫'],['告白氣球','周杰倫']];
+const SONGS=[['隱形的翅膀','張韶涵'],['魔鏡裡的童話','張韶涵'],['口袋的天空','張韶涵'],['你的背包','陳奕迅'],['聖誕結','陳奕迅'],['聖誕結','張碧晨'],['毒藥','蕭秉治'],['查某囡仔','李千娜'],['痴心絕對','李聖傑'],['愛情36計','JOLIN蔡依林'],['大叔不要跑','胡艾彤'],['大叔不要跑','PF Music'],['勇氣','梁靜茹'],['勇氣','棉子'],['Super Star','S.H.E'],['風錯過雨','小藍背心'],['新歌','理想混蛋'],['山海','草東沒有派對'],['晚風','周林楓'],['稻香','周杰倫'],['告白氣球','周杰倫']];
 const WIKI={棉子:'女',胡艾彤:'女',理想混蛋:'團',草東沒有派對:'團',小藍背心:'女',周林楓:'男'};
 function outside({down=false}={}){
  const calls=[],state={down};
@@ -73,6 +75,7 @@ test('曲庫有的直接接上；沒有的先去查，都對才自己加',async 
  const xmas=await old('聖誕結','陳奕迅');await old('年輪','張碧晨',{type:'女歌手'});const poison=await old('毒藥','蕭秉治');await old('隱形的翅膀','張韶涵',{type:'女歌手'});const enough=await old('知足','五月天',{type:'團體／樂團'});
  await t.test('歌名歌手版本都一樣：當場接上，不連網路、不用等',async()=>{
   r=await save('a1','papa','聖誕結','陳奕迅');assert.deepEqual([r.by,r.vid,r.check],['auto:same',xmas.id,null]);assert.equal(await rpc('papa_catalog_check_due'),false);assert.deepEqual((await run()).passed,0);assert.equal(net.calls.length,0);
+  r=await save('a3','michelle','聖誕結','陳奕迅（cover 某某/某人）');assert.deepEqual([r.vid,r.by],[xmas.id,'auto:same']);
   r=await save('a2','tree','知足（五月天）','五月天');assert.equal(r.vid,enough.id,'括號裡只是歌手名');
  });
  await t.test('曲庫有這首、只是 DJ 版：放在同一首底下，不用查',async()=>{
@@ -97,6 +100,10 @@ test('曲庫有的直接接上；沒有的先去查，都對才自己加',async 
   const v=await old('痴心絕對','李聖傑'),thirty=await old('愛情36計','蔡依林',{type:'女歌手'});let n=await active();
   r=await save('f1','papa','癡心絕對','李聖傑');await run();assert.equal((await state('f1')).vid,v.id);r=await save('f2','papa','愛情三十六計','蔡依林');await run();assert.equal((await state('f2')).vid,thirty.id);assert.equal(await active(),n);
  });
+ await t.test('改過名字的歌手：主播打舊名字，曲庫存新名字',async()=>{
+  assert.equal((await q("select canonical from papa_catalog_artist_aliases where alias='李千娜'"))[0].canonical,'李千那');r=await save('g1','papa','查某囡仔','李千娜',{artistType:'女歌手',cat:'台語'});await run();r=await state('g1');assert.deepEqual([r.check,r.found?.kind,r.found?.type],['look','ok',{typed:'女歌手',found:''}],'只差類型');
+  await w.decide(r,'save',{performerType:'女歌手'});r=await state('g1');assert.deepEqual([r.artist,r.lang],['李千那','台語']);
+ });
  await t.test('只打符號、測試用的不進曲庫；刪掉的歌不用查；改到一半的舊答案不算',async()=>{
   for(const [i,[title,artist]] of [['(≧ω≦)/','ヾ(@^▽^@)ノ'],['測試','test'],['test 1','我']].entries())assert.deepEqual([(r=await save('x'+i,'papa',title,artist)).status,r.check],['removed',null],title);
   r=await save('y1','papa','刪掉的歌','某人');await q("delete from papa_v2_entities where kind='songs' and id='y1'");const calls=net.calls.length;await run();assert.equal(net.calls.length,calls);
@@ -111,7 +118,7 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
  await t.test('歌手打錯一個字：不會自己加，把正確的寫給她看；點了之後主播歌本的字也改好',async()=>{
   const n=await active();await save('a1','tree','魔鏡裡的童話','張紹涵');await save('a2','michelle','口袋的天空','張紹涵');assert.deepEqual(await run(),{ok:true,passed:0,asked:2,later:0});assert.equal(await active(),n);
   r=await state('a1');assert.deepEqual([r.status,r.check,r.found.kind,r.found.options[0]],['pending','look','singer',{title:'魔鏡裡的童話',artist:'張韶涵',type:'女歌手'}]);
-  assert.deepEqual(await decide(r,'save',{artist:'張韶涵'}),{ok:true,rule:'new',synced:true,learned:true,variantId:(await state('a1')).vid});r=await state('a1');assert.deepEqual([r.title,r.artist,r.type,r.typedArtist,r.origin,r.outcome],['魔鏡裡的童話','張韶涵','女歌手','張韶涵','','fixed']);
+  assert.deepEqual(await decide(r,'save',{artist:'張韶涵'}),{ok:true,rule:'new',synced:true,learned:true,again:1,variantId:(await state('a1')).vid});r=await state('a1');assert.deepEqual([r.title,r.artist,r.type,r.typedArtist,r.origin,r.outcome],['魔鏡裡的童話','張韶涵','女歌手','張韶涵','','fixed']);
   const song=(await q("select data from papa_v2_entities where kind='songs' and id='a1'"))[0].data;assert.deepEqual([song.artist,song.murmur,song.tags],['張韶涵','我的筆記',['抒情']],'自己的標籤和備註不變');
   await run();r=await state('a2');assert.deepEqual([r.by,r.artist,r.check],['auto:new','張韶涵','done'],'同一個錯字的另一首自己就過了，不用再點');
  });
@@ -125,7 +132,8 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
  });
  await t.test('查不到類型：先問她男歌手還是女歌手；主播選錯也抓得到',async()=>{
   await save('d1','papa','毒藥','蕭秉治',{artistType:'男歌手'});await save('d2','tree','晚風','周林楓',{artistType:'女歌手'});await save('d3','tree','山海','草東沒有派對');await run();
-  r=await state('d1');assert.deepEqual([r.found.kind,r.found.type],['ok',{typed:'男歌手',found:''}]);await decide(r,'save',{performerType:'男歌手'});assert.equal((await state('d1')).type,'男歌手');
+  r=await state('d1');assert.deepEqual([r.found.kind,r.found.type],['ok',{typed:'男歌手',found:''}]);await save('d4','michelle','別的歌','蕭秉治',{artistType:'男歌手'});await run();assert.equal((await state('d4')).found.kind,'none','查不到歌名的不會因為知道是男生就放過');
+  assert.equal((await decide(r,'save',{performerType:'男歌手'})).again,1);assert.equal((await state('d1')).type,'男歌手');await run();r=await state('d4');assert.deepEqual([r.check,r.found.kind],['look','none']);await decide(r,'leave');
   r=await state('d2');assert.deepEqual([r.found.kind,r.found.type],['ok',{typed:'女歌手',found:'男歌手'}]);r=await state('d3');assert.deepEqual([r.by,r.type],['auto:new','團體／樂團'],'主播沒選，查得到就自己填');
  });
  await t.test('版本看不懂的也問她；不想放進曲庫就不放，主播歌本照樣能用',async()=>{

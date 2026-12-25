@@ -63,6 +63,7 @@ test('每一種問題都用白話問；歌名都對、只差類型或版本也�
  assert.equal(why({kind:'ok',type:{typed:'女歌手',found:'男歌手'}}),'歌名、歌手都對。張紹涵是哪一種？');assert.equal(why({kind:'ok',version:true},{versionLabel:'我朋友最愛的'}),'版本寫「我朋友最愛的」，這樣對嗎？');
  const v=lookCard(look({kind:'ok',version:true},{versionLabel:'某人'}));assert.deepEqual(v.choices.map(c=>[c.label,c.fields]),[['對，就這樣寫',{}],['不用寫版本',{versionLabel:''}]]);
  assert.equal(lookCard(look({kind:'none'},{kind:'library'})).keep.label,'沒打錯');
+ const c=lookCard(look({kind:'others',cover:{singer:'張碧晨',original:'陳奕迅'},options:[{title:'聖誕結',artist:'陳奕迅'}]},{title:'聖誕結',artist:'陳奕迅',versionLabel:'張碧晨'}));assert.equal(c.why,'版本寫「張碧晨」，是張碧晨翻唱的嗎？');assert.deepEqual(c.choices.map(x=>[x.label,x.fields]),[['對，張碧晨翻唱',{}],['不是，就是陳奕迅唱的',{versionLabel:''}]]);
 });
 test('自己改：只送有改的欄位；不想放進曲庫就不放；一次按兩下只送一次',async()=>{
  const row=look({kind:'none'},{performerType:'其他'}),u=withLook([row]);await u.open();await u.home.act('lookEdit','k1');assert.match(u.modal.body,/這首不要放進曲庫/);

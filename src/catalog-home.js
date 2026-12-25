@@ -50,9 +50,10 @@ export function marks(a,b){
 }
 // 一張卡片：問什麼、有哪些可以按。choices 按下去就是答案；fields 是要改的欄位，空的就是照原本。
 export function lookCard(row){
- const f=row.found||{},typed=TYPES.includes(row.performerType)?row.performerType:'',library=row.kind==='library',one=!several(row.artist);
+ const f=row.found||{},typed=['','其他'].includes(row.performerType||'')?'':row.performerType,library=row.kind==='library',one=!several(row.artist);
  const choices=(f.options||[]).map(o=>{const sameT=o.title===row.title,sameA=o.artist===row.artist;return {label:sameT?o.artist:sameA?'《'+o.title+'》':'《'+o.title+'》'+o.artist,title:o.title,artist:o.artist,type:o.type||'',sameA,fields:{...(sameT?{}:{title:o.title}),...(sameA?{}:{artist:o.artist})}};}).filter(c=>Object.keys(c.fields).length);
  const keep={label:library?'沒打錯':'沒打錯，加進曲庫',artist:row.artist,sameA:true,type:'',fields:{}};
+ if(f.cover&&f.kind!=='ok')return {why:'版本寫「'+(row.versionLabel||'')+'」，是'+f.cover.singer+'翻唱的嗎？',compare:null,choices:[{...keep,label:'對，'+f.cover.singer+'翻唱'},{...keep,label:'不是，就是'+f.cover.original+'唱的',fields:{versionLabel:''}}],keep:null,typed};
  if(f.kind==='singer'||f.kind==='title')return {why:f.kind==='singer'?'歌手可能打錯了':'歌名可能打錯了',compare:choices[0]||null,choices,keep:{...keep,label:'沒打錯'},typed};
  if(f.kind==='others')return {why:'歌名有這首，但查到的是別人唱的',compare:null,choices,keep:{...keep,label:'沒打錯，就是'+(one&&row.artist.length<=6?row.artist:'這樣')},typed};
  if(f.kind==='twin')return {why:'曲庫有一首很像的，是同一首嗎？',compare:choices[0]||null,choices:choices.map(c=>({...c,label:'是同一首'})),keep:{...keep,label:'不是，是另一首'},typed};
@@ -62,7 +63,7 @@ export function lookCard(row){
 }
 // 按了這個答案，還要不要先問歌手類型：換成曲庫不認識的歌手、或主播沒選類型的時候才問。
 export function needsType(row,choice){
- if(choice.type)return false;const typed=TYPES.includes(row.performerType);
+ if(choice.type||row.found?.cover)return false;const typed=!['','其他'].includes(row.performerType||'');
  return choice.sameA?!typed&&!several(row.artist)&&row.kind!=='library':true;
 }
 
@@ -271,7 +272,7 @@ export function createCatalogHome(ctx){
  }
  function cardHtml(row){
   const c=lookCard(row),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
-  const types=()=>{const list=several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES,first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>主播選的</small>':'':''),'lookType',t,t===first)).join('');};
+  const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>主播選的</small>':'':''),'lookType',t,t===first)).join('');};
   return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top">'+art(row.title)+'<div><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div></div>'
    +'<p class="ch-why">'+h(step?name+'是哪一種？':c.why)+'</p>'+(!step&&c.compare?pairHtml(row,c.compare):'')
    +'<div class="ch-answer">'+(step||c.ask?types():c.choices.map((x,i)=>answer(h((['singer','title'].includes(row.found?.kind)?'改成':'')+x.label),'look',i,i===0&&row.found?.kind!=='others')).join('')+(c.keep?answer(h(c.keep.label),'look','keep',!c.choices.length):''))
@@ -390,7 +391,7 @@ export function createCatalogHome(ctx){
   view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);if(view.auto)view.auto.look=Math.max(0,(view.auto.look||0)-1);
   card?.classList.add('gone');if(changed)ctx.refresh();
   // 手上的看完了、或記住了一個錯字（別首可能也跟著好了）→ 重讀一次；不然只收掉這張卡片，不多讀資料
-  setTimeout(()=>{if(r?.learned||!view.look.items.length&&(view.auto?.look||0)>0){void load();return;}paint();},card?230:0);
+  setTimeout(()=>{if(r?.learned||r?.again||!view.look.items.length&&(view.auto?.look||0)>0){void load();return;}paint();},card?230:0);
  }
  async function answer(id,which){
   const row=lookRow(id);if(!row)return;const c=lookCard(row),choice=which==='keep'?c.keep:c.choices[Number(which)];if(!choice)return;

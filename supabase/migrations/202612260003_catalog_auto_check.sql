@@ -162,6 +162,9 @@ begin
  -- 歌已經刪掉、只打符號、測試用的：不進曲庫
  if song is null or title_value !~ letters or artist_value !~ letters or papa_catalog_normalize(title_value) ~ '^(測試|test|測試歌曲)[0-9]*$' then return jsonb_build_object('rule','skip','gone',song is null);end if;
 
+ -- 歌手欄寫「蔡恩雨（cover 某某）」→ 歌手是蔡恩雨、版本是翻唱
+ m=regexp_match(artist_value,'^(.+?)[[:space:]]*[（(][[:space:]]*(?:cover|翻唱)[^（()）]*[）)]$','i');
+ if m is not null then artist_value=trim(m[1]);singers=papa_catalog_artist_set(artist_value);if label='' then label='翻唱';end if;end if;
  -- 歌名後面括號寫的就是歌手（知足（五月天））→ 去掉
  m=regexp_match(title_value,'^(.+?)[[:space:]]*[（(【〈<\[]([^()（）【】〈〉<>\[\]]+)[）)】〉>\]]$');
  if m is not null and papa_catalog_artist_set(m[2])<>'{}' and papa_catalog_artist_set(m[2])<@singers then title_value=trim(m[1]);end if;
@@ -190,11 +193,13 @@ begin
   where v.id=any(peers) and singers<>'{}' and x.s@>singers and (x.k=vkey or x.k in ('original','cover') and vkey in ('original','cover'))
   order by (v.id=linked) desc nulls last,(x.s=singers) desc,(x.k=vkey) desc,(papa_catalog_language_name(v.language_text)=language_value) desc,(select count(*) from papa_catalog_song_links l where l.variant_id=v.id) desc,v.created_at limit 1;
  if found then target=hit.id;family=hit.family_id;rule='same';end if;
- -- 以前有人打過一模一樣的字，總裁已經決定過是哪一首 → 照舊
+ -- 以前有人打過一模一樣的字，總裁已經決定過是哪一首（版本也一樣）→ 照舊
  if target is null then
   select v.* into hit from papa_catalog_candidates p join papa_catalog_song_links l on l.streamer_id=p.streamer_id and l.song_id=p.song_id and l.source_hash=p.source_hash
    join papa_catalog_variants v on v.id=l.variant_id and v.active join papa_catalog_families f on f.id=v.family_id and f.active
+   cross join lateral (select papa_catalog_version_key(v.version_label,v.version_kind) k) x
    where p.title_key=c.title_key and p.artist_key=c.artist_key and p.status='approved' and p.id<>c.id and papa_catalog_version_key(p.version_label)=papa_catalog_version_key(c.version_label) and c.edited_metadata='{}'
+    and (x.k=vkey or x.k in ('original','cover') and vkey in ('original','cover'))
    group by v.id order by count(*) desc,v.id limit 1;
   if found then target=hit.id;family=hit.family_id;rule='same';end if;
  end if;
@@ -295,7 +300,7 @@ create or replace function papa_catalog_check_hints(title_text text,artist_text 
  select jsonb_build_object(
   'rows',(select coalesce(jsonb_agg(jsonb_build_array(v.title,v.artist,v.id) order by v.created_at),'[]') from (select * from papa_catalog_look_alikes(title_text,artist_text) l where l.id is distinct from skip) v),
   'near',(select coalesce(jsonb_agg(distinct s.name),'[]') from mine join singers s on papa_catalog_one_char_apart(mine.k,s.k) where not exists(select 1 from singers x where x.k=mine.k)),
-  'known',(select coalesce(jsonb_agg(s.name),'[]') from mine join singers s on s.k=mine.k),
+  'aka',(select coalesce(jsonb_object_agg(x.name,x.names),'{}') from (select mine.name,jsonb_agg(a.alias order by a.alias) names from mine join papa_catalog_artist_aliases a on papa_catalog_normalize(a.canonical)=mine.k and papa_catalog_normalize(a.alias)<>mine.k group by mine.name) x),
   'types',(select coalesce(jsonb_object_agg(mine.name,t.type),'{}') from mine cross join lateral (select papa_catalog_performer_of(mine.name) type) t where t.type<>''));
 $$;
 create or replace function papa_catalog_singer_types(names text[]) returns jsonb language sql stable security definer set search_path=public as $$
@@ -390,7 +395,7 @@ begin
 end $$;
 -- 總裁決定：fields 是最後要用的歌名、歌手、版本、類型、語言（沒給的照原本）。action：save 加進曲庫（或改好）／leave 不放進曲庫（曲庫本來就有的＝沒錯，不用改）
 create or replace function papa_catalog_check_decide(check_id uuid,expected_updated timestamptz,action text,fields jsonb,actor_id text) returns jsonb language plpgsql security definer set search_path=public as $$
-declare k papa_catalog_checks;c papa_catalog_candidates;v papa_catalog_variants;twin papa_catalog_variants;plan jsonb;target uuid;typed_artist text;new_artist text;learned boolean=false;synced boolean=false;result jsonb;meta jsonb=coalesce(fields,'{}');
+declare k papa_catalog_checks;c papa_catalog_candidates;v papa_catalog_variants;twin papa_catalog_variants;plan jsonb;target uuid;typed_artist text;new_artist text;learned boolean=false;synced boolean=false;again int=0;result jsonb;meta jsonb=coalesce(fields,'{}');
 begin
  if coalesce(actor_id,'')='' or action not in ('save','leave') or jsonb_typeof(meta)<>'object' or exists(select 1 from jsonb_each(meta) kv where kv.key not in ('title','artist','language','performerType','versionLabel') or jsonb_typeof(kv.value)<>'string' or length(kv.value #>> '{}')>300)
   or meta ? 'title' and trim(meta->>'title')='' or meta ? 'artist' and trim(meta->>'artist')='' then raise exception 'CATALOG_METADATA_INVALID';end if;
@@ -434,16 +439,18 @@ begin
  update papa_catalog_checks set state='done',outcome=case when meta ?| array['title','artist'] then 'fixed' else 'kept' end,decided_by=actor_id,updated_at=clock_timestamp() where id=k.id;
  select * into v from papa_catalog_variants where id=target;
  -- 改的是錯字：主播歌本上的字一起改好
- if meta ?| array['title','artist'] then synced=papa_catalog_song_text(c.streamer_id,c.song_id,target,v.title,v.artist,actor_id);end if;
+ -- （歌本那邊剛好改不了也沒關係，曲庫照樣放好，畫面上看到的是曲庫的字）
+ if meta ?| array['title','artist'] then begin synced=papa_catalog_song_text(c.streamer_id,c.song_id,target,v.title,v.artist,actor_id);exception when others then synced=false;end;end if;
  -- 歌手只差一個字、而且打的那個名字曲庫沒有這個人 → 記住這個錯字，下次自動改好，不用再問
  new_artist=v.artist;
  if meta ? 'artist' and papa_catalog_one_char_apart(papa_catalog_normalize(typed_artist),papa_catalog_normalize(new_artist)) and typed_artist !~ '[／/、,，&＆+＋]' and new_artist !~ '[／/、,，&＆+＋]'
   and not exists(select 1 from papa_catalog_variants x where x.active and papa_catalog_normalize(x.artist)=papa_catalog_normalize(typed_artist)) then
   insert into papa_catalog_artist_aliases(alias,canonical,note) values(typed_artist,new_artist,'錯字（總裁改過）') on conflict(alias) do nothing;learned=found;
-  -- 同一個錯字還有別首在等：重新核對一次，多半會自己過
-  if learned then update papa_catalog_checks x set state='queued',tries=0,not_before=now(),found='{}',updated_at=clock_timestamp() from papa_catalog_candidates p where x.state='look' and p.id=x.candidate_id and p.artist_key=papa_catalog_normalize(typed_artist);end if;
  end if;
- return jsonb_build_object('ok',true,'variantId',target,'rule',plan->>'rule','synced',synced,'learned',learned);
+ -- 同一位歌手還有別首在等（同一個錯字、或只差不知道他是男是女）：重新核對一次，多半會自己過，不用再問
+ update papa_catalog_checks x set state='queued',tries=0,not_before=now(),found='{}',updated_at=clock_timestamp() from papa_catalog_candidates p where x.state='look' and p.id=x.candidate_id and p.artist_key=papa_catalog_normalize(typed_artist) and (learned or x.found ? 'type' and coalesce(new_artist,'')<>'' and papa_catalog_normalize(new_artist)=papa_catalog_normalize(papa_catalog_artist_canonical(typed_artist)));
+ get diagnostics again=row_count;
+ return jsonb_build_object('ok',true,'variantId',target,'rule',plan->>'rule','synced',synced,'learned',learned,'again',again);
 end $$;
 
 -- ── 歌本一存檔就判斷。這裡出錯也不會影響主播存歌 ──

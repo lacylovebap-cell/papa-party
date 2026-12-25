@@ -16,10 +16,10 @@ export const fold=s=>toSimple(plain(s)).replace(/妳/g,'你');
 const loose=s=>fold(s).replace(/[零〇一二三四五六七八九十百千]{2,}/gu,number);
 // 去掉括號裡的說明：《I Do (電視劇《微笑pasta》插曲)》→ I Do
 export const bareTitle=title=>{let a=String(title??''),b;for(let i=0;i<6;i++){b=a.replace(PAIR,' ');if(b===a)break;a=b;}a=a.replace(/[（(【\[][^）)】\]]*$/u,' ').replace(/\s-\s.*$/,'').trim();return fold(a)?a:String(title??'');};
-const inside=title=>[...String(title??'').matchAll(/[（(【《\[]([^()（）【】《》\[\]]+)[）)】》\]]/gu)].map(m=>m[1]);
+const inside=title=>[...String(title??'').matchAll(/[（(【〈《<\[「『]([^()（）【】〈〉《》<>\[\]「」『』]+)[）)】〉》>\]」』]/gu)].map(m=>m[1]);
 const keys=(title,f=loose)=>new Set([bareTitle(title),title,...inside(title)].map(f).filter(Boolean));
-// 歌手拆開；名字後面括號的補充拿掉：小峯峯(陳峯) → 小峯峯
-export const singersOf=artist=>String(artist??'').split(SPLIT).map(x=>{const b=x.replace(PAIR,' ').trim();return fold(b)?b:x.trim();}).filter(x=>fold(x));
+// 歌手拆開；名字後面括號的補充先拿掉：小峯峯(陳峯) → 小峯峯
+export const singersOf=artist=>{const all=String(artist??''),bare=all.replace(PAIR,' ');return (fold(bare)?bare:all).split(SPLIT).map(x=>x.trim()).filter(x=>fold(x));};
 const guests=title=>{const m=String(title??'').match(/(?:feat|ft|with)\.?\s+([^()（）\[\]【】]+)/iu);return m?singersOf(m[1]):[];};
 const distance=(x,y)=>{const a=[...x],b=[...y];let p=[0,...b.map((_,i)=>i+1)];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q;}return p[b.length];};
 // 歌名很像：短的只差一個字，長的最多差兩三個字，或是多寫、少寫了一段
@@ -36,14 +36,17 @@ export const nearSinger=(a,b)=>{const x=fold(a),y=fold(b);if(!x||!y||x===y)retur
 
 // 比一比。rows：[歌名, 歌手, 曲庫編號?]，曲庫的放前面。
 //  ok 歌名歌手都對｜title 歌名可能打錯｜singer 歌手可能打錯｜others 查到的是別人唱的｜twin 沒打錯，但曲庫有一首幾乎一樣的｜none 查不到
-export function judgeSong({title,artist},rows){
+//  aka：同一位歌手的別名（李千那＝李千娜、張惠妹＝aMEI）
+export function judgeSong({title,artist,aka={}},rows){
  const near=loose(bareTitle(title)),K=keys(title),mine=singersOf(artist);
  const all=rows.map(([t,a,id])=>({title:String(t),artist:String(a),id,bare:loose(bareTitle(t)),keys:keys(t),names:[...singersOf(a),...guests(t)]}));
- const has=(r,x)=>r.names.some(y=>sameSinger(x,y))||sameSinger(x,r.artist),every=r=>mine.length>0&&mine.every(x=>has(r,x)),some=r=>mine.some(x=>has(r,x)),close=r=>mine.some(x=>r.names.some(y=>nearSinger(x,y)));
+ const has=(r,x)=>[x,...(aka[x]||[])].some(z=>r.names.some(y=>sameSinger(z,y))||sameSinger(z,r.artist)),every=r=>mine.length>0&&mine.every(x=>has(r,x)),some=r=>mine.some(x=>has(r,x)),close=r=>mine.some(x=>r.names.some(y=>nearSinger(x,y)));
  const same=all.filter(r=>[...K].some(x=>r.keys.has(x)));
  const show=r=>({title:bareTitle(r.title),artist:r.artist,...(r.id?{id:r.id}:{})}),unique=list=>list.filter((r,i)=>list.findIndex(x=>loose(x.title)===loose(r.title)&&fold(x.artist)===fold(r.artist))===i);
  const hit=same.find(r=>r.id&&every(r))||same.find(every);
  // 查得到，但曲庫已經有同一位歌手、歌名幾乎一樣的（你的眼睛背叛了你的心／你的眼睛背叛你的心）→ 可能是同一首，問一下
+ // 歌名後面多打了東西（雞拔毛<1:30>）→ 當作歌名要看一下；（保庇）這種正式歌名也有的不算
+ if(hit&&inside(title).some(x=>loose(x)&&!hit.keys.has(loose(x))))return {kind:'title',options:[show(hit)]};
  const twin=hit&&!hit.id&&all.find(r=>r.id&&every(r)&&nearTitle(r.bare,near));
  if(hit)return twin?{kind:'twin',match:show(hit),options:[show(twin)]}:{kind:'ok',match:show(hit)};
  const closest=(a,b)=>distance(a.bare,near)-distance(b.bare,near);
@@ -95,7 +98,7 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
  }
  // 查一首。只有「都對」才回 ok。
  async function look(item){
-  const hints=item.hints||{},title=String(item.title||''),artist=String(item.artist||''),song={title,artist},bare=bareTitle(title),mine=singersOf(artist);
+  const hints=item.hints||{},title=String(item.title||''),artist=String(item.artist||''),song={title,artist,aka:hints.aka||{}},bare=bareTitle(title),mine=singersOf(artist);
   let rows=(hints.rows||[]).filter(r=>Array.isArray(r)&&r[0]),result=judgeSong(song,rows);
   const more=async(term,limit)=>{rows=[...rows,...await songs(term,limit)];result=judgeSong(song,rows);};
   const sure=()=>['ok','twin'].includes(result.kind);
@@ -118,7 +121,7 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   if(result.match?.id)Object.assign(fields,{title:result.match.title,artist:result.match.artist});
   if(mine.length===1&&known&&!typed)fields.performerType=known;
   return {ok,fields,official:result.match&&!result.match.id&&plain(result.match.title)!==plain(bare)?result.match.title:'',
-   found:{kind:result.kind,...(options.length&&result.kind!=='ok'?{options}:{}),...(type?{type}:{}),...(version?{version:true}:{})}};
+   found:{kind:result.kind,...(item.rule==='cover'&&item.original?{cover:{singer:artist,original:String(item.original)}}:{}),...(options.length&&result.kind!=='ok'?{options}:{}),...(type?{type}:{}),...(version?{version:true}:{})}};
  }
  async function run(){
   if(env('SONG_CHECK_DISABLED')==='true')return {ok:true,skipped:'disabled'};
