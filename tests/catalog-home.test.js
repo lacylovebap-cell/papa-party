@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createCatalogHome,rowFacts,recentText,fixResult,versionName,isPlain,songName,shortTime} from '../src/catalog-home.js';
+import {createCatalogHome,rowFacts,recentText,fixResult,versionName,isPlain,songName,whose,shortTime} from '../src/catalog-home.js';
 
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plain=v=>JSON.parse(JSON.stringify(v));
@@ -32,6 +32,7 @@ test('打開只讀一次；總裁看得到自動整理了幾首，主播看不�
  assert.match(html,/還有 2 首新歌，AI 正在看/);assert.doesNotMatch(html,/整理好了/,'AI 還沒看完就不說都好了');assert.match(html,/最近新加 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/data-id="menu"/);
  const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,unsure:0,waiting:0,issues:0}}}}),done=await calm.open();assert.match(done,/✓ 新歌都自動整理好了/);assert.doesNotMatch(done,/AI 正在看|主播回報/);
  u.home.html();u.home.html();await tick();assert.equal(u.calls.length,1,'畫面重畫不會再讀');
+ calm.home.state().home.q='聖誕結';assert.doesNotMatch(calm.home.html(),/自動整理好了/,'找歌的時候只看結果');
  const s=setup({president:false,reply:{catalogReviewList:xmas}}),mine=await s.open();
  assert.doesNotMatch(mine,/自動整理|data-id="menu"|主播回報/);assert.match(mine,/我回報過的問題/);
  for(const go of ['recent','off','templates','history'])s.home.go(go);assert.equal(s.home.state().section,'home','主播不能切到總裁的畫面');
@@ -41,7 +42,7 @@ test('打開只讀一次；總裁看得到自動整理了幾首，主播看不�
 test('一首的小字只寫有用的；一首只有原版就不標「原版」，有好幾個版本才標',async()=>{
  assert.deepEqual(rowFacts({performerType:'女歌手',language:'華語',streamerCount:3}),['女歌手','3 位主播在唱']);
  assert.deepEqual(rowFacts({performerType:'其他',language:'台語',streamerCount:0}),['台語','還沒有主播在唱']);
- assert.equal(versionName({versionLabel:'',versionKind:'cover'}),'翻唱');assert.equal(versionName({versionLabel:'可愛版'}),'可愛版');assert.ok(isPlain({versionLabel:'原唱'}));assert.equal(songName({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'《知足》梁靜茹（翻唱）');
+ assert.equal(versionName({versionLabel:'',versionKind:'cover'}),'翻唱');assert.equal(versionName({versionLabel:'可愛版'}),'可愛版');assert.ok(isPlain({versionLabel:'原唱'}));assert.equal(songName({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'《知足》梁靜茹（翻唱）');assert.equal(whose({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'梁靜茹的《知足》（翻唱）');assert.equal(whose({title:'知足'}),'《知足》');
  const u=setup({reply:{catalogReviewList:xmas}}),html=await u.open(),[multi,one]=html.split('<section').slice(1);
  assert.match(multi,/原版/);assert.match(multi,/翻唱/);assert.doesNotMatch(one,/原版/);assert.match(one,/✓ 我有了/);assert.doesNotMatch(one,/data-id="add"/);
 });
@@ -79,10 +80,10 @@ test('頁碼：Enter／跳頁只收正整數，超過就到最後一頁，不會
 test('最近整理：每一種都用一句白話講清楚',()=>{
  const v={title:'聖誕結',artist:'張碧晨',versionLabel:'翻唱'},beside={title:'聖誕結',artist:'陳奕迅'};
  assert.equal(recentText({rule:'new',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'新歌，曲庫原本沒有');
- assert.equal(recentText({rule:'cover',title:'聖誕結',artist:'陳奕迅',variant:v,beside}),'跟《聖誕結》陳奕迅 是同一首歌，放在一起，多一個「翻唱」');
- assert.equal(recentText({rule:'same',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'曲庫本來就有，直接接上');
- assert.equal(recentText({rule:'same',title:'告白氣求',artist:'周杰倫',variant:{title:'告白氣球',artist:'周杰倫'}}),'曲庫本來就有，接到《告白氣球》周杰倫');
- assert.match(recentText({rule:'unsure',title:'秘密',artist:'甲',variant:{title:'秘密',artist:'甲'},beside:{title:'秘密',artist:'張震嶽'}}),/跟《秘密》張震嶽 歌名一樣，AI 也不確定/);
+ assert.equal(recentText({rule:'cover',title:'聖誕結',artist:'陳奕迅',variant:v,beside}),'跟陳奕迅的《聖誕結》是同一首歌，放在一起了，標「翻唱」');
+ assert.equal(recentText({rule:'same',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'曲庫本來就有這首');
+ assert.equal(recentText({rule:'same',title:'告白氣求',artist:'周杰倫',variant:{title:'告白氣球',artist:'周杰倫'}}),'曲庫本來就有，就是周杰倫的《告白氣球》');
+ assert.match(recentText({rule:'unsure',title:'秘密',artist:'甲',variant:{title:'秘密',artist:'甲'},beside:{title:'秘密',artist:'張震嶽'}}),/跟張震嶽的《秘密》歌名一樣，AI 不確定/);
  assert.match(recentText({rule:'fix',variant:v}),/改了錯字/);assert.match(recentText({rule:'skip'}),/沒有放進曲庫/);assert.match(recentText({rule:'off'}),/拿掉過/);assert.match(recentText({rule:'new'}),/不在曲庫/);
 });
 
@@ -96,9 +97,9 @@ const fixReply={catalogReviewList:xmas,catalogRecent:{items:[],total:0,summary:{
  catalogRedecideOptions:()=>({row:{id:'c1',streamerId:'tree',title:'聖誕結',artist:'陳奕迅',versionLabel:'張碧晨',updatedAt:'precise-token'},alone:false,items:[{variantId:'v2',familyId:'f1',title:'聖誕結',artist:'張碧晨',versionLabel:'翻唱',performerType:'女歌手',current:true},{variantId:'v1',familyId:'f1',title:'聖誕結',artist:'陳奕迅',versionLabel:''},{variantId:'z',familyId:'f9',title:'聖誕結',artist:'別人'}]})};
 test('改這一首：先選才能送出，送出的內容跟選的一樣，帶著打開時的版本',async()=>{
  const u=setup({reply:fixReply});await u.open();await u.home.act('fix','c1');
- assert.match(u.modal.body,/樹兒的歌本寫的是/);assert.match(u.modal.body,/版本「張碧晨」/);assert.match(u.modal.body,/現在/);assert.match(u.modal.body,/就是《聖誕結》陳奕迅/);assert.match(u.modal.body,/都不是，是另一首歌/);assert.doesNotMatch(u.modal.body,/不給選的/);
+ assert.match(u.modal.body,/樹兒的歌本寫的是/);assert.match(u.modal.body,/版本「張碧晨」/);assert.match(u.modal.body,/現在/);assert.match(u.modal.body,/就是陳奕迅的《聖誕結》/);assert.match(u.modal.body,/都不是，是另一首歌/);assert.doesNotMatch(u.modal.body,/不給選的/);
  await assert.rejects(u.modal.submit(new Map()),/先選/);u.pick('v2');await assert.rejects(u.modal.submit(new Map()),/先選/);assert.equal(u.calls.filter(c=>c.op==='catalogRedecide').length,0,'現在就是這樣的不用送');
- u.pick('v1');assert.match(u.modal.body,/樹兒的這首會改接到《聖誕結》陳奕迅。/);await u.modal.submit(new Map());
+ u.pick('v1');assert.match(u.modal.body,/曲庫會把樹兒的這首算成陳奕迅的《聖誕結》。/);await u.modal.submit(new Map());
  assert.deepEqual(plain(u.calls.find(c=>c.op==='catalogRedecide')),{op:'catalogRedecide',candidateId:'c1',expectedUpdated:'precise-token',decision:'link_variant',variantId:'v1',management:true});assert.equal(u.refreshed,1);
 });
 test('改這一首：同一首歌的別的版本要寫誰唱的和版本；另一首歌可以不寫版本',async()=>{
@@ -113,7 +114,7 @@ test('本來就單獨一首的新歌：不會再叫你選「是另一首歌」�
  const u=setup({reply:{...fixReply,catalogRedecideOptions:{row:{id:'c2',streamerId:'papa',title:'雞蛋搖滾',artist:'圈圈寶貝',versionLabel:'',updatedAt:'t'},alone:true,items:[{variantId:'e',familyId:'fe',title:'雞蛋搖滾',artist:'圈圈寶貝',current:true}]}}});await u.open();await u.home.act('fix','c2');
  assert.match(u.modal.body,/曲庫沒有的新歌，單獨放/);assert.doesNotMatch(u.modal.body,/是另一首歌|別的版本/);assert.match(u.modal.body,/曲庫裡有，我自己找/);
  const items=[{variantId:'a',familyId:'f',title:'知足',artist:'五月天',current:true},{variantId:'b',familyId:'g',title:'知足',artist:'甲'}],row={title:'知足'};
- assert.equal(fixResult({row,name:'樹兒',pick:'',items,draft:{}}),'');assert.match(fixResult({row,name:'樹兒',pick:'a',items,draft:{}}),/不用改/);assert.equal(fixResult({row,name:'樹兒',pick:'new:f',items,draft:{artist:'梁靜茹',versionLabel:'翻唱'}}),'曲庫的《知足》會多一個「梁靜茹 · 翻唱」，樹兒的這首接到這個。');
+ assert.equal(fixResult({row,name:'樹兒',pick:'',items,draft:{}}),'');assert.match(fixResult({row,name:'樹兒',pick:'a',items,draft:{}}),/不用改/);assert.equal(fixResult({row,name:'樹兒',pick:'new:f',items,draft:{artist:'梁靜茹',versionLabel:'翻唱'}}),'曲庫的《知足》會多一個「梁靜茹 · 翻唱」，樹兒的這首就算這個。');
 });
 
 const variant=(id,familyId,title,artist,extra={})=>({variantId:id,familyId,title,artist,versionLabel:'',versionKind:'original',active:true,updatedAt:'t-'+id,...extra});

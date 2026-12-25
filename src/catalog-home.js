@@ -11,6 +11,8 @@ const SIZE=20;
 export const versionName=v=>String(v?.versionLabel||'').trim()||KINDS[v?.versionKind]||String(v?.versionKind||'').trim()||'原版';
 export const isPlain=v=>PLAIN.has(versionName(v));
 export const songName=v=>'《'+(v?.title||'')+'》'+(v?.artist||'')+(isPlain(v)?'':'（'+versionName(v)+'）');
+// 清單用上面那個（歌名在前面好找）；一句話裡用這個：「陳奕迅的《聖誕結》」。
+export const whose=v=>(v?.artist?v.artist+'的':'')+'《'+(v?.title||'')+'》'+(isPlain(v)?'':'（'+versionName(v)+'）');
 // 一首歌底下那一行小字：只寫有用的，九成都是華語，所以華語不寫。
 export const rowFacts=v=>[v.performerType&&v.performerType!=='其他'?v.performerType:'',v.language&&v.language!=='華語'&&v.language!=='其他'?v.language:'',v.streamerCount?v.streamerCount+' 位主播在唱':'還沒有主播在唱'].filter(Boolean);
 
@@ -29,10 +31,10 @@ export function recentText(row){
  if(row.rule==='off')return '這首之前從曲庫拿掉過，沒有再放回去';
  if(!v)return '後來又改過，這筆已經不在曲庫';
  if(row.rule==='new')return '新歌，曲庫原本沒有';
- if(row.rule==='unsure')return beside?'跟《'+beside.title+'》'+beside.artist+' 歌名一樣，AI 也不確定是不是同一首，先當成不同的歌':'AI 也不確定是不是曲庫有的歌，先當成新歌';
- if(row.rule==='cover'||row.rule==='version')return '跟'+(beside?songName(beside):'原本那首')+' 是同一首歌，放在一起，多一個'+(isPlain(v)?'版本':'「'+versionName(v)+'」');
+ if(row.rule==='unsure')return beside?'跟'+whose(beside)+'歌名一樣，AI 不確定是不是同一首，先分開放':'AI 不確定是不是曲庫有的歌，先當成新歌';
+ if(row.rule==='cover'||row.rule==='version')return '跟'+(beside?whose(beside):'原本那首')+'是同一首歌，放在一起了'+(isPlain(v)?'':'，標「'+versionName(v)+'」');
  if(row.rule==='fix')return '主播改了錯字，曲庫跟著改好';
- return typed?'曲庫本來就有，接到'+songName(v):'曲庫本來就有，直接接上';
+ return typed?'曲庫本來就有，就是'+whose(v):'曲庫本來就有這首';
 }
 
 // 「改」：選完先用一句話講清楚會變怎樣。pick：variantId／new:作品／alone
@@ -40,9 +42,9 @@ export function fixResult({row,name,pick,items,draft}){
  const now=items.find(x=>x.current),mine=name+'的這首';
  if(!pick)return '';
  if(pick==='alone')return '曲庫會把它當成另一首歌，跟同名的歌分開。';
- if(pick.startsWith('new:')){const f=items.find(x=>'new:'+x.familyId===pick);return '曲庫的《'+(f?.title||row.title)+'》會多一個「'+[draft.artist,draft.versionLabel].filter(Boolean).join(' · ')+'」，'+mine+'接到這個。';}
+ if(pick.startsWith('new:')){const f=items.find(x=>'new:'+x.familyId===pick);return '曲庫的《'+(f?.title||row.title)+'》會多一個「'+[draft.artist,draft.versionLabel].filter(Boolean).join(' · ')+'」，'+mine+'就算這個。';}
  const target=items.find(x=>x.variantId===pick);if(!target)return '';
- return now?.variantId===pick?'現在就是這樣，不用改。':mine+'會改接到'+songName(target)+'。';
+ return now?.variantId===pick?'現在就是這樣，不用改。':'曲庫會把'+mine+'算成'+whose(target)+'。';
 }
 
 const CSS=`
@@ -189,7 +191,7 @@ export function createCatalogHome(ctx){
   return '<section class="ch-song">'+(many?'<h3>'+h(f.title)+'</h3>':'')+vs.map(row).join('')+'</section>';
  }
  function autoHtml(){
-  if(!superAdmin()||!view.auto)return '';const a=view.auto;
+  if(!superAdmin()||!view.auto||home().q)return '';const a=view.auto;
   return '<div class="ch-auto"><p>'+(a.waiting?'還有 '+a.waiting+' 首新歌，AI 正在看<small>其他的都自動放好了，這'+(a.waiting>1?'幾':'')+'首看完也會自己放進去':'✓ 新歌都自動整理好了<small>主播加的歌會自己放進曲庫，不用審核')+'</small></p>'
    +btn('最近新加 '+(a.total||0)+' 首 ›','go','recent')+(a.issues?btn('主播回報 '+a.issues+' 則 ›','go','issues'):'')+'</div>';
  }
@@ -302,7 +304,7 @@ export function createCatalogHome(ctx){
   const option=(value,label,tip='',current=false)=>'<label class="chd-opt"><input type="radio" name="pick" value="'+h(value)+'" '+(value===pick?'checked':'')+'><span>'+label+(tip?'<small>'+tip+'</small>':'')+'</span>'+(current?'<em>現在</em>':'')+'</label>';
   const extra=()=>'<div class="chd-new"><label>誰唱的<input name="artist" maxlength="300" autocomplete="off" value="'+h(draft.artist)+'"></label><label>版本<input name="versionLabel" maxlength="100" autocomplete="off" placeholder="翻唱、DJ版、現場版…" value="'+h(draft.versionLabel)+'"></label><label>類型<select name="performerType"><option value="">不知道</option>'+types.map(t=>'<option '+(t===draft.performerType?'selected':'')+'>'+h(t)+'</option>').join('')+'</select></label></div>';
   const body=()=>'<div class="chd"><p class="chd-who">'+h(name)+'的歌本寫的是：<b>《'+h(row.title)+'》'+h(row.artist)+'</b>'+(row.versionLabel?'，版本「'+h(row.versionLabel)+'」':'')+'</p><p class="chd-who">這首應該是哪一首？</p><div class="chd-list">'
-   +items.map(x=>option(x.variantId,x.current&&alone?'曲庫沒有的新歌，單獨放':'就是'+h(songName(x)),x.current&&alone?h(songName(x)):h([x.performerType,x.language].filter(Boolean).join(' · ')),x.current)).join('')
+   +items.map(x=>option(x.variantId,x.current&&alone?'曲庫沒有的新歌，單獨放':'就是'+h(whose(x)),x.current&&alone?h(whose(x)):h([x.performerType,x.language].filter(Boolean).join(' · ')),x.current)).join('')
    +[...(now&&!alone?[now]:[]),...families()].map((f,i,all)=>option('new:'+f.familyId,'跟《'+h(f.title)+'》'+(all.filter(x=>x.title===f.title).length>1?h(f.artist):'')+'是同一首歌，但是別的版本','別人翻唱、DJ版、現場版…')+(pick==='new:'+f.familyId?extra():'')).join('')
    +(alone?'':option('alone','都不是，是另一首歌','只是歌名一樣或很像')+(pick==='alone'?extra():''))
    +'</div><p class="chd-result" aria-live="polite">'+h(fixResult({row,name,pick,items,draft}))+'</p><div>'+btn('曲庫裡有，我自己找','fixFind','','ch-link')+'</div></div>';
@@ -385,7 +387,7 @@ export function createCatalogHome(ctx){
  async function setActive(id,active){
   const v=found.get(id)||await info(id);if(!v)return;
   if(ctx.offline())throw Error('預覽模式不能改正式的共同曲庫');
-  if(!active&&!ctx.confirm('把'+songName(v)+'從曲庫拿掉？\n'+(v.streamerCount?v.streamerCount+' 位主播歌本裡的這首都會留著，':'')+'之後可以在「⋯ → 拿掉的歌」放回來。'))return;
+  if(!active&&!ctx.confirm('把'+whose(v)+'從曲庫拿掉？\n'+(v.streamerCount?v.streamerCount+' 位主播歌本裡的這首都會留著，':'')+'之後可以在「⋯ → 拿掉的歌」放回來。'))return;
   await api({op:'catalogGovernance',action:'update_variant',variantIds:[id],metadata:{active},expectedVersions:versionsOf([v]),management:true});
   $('#dialog')?.close();toast(active?'放回曲庫了':'已經從曲庫拿掉');await reload();
  }
