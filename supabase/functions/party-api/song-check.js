@@ -13,7 +13,7 @@ export const plain=s=>String(s??'').normalize('NFKC').toLowerCase().normalize('N
 // 只差在繁簡、你妳、數字寫法的，算同一個字：痴＝癡、三十六＝36
 const DIGIT={零:0,〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},UNIT={十:10,百:100,千:1000};
 const number=run=>{const c=[...run];if(!c.some(x=>UNIT[x]))return c.map(x=>DIGIT[x]).join('');let total=0,one=0;for(const x of c){if(UNIT[x]){total+=(one||1)*UNIT[x];one=0;}else one=DIGIT[x];}return String(total+one);};
-export const fold=s=>toSimple(plain(s)).replace(/妳/g,'你').replace(/着/g,'著');
+export const fold=s=>toSimple(plain(s)).replace(/[妳着衞褔]/g,c=>({妳:'你',着:'著',衞:'卫',褔:'福'})[c]);
 const loose=s=>fold(s).replace(/[零〇一二三四五六七八九十百千]{2,}/gu,number);
 // 去掉括號裡的說明：《I Do (電視劇《微笑pasta》插曲)》→ I Do
 export const bareTitle=title=>{let a=String(title??''),b;for(let i=0;i<6;i++){b=a.replace(PAIR,' ');if(b===a)break;a=b;}a=a.replace(/[（(【\[][^）)】\]]*$/u,' ').replace(/\s-\s.*$/,'').trim();return fold(a)?a:String(title??'');};
@@ -47,14 +47,14 @@ export function judgeSong({title,artist,aka={}},rows){
  const hit=same.find(r=>r.id&&every(r))||same.find(every);
  // 查得到，但曲庫已經有同一位歌手、歌名幾乎一樣的（你的眼睛背叛了你的心／你的眼睛背叛你的心）→ 可能是同一首，問一下
  // 歌名後面多打了東西（雞拔毛<1:30>）→ 當作歌名要看一下；（保庇）這種正式歌名也有的不算
- if(hit&&inside(title).some(x=>loose(x)&&!hit.keys.has(loose(x))))return {kind:'title',options:[show(hit)]};
+ if(hit&&inside(title).some(x=>loose(x)&&!hit.keys.has(loose(x))))return {kind:'title',extra:true,options:[show(hit)]};
  const twin=hit&&!hit.id&&all.find(r=>r.id&&every(r)&&nearTitle(r.bare,near));
  if(hit)return twin?{kind:'twin',match:show(hit),options:[show(twin)]}:{kind:'ok',match:show(hit)};
  const closest=(a,b)=>distance(a.bare,near)-distance(b.bare,near);
  // 一起唱的只對到其中一位，也當作歌手要看一下
  const singer=same.filter(r=>close(r)||some(r)),alike=all.filter(r=>some(r)&&nearTitle(r.bare,near)).sort(closest),both=all.filter(r=>nearTitle(r.bare,near)&&close(r)).sort(closest);
  const kind=singer.length?'singer':alike.length?'title':both.length?'title':same.length?'others':'none';
- return {kind,options:unique([...singer,...alike,...both,...same].map(show)).slice(0,5)};
+ return {kind,...(singer.some(close)?{typo:true}:{}),options:unique([...singer,...alike,...both,...same].map(show)).slice(0,5)};
 }
 
 // 查到的歌手名字整理成曲庫的寫法：JOLIN蔡依林 → 蔡依林、新樂塵符 & 李思雨 → 新樂塵符/李思雨
@@ -111,6 +111,8 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   if(!sure()&&hints.near?.length)await more(bare+' '+hints.near[0],5);
   if(!given&&result.kind==='none')await more(mine.join(' '),25);
   const options=(result.options||[]).map(o=>({title:o.title,artist:o.id?o.artist:tidySinger(o.artist),...(o.id?{id:o.id}:{})})).filter((o,i,all)=>all.findIndex(x=>loose(x.title)===loose(o.title)&&fold(x.artist)===fold(o.artist))===i&&!(plain(o.title)===plain(title)&&plain(o.artist)===plain(artist))).slice(0,4);
+  // 曲庫本來就有的歌：總裁都審過了，只有很像打錯字的才拿出來問；查不到、別人也唱過的不吵她
+  if(item.rule==='library'){const wrong=result.kind==='singer'&&result.typo||result.kind==='title'&&!result.extra;return {ok:!wrong,fields:{},official:'',found:{kind:result.kind,...(wrong?{options}:{})}};}
   // 歌手類型：曲庫認識這位歌手就照曲庫的；不認識才查維基資料
   const types={...(hints.types||{})},ask=[...new Set([...(mine.length===1?mine:[]),...options.filter(o=>singersOf(o.artist).length===1).map(o=>o.artist)])].filter(n=>!types[n]);
   if(ask.length)Object.assign(types,await rpc('papa_catalog_singer_types',{names:ask}).catch(()=>({})));

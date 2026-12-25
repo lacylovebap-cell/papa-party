@@ -358,6 +358,8 @@ create or replace function papa_catalog_check_later(check_id uuid,note text) ret
 declare k papa_catalog_checks;
 begin
  select * into k from papa_catalog_checks where id=check_id and state='queued' for update;if not found then return 'stale';end if;
+ -- 曲庫本來就有的歌查不了就算了，不拿出來問
+ if k.tries>=8 and k.variant_id is not null then update papa_catalog_checks set state='done',outcome='skipped',updated_at=clock_timestamp() where id=k.id;return 'skipped';end if;
  if k.tries>=8 then update papa_catalog_checks set state='look',found=jsonb_build_object('kind','offline','note',left(coalesce(note,''),80)),updated_at=clock_timestamp() where id=k.id;return 'look';end if;
  update papa_catalog_checks set not_before=now()+make_interval(mins=>least(360,5*power(2,k.tries)::int)),found=jsonb_build_object('note',left(coalesce(note,''),80)),updated_at=clock_timestamp() where id=k.id;
  return 'later';

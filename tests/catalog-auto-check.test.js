@@ -167,11 +167,14 @@ test('曲庫原本的歌上鎖：自動的部分一個字都改不了；總裁�
  for(const sql of ["update papa_catalog_variants set title='x' where id='"+before[0].id+"'","delete from papa_catalog_variants where id='"+before[0].id+"'","update papa_catalog_families set active=false where id='"+before[0].family+"'","update papa_catalog_song_links set variant_id='"+before[0].id+"' where song_id='a4'"])await assert.rejects(q(sql),/CATALOG_AUTO_LOCKED/,sql);
  await q("select set_config('papa.catalog_auto','',false)");
  // 曲庫原本的歌也可以核對：有問題只會列出來，總裁點了才改；改好跟另一首一樣就併成一首
- const [{id}]=await q("insert into papa_catalog_checks(variant_id) values($1) returning id",[before[1].id]);await run();let k=(await q('select state,found,updated_at::text "at" from papa_catalog_checks where id=$1',[id]))[0];assert.deepEqual([k.state,k.found.kind,k.found.options[0].artist],['look','others','胡艾彤']);assert.equal(await shot(),s0);
- assert.ok((await rpc('papa_catalog_check_page',[10,0])).rows.every(x=>x.kind==='song'),'舊歌不混在新歌裡');const p=await rpc('papa_catalog_check_page',[10,0,true]);assert.deepEqual([p.rows.length,p.rows[0].kind,p.rows[0].title,p.summary.old],[1,'library','大叔不要跑',1]);
- await save('b1','michelle','大叔不要跑','蕭全');const n=await active(),done=await rpc('papa_catalog_check_decide',[id,k.at,'save',{artist:'胡艾彤'},'president']);assert.deepEqual([done.merged,done.variantId],[true,before[2].id]);assert.equal(await active(),n-1);
+ const typo=await old('鹿港小鎮','或大佑');SONGS.push(['鹿港小鎮','羅大佑']);const queue=async x=>(await q("insert into papa_catalog_checks(variant_id) values($1) returning id",[x.id]))[0].id,look=async i=>(await q('select state,outcome,found,updated_at::text "at" from papa_catalog_checks where id=$1',[i]))[0];
+ const quiet=[await queue(before[1]),await queue(await old('沒人聽過的歌','某某'))],id=await queue(typo);await run();for(const i of quiet)assert.deepEqual([(await look(i)).state,(await look(i)).outcome],['done','passed'],'查不到、別人也唱過的舊歌不拿出來問');let k=await look(id);assert.deepEqual([k.state,k.found.kind,k.found.options[0].artist],['look','singer','羅大佑']);assert.equal(await shot(),s0);
+ const down=await queue(await old('連不上的舊歌','某人'));w.net.state.down=true;for(let i=0;i<8;i++){await q("update papa_catalog_checks set not_before=now() where state='queued'");await run();}w.net.state.down=false;assert.deepEqual([(await look(down)).state,(await look(down)).outcome],['done','skipped']);
+ assert.ok((await rpc('papa_catalog_check_page',[10,0])).rows.every(x=>x.kind==='song'),'舊歌不混在新歌裡');const p=await rpc('papa_catalog_check_page',[10,0,true]);assert.deepEqual([p.rows.length,p.rows[0].kind,p.rows[0].title,p.summary.old],[1,'library','鹿港小鎮',1]);
+ const right=await old('鹿港小鎮','羅大佑');
+ await save('b1','michelle','鹿港小鎮','或大佑');const n=await active(),done=await rpc('papa_catalog_check_decide',[id,k.at,'save',{artist:'羅大佑'},'president']);assert.deepEqual([done.merged,done.variantId],[true,right.id]);assert.equal(await active(),n-1);
  const [{id:id2}]=await q("insert into papa_catalog_checks(variant_id,state,found) values($1,'look','{\"kind\":\"ok\"}') returning id",[before[0].id]);assert.equal((await rpc('papa_catalog_check_page',[10,0,true])).total,1);await q('update papa_catalog_variants set updated_at=clock_timestamp() where id=$1',[before[0].id]);assert.equal((await rpc('papa_catalog_check_page',[10,0,true])).total,0,'她自己改過資料，卡片就不用留');void id2;
- assert.equal((await q('select body from papa_notifications where entity_id=$1',['catalog-review'])).some(x=>/大叔/.test(x.body)),false);
+ assert.equal((await q('select body from papa_notifications where entity_id=$1',['catalog-review'])).some(x=>/鹿港/.test(x.body)),false);
  assert.equal((await q("select count(*)::int n from papa_release_backups where release='12.26-CAT.1-before'"))[0].n,1,'上線前有備份');
 });
 
