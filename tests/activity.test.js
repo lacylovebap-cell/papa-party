@@ -19,6 +19,21 @@ test('activity is bounded, per-device aggregated, president-only and never touch
  assert.deepEqual(await q('select kind,id,data from papa_v2_entities'),before);
  for(const role of ['anon','authenticated','service_role']){await db.exec('set role '+role);await assert.rejects(q('select * from papa_player_activity'),/permission denied/);if(role!=='service_role')await assert.rejects(read(),/permission denied/);await db.exec('reset role');}
 });
+test('「目前誰在看」：伺服器讀得到畫面要的欄位，讀不到裝置識別碼、不能寫，瀏覽器照舊讀不到',async t=>{
+ const db=new PGlite();t.after(()=>db.close());const q=async(s,a=[])=>(await db.query(s,a)).rows;
+ await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');// 正式站的 service_role 就是 bypassrls
+ const schema=fs.readFileSync('supabase/migrations/202610140003_activity.sql','utf8');
+ await db.exec(schema.slice(0,schema.indexOf('create function papa_activity_record')).replace('begin;',''));
+ await db.exec("insert into papa_player_activity values('space-001','papa','P1',repeat('a',64),'book',true,now())");
+ // 和 host-board 的 watchData 讀的欄位、條件、排序一樣。
+ const read="select player_id,streamer_id,page,visible,last_seen from papa_player_activity where space_id='space-001' and last_seen>now()-interval '24 hours' order by last_seen desc limit 300";
+ assert.match(fs.readFileSync('supabase/functions/host-board/index.ts','utf8'),/from\("papa_player_activity"\)\.select\("player_id,streamer_id,page,visible,last_seen"\)/);
+ await db.exec('set role service_role');await assert.rejects(q(read),/permission denied/,'修好前真的讀不到');await db.exec('reset role');
+ await db.exec(fs.readFileSync('supabase/migrations/202612250006_who_now_players.sql','utf8'));
+ await db.exec('set role service_role');assert.equal((await q(read))[0].player_id,'P1');
+ for(const sql of ['select actor_key from papa_player_activity','select * from papa_player_activity','delete from papa_player_activity',"update papa_player_activity set page='home'"])await assert.rejects(q(sql),/permission denied/,sql);
+ for(const role of ['anon','authenticated']){await db.exec('reset role;set role '+role);await assert.rejects(q(read),/permission denied/,role);}
+});
 test('activity demand reads coalesce, paginate and reject stale identity; names are escaped and jump input is present',async()=>{
  let c={active:true,key:'president:space-001',spaceId:'space-001'},resolve;const calls=[],render=[];
  const page=createActivityPage({context:()=>c,render:x=>render.push(x),api:b=>{calls.push(b);return new Promise(r=>resolve=r);}});
