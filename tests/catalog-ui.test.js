@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createWebSyncRecovery} from '../src/web-sync-recovery.js';
-import {catalogGroupKey,canonicalLanguage,eventDescription} from '../src/catalog-tools.js';
+import {canonicalLanguage,eventDescription} from '../src/catalog-tools.js';
 import {drawSong} from '../src/fate.js';
 
 import {appDeps,appContext} from './support/app-deps.js';
@@ -19,84 +19,13 @@ test('抽一首：跟首頁骰子同一套標籤規則，只抽這位主播現�
  assert.equal(draw({tags:['tag:甜歌'],skip:['sweet','sweet2']}),null);assert.equal(draw({tags:['tag:沒有這個']}),null);
 });
 function contextWithCatalog(values){
- for(const view of [values.catalogView,values.sharedBrowse].filter(Boolean)){view.membership??='missing';view.membershipViews??=new Map();view.sort??='default';view.versionLabel??='';view.versionKind??='';view.filterOptions??={};view.selectedRows??=new Map();}
- if(values.catalogView)values.catalogView.selectedVariants??=new Map();
- if(values.sharedBrowse){values.sharedBrowse.language??='';values.sharedBrowse.performerType??='';values.sharedBrowse.searchMode??='metadata';}
- const context=appContext({session:null,listSorts:{songs:'default',book:'default',home:'default',catalog:'default',shared:'default'},songCatalogStatusFilter:'all',songVisibilityFilter:'visible',state:{currentStreamer:{id:'papa'},streamers:[]},playerName:()=>'玩家',song:()=>null,admin:true,isSuperAdmin:()=>true,invalidateCatalogTabs:()=>{},...values,catalogGroupKey,canonicalLanguage,eventDescription});
+ const view=values.sharedBrowse;if(view){view.membership??='missing';view.membershipViews??=new Map();view.sort??='default';view.versionLabel??='';view.versionKind??='';view.filterOptions??={};view.selectedRows??=new Map();view.language??='';view.performerType??='';view.searchMode??='metadata';}
+ const context=appContext({session:null,listSorts:{songs:'default',book:'default',home:'default',shared:'default'},songCatalogStatusFilter:'all',songVisibilityFilter:'visible',state:{currentStreamer:{id:'papa'},streamers:[]},playerName:()=>'玩家',song:()=>null,admin:true,isSuperAdmin:()=>true,invalidateCatalogTabs:()=>{},...values,canonicalLanguage,eventDescription});
  vm.runInContext(['function sortControl(','function membershipTabs(','function versionOptions(','function setVersionFilter('].map(prefix=>source.split(/\r?\n/).find(line=>line.startsWith(prefix))).join('\n'),context);
- vm.runInContext(segment('function catalogPager(','function selectCatalogRows('),context);
+ vm.runInContext(segment('function catalogPager(','// 幫玩家抽歌'),context);
  return context;
 }
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-test('group selection follows actual returned row count and preserves one selection state',async()=>{
- const calls=[],rows=Array.from({length:230},(_,i)=>({id:'c'+i,groupId:'g',sourceHash:'h'+i}));
- const catalogView={selected:new Set(),selectedRows:new Map(),selectedSources:new Map(),selectedVariants:new Map()};
- const context=contextWithCatalog({catalogView,api:async b=>{calls.push(b);return {items:rows.slice(b.offset,b.offset+100),hasMore:b.offset+100<rows.length};}});
- vm.runInContext(segment('function selectCatalogRows(','async function confirmSameCatalog('),context);
- context.group={id:'g',total:230,rows:rows.slice(0,100)};
- await vm.runInContext('fetchCatalogGroupRows(group).then(selectCatalogRows)',context);
- assert.deepEqual(calls.map(r=>r.offset),[100,200]);assert.equal(catalogView.selected.size,230);
- assert.equal(catalogView.selectedSources.get('c229'),'h229');assert.equal(catalogView.selectedRows.get('c229').groupId,'g');
-});
-
-test('ordinary streamer can inspect version relations without master-write controls',()=>{
- const catalogView={section:'approved',page:0,selected:new Set(),items:[{title:'共同歌',variants:[{id:'v',variantId:'v',artist:'歌手',versionLabel:'Live',streamerCount:3,hasSharedLyrics:true}]}]};
- const context=contextWithCatalog({catalogView,state:{streamers:[]},isSuperAdmin:()=>false,h:escape,button:(label,act)=>'<button data-act="'+act+'">'+label+'</button>',blank:()=>'',time:x=>x});
- vm.runInContext(segment('function catalogReviewHtml()','async function scanCatalogCandidates()'),context);
- const html=vm.runInContext('catalogReviewHtml()',context);assert.match(html,/3 位主播/);assert.match(html,/data-act="relationAddOne"/);
- for(const act of ['relationEdit','relationSplit','relationUnlink','relationDelete','catalogSharedLyrics'])assert.ok(!html.includes('data-act="'+act+'"'));
- assert.ok(!html.includes('單筆待審'));assert.match(html,/我的問題回報/);
- assert.doesNotMatch(html,/有可採用歌詞/);assert.match(html,/語言篩選/);assert.match(html,/版本篩選/);assert.match(html,/data-act="catalogReport"/);assert.match(html,/data-relation-select/);assert.match(html,/data-act="relationSelectPage"/);
-});
-
-test('relation selection survives paging, skips existing songs and reuses the existing batch-add flow',async()=>{
- const catalogView={versionSelected:new Set(),versionRows:new Map()},sharedBrowse={};let invoked=0;
- const context=appContext({catalogView,sharedBrowse,addSharedSongs:async()=>invoked++});
- vm.runInContext(segment('function selectRelationRows(','async function addSharedSongs()'),context);
- vm.runInContext("selectRelationRows([{id:'v1'},{id:'existing',alreadyAdded:true}]);selectRelationRows([{id:'v2'}]);addRelationSongs()",context);
- assert.deepEqual([...catalogView.versionSelected],['v1','v2']);assert.deepEqual([...sharedBrowse.selected],['v1','v2']);assert.equal(invoked,1);
-});
-
-test('relation member modal renders canonical streamer names instead of raw identifiers',()=>{
- const context=appContext({state:{streamers:[]},h:escape,isSuperAdmin:()=>false,button:()=>'',blank:()=>''});
- vm.runInContext(segment('function relationRoomRows(','async function relationRoomsPage('),context);
- const html=vm.runInContext("relationRoomRows({items:[{streamerId:'uuid-secret',streamerName:'咪醬',songs:[{title:'Honey',artist:'歌手'}]},{streamerId:'papa',streamerName:'怕怕',songs:[]}]},'v')",context);
- assert.match(html,/咪醬/);assert.match(html,/怕怕/);assert.doesNotMatch(html,/uuid-secret|>papa</);
-});
-
-test('different-version group asks for one source instead of combining different singers into one version',()=>{
- const items=[{id:'a',title:'作品',artist:'歌手甲',streamerId:'papa'},{id:'b',title:'作品',artist:'歌手乙',streamerId:'michelle'},{id:'c',title:'別首',artist:'第三人'}];let shown;
- const context=contextWithCatalog({catalogView:{items},state:{streamers:[]},h:escape,modal:(title,body)=>shown={title,body},button:(label,act,id)=>`<button data-act="${act}" data-id="${id}">${label}</button>`});
- vm.runInContext(segment('function chooseDifferentVersion(','function catalogReviewHtml()'),context);
- vm.runInContext("chooseDifferentVersion('a')",context);
- assert.match(shown.body,/歌手甲/);assert.match(shown.body,/歌手乙/);assert.doesNotMatch(shown.body,/第三人/);
- assert.equal((shown.body.match(/data-act="catalogVersionSource"/g)||[]).length,2);
- assert.match(shown.body,/其餘來源保留待審/);
-});
-
-test('an older review response cannot replace a newer search or page-size filter',async()=>{
- let finish;const calls=[],catalogView={section:'pending',page:0,pageSize:20,search:'',loaded:false,loading:false,items:[]};
- const context=contextWithCatalog({catalogView,tab:'catalog',demo:false,draft:null,isSuperAdmin:()=>true,render:()=>{},api:b=>{calls.push(b);return new Promise(resolve=>finish=resolve);}});
- vm.runInContext(segment('async function loadCatalogReview()','async function catalogReviewAction('),context);
- let pending=vm.runInContext('loadCatalogReview()',context);catalogView.search='野心家';finish({items:[{title:'old'}],total:1699});await pending;
- assert.equal(catalogView.loaded,false);assert.equal(catalogView.items.length,0);
- pending=vm.runInContext('loadCatalogReview()',context);assert.equal(calls[1].q,'野心家');catalogView.pageSize=50;finish({items:[{title:'old-size'}],total:3});await pending;
- assert.equal(catalogView.loaded,false);assert.equal(catalogView.items.length,0);
- pending=vm.runInContext('loadCatalogReview()',context);assert.equal(calls[2].limit,50);finish({items:[{title:'野心家'}],total:1});await pending;
- assert.equal(catalogView.loaded,true);assert.equal(catalogView.items[0].title,'野心家');assert.equal(catalogView.total,1);
-});
-
-test('review groups use safe room labels without lyrics and history uses readable operation metadata',()=>{
- const catalogView={section:'duplicates',page:0,selected:new Set(),items:[],groups:[{id:'group',total:1,rows:[{id:'c1',title:'<另一首>',artist:'歌手',streamerId:'michelle',lyrics:'PRIVATE_BODY'}]}]};
- const context=contextWithCatalog({catalogView,state:{streamers:[{id:'papa',display_name:'怕怕'},{id:'michelle',display_name:'米雪'}]},h:escape,button:()=>'',blank:()=>'',time:x=>'DATE:'+x});
- vm.runInContext(segment('function catalogReviewHtml()','async function scanCatalogCandidates()'),context);
- const html=vm.runInContext('catalogReviewHtml()',context);
- assert.match(html,/catalog-candidate-group/);assert.match(html,/米雪/);assert.match(html,/&lt;另一首&gt;/);assert.doesNotMatch(html,/PRIVATE_BODY/);
- catalogView.section='history';catalogView.items=[{id:1,action:'update_variant',actorId:'president',createdAt:'2026-10-04'}];
- const history=vm.runInContext('catalogReviewHtml()',context);
- assert.match(history,/更新共同主資料/);assert.match(history,/PA Party總裁/);assert.match(history,/DATE:2026-10-04/);
-});
 
 test('room lyric search is debounced by caller, bounded, room-scoped and cached without downloading lyrics',async()=>{
  const calls=[],roomSearch={book:null,home:null,unsupported:false,generation:0,timer:null,cache:new Map()},songs=[{songId:'a',title:'夜',artist:'歌手',lyrics:'MUST_NOT_TRAVEL'}];
@@ -114,10 +43,10 @@ test('room lyric search is debounced by caller, bounded, room-scoped and cached 
 });
 
 test('shared catalog browse loads only one page and never renders lyric text from search metadata',async()=>{
- const calls=[],holder={innerHTML:''},sharedBrowse={q:'愛',page:0,items:[],total:0,hasMore:false,loading:false,error:'',selected:new Set(),generation:0,reviewIds:null};
+ const calls=[],holder={innerHTML:''},sharedBrowse={q:'愛',page:0,items:[],total:0,hasMore:false,loading:false,error:'',selected:new Set(),generation:0,linkSongId:null};
  const context=contextWithCatalog({JSON,Set,sharedBrowse,demo:false,draft:null,h:escape,blank:()=>'<i>empty</i>',button:(label)=>`<button>${label}</button>`,$:()=>holder,isSuperAdmin:()=>false,
   api:async body=>{calls.push(body);return {items:[{variantId:'v1',title:'愛你',artist:'歌手',lyrics:'HIDDEN_LYRICS'}],total:31,hasMore:true};}});
- vm.runInContext(segment('function sharedBrowseHtml()','async function chooseCatalogTarget('),context);
+ vm.runInContext(segment('function sharedBrowseHtml()','async function linkFromSharedBrowse('),context);
  await vm.runInContext('loadSharedBrowse(0)',context);
  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])),{op:'catalogSearch',q:'愛',language:'',performerType:'',searchMode:'metadata',membership:'missing',sort:'default',versionKind:'',versionLabel:'',limit:20,offset:0,management:true});
  assert.match(holder.innerHTML,/愛你/);assert.doesNotMatch(holder.innerHTML,/HIDDEN_LYRICS/);
@@ -155,54 +84,12 @@ test('home and book search caches are separated by result limit and song revisio
  assert.equal(calls.length,3,'a changed song revision must not reuse stale search IDs');
 });
 
-test('president can create lyrics for a metadata-only catalog result',()=>{
- const context=contextWithCatalog({sharedBrowse:{items:[{id:'v',title:'新歌',artist:'歌手'}],selected:new Set(),page:0},h:escape,blank:()=>'',button:(label,action)=>`<button data-act="${action}">${label}</button>`,isSuperAdmin:()=>true});
- vm.runInContext(segment('function sharedBrowseHtml()','function renderSharedBrowse()'),context);
- assert.match(vm.runInContext('sharedBrowseHtml()',context),/data-act="catalogSharedLyrics"/);
- context.isSuperAdmin=()=>false;
- assert.doesNotMatch(vm.runInContext('sharedBrowseHtml()',context),/catalogSharedLyrics/);
-});
-
-test('candidate scan is explicit, one bounded batch, and does not overlap or auto-continue',async()=>{
- const calls=[],catalogView={scanCursor:'',scanTotal:0,scanning:false,scanComplete:false};let finish;
- const context=contextWithCatalog({catalogView,tab:'catalog',demo:false,draft:null,isSuperAdmin:()=>true,render:()=>{},toast:()=>{},loadCatalogReview:async()=>{},api:body=>{calls.push(body);return new Promise(resolve=>{finish=resolve;});}});
- vm.runInContext(segment('async function scanCatalogCandidates()','function catalogTemplateHtml()'),context);
- const first=vm.runInContext('scanCatalogCandidates()',context);await vm.runInContext('scanCatalogCandidates()',context);
- assert.equal(calls.length,1);
- assert.deepEqual(JSON.parse(JSON.stringify(calls[0])),{op:'catalogScan',afterSongId:'',limit:100,management:true});
- finish({processed:100,nextCursor:'last-song'});await first;
- assert.equal(catalogView.scanCursor,'last-song');assert.equal(catalogView.scanTotal,100);assert.equal(calls.length,1);
- const next=vm.runInContext('scanCatalogCandidates()',context);assert.equal(calls[1].afterSongId,'last-song');finish({processed:4,nextCursor:null});await next;
- assert.equal(catalogView.scanComplete,true);assert.equal(catalogView.scanTotal,104);
-});
-
-test('changing review section while loading cannot display the old section response',async()=>{
- const catalogView={section:'pending',page:0,loading:false,loaded:false,items:[]};let finish;
- const context=contextWithCatalog({catalogView,tab:'catalog',demo:false,draft:null,isSuperAdmin:()=>true,render:()=>{},api:()=>new Promise(resolve=>{finish=resolve;})});
- vm.runInContext(segment('async function loadCatalogReview()','async function catalogReviewAction('),context);
- const loading=vm.runInContext('loadCatalogReview()',context);catalogView.section='approved';
- finish({items:[{id:'old-pending'}],total:1});await loading;
- assert.deepEqual(catalogView.items,[]);assert.equal(catalogView.loaded,false);assert.equal(catalogView.loading,false);
-});
-
 test('batch-add feedback uses the confirmed count when existing songs are skipped',async()=>{
  let submit;const messages=[],calls=[];
- const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b'])},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogView:{items:[]},catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
- vm.runInContext(segment('async function addSharedSongs()','async function editStreamerLyrics('),context);
+ const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b']),items:[]},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
+ vm.runInContext(segment('function addCatalogRows(','async function editStreamerLyrics('),context);
  await vm.runInContext('addSharedSongs()',context);await submit(new Map([['lyricsMode','shared']]));
  assert.match(messages[0],/已加入 1 首/);assert.equal(calls[0].variantIds.length,2);
-});
-
-test('review sends the hashes seen at selection time even after paging or a newer list response',async()=>{
- const calls=[],catalogView={selected:new Set(['a','b']),selectedSources:new Map([['a','selected-a'],['b','selected-b']]),items:[{id:'b',sourceHash:'new-b'}],loaded:true};
- const context=contextWithCatalog({Object,catalogView,demo:false,draft:null,isSuperAdmin:()=>true,toast:()=>{},confirm:()=>true,api:async body=>{calls.push(body);},invalidateCatalogTabs:()=>{catalogView.loaded=false;},loadCatalogReview:async()=>{}});
- vm.runInContext(segment('async function catalogReviewAction(','async function openSharedBrowse('),context);
- await vm.runInContext("catalogReviewAction('approve_new')",context);
- assert.deepEqual(JSON.parse(JSON.stringify(calls[0].expectedSources)),{a:'selected-a',b:'selected-b'});
- assert.equal(catalogView.selected.size,0);assert.equal(catalogView.selectedSources.size,0);
- catalogView.selected.add('missing');
- await assert.rejects(vm.runInContext("catalogReviewAction('unlink')",context),/重新選取/);
- assert.equal(calls.length,1,'missing source hash cannot cause an unchecked review');
 });
 
 test('queue lyrics are fetched on demand once per distinct song and stale modal results are discarded',async()=>{
@@ -216,7 +103,6 @@ test('queue lyrics are fetched on demand once per distinct song and stale modal 
  const next=vm.runInContext("queueLyrics('q')",context);finish({body:'<script>private lyrics</script>',privateNote:'solo'});await next;
  assert.match(holder.innerHTML,/&lt;script&gt;/);assert.doesNotMatch(holder.innerHTML,/<script>/);assert.match(holder.innerHTML,/solo/);
 });
-
 
 test('manager song search uses server IDs after lyric bodies are omitted from ordinary reads',async()=>{
  const calls=[],roomSearch={songs:null,generation:0,cache:new Map()},songs=[{songId:'metadata-only',title:'Different title',artist:'歌手'}];
@@ -241,8 +127,8 @@ test('outdated manager search response cannot replace a later query or a differe
 });
 
 test('catalog templates drive both single and bulk choices while preserving an existing inactive value',async()=>{
- const calls=[],catalogView={templates:null};
- const context=contextWithCatalog({Set,catalogView,demo:false,draft:null,api:async body=>{calls.push(body);return {languages:[{name:'日語',active:true},{name:'歷史語言',active:false}],performerTypes:[{name:'樂團',active:true}]};}});
+ const calls=[];
+ const context=contextWithCatalog({Set,catalogTemplates:null,demo:false,draft:null,api:async body=>{calls.push(body);return {languages:[{name:'日語',active:true},{name:'歷史語言',active:false}],performerTypes:[{name:'樂團',active:true}]};}});
  vm.runInContext(segment('async function catalogTemplateChoices(','async function editSong('),context);
  assert.deepEqual([...await vm.runInContext("catalogTemplateChoices('languages','歷史語言',['fallback'])",context)],['日語','歷史語言']);
  assert.deepEqual([...await vm.runInContext("catalogTemplateChoices('performerTypes','',['fallback'])",context)],['樂團']);
@@ -250,7 +136,6 @@ test('catalog templates drive both single and bulk choices while preserving an e
  const bulk=segment('async function bulkEditSongs()','function bulkSongData(');
  assert.ok(bulk.includes("catalogTemplateChoices('languages'"));assert.ok(bulk.includes("catalogTemplateChoices('performerTypes'"));
 });
-
 
 test('a background revision change refreshes active search results once without duplicate requests',async()=>{
  const timers=[],calls=[],roomSearch={book:null,generation:0,cache:new Map()},state={revision:1,songs:[]};let finish;
@@ -264,62 +149,6 @@ test('a background revision change refreshes active search results once without 
  finish({songIds:[],total:0});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(vm.runInContext('bookSearchResult().loading',context),false);
 });
-
-
-function governanceHarness({president=true}={}){
- const calls=[],view={section:'approved',selected:new Set(),selectedSources:new Map(),selectedVariants:new Map(),templates:{languages:[{id:'zh',name:'華語',active:true}],performerTypes:[]}},browse={items:[],selected:new Set(),selectedRows:new Map()};let captured;
- const context=contextWithCatalog({Object,Map,Set,Number,String,demo:false,draft:null,catalogView:view,sharedBrowse:browse,sharedLyricHistory:{variantId:null,rows:[]},
-  isSuperAdmin:()=>president,api:async body=>{calls.push(body);return {};},refresh:async()=>{},loadCatalogReview:async()=>{},toast:()=>{},h:escape,
-  field:(name,_label,value='')=>'<input name="'+name+'" value="'+escape(value)+'">',nativeSelect:(name,_label,options)=>'<select name="'+name+'">'+options.map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+'</select>',check:()=>'',modal:(title,html,submit)=>{captured={title,html,submit};}});
- vm.runInContext(segment('function catalogVersions(','function editCatalogTemplate('),context);
- return {context,calls,view,browse,get modal(){return captured;},run:code=>vm.runInContext(code,context)};
-}
-
-test('shared metadata edit keeps exact concurrency token and leaves unchanged legacy classifications intact',async()=>{
- const u=governanceHarness(),updatedAt='2026-10-04T01:02:03.123456+00:00';
- u.browse.items=[{id:'v1',title:'Song',artist:'Singer',language:'舊分類',versionKind:'original',suggestedTags:[],updatedAt}];
- await u.run("editCatalogMetadata('v1')");
- await u.modal.submit(new Map([['title','New'],['artist','Singer'],['versionLabel','Live'],['languageId','__keep__'],['performerTypeId','__keep__']]));
- const call=u.calls[0];assert.equal(call.op,'catalogGovernance');assert.equal(call.action,'update_variant');assert.equal(call.expectedVersions.v1,updatedAt);
- assert.equal('languageId' in call.metadata,false);assert.equal('performerTypeId' in call.metadata,false);assert.equal(call.metadata.title,'New');
- const denied=governanceHarness({president:false});await denied.run("editCatalogMetadata('v1')");assert.equal(denied.modal,undefined);assert.equal(denied.calls.length,0);
-});
-
-test('editing an older search projection loads variant details once before displaying the form',async()=>{
- const u=governanceHarness();u.browse.items=[{id:'v1',title:'Song',updatedAt:'old'}];
- u.context.api=async body=>{u.calls.push(body);return {variantId:'v1',title:'Song',artist:'Singer',versionKind:'cover',performerDetail:'duet',versionNote:'preserve',updatedAt:'precise'};};
- await u.run("editCatalogMetadata('v1')");
- assert.equal(u.calls.length,1);assert.equal(u.calls[0].op,'catalogVariantInfo');
- assert.match(u.modal.html,/value="preserve"/);
- await u.modal.submit(new Map([['title','Song'],['artist','Singer'],['versionLabel',''],['versionKind','cover'],['performerDetail','duet'],['versionNote','preserve'],['languageId','__keep__'],['performerTypeId','__keep__']]));
- assert.equal(u.calls[1].expectedVersions.v1,'precise');assert.equal(u.calls[1].details.versionNote,'preserve');
-});
-
-test('version grouping uses selected metadata across pages and an existing family selector',async()=>{
- const u=governanceHarness();u.browse.selected=new Set(['v1','v2']);u.browse.selectedRows=new Map([['v1',{id:'v1',title:'Song',familyId:'f1',updatedAt:'t1'}],['v2',{id:'v2',title:'Other version',familyId:'f2',updatedAt:'t2'}]]);
- await u.run('mergeCatalogFamilies()');assert.match(u.modal.html,/<select name="targetFamilyId">/);assert.doesNotMatch(u.modal.html,/<input/);
- await u.modal.submit(new Map([['targetFamilyId','f1']]));
- assert.equal(u.calls[0].action,'merge_family');assert.deepEqual(JSON.parse(JSON.stringify(u.calls[0].variantIds)),['v1','v2']);assert.deepEqual(JSON.parse(JSON.stringify(u.calls[0].expectedVersions)),{v1:'t1',v2:'t2'});
- assert.equal(u.browse.selected.size,0);
-});
-
-test('splitting links rejects mixed variants and sends both candidate and version concurrency tokens',async()=>{
- const u=governanceHarness();u.view.selected=new Set(['c1','c2']);u.view.selectedSources=new Map([['c1','hash1'],['c2','hash2']]);
- u.view.selectedVariants=new Map([['c1',{variantId:'v1',updatedAt:'precise1'}],['c2',{variantId:'v2',updatedAt:'precise2'}]]);
- await assert.rejects(u.run('splitCatalogVariant()'),/同一共同版本/);assert.equal(u.calls.length,0);
- u.view.selectedVariants.set('c2',{variantId:'v1',updatedAt:'precise1'});await u.run('splitCatalogVariant()');await u.modal.submit(new Map([['versionLabel','翻唱版']]));
- assert.equal(u.calls[0].action,'split_variant');assert.deepEqual(JSON.parse(JSON.stringify(u.calls[0].expectedVersions)),{v1:'precise1'});assert.deepEqual(JSON.parse(JSON.stringify(u.calls[0].expectedSources)),{c1:'hash1',c2:'hash2'});
- assert.equal(u.calls[0].metadata.versionLabel,'翻唱版');
-});
-
-test('restoring lyrics creates a new revision with escaped preview and preserves historical rows',async()=>{
- const u=governanceHarness();u.context.sharedLyricHistory={variantId:'v1',rows:[{revision:2,body:'<old lyrics>'}]};
- u.run("restoreSharedLyric('v1',2)");assert.match(u.modal.html,/&lt;old lyrics&gt;/);assert.doesNotMatch(u.modal.html,/<old lyrics>/);
- await u.modal.submit(new Map([['active','on']]));
- assert.deepEqual(JSON.parse(JSON.stringify(u.calls[0])),{op:'catalogLyricSave',variantId:'v1',body:'<old lyrics>',active:true,management:true});
- assert.equal(u.calls.length,1);
-});
-
 
 test('language filters use existing room categories in auto mode and chosen templates in custom mode',()=>{
  const roomLanguages={data:{mode:'auto',languages:[{name:'華語',sortOrder:1},{name:'日語',sortOrder:2}]}};
@@ -349,11 +178,3 @@ test('saving room language choices uses the dedicated scoped endpoint without mo
  assert.equal(context.filters.language,'');assert.equal(calls.some(row=>row.op==='mutate'),false);
 });
 
-test('select all duplicate search results keeps groups and source tokens across pages',async()=>{
- const calls=[],groups=Array.from({length:51},(_,i)=>({id:'g'+i,total:i===0?3:1,rows:[{id:'c'+i,groupId:'g'+i,sourceHash:'h'+i}]}));
- const catalogView={section:'duplicates',search:'Honey',language:'英語',page:2,total:51,selected:new Set(['old']),selectedRows:new Map([['old',{id:'old',groupId:'old'}]]),selectedSources:new Map(),selectedVariants:new Map()};
- const context=contextWithCatalog({catalogView,toast:()=>{},render:()=>{},api:async body=>{calls.push(body);return body.groupId?{items:[{id:'extra1',sourceHash:'x1'},{id:'extra2',sourceHash:'x2'}],hasMore:false}:{items:groups.slice(body.offset,body.offset+50),hasMore:body.offset+50<groups.length};}});
- vm.runInContext(segment('function selectCatalogRows(','async function confirmSameCatalog('),context);
- await vm.runInContext('selectAllCatalog()',context);
- assert.deepEqual(calls.filter(c=>!c.groupId).map(c=>c.offset),[0,50]);assert.equal(catalogView.selected.size,54);assert.equal(catalogView.selectedRows.get('extra2').groupId,'g0');assert.equal(catalogView.selectedSources.get('c50'),'h50');assert.equal(catalogView.page,2);assert.equal(catalogView.loading,false);assert.ok(calls.filter(c=>!c.groupId).every(c=>c.q==='Honey'&&c.language==='英語'));
-});

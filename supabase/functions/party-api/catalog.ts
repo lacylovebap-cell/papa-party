@@ -1,6 +1,6 @@
 // Catalog endpoints use targeted service-role queries. Never call load() or add
 // catalog/lyrics rows to the generic platform snapshot or ordinary read view.
-const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs']);
+const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide']);
 const catalogUuid=(v:any)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const catalogPage=(b:any)=>({limit:Math.max(1,Math.min(50,Math.floor(Number(b.limit)||20))),offset:Math.max(0,Math.min(10000,Math.floor(Number(b.offset)||0)))});
 const catalogActor=(who:any)=>who?.accountId?'verified:'+JSON.stringify({account_id:who.accountId,role:who.role,space_id:who.spaceId||null,actor_streamer_id:who.streamer_id||null,player_id:who.playerId||null}):isSuper(who)?'president':who?.role==='streamer_admin'?'streamer:'+who.streamer_id:'player:'+String(who?.playerId||'anonymous');
@@ -120,6 +120,25 @@ async function catalogOperation(b:any,who:any){
   const room=isSuper(who)&&!b.streamer?null:await catalogRoom(who,b.streamer||who.streamer_id||'papa',true);
   return await api('/rest/v1/rpc/papa_catalog_variant_rooms_v3_in_space',{chosen_variant:b.variantId,page_limit:page.limit,page_offset:page.offset,requested_space:room?room.spaceId||'space-001':null});
  }
+ // 12.26-CAT.1 最近整理：系統自動判斷的結果，總裁覺得不對可以改。
+ if(op==='catalogRecent'){
+  if(!isSuper(who))throw Error('僅限 PA Party總裁');
+  const r=await api('/rest/v1/rpc/papa_catalog_recent',{page_limit:page.limit,page_offset:page.offset,only_kind:['same','unsure'].includes(b.kind)?b.kind:''});
+  return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,summary:r.summary||{}};
+ }
+ if(op==='catalogRedecideOptions'){
+  if(!isSuper(who)||!catalogUuid(b.candidateId))throw Error('僅限 PA Party總裁');
+  const r=await api('/rest/v1/rpc/papa_catalog_redecide_options',{chosen:b.candidateId});if(!r)throw Error('找不到這首歌，請重新整理');return r;
+ }
+ if(op==='catalogRedecide'){
+  if(!isSuper(who))throw Error('僅限 PA Party總裁');
+  if(!catalogUuid(b.candidateId)||!Number.isFinite(Date.parse(b.expectedUpdated)))throw Error('這筆資料剛剛有變動，請重新整理');
+  if(!['link_variant','independent','create_variant'].includes(b.decision)||b.decision==='link_variant'&&!catalogUuid(b.variantId)||b.decision==='create_variant'&&!catalogUuid(b.familyId))throw Error('請先選是哪一首');
+  const common=b.commonMetadata||{};
+  if(typeof common!=='object'||Array.isArray(common)||Object.entries(common).some(([k,v])=>!['title','artist','language','performerType'].includes(k)||typeof v!=='string'||v.length>300)||String(b.variantLabel||'').length>120)throw Error('歌曲資料不正確');
+  return await api('/rest/v1/rpc/papa_catalog_redecide',{chosen:b.candidateId,expected_updated:b.expectedUpdated,decision:b.decision,target_variant:b.decision==='link_variant'?b.variantId:null,
+   options:{commonMetadata:common,...(b.decision==='create_variant'?{familyId:b.familyId}:{}),...(b.decision!=='link_variant'&&b.variantLabel!=null?{variantLabel:String(b.variantLabel).trim()}:{})},actor_id:catalogActor(who)});
+ }
  if(op==='catalogScan'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
   const cursor=String(b.afterSongId||'');if(cursor.length>200)throw Error('掃描位置不正確');
@@ -199,7 +218,9 @@ async function catalogOperation(b:any,who:any){
     lyrics_filter:(isSuper(who)?['all','with','without','proposals']:['all','with','without']).includes(b.lyricsFilter)?b.lyricsFilter:'all',
     language_filter:String(b.language||''),version_filter:String(b.versionKind||''),viewer_room:room?.id||null,requested_space:room?room.spaceId||'space-001':null,
     page_limit:page.limit,page_offset:page.offset,membership_filter:checkedMembership(b.membership),sort_order:checkedListSort(b.sort),version_label_filter:checkedVersionLabel(b.versionLabel)});
-   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,filters:r.filters};
+   // 總裁打開第一頁時順便帶回「最近自動整理了幾首」，不用另外再查一次。
+   const auto=isSuper(who)&&b.withAuto===true&&!page.offset?await api('/rest/v1/rpc/papa_catalog_auto_summary',{}).catch(()=>null):null;
+   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,filters:r.filters,...(auto?{auto}:{})};
   }
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
   if(['singles','duplicates','families'].includes(b.status)){

@@ -16,7 +16,6 @@ export function installSearchShortcuts(root=document,instantSearch={}){
   e.preventDefault();if(!buttons[0].disabled)buttons[0].click();
  });
 }
-export const catalogGroupKey=row=>String(row?.title||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 export function eventDescription(event,{playerName=()=>'',songName=()=>'',roomName=id=>id}={}){
  const row=event.after_data||event.before_data||{},details=row.details||{};
  event={...event,actor_role:event.actor_role||event.actorId};
@@ -33,7 +32,7 @@ export function eventDescription(event,{playerName=()=>'',songName=()=>'',roomNa
  const player=event.target_player_name_snapshot||row.name||playerName(targetId)||'玩家';
  const title=row.songSnapshot?.title||row.title||row.titles?.join('、')||details.title||songName(row.songId||row.song_id)||'歌曲',artist=row.songSnapshot?.artist||row.artist;
  if(event.action==='favoriteBatchSet')return actor+'批次'+(row.favorite===false?'移除':'加入')+'收藏 '+(row.songs?.length||0)+' 首：'+(row.songs||[]).map(s=>'《'+s.title+'》').join('、');
- const labels={candidate_edit:'編輯待審共同資料',independent:'獨立建立另一首歌曲',different_versions:'建立同一作品的不同版本',approve_new:'建立共同歌曲',confirm_same:'確認是同一首共同歌曲',link_variant:'確認是同一首並連到共同歌曲',create_variant:'建立同一首的不同版本',reject:'判定不是同一首',remove:'移除待審候選',unlink:'從共同曲庫分開',merge_family:'整理為同一首的不同版本',split_variant:'分開共同版本',update_variant:'更新共同主資料',lyric_save:'更新共同歌詞',lyric_choice:'修改歌詞來源',batch_add:'從共同曲庫加入歌本',template_change:'修改共用設定',language_filter:'修改語言篩選'};
+ const labels={candidate_edit:'的比對資料改過了',independent:'當成另一首歌，加進共同曲庫',different_versions:'分成不同版本',approve_new:'加進共同曲庫',confirm_same:'跟重複的那幾筆合併成一首',link_variant:'接到共同曲庫原有的歌',create_variant:'在共同曲庫多加一個版本',reject:'判定不是同一首',remove:'從比對清單拿掉',unlink:'跟共同曲庫分開',relink_song:'改接到共同曲庫的別首',merge_family:'跟別的版本放在一起',split_variant:'拆出另一個版本',update_variant:'在共同曲庫的資料改過了',update_variant_details:'在共同曲庫的說明改過了',master_sync:'改好的資料同步到主播歌本',lyric_save:'的共同歌詞改過了',lyric_revision:'的共同歌詞改過了',lyric_choice:'的歌詞來源改過了',batch_add:'從共同曲庫加進歌本',template_change:'的選項改過了',template_update:'的選項改過了',language_filter:'的語言篩選改過了'};
  if(event.entity_kind==='shared_catalog'||event.actorId)return `${actor}將《${title}》${labels[event.action]||'更新共同曲庫'}${row.rooms?.length?'（'+row.rooms.map(roomName).join('、')+'）':''}`;
  if(['request_failed','failed_request'].includes(event.action))return `${player}提歌《${title}》失敗：本小時提歌額度已滿`;
  if(event.action==='quotaHold')return `${actor}調整這小時的提歌占位（提1／提滿）`;
@@ -54,21 +53,7 @@ export function eventDescription(event,{playerName=()=>'',songName=()=>'',roomNa
  return `${actor}${event.action?.includes('delete')||event.before_data&&event.after_data===null?'刪除':event.before_data?'更新':'新增'}${kinds[event.entity_kind]||'操作紀錄'}${row.title||row.songSnapshot?.title?'《'+title+'》'+(artist?'－'+artist:''):''}`;
 }
 export const actionHints={
- catalogReviewSame:'將你確認相同的來源連到同一筆共同歌曲；主播標籤、Key、歌詞及扣歌設定保留。',
- catalogReviewGroupVersion:'選擇這一組來源，再指定共同作品及版本；不同版本保留獨立歌詞。',
- catalogReviewGroupReject:'只拒絕這一組候選，不會刪除主播歌本或已確認歌曲。',
- catalogReviewLink:'選擇已確認歌曲，決定連到同一版本或另建版本；不刪主播原歌本。',
- catalogReviewAction:'先顯示選取數量供確認，再批次審核或分開關聯；原歌本與歷史保留。',
- catalogSelectAll:'分頁取得目前篩選結果的識別資料，保留跨頁選取，不下載歌詞。',
  catalogBrowse:'搜尋共同歌曲並加入目前主播歌本；已有歌曲不會重複加入。',
- catalogMerge:'把不同版本放到同一作品底下，保留每個版本的歌詞與主播設定。',
- catalogSameVersions:'人工確認多筆為同一版本，選擇保留的共同資料與歌詞；自訂歌詞、私人設定及歷史保留。',
- catalogRestore:'重新啟用停用的共同歌曲，不重新建立或覆寫主播原歌本。',
- catalogSplit:'將已選來源分成另一版本，保留演唱歷史與原歌本。',
- catalogDeactivate:'停用共同歌曲並保留歷史與主播原歌本；之後可重新啟用。',
- catalogScan:'每次核對最多 100 首原歌本，只產生候選，不會自動核准或合併。',
- catalogSharedLyrics:'按需載入共同歌詞；儲存建立新版本，不覆寫主播自訂歌詞。',
- catalogMetadata:'修改全站共同歌名、歌手、語言與版本，相關主播會看到更新；私有設定保留。',
  catalogBatchAdd:'分批將已選共同歌曲加入目前主播歌本，已有的會略過。',
  languageFilterSettings:'設定目前主播歌本顯示哪些語言；不改歌曲內容。',
  proxyDraw:'只抽目前主播可用的歌，先給你看抽到哪首；按「加入」才會排進下面的清單，不要就重抽。',

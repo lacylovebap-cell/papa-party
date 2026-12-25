@@ -623,7 +623,7 @@ const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(
 let gameApiInstance:any=null;
 const gameApi=()=>gameApiInstance||=createGameApi({api:(path:string,body?:unknown)=>api(path,body)});
 let songAnalysisInstance:any=null;
-const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048,timeoutMs:40000}),env:(k:string)=>Deno.env.get(k)});
+const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string,options:any={})=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048,timeoutMs:40000,...options}),env:(k:string)=>Deno.env.get(k)});
 let practiceApiInstance:any=null;
 const practiceApi=()=>practiceApiInstance||=createPracticeApi({api:(path:string,body?:unknown)=>api(path,body),isManager,catalogRoom:(who:any,s:any,inactive?:boolean)=>catalogRoom(who,s,inactive),directory:()=>api('/rest/v1/rpc/papa_streamer_directory',{}),storageBase:SB_URL,
  storage:(path:string,init:any)=>fetch(SB_URL+path,{...init,headers:{apikey:KEY,Authorization:'Bearer '+KEY,...(init.headers||{})}})});
@@ -1184,6 +1184,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  }
  if(b.op==='events'){if(!isManager(who))throw new Error('請先登入管理');const room=await catalogRoom(who,b.streamer||'papa',true),total=await eventTotal(room,isSuper(who)),page=Math.max(0,Math.min(Math.max(0,Math.ceil(total/50)-1),100000,Math.floor(Number(b.page)||0))),result=await api('/rest/v1/rpc/papa_event_page_v2',{room_id:room.id,page_number:page,include_global:isSuper(who),module_filter:null,page_limit:50,page_offset:page*50});return respond({...result,total,page,hasMore:(page+1)*50<total});}
  if(b.op==='songAnalysisPreview'){if(!isSuper(who))throw Error('只有總裁可以試跑');return respond(await songAnalysisApi().preview(b.variantId));}
+ if(b.op==='catalogJudgePreview'){if(!isSuper(who))throw Error('只有總裁可以試跑');return respond(await songAnalysisApi().judgePreview(b.items));}
  if(b.op==='songAnalysisWorker'){const [config]=await api('/rest/v1/papa_notice_config?id=eq.worker');if(!b.secret||await hash(b.secret)!==await hash(config?.value?.secret||''))throw Error('驗證失敗');return respond(await songAnalysisApi().run());}
  if(b.op==='pushWorker'){const [config]=await api('/rest/v1/papa_notice_config?id=eq.worker');if(!b.secret||await hash(b.secret)!==await hash(config?.value?.secret||''))throw Error('驗證失敗');await deliverPush();return respond({ok:true});}
  if(CATALOG_OPS.has(b.op))return respond(await catalogOperation(b,who));
