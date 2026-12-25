@@ -1,4 +1,4 @@
-// 共同曲庫（12.26-CAT.1）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
+// 共同曲庫（12.26-CAT.2）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
 // 新歌的核對在資料庫和伺服器那邊自己跑，這裡不查、不在背景讀資料；
 // 只有打開這一頁、搜尋、翻頁、按按鈕的時候才讀。樣式寫在這個檔案裡，沒打開這一頁就不會下載。
 const KINDS={original:'原版',cover:'翻唱',live:'現場版',dj:'DJ版',remix:'改編版'};
@@ -281,7 +281,7 @@ export function createCatalogHome(ctx){
  }
  function cardHtml(row){
   const c=lookCard(row),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
-  const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>主播選的</small>':'':''),'lookType',t,t===first)).join('');};
+  const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>'+(row.kind==='library'?'曲庫寫的':'主播選的')+'</small>':'':''),'lookType',t,t===first)).join('');};
   return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top">'+art(row.title)+'<div><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div></div>'
    +'<p class="ch-why">'+h(step?name+'是哪一種？':c.why)+'</p>'+(!step&&c.compare?pairHtml(row,c.compare):'')
    +'<div class="ch-answer">'+(step||c.ask?types():c.choices.map((x,i)=>answer(h((['singer','title'].includes(row.found?.kind)?'改成':'')+x.label),'look',i,i===0&&row.found?.kind!=='others')).join('')+(c.keep?answer(h(c.keep.label),'look','keep',!c.choices.length):''))
@@ -317,7 +317,9 @@ export function createCatalogHome(ctx){
  function lookPage(){
   const s=view.look,a=view.auto||{},old=s.kind==='library';
   return back('要妳看一下')+(a.old||old?'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','新加的',a.look],['library','曲庫原本的',a.old]].map(([id,label,n])=>btn(label+' '+(n||0),'lookKind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>':'')
-   +(s.items.length?'<div class="ch-cards">'+s.items.map(cardHtml).join('')+'</div>':note(s,'都看完了，沒有要妳看的歌'))+pager(s,10);
+   +(s.items.length?'<div class="ch-cards">'+s.items.map(cardHtml).join('')+'</div>':note(s,'都看完了，沒有要妳看的歌'))+pager(s,10)
+   // 曲庫原本的歌整批核對要幾個小時：說一聲還在查，她才知道為什麼數字會變多
+   +(old&&a.oldQueued?'<p class="ch-note">其他舊歌還在慢慢核對，剩 '+a.oldQueued+' 首。有找到像打錯字的才會放進來，不用等。</p>':'');
  }
  function recentHtml(){
   const s=view.recent;

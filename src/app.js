@@ -1689,7 +1689,7 @@ let catalogHome=null,catalogTemplates=null;
 const invalidateCatalogTabs=()=>catalogHome?.invalidate();
 function catalogHomeHtml(){
  if(catalogHome)return catalogHome.html();
- import('./catalog-home.js?v=12.26-CAT.1').then(m=>{catalogHome??=m.createCatalogHome({api,h,modal,toast,field,nativeSelect,area,check,songLabel,
+ import('./catalog-home.js?v=12.26-CAT.2').then(m=>{catalogHome??=m.createCatalogHome({api,h,modal,toast,field,nativeSelect,area,check,songLabel,
   isSuper:isSuperAdmin,offline:()=>!!(demo||draft),confirm:text=>confirm(text),refresh:()=>refresh(true).catch(()=>{}),
   identity:()=>JSON.stringify([admin?.accountId,admin?.sessionId,admin?.role,state.currentStreamer?.id]),streamerName:id=>state.streamers.find(r=>r.id===id)?.display_name||'',
   templates:()=>catalogTemplates,setTemplates:t=>{catalogTemplates=t;},addRows:addCatalogRows,
