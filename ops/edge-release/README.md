@@ -109,3 +109,9 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.09-STATS.1 = ZODIAC.5 + 補回每月統計 op `accountingMonth`（12.05-MEDIA.1 從原始碼重建時遺漏，導致「統計」月曆顯示「資料剛更新…」錯誤）。原始碼 index.ts 也已補上。無資料庫變更。Rollback: `party-api-12.08-ZODIAC.5.js` at commit `907dc61c7d9cb7abf81e2c8fb82b6363db91c0af`.
 
 12.11-ABI.1 = STATS.1 + AI 小阿碧（op `abiChat`）與依歌曲情緒抽歌（op `playerSongMatch`，星座抽歌用）。需要 migration `202612110001_catalog_moods.sql`、`202612110002_abi_chat.sql`。`ABI_AI_DISABLED=true` 可只關掉小阿碧的 AI。Rollback: `party-api-12.09-STATS.1.js` at commit `7d2cb002ffd9216e2190ed8762e8131a581f4cca`，資料庫用 `ops/*-rollback-20261211.sql`。
+
+12.25-ADD.2 = CAT.1 plus 一次加好幾首待播（onBehalfBatch，整批成功或整批不成立）、提1／提滿（quotaHold）、玩家愛聽的歌
+（playerLoves／playerFavSet／playerFavOrder）、玩家看別的主播收藏過的歌（lovedElsewhere）。需要先套
+`202612250001_player_song_favs.sql`；`202612250002_host_board_quota_hold.sql` 讓主持看板跟著算占位。
+退回：重新部署 `party-api-12.24-CAT.1.js`；資料庫是新增的，不用跟著退（要拆的話用 `ops/player-song-favs-rollback-20261225.sql`
+和 `ops/host-board-quota-hold-rollback-20261225.sql`）。

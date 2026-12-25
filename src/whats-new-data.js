@@ -7,9 +7,6 @@ export const WHATS_NEW=[
  // ── 12/25 排隊中浮窗、玩家中心、加待播更快 ──
  {id:'2026-12-25-own-bar-player',date:'2026-12-25',aud:'player',title:'🎵 排隊中的歌，在哪一頁都能換歌、取消',parts:[
   {sub:'排隊中浮窗',text:'有點歌或提歌時，每一頁最上面都會顯示正在排的歌，可以直接換歌或取消。',by:XIAOBAI},
-  {sub:'我的存歌',text:'首頁可以切換最常聽、最愛、紀錄，直接按提歌或現點。',by:PAPA},
-  {sub:'跨主播點歌',text:'首頁大圖右下角多了一顆小按鈕，按了就能跨主播點歌。',by:PAPA},
-  {sub:'玩家中心',text:'重新排成總覽、愛聽、紀錄、收藏，最常聽和最愛放在一起。',by:PAPA},
  ]},
  {id:'2026-12-25-queue-add-streamer',date:'2026-12-25',aud:'streamer',title:'⭐ 加待播更快了',parts:[
   {sub:'玩家愛聽的歌',text:'可以記下每位玩家的最愛並排順序，他點過、你還不會的歌也能加入待練區。',by:MICHELLE},
