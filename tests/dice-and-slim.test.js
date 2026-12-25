@@ -99,6 +99,11 @@ test('新增存歌的快捷鍵：只寫首數，不重複寫「一般 2 首」�
  assert.equal(extra(10,'🏅 金牌歌單'),'🥇 金牌');assert.equal(extra(10,'10 首'),'🥇 金牌');assert.equal(extra(3,'早鳥 3 首'),'早鳥');assert.equal(extra(5,'生日歌單'),'生日歌單');
  assert.doesNotMatch(app,/\[name=note\]'\)\.value=p\.name/,'自己打的備註不能被快捷鍵蓋掉');
 });
+test('存歌都是整數：新增存歌、分配歌單一次加減 1；以前留下來的半首紀錄還編輯得了',()=>{
+ const line=start=>app.split(/\r?\n/).find(x=>x.startsWith(start)),ctx=appContext({h});vm.runInContext(line('const creditStep='),ctx);const step=n=>{ctx.n=n;return vm.runInContext('creditStep(n)',ctx);};
+ assert.deepEqual([1,-3,10,'6'].map(step),[1,1,1,1]);assert.equal(step(1.5),.5);assert.equal(step('-0.5'),.5);
+ assert.match(line('function addLedger('),/step="'\+creditStep\(p\.amount\?\?1\)\+'"/);assert.match(line('function allocateDialog('),/'min="1" step="1" required '/);
+});
 test('只有骰子的按鈕不能用 filter 或透明度：Safari 會把立體骰子畫成一塊素色',()=>{
  assert.match(read('src/dice-cat.css'),/button:is\(\.dice-button,\.qd-btn\):has\(>\.ad\)\{filter:none!important/);
  for(const rule of read('src/queue-plus.css').match(/[^{}]*\.qd-btn[^{}]*\{[^}]*\}/g))assert.doesNotMatch(rule,/filter:|opacity:/,rule.slice(0,80));
