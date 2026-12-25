@@ -71,6 +71,15 @@ test('自己改：只送有改的欄位；不想放進曲庫就不放；一次�
  await u.modal.submit(new Map(Object.entries({title:'魔鏡裡的童話',artist:'張韶涵',versionLabel:'',performerType:'女歌手',language:'華語'})));assert.deepEqual(plain(u.calls.at(-1).fields),{artist:'張韶涵',performerType:'女歌手'});
  const v=withLook([row]);await v.open();await v.home.act('lookLeave','k1');assert.deepEqual([v.calls.at(-1).decision,plain(v.calls.at(-1).fields)],['leave',{}]);assert.match(v.toasts.at(-1),/歌本照樣能用/);
 });
+test('伺服器被擋住的時候：總裁打開頁面，手機代查一次，交回伺服器判斷；平常不會連出去',async()=>{
+ const real=globalThis.fetch,urls=[];globalThis.fetch=async url=>{urls.push(new URL(url));return {ok:true,json:async()=>({results:[{trackName:'山海',artistName:'草東沒有派對',artworkUrl100:'x'}]})};};
+ try{
+  const reply=stuck=>({catalogReviewList:{...xmas,auto:{total:3,look:0,queued:stuck.length,issues:0},checks:[],stuck}}),calm=setup({reply:reply([])});await calm.open();assert.equal(urls.length,0);
+  let left=[{id:'k9',title:'山海（現場）',artist:'草東沒有派對'}];const u=setup({reply:body=>body.op==='catalogCheckDevice'?(left=[],{ok:true,state:'passed'}):reply(left).catalogReviewList});await u.open();for(let i=0;i<8;i++)await tick();
+  assert.deepEqual(urls.map(x=>[x.host,x.searchParams.get('term')]),[['itunes.apple.com','山海 草東沒有派對'],['itunes.apple.com','山海']]);assert.deepEqual(plain(u.calls.find(c=>c.op==='catalogCheckDevice')),{op:'catalogCheckDevice',checkId:'k9',rows:[['山海','草東沒有派對'],['山海','草東沒有派對']],management:true});
+  const s=setup({president:false,reply:{catalogReviewList:{...xmas,auto:{},stuck:[{id:'k',title:'a',artist:'b'}]}}});await s.open();await tick();assert.equal(urls.length,2,'主播的手機不會代查');
+ }finally{globalThis.fetch=real;}
+});
 test('歌名、歌手裡的特殊字元在卡片裡也只當文字；超過 3 首另外開一頁看',async()=>{
  const bad=look({kind:'others',options:[{title:'<img src=x>',artist:'<b>壞</b>'}]},{title:'<img src=x>',artist:'"><script>'}),rows=[bad,look({kind:'none'},{id:'k2'}),look({kind:'none'},{id:'k3'}),look({kind:'none'},{id:'k4'})],u=withLook(rows,{catalogChecks:{items:rows,total:4,hasMore:false,summary:{look:4}}}),html=await u.open();
  assert.doesNotMatch(html,/<img src=x>|<b>壞|<script>/);assert.equal((html.match(/data-ch-card=/g)||[]).length,3);assert.match(html,/全部 4 首一起看/);u.home.go('look');await tick();await tick();assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogChecks',limit:10,offset:0,management:true});assert.equal((u.home.html().match(/data-ch-card=/g)||[]).length,4);

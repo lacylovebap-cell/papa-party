@@ -165,7 +165,7 @@ html body #app#app .ch .ch-filter select{height:38px;min-height:38px!important;p
 html body #app#app .ch .ch-row>input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;margin:0!important;accent-color:var(--qp-acc)}
 html body #app#app .ch button:focus-visible,html dialog#dialog#dialog .chd button:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
 @media(pointer:coarse){html body #app#app .ch input[type=search]{font-size:16px!important}}
-@media(max-width:350px){.ch-tools{gap:5px}html body #app#app .ch .ch-seg>button{padding:0 7px!important}html body #app#app .ch .ch-tools>button{padding:0 10px!important}}
+@media(max-width:380px){.ch-tools{gap:5px;flex-wrap:nowrap}html body #app#app .ch .ch-seg>button{padding:0 6px!important}html body #app#app .ch .ch-tools>button{padding:0 10px!important}.ch-song{grid-template-columns:40px minmax(0,1fr);gap:0 10px}.ch-song>.ch-art{width:40px;height:40px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){.ch-card{transition:none}}
 @media(min-width:760px){.ch-look .ch-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.ch-seg{flex:0 1 auto}html body #app#app .ch .ch-seg>button{padding:0 18px!important}.ch-filter{grid-template-columns:repeat(4,minmax(0,1fr))}.ch-list.two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}.ch-list.two>.ch-song:nth-child(2){border-top:0}}
 .chd{display:grid;gap:12px;color:var(--qp-text)}
@@ -231,11 +231,19 @@ export function createCatalogHome(ctx){
    if(ctx.offline())throw Error('預覽模式看不到正式的共同曲庫');
    const r=await READ[name](s);if(mine!==view||gen!==s.gen)return;
    Object.assign(s,{items:r.items||[],total:r.total||0,hasMore:!!r.hasMore});
-   if(name==='home'){for(const f of s.items)for(const v of f.variants||[]){const id=String(v.variantId||v.id);found.set(id,{...v,variantId:id,title:v.title||f.title,tagged:showVersion(v,f.variants)});}if(r.filters)view.filters=r.filters;if(r.auto){view.auto=r.auto;Object.assign(view.look,{items:r.checks||[],total:r.auto.look||0,page:0,loaded:false});asking.clear();}}
+   if(name==='home'){for(const f of s.items)for(const v of f.variants||[]){const id=String(v.variantId||v.id);found.set(id,{...v,variantId:id,title:v.title||f.title,tagged:showVersion(v,f.variants)});}if(r.filters)view.filters=r.filters;if(r.auto){view.auto=r.auto;Object.assign(view.look,{items:r.checks||[],total:r.auto.look||0,page:0,loaded:false});asking.clear();void help(r.stuck||[]);}}
    if(name==='off')for(const v of s.items)found.set(String(v.variantId||v.id),v);
    if((name==='recent'||name==='look')&&r.summary)view.auto=r.summary;
   }catch(error){if(mine!==view||gen!==s.gen)return;s.error=error.message;}
   s.loaded=true;s.loading=false;paint();
+ }
+ // 伺服器偶爾會被公開資料庫擋住。這時候用總裁現在這支手機查一下（一首兩次、一次最多 5 首），查完交回伺服器判斷。
+ let helping=false;
+ async function help(list){
+  if(helping||!list.length||!superAdmin()||ctx.offline())return;helping=true;const mine=view;let done=0;
+  const ask=async(term,limit)=>{const r=await fetch('https://itunes.apple.com/search?'+new URLSearchParams({term:term.slice(0,120),country:'tw',lang:/^[\u0000-\u024f]+$/.test(term)?'en_us':'zh_tw',entity:'song',limit:String(limit)}));if(!r.ok)throw Error('busy');return ((await r.json()).results||[]).map(x=>[String(x.trackName||'').slice(0,300),String(x.artistName||'').slice(0,300)]).filter(x=>x[0]&&x[1]);};
+  try{for(const row of list.slice(0,5)){const title=row.title.replace(/[（(【《<\[][^（()）【】《》<>\[\]]*[）)】》>\]]/g,' ').trim()||row.title,rows=[...await ask(title+' '+row.artist.replace(/[\/、,，&＆+＋]/g,' '),10),...await ask(title,25)];await api({op:'catalogCheckDevice',checkId:row.id,rows,management:true});done++;}}catch{/* 手機也查不到就算了，伺服器晚一點會再試 */}
+  helping=false;if(done&&mine===view&&view.section==='home'&&!home().q)void load();
  }
  function invalidate(){for(const key of Object.keys(READ))view[key].loaded=false;}
  // 改完資料：手上這一頁重讀，其他頁等打開再讀。

@@ -307,10 +307,10 @@ create or replace function papa_catalog_singer_types(names text[]) returns jsonb
  select coalesce(jsonb_object_agg(x.name,x.type),'{}') from (select n name,papa_catalog_performer_of(n) type from (select distinct unnest(names[1:20]) n) q) x where x.type<>'';
 $$;
 -- 最多拿幾首；拿了先鎖 10 分鐘，伺服器中途斷掉也會自己再排。
-create or replace function papa_catalog_check_claim(max_rows int default 4) returns jsonb language plpgsql security definer set search_path=public as $$
+create or replace function papa_catalog_check_claim(max_rows int default 4,only_id uuid default null) returns jsonb language plpgsql security definer set search_path=public as $$
 declare k papa_catalog_checks;c papa_catalog_candidates;v papa_catalog_variants;plan jsonb;out_rows jsonb='[]';
 begin
- for k in select * from papa_catalog_checks where state='queued' and not_before<=now() order by candidate_id is null,not_before,created_at limit greatest(1,least(coalesce(max_rows,4),10)) for update skip locked loop
+ for k in select * from papa_catalog_checks where state='queued' and (only_id is null and not_before<=now() or id=only_id) order by candidate_id is null,not_before,created_at limit greatest(1,least(coalesce(max_rows,4),10)) for update skip locked loop
   if k.candidate_id is not null then
    select * into c from papa_catalog_candidates where id=k.candidate_id;
    if c.status<>'pending' or c.source_hash<>k.source_hash then delete from papa_catalog_checks where id=k.id;continue;end if;
@@ -376,7 +376,9 @@ begin
    'streamerId',c.streamer_id,'streamerCount',case when v.id is not null then (select count(distinct l.streamer_id) from papa_catalog_song_links l where l.variant_id=v.id) end,'found',k.found)) row_json
   from papa_catalog_checks k left join papa_catalog_candidates c on c.id=k.candidate_id left join papa_catalog_variants v on v.id=k.variant_id
   where k.state='look' order by library,k.created_at desc,k.id limit page_limit offset page_offset) q;
- return jsonb_build_object('rows',rows_json,'total',n,'hasMore',page_offset+page_limit<n,'summary',papa_catalog_auto_summary());
+ -- stuck：伺服器查過但連不上的，她打開頁面時可以用手機代查
+ return jsonb_build_object('rows',rows_json,'total',n,'hasMore',page_offset+page_limit<n,'summary',papa_catalog_auto_summary(),
+  'stuck',(select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'artist',x.artist) order by x.created_at),'[]') from (select k.id,c.title,papa_catalog_artist_canonical(c.artist) artist,k.created_at from papa_catalog_checks k join papa_catalog_candidates c on c.id=k.candidate_id where k.state='queued' and k.tries>0 and k.not_before>now() and k.updated_at<now()-interval '90 seconds' order by k.created_at limit 5) x));
 end $$;
 -- 主播歌本上這一首的字跟著改對（跟總裁改曲庫資料時用同一條路）；歌本裡已經有同名同歌手的就不改，免得變成兩首一樣的。
 create or replace function papa_catalog_song_text(room text,song text,variant uuid,title_text text,artist_text text,actor_id text) returns boolean language plpgsql security definer set search_path=public as $$
@@ -572,12 +574,15 @@ end $$;
 
 revoke all on function papa_catalog_version_key(text,text),papa_catalog_artist_set(text),papa_catalog_artist_canonical(text),papa_catalog_version_clear(text),papa_catalog_one_char_apart(text,text),papa_catalog_language_name(text),papa_catalog_performer_name(text),papa_catalog_performer_of(text),papa_catalog_human_touched(uuid),
  papa_catalog_look_alikes(text,text),papa_catalog_tidy_variant(uuid),papa_catalog_link_moved(),papa_catalog_auto_lock(),papa_catalog_auto_plan(papa_catalog_candidates),papa_catalog_auto_apply(papa_catalog_candidates,jsonb,text),papa_catalog_auto_judge(uuid),
- papa_catalog_check_hints(text,text,uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int),papa_catalog_song_text(text,text,uuid,text,text,text),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),papa_catalog_look_notice(),
+ papa_catalog_check_hints(text,text,uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int,uuid),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int),papa_catalog_song_text(text,text,uuid,text,text,text),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),papa_catalog_look_notice(),
  papa_catalog_auto_summary(),papa_catalog_recent(int,int,text),papa_catalog_redecide_options(uuid),papa_catalog_redecide(uuid,timestamptz,text,uuid,jsonb,text) from public,anon,authenticated;
-grant execute on function papa_catalog_auto_judge(uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),
+grant execute on function papa_catalog_auto_judge(uuid),papa_catalog_singer_types(text[]),papa_catalog_check_claim(int,uuid),papa_catalog_check_save(uuid,text,boolean,jsonb,jsonb,text),papa_catalog_check_later(uuid,text),papa_catalog_check_due(),papa_catalog_check_page(int,int),papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text),
  papa_catalog_auto_summary(),papa_catalog_recent(int,int,text),papa_catalog_redecide_options(uuid),papa_catalog_redecide(uuid,timestamptz,text,uuid,jsonb,text) to service_role;
 
 -- 每分鐘看一眼有沒有要核對的；沒有就什麼都不做，不連伺服器、不花流量。
+-- 上線時還在等審核的歌，照新的方式排隊核對
+select papa_catalog_auto_judge(id) from papa_catalog_candidates where status='pending' order by created_at;
+
 select cron.schedule('papa-catalog-check','* * * * *',$cron$
  select net.http_post(
   url:='https://zwhcgqwbtummydapuori.supabase.co/functions/v1/party-api',

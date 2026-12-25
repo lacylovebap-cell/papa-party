@@ -8,7 +8,8 @@ const PAIR=/[（(【〈《<\[「『“"][^()（）【】〈〉《》<>\[\]「」
 const SPLIT=/[／\/、,，;；&＆+＋×|]|\s(?:feat|ft|with|and|和|與|x|vs)\.?\s/iu;
 const TYPES=['男歌手','女歌手','團體／樂團'];
 const len=s=>[...s].length,latin=s=>/^[a-z0-9]+$/.test(s);
-export const plain=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]/gu,'');
+// 大小寫、標點、空格、重音符號（Céline＝Celine）都不算
+export const plain=s=>String(s??'').normalize('NFKC').toLowerCase().normalize('NFD').replace(/([a-z])\p{M}+/gu,'$1').normalize('NFC').replace(/[\p{P}\p{S}\s]/gu,'');
 // 只差在繁簡、你妳、數字寫法的，算同一個字：痴＝癡、三十六＝36
 const DIGIT={零:0,〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},UNIT={十:10,百:100,千:1000};
 const number=run=>{const c=[...run];if(!c.some(x=>UNIT[x]))return c.map(x=>DIGIT[x]).join('');let total=0,one=0;for(const x of c){if(UNIT[x]){total+=(one||1)*UNIT[x];one=0;}else one=DIGIT[x];}return String(total+one);};
@@ -30,7 +31,7 @@ export const nearTitle=(a,b)=>{if(!a||!b||a===b)return false;const m=Math.min(le
 const parts=s=>{const f=fold(s);return {f,cjk:f.replace(/[a-z0-9]/g,''),lat:f.replace(/[^a-z0-9]/g,'')};};
 // 同一個名字：一樣，或只是多寫了英文名（JOLIN蔡依林＝蔡依林、A-Lin 黃麗玲＝A-Lin）
 export const sameSinger=(a,b)=>{const x=parts(a),y=parts(b);if(!x.f||!y.f)return false;if(x.f===y.f)return true;
- if(len(x.cjk)>1&&x.cjk===y.cjk)return !/\d/.test(x.lat+y.lat);
+ if(len(x.cjk)>1&&x.cjk===y.cjk){const n=v=>v.lat.replace(/\D/g,'');return !n(x)||!n(y)||n(x)===n(y);}
  return x.lat.length>2&&x.lat===y.lat&&(!x.cjk||!y.cjk);};
 export const nearSinger=(a,b)=>{const x=fold(a),y=fold(b);if(!x||!y||x===y)return false;const m=Math.min(len(x),len(y)),M=Math.max(len(x),len(y)),d=distance(x,y);return latin(x)&&latin(y)?m>=4&&d<=2:m>=2&&M>=3&&d===1;};
 
@@ -86,9 +87,9 @@ const GAP_MS=3300,BUDGET_MS=45000;
 export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(...a),now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
  const rpc=(f,b)=>api('/rest/v1/rpc/'+f,b);let last=0;
  const read=async(url,init={})=>{const r=await fetchImpl(url,{...init,headers:{'User-Agent':AGENT,...init.headers},signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('HTTP_'+r.status);return await r.json();};
- async function songs(term,limit){
+ async function songs(term,limit,lang='zh_tw'){
   const wait=last+GAP_MS-now();if(wait>0)await sleep(wait);last=now();
-  const j=await read('https://itunes.apple.com/search?'+new URLSearchParams({term:term.slice(0,120),country:'tw',lang:'zh_tw',entity:'song',limit:String(limit)}));
+  const j=await read('https://itunes.apple.com/search?'+new URLSearchParams({term:term.slice(0,120),country:'tw',lang,entity:'song',limit:String(limit)}));
   return (Array.isArray(j?.results)?j.results:[]).map(x=>[String(x?.trackName||'').slice(0,200),String(x?.artistName||'').slice(0,200)]).filter(x=>x[0]&&x[1]);
  }
  async function wiki(names){
@@ -96,16 +97,19 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   const j=await read('https://query.wikidata.org/sparql',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/sparql-results+json'},body:new URLSearchParams({query}).toString()});
   return readSingerTypes(names,j?.results?.bindings);
  }
- // 查一首。只有「都對」才回 ok。
- async function look(item){
+ // 查一首。只有「都對」才回 ok。given：總裁的手機代查的結果（伺服器被 Apple 擋的時候用），有給就不再查。
+ async function look(item,given=null){
   const hints=item.hints||{},title=String(item.title||''),artist=String(item.artist||''),song={title,artist,aka:hints.aka||{}},bare=bareTitle(title),mine=singersOf(artist);
-  let rows=(hints.rows||[]).filter(r=>Array.isArray(r)&&r[0]),result=judgeSong(song,rows);
-  const more=async(term,limit)=>{rows=[...rows,...await songs(term,limit)];result=judgeSong(song,rows);};
-  const sure=()=>['ok','twin'].includes(result.kind);
-  if(!sure())await more(bare+' '+mine.join(' '),10);
-  if(!sure())await more(bare,25);
+  let rows=[...(hints.rows||[]).filter(r=>Array.isArray(r)&&r[0]),...(given||[])],result=judgeSong(song,rows);
+  const more=async(term,limit,lang)=>{rows=[...rows,...await songs(term,limit,lang)];result=judgeSong(song,rows);};
+  // 英文歌用英文查：台灣的資料會把歌手翻成中文（Susan Boyle 變成蘇珊波爾），對不起來
+  const western=[bare,...mine].every(x=>/^[\u0000-\u024f\u2000-\u206f]+$/.test(x)),lang=western?'en_us':'zh_tw';
+  const sure=()=>!!given||['ok','twin'].includes(result.kind);
+  if(!sure())await more(bare+' '+mine.join(' '),10,lang);
+  if(!sure()&&western)await more(bare+' '+mine.join(' '),10);
+  if(!sure())await more(bare,25,lang);
   if(!sure()&&hints.near?.length)await more(bare+' '+hints.near[0],5);
-  if(result.kind==='none')await more(mine.join(' '),25);
+  if(!given&&result.kind==='none')await more(mine.join(' '),25);
   const options=(result.options||[]).map(o=>({title:o.title,artist:o.id?o.artist:tidySinger(o.artist),...(o.id?{id:o.id}:{})})).filter((o,i,all)=>all.findIndex(x=>loose(x.title)===loose(o.title)&&fold(x.artist)===fold(o.artist))===i&&!(plain(o.title)===plain(title)&&plain(o.artist)===plain(artist))).slice(0,4);
   // 歌手類型：曲庫認識這位歌手就照曲庫的；不認識才查維基資料
   const types={...(hints.types||{})},ask=[...new Set([...(mine.length===1?mine:[]),...options.filter(o=>singersOf(o.artist).length===1).map(o=>o.artist)])].filter(n=>!types[n]);
@@ -123,6 +127,12 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   return {ok,fields,official:result.match&&!result.match.id&&plain(result.match.title)!==plain(bare)?result.match.title:'',
    found:{kind:result.kind,...(item.rule==='cover'&&item.original?{cover:{singer:artist,original:String(item.original)}}:{}),...(options.length&&result.kind!=='ok'?{options}:{}),...(type?{type}:{}),...(version?{version:true}:{})}};
  }
+ const save=(item,answer)=>rpc('papa_catalog_check_save',{check_id:item.id,source:item.source||'',ok:answer.ok,fields:answer.fields,found_data:answer.found,official_title:answer.official});
+ // 總裁打開頁面時，手機幫忙查好的那一首
+ async function device(id,given){
+  const [item]=await rpc('papa_catalog_check_claim',{max_rows:1,only_id:id})||[];if(!item)return {ok:true,state:'stale'};
+  return {ok:true,state:await save(item,await look(item,given))};
+ }
  async function run(){
   if(env('SONG_CHECK_DISABLED')==='true')return {ok:true,skipped:'disabled'};
   const started=now();let passed=0,asked=0,later=0;
@@ -136,11 +146,11 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
      await rpc('papa_catalog_check_later',{check_id:item.id,note}).catch(()=>null);
      return {ok:true,passed,asked,later};
     }
-    const state=await rpc('papa_catalog_check_save',{check_id:item.id,source:item.source||'',ok:answer.ok,fields:answer.fields,found_data:answer.found,official_title:answer.official});
+    const state=await save(item,answer);
     if(state==='passed')passed++;else if(state==='look')asked++;
    }
   }
   return {ok:true,passed,asked,later};
  }
- return {run,look};
+ return {run,look,device};
 }

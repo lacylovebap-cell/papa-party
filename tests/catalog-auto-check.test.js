@@ -11,7 +11,7 @@ import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf,readSinge
 const judge=(title,artist,rows)=>judgeSong({title,artist},rows),kind=(...a)=>judge(...a).kind,first=(...a)=>{const r=judge(...a);return [r.kind,r.options?.[0]?.title,r.options?.[0]?.artist];};
 test('歌名歌手都對才算對：括號說明、英文名、繁簡、數字寫法不影響',()=>{
  for(const [t,a,row] of [['I Do','王心凌',['I Do (電視劇《微笑pasta》插曲)','王心凌']],['檸檬草的味道','蔡依林',['檸檬草的味道','JOLIN蔡依林']],['BOBEE(保庇)','王彩樺',['保庇 (Bobee)','王彩樺']],['愛情三十六計','蔡依林',['愛情36計','JOLIN蔡依林']],
-  ['如果你是我的傳說','劉德華',['如果妳是我的傳說 (國)','劉德華']],['癡心絕對','李聖傑',['痴心絕對','李聖傑']],['學貓叫','小潘潘/小峰峰',['學貓叫','小潘潘 & 小峯峯(陳峯)']],['等你下課','周杰倫/楊瑞代',['等你下課 (with 楊瑞代)','周杰倫']],['他不懂','張傑',['他不懂','張杰']],['從別後','AZA微唱團',['從別後 (《鬥破蒼穹》特別篇片尾曲) [女聲版]','AZA微唱團']]])assert.equal(kind(t,a,[row]),'ok',t);
+  ['如果你是我的傳說','劉德華',['如果妳是我的傳說 (國)','劉德華']],['癡心絕對','李聖傑',['痴心絕對','李聖傑']],['學貓叫','小潘潘/小峰峰',['學貓叫','小潘潘 & 小峯峯(陳峯)']],['等你下課','周杰倫/楊瑞代',['等你下課 (with 楊瑞代)','周杰倫']],['他不懂','張傑',['他不懂','張杰']],['My Heart Will Go On','Celine Dion',['My Heart Will Go On','Céline Dion']],['Spotlight','頑童',['SPOTLIGHT','頑童MJ116']],['從別後','AZA微唱團',['從別後 (《鬥破蒼穹》特別篇片尾曲) [女聲版]','AZA微唱團']]])assert.equal(kind(t,a,[row]),'ok',t);
 });
 test('打錯字：歌手錯一個字、歌名錯一兩個字都抓得到，還給得出正確的',()=>{
  assert.deepEqual(first('魔鏡裡的童話','張紹涵',[['魔鏡裡的童話','張韶涵']]),['singer','魔鏡裡的童話','張韶涵']);
@@ -29,7 +29,7 @@ test('同歌名但是別人唱的：不說打錯，只列出查到的是誰；�
  assert.deepEqual(first('你的眼睛背叛了你的心','鄭中基',[['你的眼睛背叛你的心','鄭中基','lib'],['你的眼睛背叛了你的心','鄭中基']]),['twin','你的眼睛背叛你的心','鄭中基'],'查得到，但曲庫有一首幾乎一樣的：問一下');
 });
 test('名字的比法：胡66 跟胡6 不一樣、陳奕 不等於 陳奕迅；查到的名字整理成曲庫的寫法',()=>{
- assert.equal(sameSinger('胡66','胡6'),false);assert.equal(sameSinger('陳奕','陳奕迅'),false);assert.equal(nearSinger('陳奕','陳奕迅'),true);assert.equal(sameSinger('A-Lin','A-Lin 黃麗玲'),true);assert.equal(nearSinger('張傑','張震'),false,'兩個字的名字差一個字就是別人');
+ assert.equal(sameSinger('胡66','胡6'),false);assert.equal(sameSinger('青春有你2','青春有你3'),false);assert.equal(sameSinger('陳奕','陳奕迅'),false);assert.equal(nearSinger('陳奕','陳奕迅'),true);assert.equal(sameSinger('A-Lin','A-Lin 黃麗玲'),true);assert.equal(nearSinger('張傑','張震'),false,'兩個字的名字差一個字就是別人');
  assert.deepEqual(['JOLIN蔡依林','yihuik苡慧','新樂塵符 & 李思雨','DJ小魚兒','胡66','S.H.E'].map(tidySinger),['蔡依林','苡慧','新樂塵符/李思雨','DJ小魚兒','胡66','S.H.E']);
  assert.equal(bareTitle('《道別》'),'《道別》');assert.deepEqual(singersOf('伍佰 & China Blue'),['伍佰','China Blue']);assert.deepEqual(singersOf('蔡恩雨（cover菲道爾/DIOR大穎）'),['蔡恩雨']);
 });
@@ -67,7 +67,7 @@ async function world(t){
  const old=async(title,artist,{ver='',type='男歌手',lang='華語',family=null}={})=>{const fam=family||(await q('insert into papa_catalog_families(title) values($1) returning id',[title]))[0].id;
   return (await q('insert into papa_catalog_variants(family_id,title,artist,version_label,performer_type_text,performer_type_id,language_text,language_id) values($1,$2,$3,$4,$5,(select id from papa_catalog_performer_types where name=$5),$6,(select id from papa_catalog_languages where name=$6)) returning id,family_id family',[fam,title,artist,ver,type,lang]))[0];};
  const decide=(row,decision,fields={})=>rpc('papa_catalog_check_decide',[row.checkId,row.at,decision,fields,'president']),active=async()=>(await q('select count(*)::int n from papa_catalog_variants where active'))[0].n,rev=async()=>(await q('select revision::int r from papa_v2_revision where id=1'))[0].r;
- return {...f,api,net,run,state,save,old,decide,active,rev};
+ return {...f,api,net,run,check,state,save,old,decide,active,rev};
 }
 
 test('曲庫有的直接接上；沒有的先去查，都對才自己加',async t=>{
@@ -113,7 +113,7 @@ test('曲庫有的直接接上；沒有的先去查，都對才自己加',async 
 });
 
 test('可能打錯、查不到的留給總裁；她點一下就好，錯字會記住',async t=>{
- const w=await world(t),{q,rpc,save,old,state,run,decide,active,net}=w;let r;await old('隱形的翅膀','張韶涵',{type:'女歌手'});await old('十年','陳奕迅');await q("delete from papa_catalog_artist_aliases where alias='張紹涵'");
+ const w=await world(t),{q,rpc,save,old,state,run,decide,active,net,check}=w;let r;await old('隱形的翅膀','張韶涵',{type:'女歌手'});await old('十年','陳奕迅');await q("delete from papa_catalog_artist_aliases where alias='張紹涵'");
  const page=async()=>(await rpc('papa_catalog_check_page',[10,0]));
  await t.test('歌手打錯一個字：不會自己加，把正確的寫給她看；點了之後主播歌本的字也改好',async()=>{
   const n=await active();await save('a1','tree','魔鏡裡的童話','張紹涵');await save('a2','michelle','口袋的天空','張紹涵');assert.deepEqual(await run(),{ok:true,passed:0,asked:2,later:0});assert.equal(await active(),n);
@@ -146,6 +146,8 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
  });
  await t.test('查詢服務暫時連不上：放著等一下再查，越等越久，不會亂加；一整天都不行才問她',async()=>{
   net.state.down=true;await save('f1','papa','風錯過雨','小藍背心');assert.deepEqual(await run(),{ok:true,passed:0,asked:0,later:1});r=await state('f1');assert.deepEqual([r.check,r.status],['queued','pending']);assert.equal(await rpc('papa_catalog_check_due'),false);
+  assert.deepEqual((await page()).stuck,[],'剛試過先不急');await q("update papa_catalog_checks set updated_at=now()-interval '2 minutes' where state='queued'");assert.deepEqual((await page()).stuck.map(x=>[x.title,x.artist]),[['風錯過雨','小藍背心']],'伺服器連不上的，她打開頁面時手機可以代查');
+  await save('f0','papa','遠方的歌','草東沒有派對');await run();r=await state('f0');assert.deepEqual(await check.device(r.checkId,[['別首','別人']]),{ok:true,state:'look'});assert.equal((await state('f0')).found.kind,'none','手機查回來的，對不對還是伺服器判斷');assert.equal((await check.device(r.checkId,[['遠方的歌','草東沒有派對']])).state,'stale','已經有答案的不能再交一次');await decide(await state('f0'),'leave');
   for(let i=0;i<7;i++){await q("update papa_catalog_checks set not_before=now() where state='queued'");await run();}r=await state('f1');assert.deepEqual([r.check,r.found.kind],['look','offline']);
   net.state.down=false;await save('f2','papa','新歌','理想混蛋');await run();assert.equal((await state('f2')).type,'團體／樂團');
  });
@@ -170,6 +172,6 @@ test('伺服器：只有總裁能看、能改；排程要帶密碼',async t=>{
  const w=await world(t),{q,db,save,run}=w,edge=loadEdge(db,{adminUser:null});await q("insert into papa_notice_config(id,value) values('worker',$1) on conflict(id) do update set value=excluded.value",[{secret:'worker-secret-1'}]);
  const boss=await edge.call({op:'login',role:'super_admin',password:'x'}).catch(()=>null);
  assert.notEqual((await edge.call({op:'catalogChecks'})).status,200);assert.notEqual((await edge.call({op:'catalogCheckDecide',checkId:'00000000-0000-4000-8000-000000000000',expectedUpdated:new Date().toISOString(),decision:'save'})).status,200);
- assert.notEqual((await edge.call({op:'catalogCheckWorker',secret:'wrong'})).status,200);const ok=await edge.call({op:'catalogCheckWorker',secret:'worker-secret-1'});assert.deepEqual([ok.status,ok.body],[200,{ok:true,passed:0,asked:0,later:0}],'沒有歌要查就馬上結束');
+ assert.notEqual((await edge.call({op:'catalogCheckDevice',checkId:'00000000-0000-4000-8000-000000000000',rows:[]})).status,200);assert.notEqual((await edge.call({op:'catalogCheckWorker',secret:'wrong'})).status,200);const ok=await edge.call({op:'catalogCheckWorker',secret:'worker-secret-1'});assert.deepEqual([ok.status,ok.body],[200,{ok:true,passed:0,asked:0,later:0}],'沒有歌要查就馬上結束');
  const src=fs.readFileSync(new URL('../supabase/functions/party-api/song-check.js',import.meta.url),'utf8');assert.doesNotMatch(src,/api[_-]?key|artworkUrl|previewUrl/i,'不用金鑰，也不拿封面和試聽');void boss;void save;void run;
 });

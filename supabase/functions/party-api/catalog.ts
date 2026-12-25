@@ -1,6 +1,6 @@
 // Catalog endpoints use targeted service-role queries. Never call load() or add
 // catalog/lyrics rows to the generic platform snapshot or ordinary read view.
-const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide']);
+const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide','catalogCheckDevice']);
 const catalogUuid=(v:any)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const catalogPage=(b:any)=>({limit:Math.max(1,Math.min(50,Math.floor(Number(b.limit)||20))),offset:Math.max(0,Math.min(10000,Math.floor(Number(b.offset)||0)))});
 const catalogActor=(who:any)=>who?.accountId?'verified:'+JSON.stringify({account_id:who.accountId,role:who.role,space_id:who.spaceId||null,actor_streamer_id:who.streamer_id||null,player_id:who.playerId||null}):isSuper(who)?'president':who?.role==='streamer_admin'?'streamer:'+who.streamer_id:'player:'+String(who?.playerId||'anonymous');
@@ -133,6 +133,12 @@ async function catalogOperation(b:any,who:any){
   if(typeof fields!=='object'||Array.isArray(fields)||Object.entries(fields).some(([k,v])=>!['title','artist','language','performerType','versionLabel'].includes(k)||typeof v!=='string'||v.length>300||['title','artist'].includes(k)&&!v.trim()))throw Error('歌名和歌手都要寫');
   return await api('/rest/v1/rpc/papa_catalog_check_decide',{check_id:b.checkId,expected_updated:b.expectedUpdated,action:b.decision,fields,actor_id:catalogActor(who)});
  }
+ // 伺服器被公開資料庫擋住的時候，總裁打開頁面，用她的手機查一下再交回來；對不對還是伺服器判斷。
+ if(op==='catalogCheckDevice'){
+  if(!isSuper(who)||!catalogUuid(b.checkId))throw Error('僅限 PA Party總裁');
+  if(!Array.isArray(b.rows)||b.rows.length>60||b.rows.some((r:any)=>!Array.isArray(r)||r.length!==2||r.some((x:any)=>typeof x!=='string'||x.length>300)))throw Error('核對資料不正確');
+  return await songCheckApi().device(b.checkId,b.rows);
+ }
  // 最近加進來的：系統自己核對、自己加的歌，總裁覺得不對可以改。
  if(op==='catalogRecent'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
@@ -233,7 +239,7 @@ async function catalogOperation(b:any,who:any){
     page_limit:page.limit,page_offset:page.offset,membership_filter:checkedMembership(b.membership),sort_order:checkedListSort(b.sort),version_label_filter:checkedVersionLabel(b.versionLabel)});
    // 總裁打開第一頁時順便帶回要她看的前 3 首和幾個數字，不用另外再查一次。
    const look=isSuper(who)&&b.withAuto===true&&!page.offset?await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:3,page_offset:0}).catch(()=>null):null;
-   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,filters:r.filters,...(look?{auto:look.summary||{},checks:look.rows||[]}:{})};
+   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,filters:r.filters,...(look?{auto:look.summary||{},checks:look.rows||[],stuck:look.stuck||[]}:{})};
   }
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
   if(['singles','duplicates','families'].includes(b.status)){
