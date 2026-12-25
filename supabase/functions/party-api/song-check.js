@@ -18,7 +18,8 @@ const loose=s=>fold(s).replace(/[零〇一二三四五六七八九十百千]{2,}
 export const bareTitle=title=>{let a=String(title??''),b;for(let i=0;i<6;i++){b=a.replace(PAIR,' ');if(b===a)break;a=b;}a=a.replace(/[（(【\[][^）)】\]]*$/u,' ').replace(/\s-\s.*$/,'').trim();return fold(a)?a:String(title??'');};
 const inside=title=>[...String(title??'').matchAll(/[（(【《\[]([^()（）【】《》\[\]]+)[）)】》\]]/gu)].map(m=>m[1]);
 const keys=(title,f=loose)=>new Set([bareTitle(title),title,...inside(title)].map(f).filter(Boolean));
-export const singersOf=artist=>String(artist??'').split(SPLIT).map(x=>x.trim()).filter(x=>fold(x));
+// 歌手拆開；名字後面括號的補充拿掉：小峯峯(陳峯) → 小峯峯
+export const singersOf=artist=>String(artist??'').split(SPLIT).map(x=>{const b=x.replace(PAIR,' ').trim();return fold(b)?b:x.trim();}).filter(x=>fold(x));
 const guests=title=>{const m=String(title??'').match(/(?:feat|ft|with)\.?\s+([^()（）\[\]【】]+)/iu);return m?singersOf(m[1]):[];};
 const distance=(x,y)=>{const a=[...x],b=[...y];let p=[0,...b.map((_,i)=>i+1)];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q;}return p[b.length];};
 // 歌名很像：短的只差一個字，長的最多差兩三個字，或是多寫、少寫了一段
@@ -46,7 +47,8 @@ export function judgeSong({title,artist},rows){
  const twin=hit&&!hit.id&&all.find(r=>r.id&&every(r)&&nearTitle(r.bare,near));
  if(hit)return twin?{kind:'twin',match:show(hit),options:[show(twin)]}:{kind:'ok',match:show(hit)};
  const closest=(a,b)=>distance(a.bare,near)-distance(b.bare,near);
- const singer=same.filter(close),alike=all.filter(r=>some(r)&&nearTitle(r.bare,near)).sort(closest),both=all.filter(r=>nearTitle(r.bare,near)&&close(r)).sort(closest);
+ // 一起唱的只對到其中一位，也當作歌手要看一下
+ const singer=same.filter(r=>close(r)||some(r)),alike=all.filter(r=>some(r)&&nearTitle(r.bare,near)).sort(closest),both=all.filter(r=>nearTitle(r.bare,near)&&close(r)).sort(closest);
  const kind=singer.length?'singer':alike.length?'title':both.length?'title':same.length?'others':'none';
  return {kind,options:unique([...singer,...alike,...both,...same].map(show)).slice(0,5)};
 }

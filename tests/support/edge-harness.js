@@ -17,11 +17,13 @@ function bundleSource(){
  return cached;
 }
 
-export function loadEdge(db,{adminUser='admin-user',log=null}={}){
+// outside(url, init)：對外查詢（公開音樂資料庫）用的假網站；沒給的話跟以前一樣全部當成資料庫。
+export function loadEdge(db,{adminUser='admin-user',log=null,outside=null}={}){
  let handler;
  const baseUrl='https://example.supabase.co';
- const context=vm.createContext({URL,crypto,structuredClone,TextEncoder,TextDecoder,console,Date,Response,Promise,setTimeout,clearTimeout,atob,btoa,
-  fetch:createPostgrestFetch(db,{baseUrl,log}),
+ const rest=createPostgrestFetch(db,{baseUrl,log});
+ const context=vm.createContext({URL,URLSearchParams,AbortSignal,crypto,structuredClone,TextEncoder,TextDecoder,console,Date,Response,Promise,setTimeout,clearTimeout,atob,btoa,
+  fetch:outside?(url,init)=>String(url).startsWith(baseUrl)?rest(url,init):outside(String(url),init):rest,
   EdgeRuntime:{waitUntil:promise=>{Promise.resolve(promise).catch(()=>{});}},
   Deno:{env:{get:key=>({SUPABASE_URL:baseUrl,PAPA_ADMIN_USER_ID:adminUser,SUPABASE_SERVICE_ROLE_KEY:'service-key'})[key]??undefined},serve:h=>{handler=h;}}});
  vm.runInContext(bundleSource(),context);

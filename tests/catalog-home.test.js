@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createCatalogHome,rowFacts,recentText,fixResult,versionName,isPlain,songName,whose,shortTime} from '../src/catalog-home.js';
+import {createCatalogHome,rowFacts,recentText,fixResult,versionName,isPlain,songName,whose,shortTime,lookCard,needsType,marks} from '../src/catalog-home.js';
 
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plain=v=>JSON.parse(JSON.stringify(v));
@@ -26,17 +26,53 @@ function setup({president=true,reply={},offline=false,confirm=true}={}){
 const families=(...list)=>({items:list.map(([id,title,...variants])=>({id,title,variants:variants.map(v=>({variantId:v.id,familyId:id,title,versionKind:'original',versionLabel:'',language:'華語',performerType:'男歌手',streamerCount:1,updatedAt:'t-'+v.id,...v}))})),total:list.length,filters:{languages:['華語','台語']}});
 const xmas=families(['f1','聖誕結',{id:'v1',artist:'陳奕迅'},{id:'v2',artist:'張碧晨',versionLabel:'翻唱',performerType:'女歌手'}],['f2','稻香',{id:'v3',artist:'周杰倫',alreadyAdded:true}]);
 
-test('打開只讀一次；總裁看得到自動整理了幾首，主播看不到',async()=>{
- const u=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,unsure:1,waiting:2,issues:1}}}}),html=await u.open();
+test('打開只讀一次；總裁看得到核對的狀況，主播看不到',async()=>{
+ const u=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,look:0,queued:2,issues:1},checks:[]}}}),html=await u.open();
  assert.equal(u.calls.length,1,'打開一頁只有一次讀取');assert.deepEqual(plain(u.calls[0]),{op:'catalogReviewList',status:'families',withAuto:true,q:'',language:'',versionKind:'',versionLabel:'',membership:'all',sort:'newest',lyricsFilter:'all',limit:20,offset:0,management:true});
- assert.match(html,/還有 2 首新歌，AI 正在看/);assert.doesNotMatch(html,/整理好了/,'AI 還沒看完就不說都好了');assert.match(html,/最近新加 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/data-id="menu"/);
- const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,unsure:0,waiting:0,issues:0}}}}),done=await calm.open();assert.match(done,/✓ 新歌都自動整理好了/);assert.doesNotMatch(done,/AI 正在看|主播回報/);
+ assert.match(html,/正在核對 2 首新歌/);assert.doesNotMatch(html,/都核對好了/,'還在查就不說都好了');assert.match(html,/最近加的 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/data-id="menu"/);
+ const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,look:0,queued:0,issues:0},checks:[]}}}),done=await calm.open();assert.match(done,/新歌都核對好了/);assert.doesNotMatch(done,/正在核對|主播回報|要妳看一下/);
  u.home.html();u.home.html();await tick();assert.equal(u.calls.length,1,'畫面重畫不會再讀');
- calm.home.state().home.q='聖誕結';assert.doesNotMatch(calm.home.html(),/自動整理好了/,'找歌的時候只看結果');
+ calm.home.state().home.q='聖誕結';assert.doesNotMatch(calm.home.html(),/都核對好了/,'找歌的時候只看結果');
  const s=setup({president:false,reply:{catalogReviewList:xmas}}),mine=await s.open();
- assert.doesNotMatch(mine,/自動整理|data-id="menu"|主播回報/);assert.match(mine,/我回報過的問題/);
- for(const go of ['recent','off','templates','history'])s.home.go(go);assert.equal(s.home.state().section,'home','主播不能切到總裁的畫面');
- for(const verb of ['fix','edit','lyrics','merge','off','adopt','tplAdd'])await s.home.act(verb,'v1');assert.equal(s.calls.length,1,'主播按不到總裁的動作');
+ assert.doesNotMatch(mine,/核對|data-id="menu"|主播回報/);assert.match(mine,/我回報過的問題/);
+ for(const go of ['look','recent','off','templates','history'])s.home.go(go);assert.equal(s.home.state().section,'home','主播不能切到總裁的畫面');
+ for(const verb of ['fix','edit','lyrics','merge','off','adopt','tplAdd','look','lookType','lookEdit','lookLeave','recentSong'])await s.home.act(verb,'v1:0');assert.equal(s.calls.length,1,'主播按不到總裁的動作');
+});
+
+// ── 要妳看一下 ──
+const look=(found,extra={})=>({id:'k1',kind:'song',updatedAt:'t1',at:'2026-12-25T20:00:00Z',title:'魔鏡裡的童話',artist:'張紹涵',versionLabel:'',language:'華語',performerType:'女歌手',streamerId:'tree',found,...extra});
+const withLook=(rows,reply={})=>setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:rows.length,queued:0,issues:0},checks:rows.slice(0,3)},catalogCheckDecide:{ok:true,synced:true},catalogTemplates:{performerTypes:[{id:'male',name:'男歌手'},{id:'female',name:'女歌手'},{id:'other',name:'其他'}],languages:[{id:'m',name:'華語'},{id:'t',name:'台語'}]},...reply}});
+test('打錯字：不一樣的字標出來，按一下就改好；不多讀資料',async()=>{
+ assert.deepEqual(marks('張紹涵','張韶涵'),[[['張',false],['紹',true],['涵',false]],[['張',false],['韶',true],['涵',false]]]);assert.deepEqual(marks('一樣','一樣').flat().filter(x=>x[1]),[]);
+ const row=look({kind:'singer',options:[{title:'魔鏡裡的童話',artist:'張韶涵',type:'女歌手'}]}),u=withLook([row]),html=await u.open();
+ assert.match(html,/要妳看一下<b>1<\/b>/);assert.match(html,/歌手可能打錯了/);assert.match(html,/主播寫<\/small><span>張<mark>紹<\/mark>涵/);assert.match(html,/查到是<\/small><span>張<mark>韶<\/mark>涵/);assert.match(html,/樹兒加的/);assert.match(html,/改成張韶涵/);assert.match(html,/>沒打錯</);
+ await u.home.act('look','k1:0');assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogCheckDecide',checkId:'k1',expectedUpdated:'t1',decision:'save',fields:{artist:'張韶涵',performerType:'女歌手'},management:true});assert.match(u.toasts.at(-1),/樹兒的歌本也改好了/);
+ assert.equal(u.home.state().look.items.length,0);assert.equal(u.home.state().auto.look,0);await new Promise(r=>setTimeout(r,20));assert.equal(u.calls.length,2,'看完最後一首，不用再讀一次');
+ const two=withLook([row]);await two.open();await two.home.act('look','k1:keep');assert.deepEqual(plain(two.calls.at(-1).fields),{},'沒打錯就照主播寫的');
+});
+test('查到的是別人唱的：列出來給她點；換成不認識的歌手才問男女',async()=>{
+ const row=look({kind:'others',options:[{title:'大叔不要跑',artist:'胡艾彤'},{title:'大叔不要跑',artist:'PF Music',type:'團體／樂團'}]},{title:'大叔不要跑',artist:'蕭全',performerType:'男歌手'}),u=withLook([row]),html=await u.open();
+ assert.match(html,/查到的是別人唱的/);assert.match(html,/沒打錯，就是蕭全/);await u.home.act('look','k1:0');assert.equal(u.calls.length,1,'還不知道類型，先問，不送');assert.match(u.home.html(),/胡艾彤是哪一種？/);assert.match(u.home.html(),/回上一步/);
+ await u.home.act('lookType','k1:女歌手');assert.deepEqual(plain(u.calls.at(-1).fields),{artist:'胡艾彤',performerType:'女歌手'});
+ const v=withLook([row]);await v.open();await v.home.act('look','k1:1');assert.deepEqual(plain(v.calls.at(-1).fields),{artist:'PF Music',performerType:'團體／樂團'},'查得到類型就不問');
+ assert.equal(needsType(row,{sameA:true,type:''}),false,'主播選過類型就不再問');assert.equal(needsType({...row,performerType:'其他'},{sameA:true,type:''}),true);
+});
+test('每一種問題都用白話問；歌名都對、只差類型或版本也看得懂',()=>{
+ const why=(found,extra)=>lookCard(look(found,extra)).why;
+ assert.equal(why({kind:'title',options:[{title:'曾經太年輕',artist:'張紹涵'}]}),'歌名可能打錯了');assert.equal(why({kind:'none'}),'查不到這首，看一下有沒有打錯');assert.equal(why({kind:'offline'}),'現在查不到，這首還沒核對');assert.equal(why({kind:'twin',options:[{title:'魔鏡的童話',artist:'張紹涵',id:'v'}]}),'曲庫有一首很像的，是同一首嗎？');
+ assert.equal(why({kind:'ok',type:{typed:'女歌手',found:'男歌手'}}),'歌名、歌手都對。張紹涵是哪一種？');assert.equal(why({kind:'ok',version:true},{versionLabel:'我朋友最愛的'}),'版本寫「我朋友最愛的」，這樣對嗎？');
+ const v=lookCard(look({kind:'ok',version:true},{versionLabel:'某人'}));assert.deepEqual(v.choices.map(c=>[c.label,c.fields]),[['對，就這樣寫',{}],['不用寫版本',{versionLabel:''}]]);
+ assert.equal(lookCard(look({kind:'none'},{kind:'library'})).keep.label,'沒打錯');
+});
+test('自己改：只送有改的欄位；不想放進曲庫就不放；一次按兩下只送一次',async()=>{
+ const row=look({kind:'none'},{performerType:'其他'}),u=withLook([row]);await u.open();await u.home.act('lookEdit','k1');assert.match(u.modal.body,/這首不要放進曲庫/);
+ await assert.rejects(u.modal.submit(new Map(Object.entries({title:'魔鏡裡的童話',artist:'張紹涵',versionLabel:'',performerType:'',language:'華語'}))),/請選歌手類型/);
+ await u.modal.submit(new Map(Object.entries({title:'魔鏡裡的童話',artist:'張韶涵',versionLabel:'',performerType:'女歌手',language:'華語'})));assert.deepEqual(plain(u.calls.at(-1).fields),{artist:'張韶涵',performerType:'女歌手'});
+ const v=withLook([row]);await v.open();await v.home.act('lookLeave','k1');assert.deepEqual([v.calls.at(-1).decision,plain(v.calls.at(-1).fields)],['leave',{}]);assert.match(v.toasts.at(-1),/歌本照樣能用/);
+});
+test('歌名、歌手裡的特殊字元在卡片裡也只當文字；超過 3 首另外開一頁看',async()=>{
+ const bad=look({kind:'others',options:[{title:'<img src=x>',artist:'<b>壞</b>'}]},{title:'<img src=x>',artist:'"><script>'}),rows=[bad,look({kind:'none'},{id:'k2'}),look({kind:'none'},{id:'k3'}),look({kind:'none'},{id:'k4'})],u=withLook(rows,{catalogChecks:{items:rows,total:4,hasMore:false,summary:{look:4}}}),html=await u.open();
+ assert.doesNotMatch(html,/<img src=x>|<b>壞|<script>/);assert.equal((html.match(/data-ch-card=/g)||[]).length,3);assert.match(html,/全部 4 首一起看/);u.home.go('look');await tick();await tick();assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogChecks',limit:10,offset:0,management:true});assert.equal((u.home.html().match(/data-ch-card=/g)||[]).length,4);
 });
 
 test('一首的小字只寫有用的；一首只有原版就不標「原版」，有好幾個版本才標',async()=>{
@@ -79,22 +115,14 @@ test('頁碼：Enter／跳頁只收正整數，超過就到最後一頁，不會
  await assert.rejects(u.home.act('jump'),/第幾頁/);assert.equal(u.calls.length,4);
 });
 
-test('最近整理：每一種都用一句白話講清楚',()=>{
- const v={title:'聖誕結',artist:'張碧晨',versionLabel:'翻唱'},beside={title:'聖誕結',artist:'陳奕迅'};
- assert.equal(recentText({rule:'new',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'新歌，曲庫原本沒有');
- assert.equal(recentText({rule:'new',title:'勇氣',artist:'棉子',variant:{title:'勇氣',artist:'棉子'},beside:{title:'勇氣',artist:'梁靜茹'}}),'曲庫也有梁靜茹的《勇氣》，歌手不同，分開放');
- assert.equal(recentText({rule:'cover',title:'聖誕結',artist:'陳奕迅',variant:v,beside}),'跟陳奕迅的《聖誕結》是同一首歌，放在一起了，標「翻唱」');
- assert.equal(recentText({rule:'same',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'曲庫本來就有這首');
- assert.equal(recentText({rule:'same',title:'告白氣求',artist:'周杰倫',variant:{title:'告白氣球',artist:'周杰倫'}}),'曲庫本來就有，就是周杰倫的《告白氣球》');
- assert.match(recentText({rule:'unsure',title:'秘密',artist:'甲',variant:{title:'秘密',artist:'甲'},beside:{title:'秘密',artist:'張震嶽'}}),/跟張震嶽的《秘密》很像，AI 不確定/);
- assert.match(recentText({rule:'fix',variant:v}),/改了錯字/);assert.match(recentText({rule:'skip'}),/沒有放進曲庫/);assert.match(recentText({rule:'off'}),/拿掉過/);assert.match(recentText({rule:'new'}),/不在曲庫/);
+test('最近加的：平常不囉嗦，有特別的地方才講一句；點開就是那一首',async()=>{
+ const v={variantId:'v9',title:'忘川',artist:'小曲兒',versionLabel:''};
+ assert.equal(recentText({rule:'new',title:'忘川',artist:'小曲兒',variant:v}),'');assert.equal(recentText({rule:'new',variant:v,beside:{title:'忘川',artist:'辛曉琪'}}),'曲庫也有辛曉琪的《忘川》，歌手不同，分開放');
+ assert.equal(recentText({rule:'cover',variant:{...v,versionLabel:'翻唱'},beside:{title:'聖誕結',artist:'陳奕迅'}}),'跟陳奕迅的《聖誕結》放在同一首底下');assert.equal(recentText({rule:'skip'}),'歌名或歌手沒寫清楚，沒有放進曲庫');assert.equal(recentText({rule:'off'}),'這首之前從曲庫拿掉過，沒有再放回去');assert.equal(recentText({rule:'new'}),'後來又改過，這筆已經不在曲庫');
+ assert.equal(recentText({rule:'same',title:'你的揹包',artist:'陳奕迅',variant:{title:'你的背包',artist:'陳奕迅'}}),'主播寫的是《你的揹包》陳奕迅');
+ const u=setup({reply:{catalogReviewList:xmas,catalogRecent:{items:[{id:'c1',rule:'new',checked:true,title:'忘川',artist:'小曲兒',streamerId:'tree',at:'2026-12-25T20:00:00Z',variant:v}],total:1,summary:{total:1,look:0,queued:0,issues:0}},catalogVariantInfo:{...v,active:true,updatedAt:'t'}}});await u.open();u.home.go('recent');await tick();await tick();
+ const html=u.home.html();assert.match(html,/✓ 核對過/);assert.match(html,/樹兒加的/);await u.home.act('recentSong','v9');assert.equal(u.modal.title,'忘川');assert.doesNotMatch(u.modal.body,/還沒有主播在唱|加入我的歌本/,'不知道的不亂講');
 });
-
-test('最近整理：沒有不確定的歌，就不放那顆按鈕',async()=>{
- const make=unsure=>setup({reply:{catalogReviewList:xmas,catalogRecent:{items:[],total:0,summary:{total:0,same:0,unsure,waiting:0,issues:0}}}}),none=make(0);await none.open();none.home.go('recent');await tick();assert.doesNotMatch(none.home.html(),/AI 不確定的/);assert.match(none.home.html(),/本來就有的/);
- const some=make(2);await some.open();some.home.go('recent');await tick();assert.match(some.home.html(),/AI 不確定的 2/);
-});
-
 test('時間寫短：今天、昨天、月/日；隔年才寫年份',()=>{
  const now=Date.parse('2026-12-26T02:00:00+08:00');
  assert.equal(shortTime('2026-12-26T01:35:00+08:00',now),'今天 01:35');assert.equal(shortTime('2026-12-25T17:40:06Z',now),'今天 01:40');assert.equal(shortTime('2026-12-25T00:05:00+08:00',now),'昨天 00:05');
