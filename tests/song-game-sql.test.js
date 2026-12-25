@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql';
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql';
 async function fixture(t){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
@@ -25,7 +25,7 @@ async function fixture(t){
  await db.exec(migration('202612110001_catalog_moods.sql'));
  await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");// 正式站由 202612110003 加上
  await db.exec(migration(GAME));
- await db.exec(migration(MORE));await db.exec(migration(CLUES));
+ await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));
  const account=async()=>(await q('insert into papa_accounts default values returning id'))[0].id;
  const p1=await account(),p2=await account(),p3=await account(),boss=await account(),stranger=await account();
  for(const [subject,id] of [[p1,'P1'],[p2,'P2'],[p3,'P3']]){
@@ -141,9 +141,24 @@ test('結算只收合理分數、同一回合只入帳一次、每天上限 300�
  const two=await f.start(f.player(f.p2,'P2'),'who','easy');await f.finish(f.player(f.p2,'P2'),two.round,90);
  const test3=await f.start(f.player(f.p3,'P3'),'who','easy');await f.finish(f.player(f.p3,'P3'),test3.round,95);
  const own=await f.start(f.manager,'who','easy');await f.finish(f.manager,own.round,30);
- const players=(await f.home(f.player(f.p2,'P2'))).board;
- assert.deepEqual(players.map(r=>[r.place,r.name,r.fish,r.me]),[[1,'阿○○',90,true],[2,'怕○○',50,false]],'測試帳號不上榜、名字只露第一個字');
- assert.deepEqual((await f.home(f.manager)).board.map(r=>[r.name,r.fish,r.me]),[['米雪',30,true]],'主播榜和玩家榜分開');
+ const board=async who=>(await f.home(who)).board.map(r=>[r.place,r.kind,r.name,r.fish,r.me]);
+ assert.deepEqual(await board(f.player(f.p2,'P2')),[[1,'player','阿○○',90,true],[2,'player','怕○○',50,false],[3,'streamer','米雪',30,false]],'主播和玩家排在同一張；測試帳號不上榜、玩家名字只露第一個字');
+ assert.deepEqual(await board(f.manager),[[1,'player','阿○○',90,false],[2,'player','怕○○',50,false],[3,'streamer','米雪',30,true]],'主播看到的是同一張');
+ assert.deepEqual((await board(f.player(f.p3,'P3'))).map(r=>[r[2],r[4]]),[['',true],['阿○○',false],['怕○○',false],['米雪',false]],'測試玩家只有自己看得到自己');
+});
+
+test('小魚榜列前 10 名，自己排在後面也看得到；同一個帳號當主播和當玩家分開算',async t=>{
+ const f=await fixture(t),give=(kind,account,amount,room=null)=>f.q("insert into papa_game_fish(space_id,owner_kind,account_id,streamer_id,amount,reason) values('space-001',$1,$2,$3,$4,'round')",[kind,account,room,amount]);
+ for(let i=0;i<11;i++){
+  const id=(await f.q('insert into papa_accounts default values returning id'))[0].id;
+  await f.q("insert into papa_v2_entities(kind,id,data) values('players',$1,$2)",['T'+i,{playerId:'T'+i,name:'客'+i,ids:['T'+i],names:['客'+i],password:'x'}]);
+  await f.q('insert into papa_account_legacy_players(account_id,legacy_player_id) values($1,$2)',[id,'T'+i]);await give('player',id,100-i);
+ }
+ await give('player',f.p1,5);await give('streamer',f.manager.account_id,97,'michelle');await give('player',f.manager.account_id,1);
+ const seen=(await f.home(f.player())).board;
+ assert.equal(seen.length,11);assert.deepEqual(seen.map(r=>r.place),[1,2,3,4,5,6,7,8,9,10,13]);assert.deepEqual([seen.at(-1).me,seen.at(-1).fish],[true,5]);
+ assert.deepEqual(seen.filter(r=>r.kind==='streamer').map(r=>[r.place,r.name,r.fish]),[[4,'米雪',97]],'同分時主播排前面');
+ const host=(await f.home(f.manager)).board;assert.deepEqual(host.filter(r=>r.me).map(r=>[r.kind,r.fish]),[['streamer',97]],'主播身分只標主播那一列');
 });
 
 test('遊戲的表和函式不開放給瀏覽器直接呼叫',async t=>{
@@ -157,7 +172,7 @@ test('遊戲的表和函式不開放給瀏覽器直接呼叫',async t=>{
   await assert.rejects(f.start(f.player(),'who','easy'),/permission denied/);
   await f.db.exec('reset role');
  }
- for(const name of [GAME,MORE,CLUES]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
+ for(const name of [GAME,MORE,CLUES,BOARD]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
 });
 
 // ── 12.25-GAME.3 八種新玩法 ──

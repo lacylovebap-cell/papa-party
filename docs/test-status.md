@@ -1,6 +1,6 @@
-# 自動測試現況（2026-12-25）
+# 自動測試現況（2026-12-26）
 
-`npm test`：2,094 項，2,011 項通過、82 項未通過、1 項略過（12/24 整理前是 1,704 項裡 463 項未通過）。
+`npm test`：2,100 項，2,021 項通過、78 項未通過、1 項略過（12/24 整理前是 1,704 項裡 463 項未通過）。
 
 12/24 晚上第二批（小阿碧問答、金牌月統計、學會日期、私訊跳頁）新增 8 項測試都通過；12.24-CAT.1 再加 3 項（曲庫連結指紋、自動分析時限、星座不設時限）也通過；12.25-ADD.2 再加 23 項（排隊中浮窗、玩家愛聽的歌、一次加好幾首待播、提1／提滿、玩家中心）也通過。未通過的 83 項跟下面列的完全一樣，沒有新增。
 
@@ -13,7 +13,9 @@
 12.25-GAME.3（小遊戲再加八種玩法）新增 6 項測試（`song-game-sql` 2 項、`song-game-api` 1 項、`song-game-rules` 3 項）都通過；完整跑一次
 當時 2,080 項、1,997 通過、82 未通過，全部在下面的清單裡，沒有新增（清單裡 `proxy player hints use available credits…` 這次有過）。
 12.25-GAME.6（更新日誌、「目前誰在看」看得到玩家）新增 1 項測試（`activity`）通過；只重跑讀到這些檔案的 25 個測試檔：176 項、166 通過、10 未通過，都在清單裡。
-12.25-DICE.1（抽一首先看再加、阿碧骰子、四個彈窗縮小）新增 14 項測試（`dice-and-slim`，含 12.25-DICE.2 存歌只收整數）都通過；完整跑一次就是最上面的數字，未通過的 82 項全部在下面的清單裡，沒有新增。最後把「數量」「備註」兩個欄名改短，只重跑讀到這些檔案的測試檔：463 項、411 通過、52 未通過，都在清單裡。
+12.25-DICE.1（抽一首先看再加、阿碧骰子、四個彈窗縮小）新增 14 項測試（`dice-and-slim`，含 12.25-DICE.2 存歌只收整數）都通過；完整跑一次 2,094 項、2,011 通過、82 未通過、1 略過，全部在下面的清單裡，沒有新增。最後把「數量」「備註」兩個欄名改短，只重跑讀到這些檔案的測試檔：463 項、411 通過、52 未通過，都在清單裡。
+12.26-FATE.1（首頁抽歌換成後台那張卡、小魚榜主播和玩家排同一張）新增 6 項測試（`home-draw` 4 項、`fate-ui` 1 項、`song-game-sql` 1 項）都通過，`tests/fate-ui.test.js` 原本未通過的 4 項也修好；
+完整跑一次就是最上面的數字，未通過的 78 項全部在下面的清單裡。之後再改小魚榜，只重跑讀到這些檔案的 179 個測試檔：1,114 項、1,045 通過、69 未通過，都在清單裡。
 
 ## 這次整理修掉的共同原因
 
@@ -85,13 +87,6 @@
 - lost commit acknowledgments and gateway responses are reported unknown without retries — 斷言不符（預期值與實際值不同）
 - explicit structured database transaction or permission rejections remain confirmed failures — 斷言不符（預期值與實際值不同）
 - two aliases for one canonical room produce only one commit and an explicit second failure — 斷言不符（預期值與實際值不同）
-
-### `tests/fate-ui.test.js`（4）
-
-- choosing a draw tag survives a home refresh before clicking draw, and the chosen result survives later refreshes — homeSearchIdle is not defined
-- changing tags clears the previous result and the next draw uses only the newly selected tag — homeSearchIdle is not defined
-- a result whose song no longer has the chosen tag is removed on refreshed catalog data — homeSearchIdle is not defined
-- legacy undated new-practice flags appear as a draw tag and their results survive refresh without mutating old tags — homeSearchIdle is not defined
 
 ### `tests/request-note-ui.test.js`（3）
 

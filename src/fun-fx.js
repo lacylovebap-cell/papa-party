@@ -5,18 +5,18 @@ const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="
 export function installFunFx({document,toast=()=>{},window=globalThis,muted=()=>false}){
  if(document.documentElement.dataset.funFx)return;document.documentElement.dataset.funFx='1';
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./fun-fx.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);
- // 1) 擲骰子：阿碧骰子先滾一下、喵一聲，停下來才真的抽；「這命我不要」也一樣讓骰子重新滾。骰子只是動畫，停在哪一面跟抽到什麼歌無關；剛好停在阿碧那面會多冒愛心。
+ // 1) 跨主播點歌的骰子：先滾一下、喵一聲，停下來才真的抽。骰子只是動畫，停在哪一面跟抽到什麼歌無關；剛好停在阿碧那面會多冒愛心。
+ //    首頁「今天聽什麼？」有自己的抽歌卡片（draw-card.js），不走這裡。
  const sound=createDiceSound({window,muted});let rolling=false;
  document.addEventListener('click',e=>{
-  const b=e.target.closest('.dice-button,[data-act="fate"]');if(!b||b.dataset.ffRolled==='1')return;
+  const b=e.target.closest('.dice-button');if(!b||b.dataset.act==='fate'||b.dataset.ffRolled==='1')return;
   if(rolling){e.preventDefault();e.stopImmediatePropagation();return;}
-  const die=b.matches('.dice-button')?b:document.querySelector('#app .dice-button'),face=rollFace(),still=!die||reduce();
-  const show=options=>{if(!die)return;die.innerHTML=diceHtml({face,...options});die.dataset.face=String(face);};
+  const face=rollFace(),still=reduce(),show=options=>{b.innerHTML=diceHtml({face,...options});b.dataset.face=String(face);};
   sound.roll(face===1?1:0,{ms:still?0:ROLL_MS});
   if(still){show({happy:face===1});return;}
   e.preventDefault();e.stopImmediatePropagation();
-  rolling=true;show({from:Number(die.dataset.face)||1});
-  setTimeout(()=>{rolling=false;show({happy:face===1,cls:'is-landed'});if(face===1&&die.isConnected)hearts(die);b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},ROLL_MS);
+  rolling=true;show({from:Number(b.dataset.face)||1});
+  setTimeout(()=>{rolling=false;show({happy:face===1,cls:'is-landed'});if(face===1&&b.isConnected)hearts(b);b.dataset.ffRolled='1';b.click();delete b.dataset.ffRolled;},ROLL_MS);
  },true);
  // 2) 點歌成功：從送出按鈕（或畫面中央）飄出小愛心
  function hearts(el){if(reduce())return;const r=el?.getBoundingClientRect?.()||{left:window.innerWidth/2-20,top:window.innerHeight/2,width:40,height:0};

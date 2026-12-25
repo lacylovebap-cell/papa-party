@@ -12,8 +12,9 @@ import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {createZodiac} from './zodiac.js?v=12.25-DICE.1';
 import {createAbi,abiMuted} from './abi.js?v=12.25-DICE.1';
-import {installFunFx} from './fun-fx.js?v=12.25-DICE.1';
-import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
+import {installFunFx} from './fun-fx.js?v=12.26-FATE.1';
+import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
+import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips} from './draw-card.js?v=12.26-FATE.1';
 import {createWhatsNew} from './whats-new.js?v=12.25-GAME.6';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {showCongrats} from './congrats.js?v=12.20-CONGRATS.1';
@@ -61,7 +62,7 @@ import {createSongFavorites} from './song-favorites.js?v=10.20-WEB.1';
 import {ownBarRows,ownBarHtml,ownRowTitle,ownRowStage,rollOwnBar} from './own-bar.js?v=12.25-ADD.2';
 import {centerTab,centerHeroHtml,centerNavHtml,centerStatsHtml,centerProfileHtml,centerCollectionHtml,centerShelfHead} from './player-center.js?v=12.25-ADD.2';
 import {createPlayerLoves,createLovesPanel,loveMatches} from './player-loves.js?v=12.25-FIND.1';
-import {createQueueAdd} from './queue-add.js?v=12.25-DICE.1';
+import {createQueueAdd,queueAddNotes} from './queue-add.js?v=12.26-FATE.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
@@ -126,7 +127,7 @@ let publicRouteContext=readPublicRouteContext({href:location.href,mountUrl:space
 const roomContextHref=()=>publicApplicationHref(location.href,publicRouteContext,spaceMount);
 const demo=new URLSearchParams(location.search).has('demo')||location.pathname.endsWith('/preview.html'),roomCacheKey=k=>roomStorageKey(k,{spaceId:publicRouteContext?.spaceId||new URLSearchParams(location.search).get('spaceId'),streamerSlug:publicRouteContext?.streamerSlug||new URLSearchParams(location.search).get('streamer')}),get=k=>{try{return JSON.parse(localStorage.getItem('papa-v2-'+(demo?'preview-':'')+roomCacheKey(k)));}catch{return null;}},put=(k,v)=>localStorage.setItem('papa-v2-'+(demo?'preview-':'')+roomCacheKey(k),JSON.stringify(['player','admin'].includes(k)&&deviceLogin?deviceLogin.persisted(v):v));
 const initialPage=publicApplicationPage(location.href,publicRouteContext,spaceMount,get('adminTab'));
-let state=empty(),full=null,session=get('player'),admin=get('admin'),draft=get('draft'),offset=0,busy=false,route=initialPage.route,tab=initialPage.tab,subtab=initialPage.subtab,selectedPlayer=initialPage.selectedPlayer,photoIndex=0,fateId=null,fateSeen=[],fateCategory='all',importRows=[],importKind='players',importText='',migrationPreview=null;
+let state=empty(),full=null,session=get('player'),admin=get('admin'),draft=get('draft'),offset=0,busy=false,route=initialPage.route,tab=initialPage.tab,subtab=initialPage.subtab,selectedPlayer=initialPage.selectedPlayer,photoIndex=0,fateId=null,fateDraw=null,fateSeen=[],fateCategory='all',importRows=[],importKind='players',importText='',migrationPreview=null;
 const streamerSlug=publicRouteContext?.streamerSlug||new URLSearchParams(location.search).get('streamer')||'papa';
 let pendingNoticeTarget=parseNotificationTarget(location.href,{baseUrl:location.href,mountUrl:spaceMount}),noticeLanding=null;
 let entryPending=!demo&&requiresSpaceEntry(roomContextHref(),spaceMount),
@@ -530,7 +531,7 @@ async function openPublicShare(){
  if(source!==location.href||state.currentStreamer?.id!==target.streamerId||(state.currentStreamer?.spaceId||'space-001')!==target.spaceId)return;
  await publicShare.open({name:room.display_name||'主播',url:publicLinks.shareUrl(value),kind:'streamer'});
 }
-document.addEventListener('change',e=>{if(e.target.id==='header-streamer')switchStreamer(e.target.value);if(e.target.id==='fate-category'){fateCategory=e.target.value;fateSeen=[];fateId=null;$('#fate-result').innerHTML=fateResultHtml();}});
+document.addEventListener('change',e=>{if(e.target.id==='header-streamer')switchStreamer(e.target.value);if(e.target.id==='fate-category'){fateCategory=e.target.value;fateSeen=[];fateId=null;fateDraw=null;$('#fate-result').innerHTML=fateResultHtml();}});
 function syncPageLocation(push=false){const view={route,tab,subtab,selectedPlayer,queueHistory},href=(publicRouteContext&&publicPageDestination(location.href,publicRouteContext.canonicalHome,view))||pageDestination(location.href,view);if(href!==location.href)history[push?'pushState':'replaceState'](history.state,'',href);}
 async function restorePageLocation(){const next=publicApplicationPage(location.href,publicRouteContext,spaceMount);if(next.route===route&&next.tab===tab&&next.subtab===subtab&&next.selectedPlayer===selectedPlayer&&next.queueHistory===queueHistory)return;tab=next.tab;subtab=next.subtab;selectedPlayer=next.selectedPlayer;queueHistory=next.queueHistory;await go(next.route);}
 async function go(next){if(entryPending){if(next==='admin'&&!admin){await adminLogin();return;}await openSpaceEntry();return;}if(next==='admin'&&admin?.role==='streamer_admin'&&admin.streamerSlug!==streamerSlug){const u=new URL(roomDestination(admin.streamerSlug));u.hash='admin';location.href=u.href;return;}signatures=signatures.songs?{songs:signatures.songs}:{};route=next;syncPageLocation(true);filters={q:'',tags:[],language:''};pages={};roomSearch.generation++;clearTimeout(roomSearch.timer);if(next==='admin'&&!admin){route='home';await adminLogin();return;}if(next==='center'&&!session){route='home';await loginDialog();return;}await refresh(true);if(next==='common-book')await loadCommonBook(0);if(pendingCommonRequest&&session){const item=pendingCommonRequest;pendingCommonRequest=null;await requestSong(item.songId,item.kind);}}
@@ -545,14 +546,16 @@ const board=createBoard({api,context:()=>({spaceId:(isAdmin()?admin?.spaceId:ses
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-board]'))board.open().catch(e=>toast(e.message));});
 const tutorials=createTutorialCenter({document,getAudience:()=>isAdmin()?'streamer':'player',review:()=>isSuperAdmin()});
 installFunFx({document,toast:t=>toast(t),muted:()=>abiMuted(window,isAdmin())});
+// 首頁抽歌的喵聲，跟著小阿碧的靜音。
+const fateSound=createDiceSound({window,muted:()=>abiMuted(window,isAdmin())});
 const welcome=createWelcome({document,getMe:()=>me(),getPlayerId:()=>session?.playerId||'',isPlayer:()=>!demo&&!!session&&!admin,notifications:{pushStatus:()=>notifications.pushStatus(),enablePush:()=>notifications.enablePush()},saveSelf:data=>dispatch('self',data),reportDiag:t=>{api({op:'pushDiagnostic',diagnostic:{error:String(t).slice(0,40),app:'WELCOME'}}).catch(()=>{});},toast:t=>toast(t)});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./welcome.css?v=12.06-WELCOME.1',import.meta.url).href;document.head.append(css);}
 const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'player',getAccount:()=>isAdmin()?('m-'+(admin?.accountId||admin?.streamerSlug||'')):('p-'+(session?.accountId||session?.loginId||session?.playerId||'guest'))});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./announce.css?v=12.04-WISH.1',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./wish-gold.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);}
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./slim-dialog.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);}
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.25-DICE.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);}
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),loggedIn:!!session,login:()=>loginDialog(),identity:crossIdentity()+(isAdmin()?':m:'+(admin?.accountId||''):'')}),saveSelf:data=>dispatch('self',data),songSelection,revision:()=>state.revision,refresh:()=>refresh(true),liveFeeText});
@@ -564,7 +567,7 @@ const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
 // 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
-function loadGames(){return gamesReady||=import('./games.js?v=12.25-DICE.1').then(m=>m.createGames({document,api,toast:t=>toast(t),
+function loadGames(){return gamesReady||=import('./games.js?v=12.26-FATE.1').then(m=>m.createGames({document,api,toast:t=>toast(t),
  context:()=>({demo:demo||entryPending||!!draft,player:!!session,manager:!!admin,login:()=>loginDialog(),playerIdentity:crossIdentity(),managerIdentity:String(admin?.accountId||'')}),
  revision:()=>state.revision,refresh:()=>refresh(true),songSelection,liveFeeText,
  onRequested:()=>reloadOwnBar().catch(()=>{}),
@@ -645,7 +648,21 @@ function syncPhotoCarousel(restart=false){
  },video?11000:8000);
  photoCarouselTimer=timer;
 }
-function fateResultHtml(){const chosen=state.songs.find(s=>s.songId===fateId);if(!chosen||fateCategory.startsWith('tag:')&&!newPracticeSongTags(chosen).includes(fateCategory.slice(4)))return '<small>讓命運幫你選一首 ♡</small>';return `<small>✨ 命運選中了</small><b>${h(chosen.title)}${crownFor(state,fateId,clock())?' 👑':''}</b><small>${h(chosen.artist)}</small>${chosen.murmur?`<p>💬 ${h(chosen.murmur)}</p>`:''}<div class="actions" style="justify-content:center">${button('🎤 提歌','request',fateId,'tiny','data-kind="saved" data-self="true"')}${button('🎁 現點','request',fateId,'tiny','data-kind="live" data-self="true"')}${button(diceHtml({cls:'is-tiny'})+'這命我不要','fate')}</div>`;}
+function fateResultHtml(){const chosen=state.songs.find(s=>s.songId===fateId);if(!chosen||fateCategory.startsWith('tag:')&&!newPracticeSongTags(chosen).includes(fateCategory.slice(4)))return '<small>讓命運幫你選一首 ♡</small>';if(fateDraw?.songId!==fateId)fateDraw=startDraw({songId:fateId,still:true});const actions=button('🎤 提歌','request',fateId,'tiny','data-kind="saved" data-self="true"')+button('🎁 現點','request',fateId,'tiny','data-kind="live" data-self="true"')+button('這命我不要','fate');
+ return '<div class="'+drawCardClass(fateDraw)+'">'+drawCardInner(fateDraw,{title:chosen.title,by:songArtistLabel(chosen),chips:fateChips(chosen),note:chosen.murmur?'💬 '+h(chosen.murmur):'',actions,actionsClass:'actions qd-act'})+'</div>';}
+// 12.26-FATE.1 抽到的歌旁邊的小標籤：半首／占幾首、冠歌、幾天前唱過、標籤。sungAt 是記錄「骰到這首」時伺服器順便回的，不用另外連線。
+function fateChips(item){
+ const own=(state.queue||[]).filter(q=>q?.songId===item.songId),sung=fateDraw?.sungAt?[{songId:item.songId,status:'completed',completedAt:fateDraw.sungAt}]:[],mine=session?.playerId;
+ return noteChips([...(songFavorites?.state?.().flags?.[item.songId]===true?[['love','♥ 你的最愛']]:[]),...queueAddNotes(item,{queue:[...own,...sung],crown:crownFor(state,item.songId,clock()),playerName:id=>id===mine?'你':playerName(id),now:Date.parse(clock())||Date.now()}),...newPracticeSongTags(item).slice(0,4).map(t=>['tag',t])]);
+}
+// 歌已經決定好了（fateId），這裡只管動畫：骰子滾、歌名一直換，停下來才看得到是哪一首。
+function rollFate(){
+ const paint=()=>{const box=$('#fate-result');if(box)box.innerHTML=fateResultHtml();},still=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,titles=state.songs.filter(s=>!s.hidden).map(s=>s.title);
+ const draw=fateDraw=startDraw({songId:fateId,from:fateDraw?.face||1,still,names:Array.from({length:14},()=>titles[Math.floor(Math.random()*titles.length)])});
+ fateSound.roll(draw.face===1?1:0,{ms:still?0:ROLL_MS});paint();
+ Promise.resolve(globalThis.__drawRecord?.(draw.songId)).then(r=>{if(!r?.sungAt)return;draw.sungAt=r.sungAt;const sub=fateDraw===draw&&!draw.rolling?$('#fate-result .qd-t'):null,item=sub&&song(draw.songId);if(!item)return;const chips=fateChips(item),line=sub.querySelector('.qa-sub');if(line)line.innerHTML=chips;else sub.querySelector('.qd-by').insertAdjacentHTML('afterend','<small class="qa-sub">'+chips+'</small>');}).catch(()=>{});
+ if(!still)runDraw(draw,{window,alive:()=>fateDraw===draw,name:()=>$('#fate-result .qd-name'),done:()=>{paint();if(draw.face===1){const die=$('#fate-result .ad');if(die)window.__paHearts?.(die);}}});
+}
 const newPracticeView={mode:'current',q:'',selected:new Set(),open:false,management:false,page:0,rows:[],total:0,loading:false,error:'',generation:0,scope:null,selectionScope:null,cache:new Map(),pending:null};
 function newPracticeIdentity(){return JSON.stringify([state.currentStreamer?.spaceId||'space-001',state.currentStreamer?.id||streamerSlug,streamerSlug,newPracticeView.management,newPracticeView.management?[admin?.accountId,admin?.role,admin?.spaceId,admin?.streamer_id,admin?.device]:[session?.accountId,session?.role,session?.spaceId,session?.playerId,session?.device],!!demo,!!draft]);}
 function songTagVocabulary(){return [...new Set([...fateCategories(state.settings,state.songs),NEW_PRACTICE_TAG])];}
@@ -1357,7 +1374,7 @@ case 'crownHelp':crownHelp();break;case 'prices':prices();break;case 'wish':wish
 case 'photoPrev':photoIndex--;$('#photo-carousel').innerHTML=photoCarousel();syncPhotoCarousel(true);break;
 case 'photoNext':photoIndex++;$('#photo-carousel').innerHTML=photoCarousel();syncPhotoCarousel(true);break;
 case 'galleryFilter':galleryFilter=id;render();break;
-case 'fate':{globalThis.__drawPrefetch?.();const category=$('#fate-category').value;if(category!==fateCategory){fateSeen=[];fateId=null;}fateCategory=category;const result=drawSong(state.songs,category,fateSeen,fateId,Math.random,[...(globalThis.__drawAvoid||[]),...(state.queue||[]).filter(q=>q&&q.songId&&Date.parse(q.at||q.createdAt||q.created_at||0)>=Date.now()-1209600000).map(q=>q.songId)],globalThis.__drawBlock||[]),chosen=result.song;if(!chosen)return toast('這個標籤暫時沒有歌曲 ♡');fateId=chosen.songId;fateSeen=result.seen;globalThis.__drawRecord?.(chosen.songId);$('#fate-result').innerHTML=fateResultHtml();break;}
+case 'fate':{if(fateDraw?.rolling)break;globalThis.__drawPrefetch?.();const category=$('#fate-category').value;if(category!==fateCategory){fateSeen=[];fateId=null;}fateCategory=category;const result=drawSong(state.songs,category,fateSeen,fateId,Math.random,[...(globalThis.__drawAvoid||[]),...(state.queue||[]).filter(q=>q&&q.songId&&Date.parse(q.at||q.createdAt||q.created_at||0)>=Date.now()-1209600000).map(q=>q.songId)],globalThis.__drawBlock||[]),chosen=result.song;if(!chosen)return toast('這個標籤暫時沒有歌曲 ♡');fateId=chosen.songId;fateSeen=result.seen;rollFate();break;}
 case 'listeningPage':{const view=listeningView;view.page+=Number(id);await loadListeningPage(view.playerId,view.management,view.page);break;}case 'listeningRetry':await loadListeningPage(listeningView.playerId,listeningView.management,listeningView.page,20,true);break;case 'newPractice':await openNewPractice(false);break;case 'newPracticeManage':await openNewPractice(true);break;case 'newPracticePage':await loadNewPractice(newPracticeView.page+Number(id));break;case 'newPracticeRetry':await loadNewPractice(newPracticeView.page,true);break;case 'newPracticeMove':await moveNewPractice(id,b.dataset.target,b.dataset.position);break;case 'proxyDraw':globalThis.__drawPrefetch?.();queueAdd.roll();break;case 'proxyNewSong':await openProxyNewSong();break;case 'newSong':await editSong();break;case 'songLink':await openSharedBrowse(null,id);break;case 'catalogReportSong':reportCatalogSong(id);break;case 'songVisibilityMode':if(['visible','hidden'].includes(id)&&isAdmin()){songVisibilityFilter=id;selectedSongs.clear();pages.songs=1;roomSearch.generation++;clearTimeout(roomSearch.timer);render();}break;case 'commonRankPeriod':commonRank.period=id;renderCommonBook();void loadCommonRank();break;case 'hideMgrOpen':hideMgrOpen();break;case 'hideMgrMode':hideMgr.mode=id;hideMgr.q='';hideMgr.sel.clear();hideMgrRefresh();break;case 'hideMgrAll':{const q=hideMgr.q.trim(),rows=hideMgrSongs().filter(s=>s.hidden&&(!q||matchesSong(s,q)));if(hideMgr.sel.size===rows.length)hideMgr.sel.clear();else rows.forEach(s=>hideMgr.sel.add(s.songId));hideMgrRefresh();break;}case 'hideMgrRestore':await hideMgrRestore();break;case 'hideMgrToggle':await hideMgrToggle(id);break;case 'songHide':{const current=song(id);if(current){await dispatch('song',{...current,hidden:!current.hidden,plays:plays(current)});toast(current.hidden?'已恢復顯示':'已隱藏，玩家不會看到這首歌');}break;}case 'songOtherSingers':await showOtherSingers(id);break;case 'status':await dispatch('settings',{status:id});break;case 'venue':await dispatch('settings',{current_space:id});pages.ledger=1;render();break;
 case 'streamerAccounts':await streamerAccounts();break;case 'streamerCredentials':await streamerCredentials(id);break;case 'onBehalf':onBehalf();break;case 'quotaHold':await setQuotaHold(id);break;case 'editStreamer':editStreamer(id);break;case 'switchStreamer':switchStreamer(id);break;case 'queueMode':queueHistory=id==='history';selectedQueue.clear();pages.queue=1;syncPageLocation(true);render();break;case 'selectQueue':state.queue.filter(q=>queueHistory?!['pending','waiting'].includes(q.status):['pending','waiting'].includes(q.status)).forEach(q=>selectedQueue.add(q.id));render();break;case 'clearQueueSelection':selectedQueue.clear();render();break;case 'deleteSelectedQueue':if(selectedQueue.size&&confirm(queueHistory?'封存選取的 '+selectedQueue.size+' 筆歷史？只整理顯示，不會回補額度，也不會更動演唱或存歌帳。':'取消選取的 '+selectedQueue.size+' 首歌曲？依各首原額度來源恢復，取消紀錄保留。')){const ids=[...selectedQueue];await dispatch(queueHistory?'queueBulkArchive':'queueBulkDelete',{ids});selectedQueue.clear();if(!queueHistory)showCancelResult(ids);}break;
 case 'queueKind':changeQueueKindDialog(id);break;case 'queueLink':linkQueueDialog([id]);break;case 'linkSelectedQueue':linkQueueDialog([...selectedQueue]);break;case 'queueVoid':voidQueueDialog(id);break;
@@ -1445,7 +1462,7 @@ let drawAvoidAt=0,drawAvoidRoom='';
 async function refreshDrawAvoid(){const room=state?.currentStreamer?.id;if(!room||demo)return;if(room===drawAvoidRoom&&Date.now()-drawAvoidAt<20000)return;try{const r=await api({op:'drawAvoid',room});if(Array.isArray(r?.avoid)){globalThis.__drawAvoid=r.avoid;globalThis.__drawBlock=Array.isArray(r.block)?r.block:[];drawAvoidAt=Date.now();drawAvoidRoom=room;}}catch{}}
 // 骰子按下去要馬上有結果：避開清單在首頁、新增待播打開時就先抓好（20 秒內不重抓），按鈕不用等網路。
 globalThis.__drawPrefetch=()=>{refreshDrawAvoid().catch(()=>{});};
-globalThis.__drawRecord=id=>{const room=state?.currentStreamer?.id;if(!room||demo||!id)return;globalThis.__drawAvoid=[...(globalThis.__drawAvoid||[]),id];api({op:'drawAvoid',room,record:String(id)}).catch(()=>{});};
+globalThis.__drawRecord=id=>{const room=state?.currentStreamer?.id;if(!room||demo||!id)return;globalThis.__drawAvoid=[...(globalThis.__drawAvoid||[]),id];return api({op:'drawAvoid',room,record:String(id)}).catch(()=>null);};
 async function start(){const requestedPage=route;if(demo){const catalog=await (await fetch('src/catalog.json')).json();full=get('demo')||migrateLegacy({songs:catalog,users:[],queue:[],crowns:[]});if(full.schemaVersion<3){put('before-v3',full);seedPreviewCrowns(full);full=upgradePlatform(full);}put('demo',full);}if(route==='admin'&&!admin)route='home';const incoming=new URL(location.href),songId=incoming.searchParams.get('commonRequest'),kind=incoming.searchParams.get('commonKind');if(songId&&songId.length<=200&&['saved','live'].includes(kind)){pendingCommonRequest={songId,kind};incoming.searchParams.delete('commonRequest');incoming.searchParams.delete('commonKind');history.replaceState(null,'',incoming.href);}try{
 // The portal selects a login form only; membership and permissions stay server-verified.
 const portalMode=incoming.searchParams.get('portalLogin');

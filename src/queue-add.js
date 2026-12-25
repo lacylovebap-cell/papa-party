@@ -5,7 +5,8 @@
 //              每一首：「補登」「自帶」直接打勾；「時間備註」按了展開，游標直接在備註，馬上可以打字。放不下時按鈕換到歌名下面，不擋歌名。
 //              小註記：半首／占幾首、冠歌、待播已經有、最近唱過；玩家那格寫存歌「原本 → 加完剩幾首」。
 import {LOVE_TOP} from './player-loves.js?v=12.25-FIND.1';
-import {diceHtml,createDiceSound,rollFace,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
+import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
+import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips as chips} from './draw-card.js?v=12.26-FATE.1';
 export const QUEUE_ADD_MAX=5;
 export const queueAddUnits=item=>Number(item?.creditCost??1);
 // 送出去的內容跟原本單首代播一模一樣，多首時整批一起送。
@@ -112,7 +113,6 @@ export function createQueueAdd(deps){
  }
  // 內容一樣就不要重放：離開備註的那一刻會重畫，剛好按在上面的按鈕如果被換掉，那一下就白按了。
  const put=(el,html)=>{if(el.__qa!==html){el.__qa=html;el.innerHTML=html;}};
- const chips=notes=>notes.map(([tone,note])=>'<i class="is-'+tone+'">'+h(note)+'</i>').join('');
  const notesOf=item=>item?queueAddNotes(item,{queue:queue(),crown:crown(item.songId),playerName,now:Date.parse(clock())||Date.now()}):[];
  const badges=(row,s)=>chips([...notesOf(s.item),...(row.source==='proxy_draw'?[['dice','🎲 骰到的']]:[]),...(row.at?[['time',row.at.slice(5,16).replace('T',' ').replace('-','/')]]:[]),...(row.note?[['note',row.note]]:[])]);
  const isHalf=item=>queueAddUnits(item)===0.5,unpaired=(row,s)=>isHalf(s.item)&&!row.pairSongId&&!!row.playerId;
@@ -155,7 +155,6 @@ export function createQueueAdd(deps){
  /* ── 抽一首：抽到先看，要才加入 ── */
  const chosenTags=()=>[...($('#proxy-fate-category')?.querySelectorAll('[data-proxy-draw-tag]:checked')||[])].map(x=>x.value);
  const still=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
- const ASKS=['抽到這首，要嗎？','這首好不好喵？','就決定是這首？'];
  function roll(){
   if(!active()||view.draw?.rolling)return;
   if(view.rows.length>=QUEUE_ADD_MAX){toast('一次最多 '+QUEUE_ADD_MAX+' 首，先送出再加');return;}
@@ -163,14 +162,10 @@ export function createQueueAdd(deps){
   // 已經排在下面的不會再抽到。
   const got=pick({tags,skip:view.rows.map(r=>r.songId)});
   if(!got){toast(tags.length?'這些標籤沒有可以抽的歌，少選幾個試試':'目前沒有可以抽的歌');return;}
-  const mine=view,face=rollFace(),draw={key:++seq,songId:got.songId,names:got.names||[],from:view.draw?view.face:1,face,ask:ASKS[Math.floor(Math.random()*ASKS.length)],rolling:!still()};
-  clearPicker('songId');clearError();view.draw=draw;view.face=face;sound.roll(face===1?1:0,{ms:draw.rolling?ROLL_MS:0});
-  const land=()=>{draw.rolling=false;draw.at=Date.now();};
-  if(!draw.rolling){land();paint();return;}
-  paint();
-  // 滾的時候歌名一直換，越滾越慢。
-  let at=0;const shuffle=()=>{if(view!==mine||view.draw!==draw||!draw.rolling)return;const el=$('#qa-draw .qd-name');if(el&&draw.names.length)el.textContent=draw.names[at++%draw.names.length];window.setTimeout(shuffle,60+at*7);};shuffle();
-  window.setTimeout(()=>{if(view!==mine||view.draw!==draw)return;land();if(active())paint();},ROLL_MS);
+  const mine=view,draw=startDraw({songId:got.songId,names:got.names,from:view.draw?view.face:1,still:still()});
+  clearPicker('songId');clearError();view.draw=draw;view.face=draw.face;sound.roll(draw.face===1?1:0,{ms:draw.rolling?ROLL_MS:0});
+  paint();if(!draw.rolling)return;
+  runDraw(draw,{window,alive:()=>view===mine&&view.draw===draw,name:()=>$('#qa-draw .qd-name'),done:()=>{if(active())paint();}});
  }
  // 加入後卡片就收起來，歌出現在下面的清單；畫面剛縮回去的一瞬間不吃點擊，連按兩下才不會按到別的。
  function take(){
@@ -178,18 +173,15 @@ export function createQueueAdd(deps){
   const row=view.rows.find(r=>r.songId===draw.songId&&r.playerId===view.playerId);view.fresh={key:row.key,at:Date.now()};view.hold=Date.now()+350;sound.done();paint();
   const el=$('#qa-cart [data-key="'+row.key+'"]');el?.scrollIntoView?.({block:'nearest'});if(el)window.__paHearts?.(el.querySelector('.qa-main b'));
  }
- const sparks=(marks,since)=>'<span class="qd-sparks" aria-hidden="true" style="--since:-'+since+'ms">'+marks.map((mark,i)=>'<i style="--n:'+i+'">'+mark+'</i>').join('')+'</span>';
  // 只有換了一首、滾完才重畫，不然動畫會一直重來。
  function paintDraw(){
   const box=$('#qa-draw');if(!box)return;const draw=view.draw,item=draw?song(draw.songId):null;
   box.hidden=!item||!!query();if(!item){box.innerHTML='';box.dataset.state='';return;}
   const rolling=draw.rolling,state=draw.key+'|'+rolling;if(box.dataset.state===state)return;box.dataset.state=state;
-  const age=Date.now()-(draw.at||0),fresh=!rolling&&age<700,cat=draw.face===1&&!rolling,loved=view.playerId&&loves.get(view.playerId)?.favs?.some(f=>f.songId===draw.songId);
+  const loved=view.playerId&&loves.get(view.playerId)?.favs?.some(f=>f.songId===draw.songId);
   const about=rolling?'':chips([...(loved?[['love','♥ '+playerName(view.playerId)+'的最愛']]:[]),...notesOf(item),...tagsOf(item).slice(0,4).map(t=>['tag',t])]);
-  box.className='qd-card'+(rolling?' is-rolling':'')+(fresh?' is-fresh':'');
-  box.innerHTML='<div class="qd-stage"><span class="qd-shadow"></span>'+diceHtml({face:draw.face,from:rolling?draw.from:0,happy:cat,cls:fresh?'is-landed':''})+(fresh?sparks(cat?['♥','✦','♥','✦','♥']:['✦','✧','✦','✧','✦'],age):'')+'</div>'
-   +'<div class="qd-t"><small class="qd-cap">'+(rolling?'骰子滾滾滾…':draw.ask)+'</small><b class="qd-name"'+(rolling?' aria-hidden="true"':'')+'>'+h(rolling?draw.names[0]||'？？？':item.title)+'</b><small class="qd-by">'+(rolling?'&nbsp;':h(artistLabel(item)))+'</small>'+(about?'<small class="qa-sub">'+about+'</small>':'')+'</div>'
-   +'<div class="qd-act"><button type="button" class="qa-ghost" data-qa="roll"'+(rolling?' disabled':'')+'>重抽</button><button type="button" class="lv-add" data-qa="take"'+(rolling?' disabled':'')+'>加入</button></div>';
+  const off=rolling?' disabled':'';box.className=drawCardClass(draw);
+  box.innerHTML=drawCardInner(draw,{title:item.title,by:artistLabel(item),chips:about,actions:'<button type="button" class="qa-ghost" data-qa="roll"'+off+'>重抽</button><button type="button" class="lv-add" data-qa="take"'+off+'>加入</button>'});
  }
  function paintCart(){
   const box=$('#qa-cart');if(!box)return;const used=new Map(),n=view.rows.length,states=view.rows.map(row=>rowState(row,used)),solo=view.rows.every(r=>r.playerId===view.playerId);let last=null,html='';

@@ -164,6 +164,9 @@ html #gm-dialog .gm-fold{display:flex;justify-content:space-between;width:100%;p
 .gm-board ol{list-style:none;margin:8px 0 0;padding:0}
 .gm-board li{display:flex;justify-content:space-between;gap:8px;margin:0;border-radius:12px;padding:4px 10px;font-variant-numeric:tabular-nums}
 .gm-board li.gm-me{background:var(--gm-chip);font-weight:700}
+.gm-board li>span:first-child{min-width:0;overflow-wrap:anywhere}
+.gm-board li>span:last-child{flex:none}
+#gm-dialog .gm-board .gm-tag{display:inline-block;margin:0 3px 0 6px;padding:0 7px;border:1px solid var(--gm-edge);border-radius:99px;color:inherit;font-size:11.5px;font-weight:600;line-height:1.55;vertical-align:1.5px;white-space:nowrap}
 .gm-loading{display:grid;justify-items:center;gap:12px;padding:56px 0;color:var(--gm-sub)}
 .gm-loading img{width:110px;height:auto;animation:gm-bob 1.6s ease-in-out infinite}
 #gm-dialog .gm-error{text-align:center;color:var(--gm-bad);margin:10px 0}

@@ -279,12 +279,12 @@ html dialog#dialog .qa-sub:empty{display:none}
 .qa-sub em{color:var(--sl-bad);font-style:normal;font-weight:700}
 .qa-sub i{padding:0 6px;border-radius:6px;background:color-mix(in srgb,currentColor 11%,transparent);font-style:normal}
 .qa-sub .is-unit{background:var(--sl-unit);color:var(--sl-ink);font-weight:800}
-.qa-sub :is(.is-crown,.is-warn){background:color-mix(in srgb,#ffb800 26%,transparent);font-weight:700}
-.qa-sub .is-love{background:color-mix(in srgb,#ff5c9a 26%,transparent);font-weight:700}
+.qa-sub :is(.is-crown,.is-warn){background:color-mix(in srgb,#ffb800 22%,transparent);color:var(--sl-ink);font-weight:700}
+.qa-sub .is-love{background:color-mix(in srgb,#ff5c9a 20%,transparent);color:var(--sl-ink);font-weight:700}
 .qa-sub .is-tag{border:1px solid color-mix(in srgb,currentColor 26%,transparent);background:none}
 .qa-sub .is-note{max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:479px){.qa-sub .is-note{max-width:13em}}
-html dialog#dialog .qd-t>.qa-sub{display:flex;margin-top:3px;opacity:1}
+html :is(dialog#dialog,#app#app) .qd-t>.qa-sub{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px;color:var(--sl-ink);font-size:11.5px;line-height:1.45;opacity:1}
 html dialog#dialog#dialog :is(.qa-ic,.lv-ic,.lv-star,.lv-grip){display:inline-grid!important;place-items:center;flex:none;width:32px;min-width:0!important;height:38px;min-height:38px!important;margin:0!important;padding:0!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:16px!important;line-height:1;opacity:.85}
 html dialog#dialog#dialog .qa-ic[aria-expanded=true]{opacity:1;background:color-mix(in srgb,var(--qp-acc) 32%,transparent)!important}
 .qa-opts{flex:1 1 100%;display:grid;gap:9px;margin:3px 0 5px;padding:10px 11px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
@@ -298,7 +298,7 @@ html dialog#dialog#dialog :is(.qa-ghost,.qa-ic,.qa-done,.qa-who,.qa-fav,.qa-link
 .qa-sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 html dialog#dialog .qa-sheet-head h3{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px}
 
-/* ---------- 抽一首：抽到的那張卡（骰子本人在 dice-cat.css） ---------- */
+/* ---------- 抽一首：抽到的那張卡（骰子本人在 dice-cat.css，內容在 draw-card.js）；首頁「今天聽什麼？」也用同一張 ---------- */
 /* 抽一首：就一顆骰子，剛打開時自己歪兩下，看得出來可以按 */
 html dialog#dialog#dialog .qa-find .qd-btn{display:grid!important;place-items:center;width:44px;min-width:0!important;height:40px;min-height:40px!important;padding:0!important;border:0!important;box-shadow:none!important;line-height:1;animation:sk-dice 1.5s ease-in-out .5s 2}
 .qd-btn .ad{font-size:31px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
@@ -310,17 +310,17 @@ html dialog#dialog#dialog .qa-find .qd-btn{display:grid!important;place-items:ce
 .qd-stage>.ad{position:absolute;left:6px;bottom:8px;font-size:39px}
 .qd-shadow{position:absolute;left:10px;right:10px;bottom:0;height:6px;border-radius:50%;background:#0000004d;filter:blur(2px)}
 .qd-t{min-width:0;min-height:62px;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
-html dialog#dialog .qd-t>:is(small,b){display:block;margin:0}
-html dialog#dialog .qd-cap{font-size:12px;font-weight:700}
-html dialog#dialog .qd-name{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
-html dialog#dialog .qd-by{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+html :is(dialog#dialog,#app#app) .qd-t>:is(small,b){display:block;margin:0}
+html :is(dialog#dialog,#app#app) .qd-cap{font-size:12px;font-weight:700}
+html :is(dialog#dialog,#app#app) .qd-name{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+html :is(dialog#dialog,#app#app) .qd-by{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .qd-act{grid-column:1/-1;display:flex;gap:7px;margin-top:7px}
 html dialog#dialog#dialog .qd-act>button{flex:1 1 0;min-height:38px!important;font-size:14px!important}
 html dialog#dialog#dialog .qd-act>.lv-add{flex-grow:1.35}
 html dialog#dialog#dialog .qd-act>button:disabled{opacity:.4;cursor:progress}
 @media(min-width:480px){.qd-card{grid-template-columns:54px minmax(0,1fr) auto}.qd-act{grid-column:3;margin:0}html dialog#dialog#dialog .qd-act>button{flex:none}}
-.is-rolling .qd-shadow{animation:qd-shadow .95s linear both}
-html dialog#dialog .is-rolling .qd-name{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.is-rolling .qd-shadow{animation:qd-shadow .95s linear var(--ad-since,0ms) both}
+html :is(dialog#dialog,#app#app) .is-rolling .qd-name{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes qd-shadow{0%,30%,55%,75%,90%,100%{transform:none;opacity:1}15%{transform:scale(.55);opacity:.45}42%{transform:scale(.68);opacity:.55}65%{transform:scale(.82);opacity:.75}}
 /* 落地、加進去：歌名跳出來、旁邊冒小星星或愛心 */
 .is-fresh .qd-name{animation:qd-pop .42s cubic-bezier(.3,1.7,.5,1)}
@@ -329,6 +329,26 @@ html dialog#dialog .is-rolling .qd-name{opacity:.62;white-space:nowrap;overflow:
 .qd-sparks i{position:absolute;font-style:normal;font-size:15px;line-height:1;opacity:0;--a:calc(-160deg + var(--n)*35deg);animation:qd-spark .7s ease-out var(--since,0ms)}
 @keyframes qd-spark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(16px) rotate(calc(-1*var(--a))) scale(.3)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(47px) rotate(calc(-1*var(--a))) scale(1.15)}}
 @media(prefers-reduced-motion:reduce){.qd-card *,.qa-find .qd-btn,.qd-btn .ad{animation:none!important;transition:none!important}}
+
+/* 首頁「今天聽什麼？」的那張卡：骰子大一點，三顆按鈕排在下面 */
+html #app#app #fate-result:has(>.qd-card){display:block;padding:0;border:0;background:none;text-align:left}
+html #app#app #fate-result{--sl-ink:var(--qp-text);--sl-soft:color-mix(in srgb,var(--qp-text) 86%,transparent);--sl-unit:color-mix(in srgb,var(--qp-acc) 28%,transparent)}
+html[data-theme-v2="light"] #app#app #fate-result{--sl-ink:color-mix(in srgb,var(--qp-text) 80%,#000);--sl-soft:color-mix(in srgb,var(--qp-text) 86%,#000);--sl-unit:color-mix(in srgb,var(--qp-acc) 17%,transparent)}
+html #app#app #fate-result>.qd-card{grid-template-columns:66px minmax(0,1fr);gap:0 12px;margin:0;padding:11px 12px 12px;color:var(--sl-ink)}
+#fate-result .qd-stage{height:70px}
+#fate-result .qd-stage>.ad{left:7px;bottom:10px;font-size:49px}
+#fate-result .qd-shadow{height:7px}
+#fate-result .qd-sparks{left:32px;bottom:36px}
+#fate-result .qd-t{min-height:78px}
+html #app#app #fate-result .qd-cap{font-size:12.5px;color:var(--sl-soft)}
+html #app#app #fate-result .qd-name{font-size:18px}
+html #app#app #fate-result .qd-by{font-size:12.5px;color:var(--sl-soft)}
+html #app#app #fate-result .qd-note{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--sl-soft)}
+html #app#app #fate-result .qd-act{grid-column:1/-1;display:flex;flex-wrap:nowrap;justify-content:stretch;gap:8px;margin:10px 0 0}
+html #app#app #fate-result .qd-act>.queue-action-hint{display:contents!important}
+html #app#app #fate-result .qd-act button:not(.action-help){flex:1 1 auto;min-width:0!important;min-height:38px!important;margin:0!important;padding:0 8px!important;font-size:13.5px!important;white-space:nowrap}
+html #app#app #fate-result .qd-act .action-help{display:none!important}
+#fate-result .is-rolling .qd-act{opacity:.42;pointer-events:none}
 
 /* ---------- 玩家愛聽的歌（彈窗和玩家頁共用） ---------- */
 .lv-cap{display:flex;align-items:center;gap:8px;margin:9px 0 1px;font-size:12.5px;line-height:1.4}

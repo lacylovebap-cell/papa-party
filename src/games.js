@@ -53,7 +53,7 @@ export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵�
 
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.25-DICE.1',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.26-FATE.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
@@ -322,8 +322,10 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const avatar=id=>{const at=Math.max(0,S.rooms.findIndex(r=>r.id===id));return '<span class="gm-av gm-av'+at%6+'" aria-hidden="true">'+h([...roomName(id)][0]||'♪')+'</span>';};
  function boardHtml(){
   if(!S.wallet)return '';
-  const rows=S.board.map(r=>'<li class="'+(r.me?'gm-me':'')+'"><span>'+(['🥇','🥈','🥉'][r.place-1]||h(r.place)+'.')+' '+h(r.me?'你':r.name)+'</span><span>🐟 '+h(r.fish)+'</span></li>').join('');
-  return '<section class="gm-panel gm-board"><h3>本週小魚榜・'+(S.kind==='player'?'玩家':'主播')+'</h3>'+(rows?'<ol>'+rows+'</ol>':'<p class="gm-cap">這週還沒有人上榜，快來搶第一 🐾</p>')+'</section>';
+  // 主播和玩家排在同一張；主播名字後面標「主播」，自己那一列寫「（你）」。
+  const name=r=>(r.name?h(r.name):'')+(r.kind==='streamer'?'<small class="gm-tag">主播</small>':'')+(r.me?r.name?'（你）':'你':'');
+  const rows=S.board.map(r=>'<li class="'+(r.me?'gm-me':'')+'"><span>'+(['🥇','🥈','🥉'][r.place-1]||h(r.place)+'.')+' '+name(r)+'</span><span>🐟 '+h(r.fish)+'</span></li>').join('');
+  return '<section class="gm-panel gm-board"><h3>本週小魚榜</h3>'+(rows?'<ol>'+rows+'</ol>':'<p class="gm-cap">這週還沒有人上榜，快來搶第一 🐾</p>')+'</section>';
  }
  function hubHtml(){
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';

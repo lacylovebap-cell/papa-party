@@ -24,8 +24,8 @@
 .ad-cube>ad-side:nth-of-type(5){--d:.27em .24em no-repeat;--m:var(--paw) 13% 13%/var(--d),var(--paw) 87% 13%/var(--d),var(--paw) 50% 50%/var(--d),var(--paw) 13% 87%/var(--d),var(--paw) 87% 87%/var(--d)}
 .ad-cube>ad-side:nth-of-type(6){--d:.27em .24em no-repeat;--m:var(--paw) 20% 9%/var(--d),var(--paw) 20% 50%/var(--d),var(--paw) 20% 91%/var(--d),var(--paw) 80% 9%/var(--d),var(--paw) 80% 50%/var(--d),var(--paw) 80% 91%/var(--d)}
 /* 滾：整顆翻滾、跳四下，每次落地壓扁一點；時間和 dice-cat.js 的 ROLL_MS 對齊 */
-.ad.is-rolling{animation:ad-hop var(--ad-ms,.95s) linear both;transform-origin:50% 100%}
-.ad.is-rolling>.ad-cube{animation:ad-tumble var(--ad-ms,.95s) cubic-bezier(.3,.52,.5,1) both}
+.ad.is-rolling{animation:ad-hop var(--ad-ms,.95s) linear var(--ad-since,0ms) both;transform-origin:50% 100%}
+.ad.is-rolling>.ad-cube{animation:ad-tumble var(--ad-ms,.95s) cubic-bezier(.3,.52,.5,1) var(--ad-since,0ms) both}
 @keyframes ad-tumble{from{transform:rotateX(-16deg) rotateY(-24deg) var(--ad-from) var(--ad-face)}}
 @keyframes ad-hop{0%{transform:scale(1.14,.82);animation-timing-function:ease-out}15%{transform:translateY(-.62em) scale(.95,1.07);animation-timing-function:ease-in}30%{transform:scale(1.15,.82);animation-timing-function:ease-out}42%{transform:translateY(-.4em) scale(.97,1.04);animation-timing-function:ease-in}55%{transform:scale(1.11,.87);animation-timing-function:ease-out}65%{transform:translateY(-.2em);animation-timing-function:ease-in}75%{transform:scale(1.07,.92);animation-timing-function:ease-out}82%{transform:translateY(-.08em);animation-timing-function:ease-in}90%{transform:scale(1.04,.95)}100%{transform:none}}
 /* 停下來：彈一下 */
