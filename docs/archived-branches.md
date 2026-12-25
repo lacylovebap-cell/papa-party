@@ -91,6 +91,7 @@
 | `wip/practice-zone` | `3e094341d47ab2401f7dfbad928eefc48ed300c7` |
 | `wip/queue-shortcuts` | `e0b4d04e117702a7f6beccce8484ec448e8bb579` |
 | `wip/relation-more` | `9ccc69958d98504e6e1785033cfcbbf1f98ab78b` |
+| `tmp/import-20261225`（12/25 匯入題庫用的暫存分支） | `974666402ddcb432c86c83e43b0715208835149e` |
 
 還保留、內容尚未合進 main 的分支（未動）：
 

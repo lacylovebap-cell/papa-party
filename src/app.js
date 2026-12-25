@@ -559,9 +559,9 @@ function abiLocal(kind){if(kind!=='quota'||!state.currentStreamer)return null;co
  return n.available?'這小時'+name+'這裡還可以提 '+n.available+' 首喵（'+n.occupied+' / '+n.limit+'），'+n.remaining+' 分鐘後重置～':'這小時'+name+'這裡已經提滿了喵（'+n.occupied+' / '+n.limit+'），'+n.remaining+' 分鐘後重置再來～';}
 const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>toast(t),song:id=>{const x=song(id);return x&&!x.hidden&&!x.deleted&&!x.disabled&&x.active!==false&&x.available!==false?x:null;},addToQueue:id=>onBehalf(id),local:kind=>abiLocal(kind),context:()=>({hidden:!!draft||entryPending||managementPage()||inNativeSpace()||!state.currentStreamer,demo,manager:isAdmin(),owner:isAdmin()&&isSuperAdmin(),loggedIn:!!session,login:()=>loginDialog(),hostName:hostName(),slug:state.currentStreamer?.slug||streamerSlug,identity:[crossIdentity(),isAdmin()?'m:'+(admin?.accountId||'')+':'+(state.currentStreamer?.id||''):'p'].join('|')})});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
-// 12.25-GAME.1 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
+// 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
-function loadGames(){return gamesReady||=import('./games.js?v=12.25-GAME.1').then(m=>m.createGames({document,api,toast:t=>toast(t),
+function loadGames(){return gamesReady||=import('./games.js?v=12.25-GAME.3').then(m=>m.createGames({document,api,toast:t=>toast(t),
  context:()=>({demo:demo||entryPending||!!draft,player:!!session,manager:!!admin,login:()=>loginDialog(),playerIdentity:crossIdentity(),managerIdentity:String(admin?.accountId||'')}),
  revision:()=>state.revision,refresh:()=>refresh(true),songSelection,liveFeeText,
  onRequested:()=>reloadOwnBar().catch(()=>{}),
