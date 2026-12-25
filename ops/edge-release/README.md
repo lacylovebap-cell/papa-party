@@ -119,3 +119,6 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.25-GAME.1 = ADD.2 plus 阿碧遊戲屋「歌歌躲貓貓」（op `gameHome`／`gameStart`／`gameFinish`：偷藏了沒、歌歌找主人、意象猜歌，
 猜歌賺小魚；只開放 `space-001`）。需要先套 `202612250003_song_game.sql`（只新增兩張表與函式）。
 退回：重新部署 `party-api-12.25-ADD.2.js`；資料庫是新增的，不用跟著退（要拆的話用 `ops/song-game-rollback-20261225.sql`）。
+
+12.25-GAME.2 = GAME.1 plus 修正：遊戲三個 op 驗身分時不帶「目前頁面的主播」（原本主播停在別人的頁面開遊戲會回「請先登入」，
+網站可能因此把主播登出）。無資料庫變更。退回：`party-api-12.25-GAME.1.js`（要整個拿掉遊戲用 `party-api-12.25-ADD.2.js`）。

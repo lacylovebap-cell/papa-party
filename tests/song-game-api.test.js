@@ -53,6 +53,12 @@ test('打包後的 Edge Function 收得到遊戲請求，資料庫錯誤翻成�
  assert.deepEqual(await send({op:'gameHome',token:'t',streamer:'papa'}),[200,{wallet:{balance:7}}]);
  assert.match(seen[0][0],/\/rest\/v1\/rpc\/papa_game_home$/);
  assert.deepEqual(seen[0][1].actor,{role:'player',account_id:account,player_id:'P1'});
+ // 遊戲不看目前頁面是哪位主播：主播停在別人的頁面開遊戲，不能變成「請先登入」（網站會因此登出主播）。
+ vm.runInContext("globalThis.__rooms=[];actor=async(token,room)=>{__rooms.push([token,room]);return {role:'streamer_admin',streamer_id:'michelle',spaceId:'space-001',accountId:'"+account+"'};}",context);
+ for(const body of [{op:'gameHome'},{op:'gameStart',game:'image'},{op:'gameFinish',round,score:10}])assert.equal((await send({...body,token:'t',streamer:'papa'}))[0],200);
+ assert.deepEqual(Array.from(vm.runInContext('__rooms',context),x=>x[1]),[null,null,null]);
+ await send({op:'read',token:'t',streamer:'papa'});
+ assert.equal(vm.runInContext('__rooms[__rooms.length-1][1]',context),'papa');
  answer={ok:false,status:400,text:async()=>'{"code":"P0001","message":"GAME_ROUND_LIMIT"}'};
  const [status,failed]=await send({op:'gameStart',token:'t',game:'who',mode:'easy'});
  assert.deepEqual([status,failed.error],[400,GAME_MESSAGES.GAME_ROUND_LIMIT]);
