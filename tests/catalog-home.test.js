@@ -45,6 +45,8 @@ test('一首的小字只寫有用的；一首只有原版就不標「原版」�
  assert.equal(versionName({versionLabel:'',versionKind:'cover'}),'翻唱');assert.equal(versionName({versionLabel:'可愛版'}),'可愛版');assert.ok(isPlain({versionLabel:'原唱'}));assert.equal(songName({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'《知足》梁靜茹（翻唱）');assert.equal(whose({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'梁靜茹的《知足》（翻唱）');assert.equal(whose({title:'知足'}),'《知足》');
  const u=setup({reply:{catalogReviewList:xmas}}),html=await u.open(),[multi,one]=html.split('<section').slice(1);
  assert.match(multi,/原版/);assert.match(multi,/翻唱/);assert.doesNotMatch(one,/原版/);assert.match(one,/✓ 我有了/);assert.doesNotMatch(one,/data-id="add"/);
+ await u.home.act('song','v1');assert.match(u.modal.body,/陳奕迅<\/b> <span class="ch-ver">原版/);await u.home.act('song','v3');assert.doesNotMatch(u.modal.body,/原版/,'單獨一首的可能是翻唱，不替它說是原版');
+ const two=setup({reply:{catalogReviewList:families(['f','原來你什麼都不要',{id:'a',artist:'張惠妹'},{id:'b',artist:'迪克牛仔'}])}});assert.doesNotMatch(await two.open(),/原版/,'兩個都沒寫版本，就不說誰是原版');await two.home.act('song','b');assert.doesNotMatch(two.modal.body,/原版/);
 });
 
 test('歌名、歌手裡的特殊字元只當文字；清單裡不會出現歌詞',async()=>{
@@ -80,11 +82,17 @@ test('頁碼：Enter／跳頁只收正整數，超過就到最後一頁，不會
 test('最近整理：每一種都用一句白話講清楚',()=>{
  const v={title:'聖誕結',artist:'張碧晨',versionLabel:'翻唱'},beside={title:'聖誕結',artist:'陳奕迅'};
  assert.equal(recentText({rule:'new',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'新歌，曲庫原本沒有');
+ assert.equal(recentText({rule:'new',title:'勇氣',artist:'棉子',variant:{title:'勇氣',artist:'棉子'},beside:{title:'勇氣',artist:'梁靜茹'}}),'跟梁靜茹的《勇氣》只是同名，當成另一首');
  assert.equal(recentText({rule:'cover',title:'聖誕結',artist:'陳奕迅',variant:v,beside}),'跟陳奕迅的《聖誕結》是同一首歌，放在一起了，標「翻唱」');
  assert.equal(recentText({rule:'same',title:'稻香',artist:'周杰倫',variant:{title:'稻香',artist:'周杰倫'}}),'曲庫本來就有這首');
  assert.equal(recentText({rule:'same',title:'告白氣求',artist:'周杰倫',variant:{title:'告白氣球',artist:'周杰倫'}}),'曲庫本來就有，就是周杰倫的《告白氣球》');
- assert.match(recentText({rule:'unsure',title:'秘密',artist:'甲',variant:{title:'秘密',artist:'甲'},beside:{title:'秘密',artist:'張震嶽'}}),/跟張震嶽的《秘密》歌名一樣，AI 不確定/);
+ assert.match(recentText({rule:'unsure',title:'秘密',artist:'甲',variant:{title:'秘密',artist:'甲'},beside:{title:'秘密',artist:'張震嶽'}}),/跟張震嶽的《秘密》很像，AI 不確定/);
  assert.match(recentText({rule:'fix',variant:v}),/改了錯字/);assert.match(recentText({rule:'skip'}),/沒有放進曲庫/);assert.match(recentText({rule:'off'}),/拿掉過/);assert.match(recentText({rule:'new'}),/不在曲庫/);
+});
+
+test('最近整理：沒有不確定的歌，就不放那顆按鈕',async()=>{
+ const make=unsure=>setup({reply:{catalogReviewList:xmas,catalogRecent:{items:[],total:0,summary:{total:0,same:0,unsure,waiting:0,issues:0}}}}),none=make(0);await none.open();none.home.go('recent');await tick();assert.doesNotMatch(none.home.html(),/AI 不確定的/);assert.match(none.home.html(),/本來就有的/);
+ const some=make(2);await some.open();some.home.go('recent');await tick();assert.match(some.home.html(),/AI 不確定的 2/);
 });
 
 test('時間寫短：今天、昨天、月/日；隔年才寫年份',()=>{

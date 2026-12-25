@@ -1,10 +1,10 @@
 -- 共同曲庫自動整理（12.26-CAT.1）：主播加歌或改歌的當下就決定接到哪裡，不用總裁一筆一筆審。
 --  same    曲庫已經有 → 接上
---  version 同一位歌手的別的版本、cover 別人翻唱 → 放在同一首底下
+--  version 同一位歌手的別的版本、cover 主播寫了原唱是誰的翻唱 → 放在同一首底下
 --  fix     主播把自己這首的錯字改好 → 曲庫跟著改
---  new     曲庫沒有 → 直接加進曲庫
+--  new     曲庫沒有、或只是歌名一樣但歌手不同 → 直接加進曲庫，自己一首
 --  skip    沒有歌名或歌手的；off 總裁從曲庫拿掉過的 → 不放進曲庫（主播歌本照樣能用）
---  wait    同歌名但不同歌手等看不準的 → 排給 AI；AI 也不確定就先當成不同的歌
+--  wait    歌手可能是藝名或打錯字、歌名只差一個字等看不準的 → 排給 AI；AI 也不確定就先當成不同的歌
 -- AI 接在現有的「新歌自動分析」上：同一個排程、同一把 Gemini 免費金鑰、額度用完就停到隔天，不會改用付費。
 -- 只寫曲庫的資料，不動主播歌本上的字；不改 papa_v2_revision，不會讓大家的畫面重新讀資料。
 -- 回滾：ops/catalog-auto-judge-rollback-20261226.sql
@@ -92,13 +92,14 @@ drop trigger if exists papa_catalog_link_gone_t on papa_catalog_song_links;
 create trigger papa_catalog_link_gone_t after delete on papa_catalog_song_links for each row execute function papa_catalog_link_moved();
 
 -- ── 判斷 ──
--- answer 是 AI 的答案：{"work":"same|different|unsure","variantId":"像哪一首","singer":"same|different","original":true|false,"right":"new|old","labelSinger":"","performer":""}
+-- 同歌名不代表同一首（梁靜茹和棉子的《勇氣》是兩首歌）：歌手不同就分開放，不猜是不是翻唱；主播自己寫了原唱是誰，才放到原唱底下。
+-- AI 只看「是不是同一位歌手的同一首，只是寫法不同」。answer 是 AI 的答案：{"work":"same|different|unsure","variantId":"哪一首","right":"new|old","labelSinger":"","performer":""}
 create or replace function papa_catalog_auto_judge(chosen uuid,answer jsonb default null) returns text
 language plpgsql security definer set search_path=public as $$
 declare
  c papa_catalog_candidates;hit papa_catalog_variants;song jsonb;m text[];peers uuid[];
  title_value text;artist_value text;label text;language_value text;performer text;key text;vkey text;
- singers text[];typed text[];singer text;linked uuid;target uuid;family uuid;rule text;person boolean=false;
+ singers text[];typed text[];singer text;linked uuid;target uuid;family uuid;rule text;person boolean=false;known boolean;options jsonb;
  letters constant text='[A-Za-zÀ-ɏḀ-ỿ0-9㐀-鿿豈-﫿ㄅ-ㄯぁ-んァ-ヶ가-힣ก-๛Ѐ-ӿ]';
 begin
  perform pg_advisory_xact_lock(hashtext('papa_catalog_judge'));
@@ -167,10 +168,6 @@ begin
   if rule is null and c.preferred_family is not null and exists(select 1 from papa_catalog_families where id=c.preferred_family and active) then
    family=c.preferred_family;rule=case when vkey in ('original','cover') then 'cover' else 'version' end;
   end if;
-  -- 寫明是翻唱，曲庫這個歌名又只有一首 → 那首的翻唱
-  if rule is null and vkey='cover' and (select count(distinct family_id) from papa_catalog_variants where id=any(peers))=1 then
-   select family_id into family from papa_catalog_variants where id=any(peers) limit 1;rule='cover';
-  end if;
   -- 主播把自己這首的錯字改好（曲庫那筆只有這位主播在用、總裁沒動過）→ 曲庫跟著改，不多出一首
   if rule is null and linked is not null and not papa_catalog_human_touched(linked)
    and not exists(select 1 from papa_catalog_song_links l join papa_v2_entities e on e.kind='songs' and e.id=l.song_id where l.variant_id=linked and l.song_id<>c.song_id) then
@@ -185,28 +182,24 @@ begin
    end if;
   end if;
 
-  -- 剩下看不準的（同歌名不同歌手、歌名只差一個字、版本欄像人名）→ 等 AI；AI 答完再回來這裡
-  if rule is null and (peers is not null or exists(select 1 from papa_catalog_look_alikes(title_value,artist_value))) then
-   if answer is null then
-    insert into papa_catalog_ai_jobs(candidate_id,ask) values(c.id,jsonb_build_object('title',title_value,'artist',artist_value,'version',label,'language',language_value,
-     'options',(select coalesce(jsonb_agg(v.id),'[]') from papa_catalog_look_alikes(title_value,artist_value) v)))
+  -- 剩下看不準的才問 AI，答完再回來這裡：歌手的名字曲庫沒見過（可能是藝名、英文名、打錯字）、同一位歌手歌名只差一個字、版本欄像人名。
+  -- 歌手在曲庫有別的歌、名字也一樣寫 → 就是另一位歌手，不用問
+  if rule is null then
+   known=exists(select 1 from papa_catalog_variants v where v.active and papa_catalog_normalize(v.artist)=papa_catalog_normalize(artist_value) and papa_catalog_normalize(v.title)<>key);
+   select jsonb_agg(v.id) into options from papa_catalog_look_alikes(title_value,artist_value) v where person or not known or papa_catalog_normalize(v.artist)=papa_catalog_normalize(artist_value);
+   if options is not null and answer is null then
+    insert into papa_catalog_ai_jobs(candidate_id,ask) values(c.id,jsonb_build_object('title',title_value,'artist',artist_value,'version',label,'language',language_value,'options',options))
      on conflict(candidate_id) do update set ask=excluded.ask,attempts=0,claimed_at=null,last_error='',created_at=now();
     return 'wait';
    end if;
-   if answer->>'work'='same' then
-    select v.* into hit from papa_catalog_variants v join papa_catalog_families f on f.id=v.family_id and f.active where v.active and v.id::text=answer->>'variantId';
+   if options is not null and answer->>'work'='same' then
+    select v.* into hit from papa_catalog_variants v where v.active and v.id::text=answer->>'variantId' and options ? v.id::text;
     if found then
-     family=hit.family_id;
-     if papa_catalog_artist_set(hit.artist)=singers or answer->>'singer'='same' then
-      -- 同一位歌手，只是歌名或人名寫法不同 → 用曲庫的寫法
-      artist_value=hit.artist;singers=papa_catalog_artist_set(hit.artist);
-      select v.id into target from papa_catalog_variants v where v.family_id=family and v.active and papa_catalog_artist_set(v.artist)=singers
-       and (papa_catalog_version_key(v.version_label,v.version_kind)=vkey or papa_catalog_version_key(v.version_label,v.version_kind) in ('original','cover') and vkey in ('original','cover')) order by (v.id=hit.id) desc,v.created_at limit 1;
-      rule=case when target is not null then 'same' else 'version' end;
-     else
-      rule=case when vkey in ('original','cover') then 'cover' else 'version' end;
-      if rule='cover' then label=case when (answer->>'original')::boolean then '原版' else '翻唱' end;end if;
-     end if;
+     -- 同一位歌手，只是歌名或人名寫法不同 → 用曲庫的寫法
+     family=hit.family_id;artist_value=hit.artist;singers=papa_catalog_artist_set(hit.artist);
+     select v.id into target from papa_catalog_variants v where v.family_id=family and v.active and papa_catalog_artist_set(v.artist)=singers
+      and (papa_catalog_version_key(v.version_label,v.version_kind)=vkey or papa_catalog_version_key(v.version_label,v.version_kind) in ('original','cover') and vkey in ('original','cover')) order by (v.id=hit.id) desc,v.created_at limit 1;
+     rule=case when target is not null then 'same' else 'version' end;
     end if;
    end if;
   end if;
@@ -245,8 +238,8 @@ begin
   values(c.streamer_id,c.song_id,target,case when trim(coalesce(song->>'lyrics',''))<>'' then 'own' else 'shared' end,nullif(song->>'lyrics',''))
   on conflict(streamer_id,song_id) do update set variant_id=excluded.variant_id;
  update papa_catalog_candidates set status='approved',reviewed_by='auto:'||case when answer->>'work'='unsure' and rule='new' then 'unsure' else rule end,reviewed_at=now(),review_group=null,updated_at=now() where id=c.id;
- -- AI 說新的寫法才對 → 曲庫的錯字一起改正（總裁改過的不動）
- if rule='same' and answer->>'right'='new' and not papa_catalog_human_touched(target) then
+ -- 歌名只差一個字、AI 說主播這次打的才對 → 曲庫的錯字一起改正（總裁親手改過歌名的不動）
+ if rule='same' and answer->>'right'='new' and not exists(select 1 from papa_catalog_audit a where a.variant_id=target and a.action='update_variant' and a.actor_id<>'system') then
   select * into hit from papa_catalog_variants where id=target;
   if papa_catalog_one_char_apart(papa_catalog_normalize(hit.title),key) then
    update papa_catalog_variants set title=title_value,updated_at=clock_timestamp() where family_id=family and active and title=hit.title;
@@ -424,6 +417,7 @@ begin
    'variant',case when v.id is not null then jsonb_build_object('variantId',v.id,'familyId',v.family_id,'title',v.title,'artist',v.artist,'versionLabel',v.version_label,'versionKind',v.version_kind,'language',coalesce(l.name,v.language_text),'performerType',coalesce(p.name,v.performer_type_text),'updatedAt',v.updated_at,
     'versions',(select count(*) from papa_catalog_variants x where x.family_id=v.family_id and x.active)) end,
    'beside',case when c.reviewed_by in ('auto:version','auto:cover') then (select jsonb_build_object('variantId',x.id,'title',x.title,'artist',x.artist,'versionLabel',x.version_label) from papa_catalog_variants x where x.family_id=v.family_id and x.active and x.id<>v.id order by x.created_at limit 1)
+    when c.reviewed_by='auto:new' then (select jsonb_build_object('variantId',x.id,'title',x.title,'artist',x.artist,'versionLabel',x.version_label) from papa_catalog_variants x where x.active and x.family_id<>v.family_id and papa_catalog_normalize(x.title)=papa_catalog_normalize(v.title) order by x.created_at,x.id limit 1)
     when c.reviewed_by='auto:unsure' then (select jsonb_build_object('variantId',x.id,'title',x.title,'artist',x.artist,'versionLabel',x.version_label) from papa_catalog_look_alikes(c.title,c.artist) x where x.family_id is distinct from v.family_id limit 1) end)) row_json
   from papa_catalog_candidates c left join papa_catalog_song_links s on s.streamer_id=c.streamer_id and s.song_id=c.song_id and s.source_hash=c.source_hash
   left join papa_catalog_variants v on v.id=s.variant_id and v.active left join papa_catalog_languages l on l.id=v.language_id left join papa_catalog_performer_types p on p.id=v.performer_type_id

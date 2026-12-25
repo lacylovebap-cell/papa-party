@@ -45,18 +45,27 @@ test('主播加歌、改歌的當下就放好；看不準的才留給 AI',async 
   for(const [i,[title,artist]] of [['(≧ω≦)/','ヾ(@^▽^@)ノ'],['測試','test'],['test 1','我']].entries())assert.equal((await save('x'+i,'papa',title,artist)).status,'removed',title);
   for(const [i,[title,artist]] of [['Let It Go','Idina Menzel'],['ก็เลิกกันแล้ว','เบล'],['사랑했지만','김광석'],['11','隊長'],['Лебединое озеро','ДДТ']].entries())assert.equal((await save('y'+i,'papa',title,artist)).by,'auto:new',title);
  });
- await t.test('AI：同歌名不同歌手才問；答案照著放，沒把握就先當成不同的歌',async()=>{
+ await t.test('同歌名、歌手不同就是不同首：分開放，不猜翻唱；曲庫認得的歌手連 AI 都不用問',async()=>{
+  const brave=await old('勇氣','梁靜茹',{type:'女歌手'});await old('一點點','棉子',{type:'女歌手'});
+  r=await save('g1','papa','勇氣','棉子');assert.equal(r.by,'auto:new');assert.notEqual(r.family,brave.family);const mian=r.vid;
+  r=await save('g2','tree','勇氣','棉子',{version:'翻唱'});assert.deepEqual([r.by,r.vid],['auto:same',mian],'同一位歌手，多寫翻唱還是同一首');
+  r=await save('g3','tree','知足','梁靜茹',{version:'翻唱'});assert.deepEqual([r.by,r.ver],['auto:new','翻唱'],'只寫翻唱、沒寫原唱是誰：留著翻唱兩個字，自己一首');assert.notEqual(r.family,enough.family);
+  assert.equal((await q('select count(*)::int n from papa_catalog_ai_jobs'))[0].n,0);
+ });
+ await t.test('AI 只看是不是同一位歌手的同一首、寫法不同；沒把握就先分開',async()=>{
   r=await save('a1','papa','秘密','黎瑞恩');assert.equal(r.status,'pending');assert.equal(await rpc('papa_song_analysis_due'),true,'有歌在等，排程才會叫 AI');
   const [ask]=await rpc('papa_catalog_ai_claim',[5]);assert.deepEqual([ask.candidateId,ask.title,ask.artist,ask.options.map(o=>o.variantId)],[r.cid,'秘密','黎瑞恩',[secret.id]]);assert.deepEqual(await rpc('papa_catalog_ai_claim',[5]),[],'領走的 10 分鐘內不重複問');
   assert.equal(await answer(r.cid,{work:'different',performer:'女歌手'}),'new');r=await state('a1');assert.deepEqual([r.by,r.type],['auto:new','女歌手']);assert.notEqual(r.family,secret.family);assert.equal((await save('a2','tree','秘密','黎瑞恩')).by,'auto:same','下一位打一樣的不用再問');
-  r=await save('a3','papa','知足','梁靜茹');await answer(r.cid,{work:'same',variantId:enough.id,singer:'different',original:false,performer:'女歌手'});r=await state('a3');assert.deepEqual([r.by,r.ver,r.family,r.title],['auto:cover','翻唱',enough.family,'知足']);
-  r=await save('a4','tree','告白氣求','周杰倫');assert.equal(r.status,'pending');const ball=(await state('m1')).vid;await answer(r.cid,{work:'same',variantId:ball,singer:'same',right:'old'});r=await state('a4');assert.deepEqual([r.vid,r.title],[ball,'告白氣球'],'打錯字接到對的那首');
+  r=await save('a3','papa','知足','Mayday');assert.equal(r.status,'pending');await answer(r.cid,{work:'same',variantId:enough.id,right:'old'});r=await state('a3');assert.deepEqual([r.by,r.vid,r.artist],['auto:same',enough.id,'五月天'],'英文名認得是同一位');
+  r=await save('a4','tree','告白氣求','周杰倫');assert.equal(r.status,'pending');const ball=(await state('m1')).vid;await answer(r.cid,{work:'same',variantId:ball,right:'old'});r=await state('a4');assert.deepEqual([r.vid,r.title],[ball,'告白氣球'],'打錯字接到對的那首');
   r=await save('a5','papa','稻香','群星');await answer(r.cid,{work:'unsure'});assert.equal((await state('a5')).by,'auto:unsure');
-  r=await save('a6','papa','聖誕結','某某某',{version:'阿寶'});assert.equal(r.status,'pending','版本欄像人名但曲庫沒有這個人 → 問 AI');await answer(r.cid,{work:'same',variantId:xmas.id,singer:'different',labelSinger:'阿寶'});r=await state('a6');assert.deepEqual([r.artist,r.ver,r.family],['阿寶','翻唱',xmas.family]);
+  r=await save('a6','papa','聖誕結','陳奕迅',{version:'阿寶'});assert.equal(r.status,'pending','版本欄像人名但曲庫沒有這個人 → 問 AI');await answer(r.cid,{work:'different',labelSinger:'阿寶'});r=await state('a6');assert.deepEqual([r.by,r.artist,r.ver,r.family],['auto:cover','阿寶','翻唱',xmas.family],'主播寫了原唱是誰，才放在原唱底下');
+  r=await save('a7','papa','聖誕結','某某某',{version:'阿貴'});await answer(r.cid,{work:'different',labelSinger:'阿貴'});r=await state('a7');assert.deepEqual([r.by,r.artist,r.ver],['auto:new','阿貴','翻唱']);assert.notEqual(r.family,xmas.family,'原唱對不上就不放一起');
+  r=await save('a8','papa','知足','陌生人');await answer(r.cid,{work:'same',variantId:xmas.id});r=await state('a8');assert.equal(r.by,'auto:new','AI 說了一首沒問它的，不算數');
  });
- await t.test('AI 說新的寫法才對：曲庫的錯字一起改；總裁動過的不改',async()=>{
-  const wrong=await old('愛在記億中找你','林峯');r=await save('w1','papa','愛在記憶中找你','林峯');assert.equal(await answer(r.cid,{work:'same',variantId:wrong.id,singer:'same',right:'new'}),'fix');assert.equal((await state('w1')).title,'愛在記憶中找你');assert.equal((await q('select title from papa_catalog_families where id=$1',[wrong.family]))[0].title,'愛在記憶中找你');
-  const kept=await old('總裁寫的歌名','甲乙');await q("insert into papa_catalog_audit(actor_id,action,variant_id,details) values('president','update_variant',$1,'{}')",[kept.id]);r=await save('w2','papa','總裁寫的歌明','甲乙');assert.equal(await answer(r.cid,{work:'same',variantId:kept.id,singer:'same',right:'new'}),'same');assert.equal((await state('w2')).title,'總裁寫的歌名');
+ await t.test('AI 說主播這次打的才對：曲庫的錯字一起改；總裁親手改過的不改',async()=>{
+  const wrong=await old('愛在記億中找你','林峯');await q("insert into papa_catalog_audit(actor_id,action,variant_id,details) values('president','approve_new',$1,'{}')",[wrong.id]);r=await save('w1','papa','愛在記憶中找你','林峯');assert.equal(await answer(r.cid,{work:'same',variantId:wrong.id,right:'new'}),'fix');assert.equal((await state('w1')).title,'愛在記憶中找你');assert.equal((await q('select title from papa_catalog_families where id=$1',[wrong.family]))[0].title,'愛在記憶中找你');
+  const kept=await old('總裁寫的歌名','甲乙');await q("insert into papa_catalog_audit(actor_id,action,variant_id,details) values('president','update_variant',$1,'{}')",[kept.id]);r=await save('w2','papa','總裁寫的歌明','甲乙');assert.equal(await answer(r.cid,{work:'same',variantId:kept.id,right:'new'}),'same');assert.equal((await state('w2')).title,'總裁寫的歌名');
  });
  await t.test('等 AI 的時候主播又改了：舊的答案不算數，佇列也清乾淨',async()=>{
   r=await save('q1','papa','秘密','小路人');const before=r.cid;await rpc('papa_catalog_ai_claim',[5]);r=await save('q1','papa','秘密','張震嶽');assert.equal(r.by,'auto:same');assert.equal(await answer(before,{work:'different'}),null);assert.equal((await state('q1')).vid,secret.id);assert.equal((await q('select count(*)::int n from papa_catalog_ai_jobs'))[0].n,0);
@@ -92,6 +101,7 @@ test('主播加歌、改歌的當下就放好；看不準的才留給 AI',async 
   const all=await rpc('papa_catalog_recent',[50,0,'']),same=await rpc('papa_catalog_recent',[50,0,'same']),unsure=await rpc('papa_catalog_recent',[50,0,'unsure']);
   assert.equal(all.total,all.summary.total);assert.equal(same.total,same.summary.same);assert.ok(all.rows.every(x=>x.rule!=='same'));assert.ok(same.rows.every(x=>x.rule==='same'));assert.ok(unsure.rows.every(x=>x.rule==='unsure'));
   const cover=all.rows.find(x=>x.title==='聖誕結'&&x.versionLabel==='張碧晨');assert.deepEqual([cover.variant.artist,cover.beside.artist,cover.streamerId],['張碧晨','陳奕迅','tree']);assert.ok(!JSON.stringify(all).includes('lyrics'));
+  const apart=all.rows.find(x=>x.songId==='g1');assert.deepEqual([apart.rule,apart.variant.artist,apart.beside.artist],['new','棉子','梁靜茹'],'同名不同首也看得出是跟誰同名');assert.ok(!all.rows.find(x=>x.songId==='k1').beside);
   const page=await rpc('papa_catalog_recent',[5,5,'']);assert.deepEqual(page.rows.map(x=>x.id),all.rows.slice(5,10).map(x=>x.id));await assert.rejects(rpc('papa_catalog_recent',[51,0,'']),/LIMIT/);
  });
  await t.test('不會通知待審、不會讓大家的畫面重讀；判斷出錯也不影響主播存歌',async()=>{
