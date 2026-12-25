@@ -51,11 +51,17 @@ export const spell=(q,holes,chars)=>{const word=[...q.b];holes.forEach((at,k)=>{
 export const gain=(streak,hints)=>Math.max(0,10-3*hints)+(streak>=3?5:0);
 export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵喵大偵探':score>=40?'見習小貓':'剛睡醒的小貓';
 
+// 骰子的樣式平常是 app.js 一開始就載好的。頁面開著很久沒重整時，舊的 app.js 會配到新的這個檔案，少了那份樣式，骰子會整個看不見；沒有（或沒載成功）就自己補上。
+export function ensureDiceStyle(document){
+ if(document.querySelector('link[href*="dice-cat.css"]')?.sheet)return false;
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);return true;
+}
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.26-FATE.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
+ ensureDiceStyle(document);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
  dialog.innerHTML='<div class="gm-win"><header class="gm-head"><img class="gm-face" alt="阿碧"><h2 class="gm-title"></h2><span class="gm-wallet" title="小魚罐"></span><button type="button" class="gm-ic" data-gm="min" aria-label="縮小成泡泡">—</button><button type="button" class="gm-ic" data-gm="close" aria-label="關閉">✕</button></header><div class="gm-body"></div><div class="gm-layer"></div><div class="gm-toast" role="status"></div></div>';
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';

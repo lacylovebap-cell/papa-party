@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {appContext} from './support/app-deps.js';
 import {spin,diceHtml,rollFace,createDiceSound,createDiceTray,TRAY_COUNTS,ROLL_MS} from '../src/dice-cat.js';
 import {diceResult,DICE_COUNTS} from '../src/dice-game.js';
+import {ensureDiceStyle} from '../src/games.js';
 import {queueAddNotes,queueAddShape} from '../src/queue-add.js';
 import {abiMuted} from '../src/abi.js';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8'),app=read('src/app.js'),h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -60,6 +61,16 @@ test('小遊戲阿碧骰子：可以選 1、3、5 顆，加總點數、數阿碧
  assert.deepEqual(diceResult([1,3,6]),{sum:10,cats:1,title:'',lucky:false});assert.equal(diceResult([4,4,4]).title,'3 顆都是 4！');assert.equal(diceResult([1,1,1]).title,'3 隻阿碧到齊！');
  assert.equal(diceResult([2,5,3,4,6]).title,'順子！');assert.equal(diceResult([1,2,3]).title,'','三顆不算順子');assert.equal(diceResult([1,1,1,1,1]).sum,5);
  const games=read('src/games.js');assert.match(games,/data-gm=\\?"dice\\?"/);assert.match(games,/if\(S\.screen==='dice'\)\{if\(!body\.querySelector\('\.dg-tray'\)\)/,'小魚數字更新不會打斷正在滾的骰子');
+});
+
+test('頁面開很久沒重整：舊頁面沒有骰子的樣式時，小遊戲自己補上，骰子才不會整個看不見；已經有就不重複載',()=>{
+ const page=link=>{const added=[];return {added,querySelector:q=>q.includes('dice-cat.css')?link:null,createElement:()=>({}),head:{append:x=>added.push(x)}};};
+ const old=page(null);assert.equal(ensureDiceStyle(old),true);assert.equal(old.added.length,1);assert.equal(old.added[0].rel,'stylesheet');assert.match(old.added[0].href,/\/src\/dice-cat\.css\?v=/);
+ const broken=page({sheet:null});assert.equal(ensureDiceStyle(broken),true,'那份樣式沒載成功也補一次');
+ const ready=page({sheet:{}});assert.equal(ensureDiceStyle(ready),false);assert.equal(ready.added.length,0);
+ // 兩個地方要載同一個版本，才不會抓到兩份不一樣的。
+ const version=file=>read(file).match(/dice-cat\.css\?v=([^']+)'/)[1];assert.equal(version('src/games.js'),version('src/app.js'));
+ assert.match(read('src/games.js'),/document\.head\.append\(style\);\s*ensureDiceStyle\(document\);/,'打開小遊戲時真的有做這個檢查');
 });
 
 const now=Date.parse('2026-12-25T13:00:00Z'),ago=hours=>new Date(now-hours*3600000).toISOString(),done=(songId,hours)=>({songId,status:'completed',at:ago(hours),completedAt:ago(hours)});
