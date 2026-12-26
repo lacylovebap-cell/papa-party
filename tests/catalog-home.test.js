@@ -1,4 +1,4 @@
-// 共同曲庫頁（12.26-CAT.1）：畫面文字、按鈕送出的內容、主播看不到總裁的東西、慢回來的資料不會蓋掉新的。
+// 共同曲庫頁（12.26-CAT.5）：畫面文字、按鈕送出的內容、主播看不到總裁的東西、慢回來的資料不會蓋掉新的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,16 +11,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function setup({president=true,reply={},offline=false,confirm=true}={}){
  const calls=[],toasts=[],modals=[],added=[],reported=[];let templates=null,identity='a',refreshed=0;
  const node=()=>({innerHTML:'',textContent:'',dataset:{},hidden:false,isConnected:true,open:false,handlers:{},closed:0,close(){this.open=false;this.closed++;},addEventListener(type,fn){(this.handlers[type]??=[]).push(fn);},querySelector:()=>null,querySelectorAll:()=>[],focus(){}});
- const dialog=node(),find=node(),input=Object.assign(node(),{value:''}),people=node(),result=node();let form=null;
- const doc={activeElement:null,head:{append(){}},createElement:()=>node(),addEventListener(){},querySelector(sel){
-  if(sel==='#dialog')return dialog;if(sel==='#modal-form')return form;if(sel==='#dialog [data-ch-find]')return find;if(sel==='#dialog [name=find]')return input;if(sel==='#dialog [data-ch-people]')return people;if(sel==='#dialog .chd-result')return result;if(sel==='#dialog [data-id=fixFind]')return dialog.fixFind??=node();return null;}};
+ const dialog=node(),find=node(),input=Object.assign(node(),{value:''}),people=Object.assign(node(),{dataset:{chPeople:'v1'}}),result=node(),listeners={};let form=null,dom=false;
+ // 清單裡展開「誰在唱」要用到的那一塊；其他測試不需要真的畫面
+ const page=Object.assign(node(),{dataset:{ch:'home'},querySelector:sel=>['[data-ch-body]','[data-ch-top]'].includes(sel)?Object.assign(node(),{contains:()=>false}):null,querySelectorAll:sel=>sel==='[data-ch-people]'?[people]:[]});
+ const doc={activeElement:null,head:{append(){}},createElement:()=>node(),addEventListener(type,fn){(listeners[type]??=[]).push(fn);},querySelector(sel){if(sel==='[data-ch]')return dom?page:null;
+  if(sel==='#dialog')return dialog;if(sel==='#modal-form')return form;if(sel==='#dialog [data-ch-find]')return find;if(sel==='#dialog [name=find]')return input;if(sel==='#dialog .chd-result')return result;if(sel==='#dialog [data-id=fixFind]')return dialog.fixFind??=node();return null;}};
  const home=createCatalogHome({document:doc,h,toast:m=>toasts.push(m),confirm:()=>confirm,isSuper:()=>president,offline:()=>offline,identity:()=>identity,refresh:()=>refreshed++,
   api:async body=>{calls.push(body);const r=typeof reply==='function'?reply(body,calls):reply[body.op];const v=await(typeof r==='function'?r(body):r);if(v instanceof Error)throw v;return v===undefined?{}:v;},
   modal:(title,body,submit,label)=>{dialog.open=true;form=submit?Object.assign(node(),{elements:{pick:{},how:{value:/value="same" checked/.test(body)?'same':'versions'},artist:{value:(body.match(/name="artist"[^>]*value="([^"]*)"/)||[])[1]??''},versionLabel:{value:(body.match(/name="versionLabel"[^>]*value="([^"]*)"/)||[])[1]??''},performerType:{value:''}}}):null;modals.push({title,body,submit,label});},
   field:(name,label,value='')=>'<input name="'+name+'" value="'+h(value)+'">',area:(name,label,value='')=>'<textarea name="'+name+'">'+h(value)+'</textarea>',check:(name,label,on)=>'<input type="checkbox" name="'+name+'" '+(on?'checked':'')+'>',
   nativeSelect:(name,label,options,value)=>'<select name="'+name+'">'+options.map(([id,text])=>'<option value="'+h(id)+'" '+(id===value?'selected':'')+'>'+h(text)+'</option>').join('')+'</select>',
   songLabel:s=>s.title+'－'+s.artist,streamerName:id=>({papa:'怕怕',tree:'樹兒'})[id]||'',templates:()=>templates,setTemplates:t=>{templates=t;},addRows:(rows,done)=>{added.push(rows);return done(rows.map(r=>r.variantId));},practice:async()=>true,report:row=>reported.push(row),eventText:row=>'<'+row.action+'>'});
- return {home,calls,toasts,modals,added,reported,dialog,find,people,result,get form(){return form;},get modal(){return modals.at(-1);},get refreshed(){return refreshed;},setIdentity:v=>{identity=v;},
+ return {home,calls,toasts,modals,added,reported,dialog,find,people,result,get form(){return form;},get modal(){return modals.at(-1);},get refreshed(){return refreshed;},setIdentity:v=>{identity=v;},inPage:()=>{dom=true;},tick:id=>{for(const fn of listeners.change)fn({target:{closest:()=>true,dataset:{chPick:id}}});},
   pick:value=>{for(const fn of form.handlers.change||[])fn({target:{name:'pick',value}});},open:async()=>{home.html();await tick();await tick();return home.html();}};
 }
 const families=(...list)=>({items:list.map(([id,title,...variants])=>({id,title,variants:variants.map(v=>({variantId:v.id,familyId:id,title,versionKind:'original',versionLabel:'',language:'華語',performerType:'男歌手',streamerCount:1,updatedAt:'t-'+v.id,...v}))})),total:list.length,filters:{languages:['華語','台語']}});
@@ -29,14 +31,14 @@ const xmas=families(['f1','聖誕結',{id:'v1',artist:'陳奕迅'},{id:'v2',arti
 test('打開只讀一次；總裁看得到核對的狀況，主播看不到',async()=>{
  const u=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,look:0,queued:2,issues:1},checks:[]}}}),html=await u.open();
  assert.equal(u.calls.length,1,'打開一頁只有一次讀取');assert.deepEqual(plain(u.calls[0]),{op:'catalogReviewList',status:'families',withAuto:true,q:'',language:'',versionKind:'',versionLabel:'',membership:'all',sort:'newest',lyricsFilter:'all',limit:20,offset:0,management:true});
- assert.match(html,/正在核對 2 首新歌/);assert.doesNotMatch(html,/都核對好了/,'還在查就不說都好了');assert.match(html,/最近加的 48 首/);assert.match(html,/主播回報 1 則/);assert.match(html,/data-id="menu"/);
- const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,look:0,queued:0,issues:0},checks:[]}}}),done=await calm.open();assert.match(done,/新歌都核對好了/);assert.doesNotMatch(done,/正在核對|主播回報|要妳看一下/);
+ assert.match(html,/正在核對 2 首新歌/);assert.doesNotMatch(html,/都核對好了/,'還在查就不說都好了');assert.match(html,/>最近加的 48</);assert.match(html,/>主播回報 1</);
+ const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:48,look:0,queued:0,issues:0},checks:[]}}}),done=await calm.open();assert.match(done,/新歌都核對好了/);assert.doesNotMatch(done,/正在核對|要妳看一下|舊歌要確認/);assert.match(done,/>主播回報</,'沒有新的就不寫數字');
  u.home.html();u.home.html();await tick();assert.equal(u.calls.length,1,'畫面重畫不會再讀');
  calm.home.state().home.q='聖誕結';assert.doesNotMatch(calm.home.html(),/都核對好了/,'找歌的時候只看結果');
  const s=setup({president:false,reply:{catalogReviewList:xmas}}),mine=await s.open();
- assert.doesNotMatch(mine,/核對|data-id="menu"|主播回報/);assert.match(mine,/我回報過的問題/);
+ assert.doesNotMatch(mine,/核對|主播回報|拿掉|改資料|合併|歌詞/);assert.match(mine,/我回報過的問題/);
  for(const go of ['look','recent','off','templates','history'])s.home.go(go);assert.equal(s.home.state().section,'home','主播不能切到總裁的畫面');
- for(const verb of ['fix','edit','lyrics','merge','off','adopt','tplAdd','look','lookType','lookEdit','lookLeave','recentSong'])await s.home.act(verb,'v1:0');assert.equal(s.calls.length,1,'主播按不到總裁的動作');
+ for(const verb of ['fix','edit','lyrics','merge','off','adopt','tplAdd','look','lookType','lookEdit','lookLeave'])await s.home.act(verb,'v1:0');assert.equal(s.calls.length,1,'主播按不到總裁的動作');
 });
 
 // ── 要妳看一下 ──
@@ -84,13 +86,22 @@ test('歌名、歌手裡的特殊字元在卡片裡也只當文字；超過 3 �
  const bad=look({kind:'others',options:[{title:'<img src=x>',artist:'<b>壞</b>'}]},{title:'<img src=x>',artist:'"><script>'}),rows=[bad,look({kind:'none'},{id:'k2'}),look({kind:'none'},{id:'k3'}),look({kind:'none'},{id:'k4'})],u=withLook(rows,{catalogChecks:{items:rows,total:4,hasMore:false,summary:{look:4}}}),html=await u.open();
  assert.doesNotMatch(html,/<img src=x>|<b>壞|<script>/);assert.equal((html.match(/data-ch-card=/g)||[]).length,3);assert.match(html,/全部 4 首一起看/);u.home.go('look');await tick();await tick();assert.deepEqual(plain(u.calls.at(-1)),{op:'catalogChecks',kind:'',limit:10,offset:0,management:true});assert.equal((u.home.html().match(/data-ch-card=/g)||[]).length,4);
 });
-test('「⋯」打得開，每一項都在',async()=>{
- const items=html=>[...html.matchAll(/data-id="go" data-v="([a-z]+)"/g)].map(m=>m[1]),u=setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:2,old:5,queued:0,issues:1},checks:[]}}});await u.open();await u.home.act('menu');assert.deepEqual(items(u.modal.body),['look','old','recent','issues','off','templates','history']);
- const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:0,look:0,old:0,queued:0,issues:0},checks:[]}}});await calm.open();await calm.home.act('menu');assert.deepEqual(items(calm.modal.body),['recent','issues','off','templates','history'],'沒有要看的就不列');
+test('總裁的功能全部排出來，不藏在「⋯」裡',async()=>{
+ const items=html=>[...html.matchAll(/data-id="go" data-v="([a-z]+)"/g)].map(m=>m[1]),u=setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:0,old:5,queued:0,issues:1},checks:[]}}}),html=await u.open();assert.deepEqual(items(html),['recent','old','issues','off','templates','history']);assert.match(html,/>舊歌要確認 5</);assert.doesNotMatch(html,/⋯|data-id="menu"/);
+ const calm=setup({reply:{catalogReviewList:{...xmas,auto:{total:0,look:0,old:0,queued:0,issues:0},checks:[]}}});assert.deepEqual(items(await calm.open()),['recent','issues','off','templates','history'],'沒有要看的就不列');
+ const busy=setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:1,old:0,queued:0,issues:0},checks:[look({kind:'none'})]}}});assert.deepEqual(items(await busy.open()),['recent','issues','off','templates','history'],'有要看的卡片時，功能也都還在');
+});
+test('每首歌的功能直接排在那一首上，不用再點開；前面沒有佔位置的字塊',async()=>{
+ const acts=html=>html.split('<section').slice(1).map(x=>[...x.split('</section>')[0].matchAll(/<button[^>]*data-id="([a-zA-Z]+)"[^>]*>(.*?)<\/button>/g)].map(m=>m[1]+' '+m[2].replace(/<[^>]*>/g,'')));
+ const list=families(['f1','稻香',{id:'v1',artist:'周杰倫',alreadyAdded:false,hasSharedLyrics:false,lyricProposalCount:2}],['f2','晴天',{id:'v2',artist:'周杰倫',alreadyAdded:true,hasSharedLyrics:true,streamerCount:0}]),u=setup({reply:{catalogReviewList:list}}),html=await u.open();
+ assert.deepEqual(acts(html),[['people 1 位主播在唱','add ＋ 加入','practice 待練','lyrics 加歌詞2','edit 改資料','merge 合併','off 拿掉'],['lyrics 歌詞','edit 改資料','merge 合併','off 拿掉']]);
+ assert.match(html,/✓ 我有了/);assert.match(html,/還沒有主播在唱/);assert.match(html,/aria-label="加歌詞：稻香，有 2 位主播的歌詞可以採用"/);assert.doesNotMatch(html,/ch-art|data-id="song"/);
+ const s=setup({president:false,reply:{catalogReviewList:list}}),mine=await s.open();assert.deepEqual(acts(mine),[['people 1 位主播在唱','add ＋ 加入','practice 待練','report 回報有錯'],['report 回報有錯']]);await s.home.act('report','v1');assert.equal(s.reported[0].title,'稻香');
+ await u.home.act('picking');assert.deepEqual(acts(u.home.html()),[[],[]],'一次選好幾首的時候只勾選，不放按鈕');assert.equal(u.modals.length,0);
 });
 test('曲庫原本的歌分開看，不跟新歌混在一起',async()=>{
  const old=look({kind:'ok',type:{typed:'',found:'男歌手'}},{id:'o1',kind:'library',title:'All For You',artist:'周興哲',performerType:'其他',streamerId:undefined,streamerCount:2}),u=setup({reply:{catalogReviewList:{...xmas,auto:{total:3,look:0,old:1,queued:0,issues:0},checks:[]},catalogChecks:{items:[old],total:1,summary:{look:0,old:1}},catalogCheckDecide:{ok:true}}}),html=await u.open();
- assert.match(html,/舊歌要確認 1 首/);assert.doesNotMatch(html,/data-ch-card/);u.home.go('old');await tick();await tick();assert.equal(u.calls.at(-1).kind,'library');const page=u.home.html();assert.match(page,/曲庫裡的歌 · 2 位主播在唱/);assert.match(page,/男歌手<small>查到的<\/small>/);
+ assert.match(html,/>舊歌要確認 1</);assert.doesNotMatch(html,/data-ch-card/);u.home.go('old');await tick();await tick();assert.equal(u.calls.at(-1).kind,'library');const page=u.home.html();assert.match(page,/曲庫裡的歌 · 2 位主播在唱/);assert.match(page,/男歌手<small>查到的<\/small>/);
  await u.home.act('lookType','o1:男歌手');assert.deepEqual(plain(u.calls.at(-1).fields),{performerType:'男歌手'});assert.equal(u.home.state().auto.old,0);
 });
 test('舊歌像打錯字：只問打錯的地方，不列換成別的歌手；新歌照樣都列',async()=>{
@@ -111,8 +122,7 @@ test('一首的小字只寫有用的；一首只有原版就不標「原版」�
  assert.equal(versionName({versionLabel:'',versionKind:'cover'}),'翻唱');assert.equal(versionName({versionLabel:'可愛版'}),'可愛版');assert.ok(isPlain({versionLabel:'原唱'}));assert.equal(songName({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'《知足》梁靜茹（翻唱）');assert.equal(whose({title:'知足',artist:'梁靜茹',versionLabel:'翻唱'}),'梁靜茹的《知足》（翻唱）');assert.equal(whose({title:'知足'}),'《知足》');
  const u=setup({reply:{catalogReviewList:xmas}}),html=await u.open(),[multi,one]=html.split('<section').slice(1);
  assert.match(multi,/原版/);assert.match(multi,/翻唱/);assert.doesNotMatch(one,/原版/);assert.match(one,/✓ 我有了/);assert.doesNotMatch(one,/data-id="add"/);
- await u.home.act('song','v1');assert.match(u.modal.body,/陳奕迅<\/b> <span class="ch-ver">原版/);await u.home.act('song','v3');assert.doesNotMatch(u.modal.body,/原版/,'單獨一首的可能是翻唱，不替它說是原版');
- const two=setup({reply:{catalogReviewList:families(['f','原來你什麼都不要',{id:'a',artist:'張惠妹'},{id:'b',artist:'迪克牛仔'}])}});assert.doesNotMatch(await two.open(),/原版/,'兩個都沒寫版本，就不說誰是原版');await two.home.act('song','b');assert.doesNotMatch(two.modal.body,/原版/);
+ const two=setup({reply:{catalogReviewList:families(['f','原來你什麼都不要',{id:'a',artist:'張惠妹'},{id:'b',artist:'迪克牛仔'}])}});assert.doesNotMatch(await two.open(),/原版/,'兩個都沒寫版本，就不說誰是原版');
 });
 
 test('歌名、歌手裡的特殊字元只當文字；清單裡不會出現歌詞',async()=>{
@@ -134,8 +144,8 @@ test('換帳號或換主播就重新開始，不留上一位的搜尋和勾選',
 
 test('一次選好幾首：換頁還記得，已經有的不會重複加',async()=>{
  const pages=[xmas,families(['f3','愛很簡單',{id:'v4',artist:'陶喆'}])],u=setup({president:false,reply:{catalogReviewList:b=>({...pages[b.offset/20],total:21,hasMore:!b.offset})}});await u.open();
- await u.home.act('picking');await u.home.act('song','v1');await u.home.act('song','v3');assert.deepEqual([...u.home.state().home.picked.keys()],['v1'],'主播選不到已經有的');
- await u.home.act('page','1');await u.home.act('song','v4');assert.match(u.home.html(),/選了 2 首/);await u.home.act('pickAdd');
+ await u.home.act('picking');u.tick('v1');u.tick('v3');assert.deepEqual([...u.home.state().home.picked.keys()],['v1'],'主播選不到已經有的');
+ await u.home.act('page','1');u.tick('v4');assert.match(u.home.html(),/選了 2 首/);await u.home.act('pickAdd');
  assert.deepEqual(u.added[0].map(r=>[r.variantId,r.title]),[['v1','聖誕結'],['v4','愛很簡單']]);assert.equal(u.home.state().home.picked.size,0);assert.equal(u.home.state().home.picking,false);
 });
 
@@ -145,13 +155,13 @@ test('頁碼：Enter／跳頁只收正整數，超過就到最後一頁，不會
  await assert.rejects(u.home.act('jump'),/第幾頁/);assert.equal(u.calls.length,4);
 });
 
-test('最近加的：平常不囉嗦，有特別的地方才講一句；點開就是那一首',async()=>{
+test('最近加的：平常不囉嗦，有特別的地方才講一句；放錯了、改資料直接按',async()=>{
  const v={variantId:'v9',title:'忘川',artist:'小曲兒',versionLabel:''};
  assert.equal(recentText({rule:'new',title:'忘川',artist:'小曲兒',variant:v}),'');assert.equal(recentText({rule:'new',variant:v,beside:{title:'忘川',artist:'辛曉琪'}}),'曲庫也有辛曉琪的《忘川》，歌手不同，分開放');
  assert.equal(recentText({rule:'cover',variant:{...v,versionLabel:'翻唱'},beside:{title:'聖誕結',artist:'陳奕迅'}}),'跟陳奕迅的《聖誕結》放在同一首底下');assert.equal(recentText({rule:'skip'}),'歌名或歌手沒寫清楚，沒有放進曲庫');assert.equal(recentText({rule:'off'}),'這首之前從曲庫拿掉過，沒有再放回去');assert.equal(recentText({rule:'new'}),'後來又改過，這筆已經不在曲庫');
  assert.equal(recentText({rule:'same',title:'你的揹包',artist:'陳奕迅',variant:{title:'你的背包',artist:'陳奕迅'}}),'主播寫的是《你的揹包》陳奕迅');
  const u=setup({reply:{catalogReviewList:xmas,catalogRecent:{items:[{id:'c1',rule:'new',checked:true,title:'忘川',artist:'小曲兒',streamerId:'tree',at:'2026-12-25T20:00:00Z',variant:v}],total:1,summary:{total:1,look:0,queued:0,issues:0}},catalogVariantInfo:{...v,active:true,updatedAt:'t'}}});await u.open();u.home.go('recent');await tick();await tick();
- const html=u.home.html();assert.match(html,/✓ 核對過/);assert.match(html,/樹兒加的/);await u.home.act('recentSong','v9');assert.equal(u.modal.title,'忘川');assert.doesNotMatch(u.modal.body,/還沒有主播在唱|加入我的歌本/,'不知道的不亂講');
+ const html=u.home.html();assert.match(html,/✓ 核對過/);assert.match(html,/樹兒加的/);assert.match(html,/data-id="fix" data-v="c1"[^>]*>放錯了</);assert.match(html,/data-id="edit" data-v="v9"/);assert.doesNotMatch(html,/主播在唱|＋ 加入|加歌詞/,'不知道的不亂講');await u.home.act('edit','v9');assert.equal(u.modal.title,'改資料');
 });
 test('時間寫短：今天、昨天、月/日；隔年才寫年份',()=>{
  const now=Date.parse('2026-12-26T02:00:00+08:00');
@@ -206,8 +216,9 @@ test('從曲庫拿掉要先確認；按取消就什麼都不送',async()=>{
 });
 test('誰在唱：寫主播的名字，不會出現代號；主播沒有「不是這首」',async()=>{
  const rooms={items:[{streamerId:'uuid-secret',streamerName:'咪醬',songs:[{title:'Honey',artist:'歌手',candidateId:'c9'}]},{streamerId:'papa',songs:[{title:'Honey',artist:'歌手',hidden:true}]}],total:2};
- const u=setup({reply:{catalogReviewList:xmas,catalogRooms:rooms}});await u.open();await u.home.act('people','v1');assert.match(u.people.innerHTML,/咪醬/);assert.match(u.people.innerHTML,/怕怕（藏起來了）/);assert.doesNotMatch(u.people.innerHTML,/uuid-secret|>papa/);assert.match(u.people.innerHTML,/data-id="fix" data-v="c9"/);
- const s=setup({president:false,reply:{catalogReviewList:xmas,catalogRooms:rooms}});await s.open();await s.home.act('people','v1');assert.doesNotMatch(s.people.innerHTML,/data-id="fix"/);
+ const u=setup({reply:{catalogReviewList:xmas,catalogRooms:rooms}});await u.open();u.inPage();await u.home.act('people','v1');assert.equal(u.modals.length,0,'在那一首下面展開，不開視窗');assert.match(u.people.innerHTML,/咪醬/);assert.match(u.people.innerHTML,/怕怕（藏起來了）/);assert.doesNotMatch(u.people.innerHTML,/uuid-secret|>papa/);assert.match(u.people.innerHTML,/data-id="fix" data-v="c9"/);
+ const s=setup({president:false,reply:{catalogReviewList:xmas,catalogRooms:rooms}});await s.open();s.inPage();await s.home.act('people','v1');assert.match(s.people.innerHTML,/咪醬/);assert.doesNotMatch(s.people.innerHTML,/data-id="fix"/);
+ await u.home.act('people','v1');assert.equal(u.people.innerHTML,'','再按一次就收起來');
 });
 test('主播回報、語言類型、變更紀錄都看得懂，也只當文字',async()=>{
  const u=setup({reply:{catalogReviewList:b=>b.status==='history'?{items:[{action:'update_variant',createdAt:'2026-12-04T01:00:00Z'}],total:1}:{...xmas,auto:{issues:1}},catalogIssues:{items:[{id:'i1',title:'循跡',issueType:'version_type',description:'<i>',status:'pending',streamerId:'tree',createdAt:'2026-12-04T01:00:00Z'}],total:1},catalogTemplates:{languages:[{id:'zh',name:'華語'},{id:'c',name:'貓語',active:false}],performerTypes:[]}}});await u.open();

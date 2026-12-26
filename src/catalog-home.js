@@ -1,4 +1,4 @@
-// 共同曲庫（12.26-CAT.3）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
+// 共同曲庫（12.26-CAT.5）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
 // 新歌的核對在資料庫和伺服器那邊自己跑，這裡不查、不在背景讀資料；
 // 只有打開這一頁、搜尋、翻頁、按按鈕的時候才讀。樣式寫在這個檔案裡，沒打開這一頁就不會下載。
 const KINDS={original:'原版',cover:'翻唱',live:'現場版',dj:'DJ版',remix:'改編版'};
@@ -102,7 +102,6 @@ html body #app#app .ch small,html dialog#dialog#dialog .chd small{color:inherit!
 html body #app#app .ch .ch-look-top h3 b{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:5px;padding:0 6px;border-radius:999px;background:var(--qp-main);color:#fff!important;font-size:13px}
 .ch-card{display:grid;gap:10px;padding:13px;border-radius:18px;border:1px solid color-mix(in srgb,var(--qp-acc) 42%,transparent);background:linear-gradient(150deg,color-mix(in srgb,var(--qp-acc) 16%,transparent),color-mix(in srgb,var(--qp-acc) 5%,transparent));transition:opacity .22s,transform .22s}
 .ch-card.gone{opacity:0;transform:translateX(26px)}
-.ch-card-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:center}
 .ch-card-top h4{margin:0;font-size:16.5px;line-height:1.35;overflow-wrap:anywhere}
 .ch-card-top p{font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
 .ch-why{font-size:14px;font-weight:700;line-height:1.5}
@@ -115,26 +114,31 @@ html body #app#app .ch .ch-pair :is(span,mark){color:var(--qp-text)!important;op
 .ch-answer{display:flex;flex-wrap:wrap;gap:8px}
 .ch-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:32px;padding:0 2px;font-size:13px}
 .ch-list{display:grid}
-.ch-art{position:relative;display:grid;place-items:center;flex:none;width:46px;height:46px;overflow:hidden;border-radius:13px;background:linear-gradient(140deg,color-mix(in oklab,var(--qp-acc) 60%,var(--ch-mix,#fff)),color-mix(in oklab,var(--qp-acc) 72%,#120a22));color:#fff;font-size:19px;font-weight:800;line-height:1;text-shadow:0 1px 3px #0007;user-select:none}
-.ch-art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 24% 14%,#fff5,transparent 46%)}
-.ch-art.small{width:38px;height:38px;border-radius:11px;font-size:16px}
-.ch-song{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--qp-line) 62%,transparent)}
+.ch-song{display:grid;gap:9px;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--qp-line) 62%,transparent)}
 .ch-song:first-child{border-top:0}
-.ch-song.many{align-items:start}
 .ch-song h3{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
-.ch-vers{display:grid;min-width:0}
-.ch-row{display:flex;align-items:center;gap:10px;min-width:0}
-.ch-row+.ch-row{margin-top:3px}
+html body #app#app .ch .ch-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-width:0;margin:0}
+.ch-row+.ch-row,.ch-people:not(:empty)+.ch-row{padding-top:9px;border-top:1px dashed color-mix(in srgb,var(--qp-line) 80%,transparent)}
 .ch-row>input{flex:none}
+html body #app#app .ch label.ch-row{flex-wrap:nowrap;color:var(--qp-text)!important;font-weight:400;cursor:pointer}
+.ch-info{flex:1 1 100%;min-width:0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+label.ch-row>.ch-info{flex:1 1 0}
+html body #app#app .ch label.ch-row>.ch-have{min-width:0;margin-left:auto}
+.ch-info strong{display:block;font-size:16px;line-height:1.4}
+.ch-info small{margin-left:9px;font-size:12.5px}
 .ch-ver{display:inline-block;margin-left:7px;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--qp-acc) 24%,transparent);font-size:12px;font-weight:700;line-height:1.6;white-space:nowrap}
-html body #app#app .ch .ch-have{flex:none;color:var(--qp-text)!important;font-size:12.5px;opacity:.9;white-space:nowrap}
+.ch-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ch-acts.all{flex:1 1 100%;flex-wrap:nowrap;gap:5px}
+html body #app#app .ch .ch-have{flex:none;min-width:120px;color:var(--qp-text)!important;font-size:13px;opacity:.9;white-space:nowrap}
+.ch-people:empty{display:none}
+.ch-people .chd-who{font-size:13.5px}
+.ch-people .chd-people{border-color:color-mix(in srgb,var(--qp-acc) 34%,transparent)}
 .ch-note{padding:22px 6px;text-align:center;font-size:14px;opacity:.82}
 .ch-back{display:flex;align-items:center;gap:10px}
 .ch-back h2{font-size:17px}
 .ch-intro{font-size:13.5px;line-height:1.65;opacity:.88}
 .ch-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:12px 2px;border-top:1px solid color-mix(in srgb,var(--qp-line) 62%,transparent)}
 .ch-item:first-child{border-top:0}
-.ch-item.art{grid-template-columns:38px minmax(0,1fr) auto;padding:10px 0}
 .ch-item b{font-size:15px;line-height:1.45;overflow-wrap:anywhere}
 .ch-item p{font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
 .ch-item small{font-size:12.5px}
@@ -159,18 +163,24 @@ html body #app#app .ch .ch-answer>button small{margin-left:6px;font-size:12px;fo
 html body #app#app .ch .ch-answer>button.ch-link{border:0!important;background:none!important;padding:0 6px!important;font-size:13.5px!important;font-weight:400}
 html body #app#app .ch button.ch-add{flex:none;min-height:36px!important;padding:0 14px!important;border:0!important;border-radius:999px!important;background:var(--qp-main)!important;color:#fff!important;font-size:13px!important;font-weight:700}
 html dialog#dialog#dialog .chd button.ch-link,html body #app#app .ch button.ch-link{min-height:32px!important;padding:0 4px!important;border:0!important;background:none!important;color:color-mix(in srgb,var(--qp-acc) 32%,var(--qp-text))!important;font-size:13px!important;text-decoration:underline;text-underline-offset:3px}
-html body #app#app .ch button.ch-info{display:block;flex:1;min-width:0;min-height:44px!important;padding:5px 0!important;border:0!important;border-radius:10px!important;background:none!important;color:var(--qp-text)!important;text-align:left;font-size:14.5px!important;font-weight:400;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-.ch-info strong{display:block;font-size:16px;line-height:1.4}
-.ch-info small{margin-left:9px;font-size:12.5px}
-.ch-info small::after{content:"›";margin-left:5px;font-size:14px}
+html body #app#app .ch .ch-acts>button{flex:none;min-height:34px!important;padding:0 11px!important;border:1px solid color-mix(in srgb,var(--qp-acc) 30%,transparent)!important;border-radius:999px!important;background:color-mix(in srgb,var(--qp-text) 6%,transparent)!important;color:var(--qp-text)!important;font-size:13px!important;font-weight:600;line-height:1.2;white-space:nowrap}
+html body #app#app .ch .ch-acts.all>button{flex:1 1 0;min-width:0;padding:0 2px!important}
+html body #app#app .ch .ch-acts.all>button.w3{flex-grow:1.25}
+html body #app#app .ch .ch-acts.all>.ch-have{flex:2.25 1 5px;min-width:0;text-align:center}
+html body #app#app .ch .ch-acts>button.ch-add{border:0!important;background:var(--qp-main)!important;color:#fff!important;font-weight:700}
+.ch-acts>button i{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:5px;padding:0 4px;border-radius:999px;background:var(--qp-main);color:#fff;font-size:11px;font-style:normal;font-weight:700}
+html body #app#app .ch button.ch-who{display:inline;min-height:0!important;padding:3px 0!important;border:0!important;background:none!important;color:inherit!important;font-size:12.5px!important;font-weight:400;line-height:1.5;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.ch-who::after{content:"▾";margin-left:4px;font-size:11px}
+.ch-who[aria-expanded=true]::after{content:"▴"}
+html body #app#app .ch .ch-people button{flex:none;min-height:34px!important;padding:0 13px!important;border:1px solid var(--qp-line)!important;border-radius:999px!important;background:var(--qp-fill)!important;color:var(--qp-text)!important;font-size:13px!important}
 html body #app#app .ch :is(input[type=search],select){width:100%;height:42px;min-height:42px!important;margin:0!important;padding:0 14px!important;border-radius:14px!important;font-size:14.5px!important}
 html body #app#app .ch .ch-filter select{height:38px;min-height:38px!important;padding:0 10px!important;font-size:13.5px!important}
 html body #app#app .ch .ch-row>input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;margin:0!important;accent-color:var(--qp-acc)}
 html body #app#app .ch button:focus-visible,html dialog#dialog#dialog .chd button:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
 @media(pointer:coarse){html body #app#app .ch input[type=search]{font-size:16px!important}}
-@media(max-width:380px){.ch-tools{gap:5px;flex-wrap:nowrap}html body #app#app .ch .ch-seg>button{padding:0 6px!important}html body #app#app .ch .ch-tools>button{padding:0 10px!important}.ch-song{grid-template-columns:40px minmax(0,1fr);gap:0 10px}.ch-song>.ch-art{width:40px;height:40px;font-size:17px}}
+@media(max-width:380px){.ch-tools{gap:5px;flex-wrap:nowrap}html body #app#app .ch .ch-seg>button{padding:0 6px!important}html body #app#app .ch .ch-tools>button{padding:0 10px!important}html body #app#app .ch .ch-acts:not(.all)>button{padding:0 9px!important}html body #app#app .ch .ch-acts:not(.all)>.ch-have{min-width:112px}}@media(max-width:350px){.ch-acts.all{gap:3px}html body #app#app .ch .ch-acts.all>button{font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){.ch-card{transition:none}}
-@media(min-width:760px){.ch-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.ch-seg{flex:0 1 auto}html body #app#app .ch .ch-seg>button{padding:0 18px!important}.ch-filter{grid-template-columns:repeat(4,minmax(0,1fr))}.ch-list.two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}.ch-list.two>.ch-song:nth-child(2){border-top:0}}
+@media(min-width:760px){.ch-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.ch-seg{flex:0 1 auto}html body #app#app .ch .ch-seg>button{padding:0 18px!important}.ch-filter{grid-template-columns:repeat(4,minmax(0,1fr))}html body #app#app .ch .ch-row{flex-wrap:nowrap}.ch-info{flex:1 1 0}.ch-acts,.ch-acts.all{flex:none;gap:6px;justify-content:flex-end}html body #app#app .ch .ch-acts.all>button{flex:none;min-width:50px;padding:0 11px!important}html body #app#app .ch .ch-acts.all>button.w3{min-width:64px}html body #app#app .ch .ch-acts.all>.ch-have{flex:none;min-width:120px}.ch-song{gap:6px;padding:9px 0}}
 .chd{display:grid;gap:12px;color:var(--qp-text)}
 .chd :is(h3,p){margin:0!important}
 .chd-who{font-size:14.5px;line-height:1.6}
@@ -236,6 +246,7 @@ export function createCatalogHome(ctx){
    Object.assign(s,{items:r.items||[],total:r.total||0,hasMore:!!r.hasMore});
    if(name==='home'){for(const f of s.items)for(const v of f.variants||[]){const id=String(v.variantId||v.id);found.set(id,{...v,variantId:id,title:v.title||f.title,tagged:showVersion(v,f.variants)});}if(r.filters)view.filters=r.filters;if(r.auto){view.auto=r.auto;Object.assign(view.look,{kind:'',items:r.checks||[],total:r.auto.look||0,page:0,loaded:false});asking.clear();void help(r.stuck||[]);}}
    if(name==='off')for(const v of s.items)found.set(String(v.variantId||v.id),v);
+   if(name==='recent')for(const {variant:v} of s.items)if(v)found.set(String(v.variantId),{...found.get(String(v.variantId)),...v});
    if((name==='recent'||name==='look')&&r.summary)view.auto=r.summary;
   }catch(error){if(mine!==view||gen!==s.gen)return;s.error=error.message;}
   s.loaded=true;s.loading=false;paint();
@@ -253,25 +264,29 @@ export function createCatalogHome(ctx){
  async function reload(){invalidate();await load();}
 
  // ── 畫面 ──
- const facts=v=>rowFacts(v).map(h).join(' · ');
  const chip=v=>'<span class="ch-ver">'+h(versionName(v))+'</span>';
- // 每首歌前面的小方塊：歌名第一個字，顏色跟著主播自己的主題走。
- const MIX=['#ff8fc7','#8fb6ff','#ffc58a','#9ff0d5','#fff'];
- const art=(title,small)=>{const c=String(title||'').match(/[\p{L}\p{N}]/u)?.[0]||'♪';return '<span class="ch-art'+(small?' small':'')+'" style="--ch-mix:'+MIX[(c.codePointAt(0)||0)%MIX.length]+'" aria-hidden="true">'+h(c.toUpperCase())+'</span>';};
+ const shared=v=>[v.artist,v.performerDetail].filter(Boolean).join(' · ');
+ // 一首歌能做的事，全部直接排出來，按了就做。fix：最近加的才有，系統放錯地方的時候用。
+ function tools(v,fix=''){
+  const id=String(v.variantId||v.id),b=(label,verb,{cls='',value=id,badge=0,tip=''}={})=>btn(label+(badge?'<i>'+badge+'</i>':''),verb,value,cls,'aria-label="'+h(label.replace('＋ ','')+'：'+(v.title||'')+tip)+'"');
+  const mine=v.alreadyAdded==null?'':v.alreadyAdded?'<span class="ch-have">✓ 我有了</span>':b('＋ 加入','add',{cls:'ch-add w3'})+b('待練','practice'),songs=v.lyricProposalCount||0;
+  return '<div class="ch-acts'+(superAdmin()?' all':'')+'">'+(fix?b('放錯了','fix',{value:fix,cls:'w3'}):'')+mine+(superAdmin()?b(v.hasSharedLyrics===false?'加歌詞':'歌詞','lyrics',{cls:'w3',badge:songs,tip:songs?'，有 '+songs+' 位主播的歌詞可以採用':''})+b('改資料','edit',{cls:'w3'})+b('合併','merge')+b('拿掉','off'):b('回報有錯','report'))+'</div>';
+ }
  function songHtml(f){
   const vs=f.variants||[],many=vs.length>1,s=home();
-  const row=v=>{const id=String(v.variantId||v.id);
-   const label=showVersion(v,vs)?chip(v):'';
-   return '<div class="ch-row">'+(s.picking?'<input type="checkbox" data-ch-pick="'+h(id)+'" '+(s.picked.has(id)?'checked':'')+(v.alreadyAdded&&!superAdmin()?' disabled':'')+' aria-label="選 '+h(f.title+' '+(v.artist||''))+'">':'')
-    +btn((many?'':'<strong>'+h(f.title)+'</strong>')+h(v.artist||'沒有寫歌手')+label+'<small>'+facts(v)+'</small>','song',id,'ch-info')
-    +(s.picking?'':v.alreadyAdded?'<span class="ch-have">✓ 我有了</span>':btn('＋ 加入','add',id,'ch-add','aria-label="把 '+h(f.title)+' 加入我的歌本"'))+'</div>';};
-  return '<section class="ch-song'+(many?' many':'')+'">'+art(f.title)+'<div class="ch-vers">'+(many?'<h3>'+h(f.title)+'</h3>':'')+vs.map(row).join('')+'</div></section>';
+  const row=v=>{const id=String(v.variantId||v.id),facts=[...rowFacts(v).slice(0,-1),v.versionNote].filter(Boolean).map(h);
+   // 誰在唱：按了直接在下面展開，不開視窗
+   const sing=v.streamerCount&&!s.picking?btn(v.streamerCount+' 位主播在唱','people',id,'ch-who','aria-expanded="false"'):h(rowFacts(v).at(-1));
+   const text='<span class="ch-info">'+(many?'':'<strong>'+h(f.title)+'</strong>')+h(shared(v)||'沒有寫歌手')+(showVersion(v,vs)?chip(v):'')+'<small>'+[...facts,sing].join(' · ')+'</small></span>';
+   if(s.picking)return '<label class="ch-row"><input type="checkbox" data-ch-pick="'+h(id)+'" '+(s.picked.has(id)?'checked':'')+(v.alreadyAdded&&!superAdmin()?' disabled':'')+'>'+text+(v.alreadyAdded?'<span class="ch-have">✓ 我有了</span>':'')+'</label>';
+   return '<div class="ch-row">'+text+tools({...v,title:v.title||f.title})+'</div><div class="ch-people" data-ch-people="'+h(id)+'"></div>';};
+  return '<section class="ch-song">'+(many?'<h3>'+h(f.title)+'</h3>':'')+vs.map(row).join('')+'</section>';
  }
  // 沒有要看的：一條短短的「都核對好了」；有要看的：直接把卡片擺出來。
  const cat='<img src="./assets/abi/face.webp?v=4" alt="" width="40" height="42" loading="lazy">';
  function statusHtml(){
   if(!superAdmin()||!view.auto||home().q)return '';const a=view.auto,s=view.look;
-  const more='<div class="ch-do">'+btn('最近加的 '+(a.total||0)+' 首 ›','go','recent')+(a.old?btn('舊歌要確認 '+a.old+' 首 ›','go','old'):'')+(a.issues?btn('主播回報 '+a.issues+' 則 ›','go','issues'):'')+'</div>';
+  const more='<div class="ch-do">'+btn('最近加的 '+(a.total||0),'go','recent')+(a.old?btn('舊歌要確認 '+a.old,'go','old'):'')+btn('主播回報'+(a.issues?' '+a.issues:''),'go','issues')+btn('拿掉的歌','go','off')+btn('語言和類型','go','templates')+btn('變更紀錄','go','history')+'</div>';
   if(a.look&&s.items.length)return lookHtml(s.items.slice(0,3),a.look)+(a.look>3?'<div class="ch-foot">'+btn('全部 '+a.look+' 首一起看 ›','go','look')+'</div>':'')+'<div class="ch-ok">'+cat+'<p>其他新歌都核對好了</p>'+more+'</div>';
   return '<div class="ch-ok">'+cat+'<p>'+(a.queued?'正在核對 '+a.queued+' 首新歌<small>一兩分鐘就好，不用等</small>':'新歌都核對好了<small>歌名、歌手查過是對的，才會加進來</small>')+'</p>'+more+'</div>';
  }
@@ -284,7 +299,7 @@ export function createCatalogHome(ctx){
  function cardHtml(row){
   const c=lookCard(row),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
   const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>'+(row.kind==='library'?'曲庫寫的':'主播選的')+'</small>':'':''),'lookType',t,t===first)).join('');};
-  return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top">'+art(row.title)+'<div><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div></div>'
+  return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top"><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div>'
    +'<p class="ch-why">'+h(step?name+'是哪一種？':c.why)+'</p>'+(!step&&c.compare?pairHtml(row,c.compare):'')
    +'<div class="ch-answer">'+(step||c.ask?types():c.choices.map((x,i)=>answer(h((['singer','title'].includes(row.found?.kind)?'改成':'')+x.label),'look',i,i===0&&row.found?.kind!=='others')).join('')+(c.keep?answer(h(c.keep.label),'look','keep',!c.choices.length):''))
    +(step?btn('回上一步','lookBack',id,'ch-link'):btn('自己改','lookEdit',id,'ch-link'))+'</div></article>';
@@ -298,7 +313,7 @@ export function createCatalogHome(ctx){
   const s=home(),option=(rows,value)=>rows.map(([id,label])=>'<option value="'+h(id)+'" '+(value===id?'selected':'')+'>'+h(label)+'</option>').join(''),on=[s.language,s.kind,s.lyrics!=='all'&&s.lyrics,s.sort!=='newest'&&s.sort].filter(Boolean).length;
   return '<div class="ch-search"><input type="search" id="ch-q" data-ch-q placeholder="找歌名或歌手" aria-label="在共同曲庫找歌" enterkeyhint="search" value="'+h(s.q)+'">'+btn('搜尋','search','','ch-go')+'</div>'
    +'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="顯示哪些歌">'+[['all','全部'],['missing','我沒有的'],['added','我有的']].map(([id,label])=>btn(label,'member',id,'','aria-pressed="'+(s.member===id)+'"')).join('')+'</div>'
-   +btn('篩選'+(on?' '+on:''),'filter','',on||s.open?'on':'','aria-expanded="'+s.open+'"')+(superAdmin()?btn('⋯','menu','','','aria-label="更多"'):'')+'</div>'
+   +btn('篩選'+(on?' '+on:''),'filter','',on||s.open?'on':'','aria-expanded="'+s.open+'"')+'</div>'
    +(s.open?'<div class="ch-filter">'
     +'<label>語言<select data-ch-set="language">'+option([['','所有語言'],...(view.filters.languages||[]).map(x=>[x,x])],s.language)+'</select></label>'
     +'<label>版本<select data-ch-set="kind">'+option(KIND_FILTER,s.kind)+'</select></label>'
@@ -308,7 +323,7 @@ export function createCatalogHome(ctx){
  function homeBody(){
   const s=home();
   return statusHtml()+'<div class="ch-head"><span>'+(s.loaded&&!s.error?'共 '+Number(s.total).toLocaleString('zh-TW')+' 首':'')+'</span>'+(s.items.length?btn(s.picking?'選好了':'一次選好幾首','picking','','ch-link'):'')+'</div>'
-   +(s.items.length?'<div class="ch-list two">'+s.items.map(songHtml).join('')+'</div>':note(s,s.q?'找不到「'+s.q+'」，換個字試試看':'沒有符合的歌'))
+   +(s.items.length?'<div class="ch-list">'+s.items.map(songHtml).join('')+'</div>':note(s,s.q?'找不到「'+s.q+'」，換個字試試看':'沒有符合的歌'))
    +(s.picking&&s.items.length?barHtml():'')+pager(s)+(superAdmin()?'':'<div class="ch-foot">'+btn('我回報過的問題','go','issues','ch-link')+'</div>');
  }
  function barHtml(){
@@ -326,14 +341,14 @@ export function createCatalogHome(ctx){
  function recentHtml(){
   const s=view.recent;
   return back('最近加的')+'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','新加進曲庫的'],['same','曲庫本來就有的']].map(([id,label])=>btn(label,'kind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>'
-   +(s.items.length?'<div class="ch-list">'+s.items.map(row=>{const v=row.variant||row,tip=recentText(row),text='<strong>'+h(v.title)+'</strong>'+h(v.artist||'')+(isPlain(v)?'':chip(v))+(tip?'<br>'+h(tip):'')+'<br><small style="margin:0">'+h(who(row.streamerId))+'加的 · '+h(shortTime(row.at))+(row.checked?' · ✓ 核對過':'')+'</small>';
-    return '<div class="ch-item art">'+art(v.title,true)+(row.variant?btn(text,'recentSong',v.variantId,'ch-info'):'<div>'+text+'</div>')+'</div>';}).join('')+'</div>':note(s,'最近沒有新加的歌'))+pager(s);
+   +(s.items.length?'<div class="ch-list">'+s.items.map(row=>{const v=row.variant||row,tip=recentText(row);
+    return '<section class="ch-song"><div class="ch-row"><span class="ch-info"><strong>'+h(v.title)+'</strong>'+h(v.artist||'')+(isPlain(v)?'':chip(v))+(tip?'<br>'+h(tip):'')+'<br><small style="margin:0">'+h(who(row.streamerId))+'加的 · '+h(shortTime(row.at))+(row.checked?' · ✓ 核對過':'')+'</small></span>'+(row.variant?tools({...v,alreadyAdded:null},row.id):'')+'</div></section>';}).join('')+'</div>':note(s,'最近沒有新加的歌'))+pager(s);
  }
  function issuesHtml(){
   const s=view.issues,boss=superAdmin();
   return back(boss?'主播回報的問題':'我回報過的問題')+'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪些">'+[['pending','還沒處理'],['all','全部']].map(([id,label])=>btn(label,'issueKind',id,'','aria-pressed="'+(s.status===id)+'"')).join('')+'</div></div>'
    +(s.items.length?'<div class="ch-list">'+s.items.map(r=>'<div class="ch-item wide"><div><b>'+h(r.title)+'</b> '+h(ISSUES[r.issueType]||'其他問題')+(r.description?'<p>'+h(r.description)+'</p>':'')+(r.suggestion?'<p>建議：'+h(r.suggestion)+'</p>':'')+'<small>'+h(who(r.streamerId))+' · '+h(shortTime(r.createdAt))+(r.status!=='pending'?' · '+h(ISSUE_DONE[r.status]||''):'')+'</small></div>'
-    +(boss?'<div class="ch-do">'+btn('看這首','issueSong',r.id)+(r.status==='pending'?btn('處理好了','issueDone',r.id)+btn('不用改','issueSkip',r.id):'')+'</div>':'')+'</div>').join('')+'</div>':note(s,s.status==='pending'?'沒有還沒處理的問題':'還沒有人回報過'))+pager(s);
+    +(boss?'<div class="ch-do">'+btn('看這首','issueSong',r.id)+(r.variantId?btn('改資料','edit',r.variantId):'')+(r.status==='pending'?btn('處理好了','issueDone',r.id)+btn('不用改','issueSkip',r.id):'')+'</div>':'')+'</div>').join('')+'</div>':note(s,s.status==='pending'?'沒有還沒處理的問題':'還沒有人回報過'))+pager(s);
  }
  function offHtml(){
   const s=view.off;
@@ -375,20 +390,12 @@ export function createCatalogHome(ctx){
  function setHome(change){Object.assign(home(),change,{page:0,picked:new Map()});paint({top:true});void load();}
  async function turn(next){const s=at(),last=Math.max(0,Math.ceil(s.total/(view.section==='look'?10:SIZE))-1);s.page=Math.min(last,Math.max(0,next));await load();try{root()?.scrollIntoView({block:'start',behavior:'auto'});}catch{}}
 
- // ── 點開一首 ──
- const shared=v=>[v.artist,v.performerDetail].filter(Boolean).join(' · ');
- function openSong(id){
-  const v=found.get(id);if(!v)return;const boss=superAdmin(),act=(label,tip,verb)=>btn(label+'<small>'+tip+'</small>',verb,id,'chd-act');
-  modal(v.title,'<div class="chd"><p class="chd-who"><b>'+h(shared(v)||'沒有寫歌手')+'</b>'+(v.tagged||!isPlain(v)?' '+chip(v):'')+'<br>'+h([v.performerType,v.language,v.versionNote].filter(Boolean).join(' · '))+(v.suggestedTags?.length?'<br><small>建議標籤：'+h(v.suggestedTags.join('、'))+'</small>':'')+'</p>'
-   +(v.alreadyAdded==null?'':'<div class="chd-main">'+(v.alreadyAdded?'<p class="chd-who">✓ 已經在我的歌本</p>':btn('＋ 加入我的歌本','add',id,'primary')+btn('先放待練區','practice',id))+'</div>')
-   +'<div class="chd-list">'+act('誰在唱',v.streamerCount==null?'點開看是哪幾位主播':v.streamerCount?v.streamerCount+' 位主播':'還沒有主播在唱','people')+'<div data-ch-people></div>'
-   +(boss?act('改資料','歌名、歌手、版本、男女歌手、語言','edit')+act('共同歌詞',(v.hasSharedLyrics?'已經有了，可以看或修改':'還沒有')+(v.lyricProposalCount?'；有 '+v.lyricProposalCount+' 位主播的歌詞可以採用':''),'lyrics')
-    +act('跟另一首合併','同一首歌出現兩次，或原唱和翻唱沒放在一起時用','merge')+act('從曲庫拿掉','主播歌本照樣留著，之後可以放回來','off'):act('這首資料有錯','告訴總裁哪裡要改','report'))+'</div></div>');
- }
- async function people(id,offset=0){
-  const box=$('#dialog [data-ch-people]');if(!box)return;if(box.innerHTML&&!offset&&box.dataset.open){box.innerHTML='';delete box.dataset.open;return;}
-  box.innerHTML='<p class="chd-who">讀取中…</p>';box.dataset.open='1';
-  const r=await api({op:'catalogRooms',variantId:id,limit:50,offset,management:true});if(!box.isConnected)return;
+ // ── 誰在唱：在那一首下面展開 ──
+ async function people(id,offset=null){
+  const find=key=>[...(root()?.querySelectorAll('[data-'+key+']')||[])],box=find('ch-people').find(x=>x.dataset.chPeople===id),toggle=find('id=people').find(x=>x.dataset.v===id);if(!box)return;
+  if(offset==null&&box.dataset.open){box.innerHTML='';delete box.dataset.open;toggle?.setAttribute('aria-expanded','false');return;}
+  box.innerHTML='<p class="chd-who">讀取中…</p>';box.dataset.open='1';toggle?.setAttribute('aria-expanded','true');offset=offset||0;
+  let r;try{r=await api({op:'catalogRooms',variantId:id,limit:50,offset,management:true});}catch(error){if(box.isConnected){box.innerHTML='';delete box.dataset.open;toggle?.setAttribute('aria-expanded','false');}throw error;}if(!box.isConnected)return;
   const rows=(r.items||[]).flatMap(room=>(room.songs||[]).map(s=>'<div><span>'+h(room.streamerName||who(room.streamerId))+(s.hidden?'（藏起來了）':'')+'<small>歌本寫的是：'+h(ctx.songLabel(s))+'</small></span>'+(superAdmin()&&s.candidateId?btn('不是這首','fix',s.candidateId):'')+'</div>'));
   const pages=Math.max(1,Math.ceil((r.total||0)/50));
   box.innerHTML=(rows.length?'<div class="chd-people">'+rows.join('')+'</div>':'<p class="chd-who">還沒有主播在唱</p>')+(pages>1?'<div class="pagination" data-total-pages="'+pages+'" data-jump-ready="true">'+btn('上一頁','peoplePage',id+':'+(offset-50),'tiny',offset?'':'disabled')+'<label class="page-jump">第 <input type="number" min="1" max="'+pages+'" value="'+(offset/50+1)+'" data-ch-people-page="'+h(id)+'" aria-label="頁碼"> 頁'+btn('跳頁','peopleJump',id,'tiny')+'</label><span>共 '+pages+' 頁</span>'+btn('下一頁','peoplePage',id+':'+(offset+50),'tiny',r.hasMore?'':'disabled')+'</div>':'');
@@ -519,7 +526,7 @@ export function createCatalogHome(ctx){
  async function setActive(id,active){
   const v=found.get(id)||await info(id);if(!v)return;
   if(ctx.offline())throw Error('預覽模式不能改正式的共同曲庫');
-  if(!active&&!ctx.confirm('把'+whose(v)+'從曲庫拿掉？\n'+(v.streamerCount?v.streamerCount+' 位主播歌本裡的這首都會留著，':'')+'之後可以在「⋯ → 拿掉的歌」放回來。'))return;
+  if(!active&&!ctx.confirm('把'+whose(v)+'從曲庫拿掉？\n'+(v.streamerCount?v.streamerCount+' 位主播歌本裡的這首都會留著，':'')+'之後可以按上面的「拿掉的歌」放回來。'))return;
   await api({op:'catalogGovernance',action:'update_variant',variantIds:[id],metadata:{active},expectedVersions:versionsOf([v]),management:true});
   $('#dialog')?.close();toast(active?'放回曲庫了':'已經從曲庫拿掉');await reload();
  }
@@ -550,22 +557,15 @@ export function createCatalogHome(ctx){
   }catch(error){toast(error.message);}};
  }
 
- // ── 更多 ──
- function menu(){
-  const row=(label,tip,section)=>btn(label+'<small>'+tip+'</small>','go',section,'chd-act'),a=view.auto||{};
-  modal('共同曲庫','<div class="chd"><div class="chd-list">'+(a.look?row('要妳看一下',a.look+' 首新歌','look'):'')+(a.old?row('舊歌要確認',a.old+' 首，曲庫原本就有的','old'):'')+row('最近加的','主播最近加的歌，點開可以改資料','recent')+row('主播回報的問題',a.issues?a.issues+' 則還沒處理':'目前沒有新的','issues')+row('拿掉的歌','可以放回曲庫','off')+row('語言和歌手類型','主播加歌時可以選的項目','templates')+row('變更紀錄','誰在什麼時候改了什麼','history')+'</div></div>');
- }
+ // ── 語言和類型、主播回報 ──
  function template(kind,id=''){
   const t=ctx.templates(),rows=(kind==='language'?t?.languages:t?.performerTypes)||[],row=id?rows.find(x=>String(x.id)===id):null;
   modal((row?'改':'新增')+(kind==='language'?'語言':'歌手類型'),field('name','名稱',row?.name||'','text','required')+field('sortOrder','順序，數字小的在前面',row?.sort_order??row?.sortOrder??0,'number')+check('active','主播加歌時可以選',row?.active!==false),async f=>{
    await api({op:'catalogTemplateChange',kind,action:row?'update':'create',id:row?.id,name:f.get('name'),sortOrder:Number(f.get('sortOrder')),active:f.has('active'),management:true});toast('存好了');view.templates.loaded=false;await load();
   });
  }
- async function issueSong(id){
-  const r=view.issues.items.find(x=>x.id===id);if(!r)return;
-  if(r.variantId){const v=await info(r.variantId);if(v?.active){found.set(v.variantId,{...found.get(v.variantId),...v});openSong(v.variantId);return;}}
-  Object.assign(home(),{q:r.title||'',member:'all',language:'',kind:'',lyrics:'all',page:0,loaded:false});go('home');
- }
+ // 看這首：回到曲庫，直接找出那首歌
+ function issueSong(id){const r=view.issues.items.find(x=>x.id===id);if(!r)return;Object.assign(home(),{q:r.title||'',member:'all',language:'',kind:'',lyrics:'all',page:0,loaded:false});go('home');}
 
  // ── 按鈕 ──
  const addRows=rows=>ctx.addRows(rows,async()=>{$('#dialog')?.open&&$('#dialog').close();home().picked.clear();home().picking=false;await reload();});
@@ -576,7 +576,6 @@ export function createCatalogHome(ctx){
   case 'search':{const s=at(),q=(root()?.querySelector('[data-ch-q]')?.value??s.q).trim();if('picked' in s)s.picked=new Map();s.q=q;s.page=0;return load();}
   case 'member':return ['all','missing','added'].includes(value)&&home().member!==value?setHome({member:value}):undefined;
   case 'filter':home().open=!home().open;return paint({top:true});
-  case 'menu':return menu();
   case 'lookKind':view.look.kind=value;view.look.page=0;view.look.items=[];return load();
   case 'kind':view.recent.kind=value;view.recent.page=0;return load();
   case 'issueKind':view.issues.status=value;view.issues.page=0;return load();
@@ -584,7 +583,6 @@ export function createCatalogHome(ctx){
   case 'jump':{const n=Number(root()?.querySelector('[data-ch-page]')?.value);if(!Number.isSafeInteger(n)||n<1)throw Error('請輸入第幾頁');return turn(n-1);}
   case 'look':case 'lookType':{const i=value.indexOf(':'),id=value.slice(0,i),rest=value.slice(i+1);if(!superAdmin())return;if(verb==='look')return answer(id,rest);
    const row=lookRow(id),step=asking.get(id);return row?settle(row,{...(step?.fields||{}),performerType:rest}):undefined;}
-  case 'song':if(home().picking){toggle(value);return paint();}return openSong(value);
   case 'add':{const v=found.get(value);return v&&!v.alreadyAdded?addRows([v]):undefined;}
   case 'practice':{const v=found.get(value);if(v&&await ctx.practice([v]))$('#dialog')?.close();return;}
   case 'picking':home().picking=!home().picking;if(!home().picking)home().picked.clear();return paint();
@@ -595,14 +593,13 @@ export function createCatalogHome(ctx){
   case 'pickMerge':if(home().picked.size>50)throw Error('一次最多合併 50 首');return merge([...home().picked.keys()]);
   case 'people':return people(value);
   case 'peoplePage':{const [id,n]=value.split(':');return people(id,Math.max(0,Number(n)));}
-  case 'peopleJump':return people(value,(Math.max(1,Number($('#dialog [data-ch-people-page]')?.value)||1)-1)*50);
+  case 'peopleJump':return people(value,(Math.max(1,Number([...(root()?.querySelectorAll('[data-ch-people-page]')||[])].find(x=>x.dataset.chPeoplePage===value)?.value)||1)-1)*50);
   case 'report':return ctx.report(found.get(value));
   case 'on':return setActive(value,true);
   case 'issueDone':case 'issueSkip':await api({op:'catalogIssueStatus',issueId:value,status:verb==='issueDone'?'fixed':'declined',management:true});if(view.auto?.issues)view.auto.issues--;return load();
   default:
    if(!superAdmin())return;
    if(verb==='lookBack'){asking.delete(value);return drawCard(value);}if(verb==='lookEdit')return lookEdit(value);if(verb==='lookLeave'){const row=lookRow(value);if(!row)return;$('#dialog')?.close();return settle(row,{},'leave');}
-   if(verb==='recentSong'){const v=await info(value);if(!v?.active)throw Error('這首已經不在曲庫，請重新整理');found.set(v.variantId,{...found.get(v.variantId),...v});return openSong(v.variantId);}
    if(verb==='fix')return openFix(value);if(verb==='edit')return edit(value);if(verb==='lyrics')return lyrics(value);if(verb==='lyricOld')return lyricOld(value);if(verb==='adopt')return adopt(value);
    if(verb==='lyricPage'||verb==='adoptPage'){const [id,n]=value.split(':');return (verb==='lyricPage'?lyricOld:adopt)(id,Math.max(0,Number(n)));}
    if(verb==='lyricJump')return lyricOld(value,Math.max(1,Number($('#dialog [data-ch-lyric-page]')?.value)||1)-1);if(verb==='adoptJump')return adopt(value,Math.max(1,Number($('#dialog [data-ch-adopt-page]')?.value)||1)-1);
