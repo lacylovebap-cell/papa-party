@@ -4,6 +4,8 @@ const STAGES=[
  {id:'want',icon:'💡',name:'想學',hint:'先收藏，還沒開始',pct:14,color:'#7aa2ff'},
  {id:'listen',icon:'🎧',name:'聽熟中',hint:'反覆聽、抓旋律',pct:50,color:'#4dd0c8'},
  {id:'sing',icon:'🎤',name:'練唱中',hint:'開口練、補歌詞',pct:88,color:'#ffb454'}];
+// 許願池卡片要寫練到哪一步。
+export const practiceStage=it=>(STAGES.find(s=>s.id===(it?.stage==='ready'?'sing':it?.stage))||STAGES[0]).name;
 const LANGS=['華語','台語','粵語','日語','韓語','英語','其他'];
 const CSS=`
 .pz{--pz-accent:var(--home-accent,#9a74d1)}
@@ -66,7 +68,7 @@ const CSS=`
 .pz-undo{position:fixed;left:50%;bottom:max(70px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 28px);padding:10px 14px;border-radius:12px;background:var(--home-panel,#211b27);color:var(--home-text,#fff);border:1px solid var(--home-accent,#9a74d1);font-size:13px}
 .pz-help{margin-top:12px;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.7;opacity:.8;border:1px dashed #ffffff26}
 `;
-export function createPracticeZone({h,modal,field,select,area,toast,render,getItems=()=>[],save=async()=>{},publish=async()=>{},getLangs=()=>LANGS,getTags=()=>[],openNotes=null}){
+export function createPracticeZone({h,modal,field,select,area,toast,render,getItems=()=>[],save=async()=>{},publish=async()=>{},getLangs=()=>LANGS,getTags=()=>[],openNotes=null,medalTag=()=>'',afterLearned=async()=>{}}){
  let filter='all',style=null;
  const norm=i=>i.stage==='ready'?{...i,stage:'sing'}:i,items=()=>(getItems()||[]).filter(i=>!isLearned(i)).map(norm),learnedItems=()=>(getItems()||[]).filter(isLearned).map(norm);
  const stage=id=>STAGES.find(s=>s.id===id)||STAGES[0];
@@ -85,7 +87,7 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
  function ensureStyle(){if(style||typeof document==='undefined')return;style=document.createElement('style');style.id='practice-zone-style';style.textContent=CSS;document.head.append(style);}
  function card(it){const s=stage(it.stage),idx=STAGES.indexOf(s),lyr=String(it.lyrics||'').trim();
   return `<article class="pz-card" data-pz-id="${h(it.id)}" style="--c:${s.color}"><div class="pz-top"><div><div class="pz-title">${h(it.title)}</div><div class="pz-artist">${h(it.artist)}</div></div><span class="pz-stage">${s.icon} ${s.name}</span></div>
-  <div class="pz-meta"><span class="pz-tag">${h(it.lang||'華語')}</span>${(it.tags||[]).map(t=>`<span class="pz-tag">#${h(t)}</span>`).join('')}<span class="pz-tag src">${it.source==='catalog'?'📚 共同曲庫':'✍️ 自己新增'}</span></div>
+  <div class="pz-meta"><span class="pz-tag">${h(it.lang||'華語')}</span>${(it.tags||[]).map(t=>`<span class="pz-tag">#${h(t)}</span>`).join('')}<span class="pz-tag src">${it.source==='catalog'?'📚 共同曲庫':'✍️ 自己新增'}</span>${medalTag(it)}</div>
   <div class="pz-progress"><div class="pz-track"><div class="pz-fill" style="width:${s.pct}%"></div><div class="pz-dots">${STAGES.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</div></div><span class="pz-pct">${s.pct}%</span></div>
   ${it.note?`<p class="pz-note">📝 ${h(it.note)}</p>`:''}${it.due?`<div class="pz-due">🎯 預計上架：${h(it.due)}</div>`:''}
   ${lyr?`<details class="pz-lyr"><summary>📜 歌詞（${lyr.split(/\\n/).filter(Boolean).length} 行）· 點開查看</summary><pre>${h(lyr)}</pre></details>`:'<div class="pz-due">📜 還沒填歌詞</div>'}
@@ -94,7 +96,7 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
   const added=all().filter(x=>x.addedAt&&monthOf(x.addedAt)===thisM).length,learnedMonth=lr.filter(x=>x.learnedAt&&monthOf(x.learnedAt)===thisM).length;
   return `<div class="pz-stats" aria-label="學習成果"><div class="pz-stat"><b>${act.length}</b><small>🎵 目前待練</small></div><div class="pz-stat"><b>${added}</b><small>🌱 本月新增待練</small></div><div class="pz-stat"><b>${learnedMonth}</b><small>🏆 本月已學會</small></div><div class="pz-stat"><b>${lr.length}</b><small>⭐ 累計已學會</small></div></div>`;}
  function learnedCard(it){const when=it.learnedAt?twTime(it.learnedAt):'日期未記錄',start=it.addedAt?twDay(it.addedAt):'未記錄';
-  return `<article class="pz-card pz-learned" data-pz-id="${h(it.id)}"><div class="pz-top"><div><div class="pz-title">${h(it.title)}</div><div class="pz-artist">${h(it.artist)}</div></div><span class="pz-stage">✅ 已學會</span></div><div class="pz-meta"><span class="pz-tag">🌱 開始待練：${h(start)}</span><span class="pz-tag">🏆 學會：${h(when)}</span>${it.published?'<span class="pz-tag src">🎉 已上架</span>':''}</div><div class="pz-actions"><span class="pz-spacer"></span>${it.published?'':`<button type="button" class="pz-go" data-pz="publish" data-id="${h(it.id)}">🎉 上架到歌本</button>`}<button type="button" data-pz="learnedDate" data-id="${h(it.id)}">調整日期</button><button type="button" data-pz="unlearn" data-id="${h(it.id)}">移回待練</button></div></article>`;}
+  return `<article class="pz-card pz-learned" data-pz-id="${h(it.id)}"><div class="pz-top"><div><div class="pz-title">${h(it.title)}</div><div class="pz-artist">${h(it.artist)}</div></div><span class="pz-stage">✅ 已學會</span></div><div class="pz-meta"><span class="pz-tag">🌱 開始待練：${h(start)}</span><span class="pz-tag">🏆 學會：${h(when)}</span>${it.published?'<span class="pz-tag src">🎉 已上架</span>':''}${medalTag(it)}</div><div class="pz-actions"><span class="pz-spacer"></span>${it.published?'':`<button type="button" class="pz-go" data-pz="publish" data-id="${h(it.id)}">🎉 上架到歌本</button>`}<button type="button" data-pz="learnedDate" data-id="${h(it.id)}">調整日期</button><button type="button" data-pz="unlearn" data-id="${h(it.id)}">移回待練</button></div></article>`;}
  function html(){ensureStyle();const act=items(),count=id=>id==='learned'?learnedItems().length:act.filter(i=>id==='all'||i.stage===id).length,cur=shownMonth();
   let list;
   if(filter==='learned'){const lr=learnedItems().filter(i=>i.learnedAt&&monthOf(i.learnedAt)===cur).sort((a,b)=>String(b.learnedAt).localeCompare(String(a.learnedAt))),old=learnedItems().filter(i=>!i.learnedAt);
@@ -115,10 +117,10 @@ export function createPracticeZone({h,modal,field,select,area,toast,render,getIt
   else if(act==='notes'&&it&&openNotes)openNotes(it);
   else if(act==='add')modal('＋ 新增待練歌',form(),async f=>{const v=parse(f);if(!v.title||!v.artist)throw Error('請填歌名與歌手');await persist([{id:uid(),source:'manual',addedAt:new Date().toISOString(),...v},...items()]);toast('已放進待練區');});
   else if(act==='edit'&&it)modal('編輯待練歌',form(it),async f=>{const v=parse(f);if(!v.title||!v.artist)throw Error('請填歌名與歌手');await persist(items().map(x=>x.id===id?{...x,...v}:x));toast('已儲存');});
-  else if(act==='learned'&&it)run(async()=>{const before=getItems(),at=new Date().toISOString();await save([...before.map(x=>x.id===id?{...x,learnedAt:at}:x)]);if(confirm('✅ 「'+it.title+'」已學會！\n要現在就上架到歌本嗎？上架後玩家就能點、待播也搜得到。\n（按取消：先留在「已學會」，之後可在那裡按「上架到歌本」）')){await publish({...it,learnedAt:at});toast('已學會並上架到歌本 🎉');}else showUndo('✅ 「'+it.title+'」已學會（'+twTime(at)+'）',()=>save(before));});
+  else if(act==='learned'&&it)run(async()=>{const before=getItems(),at=new Date().toISOString();await save([...before.map(x=>x.id===id?{...x,learnedAt:at}:x)]);if(confirm('✅ 「'+it.title+'」已學會！\n要現在就上架到歌本嗎？上架後玩家就能點、待播也搜得到。\n（按取消：先留在「已學會」，之後可在那裡按「上架到歌本」）')){await publish({...it,learnedAt:at});toast('已學會並上架到歌本 🎉');}else showUndo('✅ 「'+it.title+'」已學會（'+twTime(at)+'）',()=>save(before));await afterLearned(it);});
   else if(act==='unlearn'){const L=learnedItems().find(x=>x.id===id);if(L)run(async()=>{const before=getItems();await save(before.map(x=>{if(x.id!==id)return x;const {learnedAt,learned,...rest}=x;return rest;}));showUndo('已移回待練：'+L.title,()=>save(before));});}
   else if(act==='learnedDate'){const L=learnedItems().find(x=>x.id===id);if(L){const cur=L.learnedAt?twTime(L.learnedAt).replace(' ','T'):'';modal('調整學會日期（台灣時間）','<label>學會日期時間<input type="datetime-local" name="when" required value="'+h(cur)+'"></label>',async f=>{const v=String(f.get('when')||'');const d=new Date(v+':00+08:00');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)||!Number.isFinite(d.getTime()))throw Error('請選擇日期與時間');if(d.getTime()>Date.now()+60000)throw Error('學會日期不能是未來');await save(getItems().map(x=>x.id===id?{...x,learnedAt:d.toISOString()}:x));toast('已更新學會日期');});}}
-  else if(act==='publish'&&it){if(confirm('「'+it.title+'」學會了？上架後玩家就能在歌本看到、也能點這首。'))run(async()=>{await publish(it);toast('已上架到歌本');});}
+  else if(act==='publish'&&it){if(confirm('「'+it.title+'」學會了？上架後玩家就能在歌本看到、也能點這首。'))run(async()=>{await publish(it);toast('已上架到歌本');await afterLearned(it);});}
   else if(act==='remove'&&it){if(confirm('從待練區刪除「'+it.title+'」？'))run(()=>persist(items().filter(x=>x.id!==id)));}
   else if(act==='catalog')document.querySelector('[data-act=adminTab][data-id=catalog]')?.click();}
  function change(e){const m=e.target.closest?.('[data-pz=month],[data-pz=monthPick]');if(m){if(m.dataset.pz==='month')monthMode=m.value;else monthCustom=m.value;render();return;}const b=e.target.closest?.('select[data-pz=stage]');if(!b)return;const it=items().find(x=>x.id===b.dataset.id);if(it&&it.stage!==b.value)run(async()=>{await persist(items().map(x=>x.id===it.id?{...x,stage:b.value}:x));toast('階段：'+stage(b.value).name);});}

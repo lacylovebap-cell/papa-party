@@ -1,8 +1,8 @@
-import {TABLES} from './core.js?v=12.25-ADD.2';
+import {TABLES} from './core.js?v=12.26-GOLD.1';
 const stateRecordId=(kind,data)=>String(kind==='players'?data.playerId:kind==='songs'?data.songId:data.id);
 const operational=new Set(['request','queue','queueBulkDelete','queueBulkArchive','cancelOwn','replaceOwn','onBehalf','onBehalfBatch','streamerDraw','ledger','allocate','allocateStored','wish','wishAdmin']);
 export function scopedOperationalAction(action){return !!action&&!(action.type==='wishAdmin'&&action.data?.addSong)&&(operational.has(action.type)||action.type==='recordTime'&&['queue','ledger','wishes'].includes(action.data?.table));}
-const roomMutations=new Set(['song','songsBulk','newPracticeOrder','newPracticeSet','restoreSongEdits','tag','crown','card','settings','wishAdmin','player','self','extraQuota','quotaHold']);
+const roomMutations=new Set(['song','songsBulk','newPracticeOrder','newPracticeSet','restoreSongEdits','tag','crown','card','settings','wishAdmin','player','self','extraQuota','quotaHold','goldSong']);
 export function scopedRoomMutationAction(action){return !!action&&(roomMutations.has(action.type)||action.type==='recordTime'&&TABLES.includes(action.data?.table));}
 const stateMetaEntries=state=>[{kind:'settings',id:'1',data:state.settings},{kind:'meta',id:'1',data:{schemaVersion:3,streamers:state.streamers,streamerSettings:state.streamerSettings,migrationIssues:state.migrationIssues||[]}}];
 export function stateEntries(state){return [...TABLES.flatMap(kind=>state[kind].map((data,index)=>({kind,id:stateRecordId(kind,data),data:{...data,_order:index}}))),

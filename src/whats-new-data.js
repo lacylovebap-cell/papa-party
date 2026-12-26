@@ -4,6 +4,10 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'},SHUER={role:'主播',name:'樹兒'},XIAOBAI={role:'玩家',name:'小白'};
 export const WHATS_NEW=[
+ // ── 12/26 金牌綁學歌 ──
+ {id:'2026-12-26-gold-song-streamer',date:'2026-12-26',aud:'streamer',title:'🥇 金牌可以綁學歌了',parts:[
+  {sub:'一面金牌學一首',text:'存歌的「🥇 金牌」分成未綁定、已綁定，哪面還沒學一看就知道；歌本、待練區、許願池一起連動。',by:MICHELLE},
+ ]},
  // ── 12/25 小遊戲「歌歌躲貓貓」 ──
  {id:'2026-12-25-song-game-player',date:'2026-12-25',aud:'player',title:'🐾 新增小遊戲「歌歌躲貓貓」',parts:[
   {sub:'從首頁「娛樂」進去',text:'首頁大圖右下角的「🎠 娛樂」點開就有「🐾 小遊戲」；原本的「今日星座」也收在這裡。偷藏了沒、歌歌找主人、意象猜歌，猜歌賺小魚。',by:PAPA},

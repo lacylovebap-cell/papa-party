@@ -44,10 +44,11 @@ test('存歌金牌標記：新增、只改備註、改首數都保留，並跟�
 // 12.24-WISH.6 金牌月統計、許願學會日期
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {goldCount} from '../src/gold-learn.js';
 function appFns(){
  const src=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),start=src.indexOf('function goldMonthsHtml('),end=src.indexOf("function ledgerRows(",start);
  const spent=src.split(/\r?\n/).find(l=>l.startsWith('const wishSpent='));
- const ctx=vm.createContext({timeValue:core.timeValue,h:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),playerName:id=>({P1:'紫雲',P2:'<小明>',P3:'阿花'})[id]||'玩家',Date});
+ const ctx=vm.createContext({timeValue:core.timeValue,goldCount,h:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),playerName:id=>({P1:'紫雲',P2:'<小明>',P3:'阿花'})[id]||'玩家',Date});
  vm.runInContext(src.slice(start,end)+'\n'+spent+'\nthis.goldMonthsHtml=goldMonthsHtml;this.wishSpent=wishSpent;',ctx);return ctx;
 }
 test('金牌月統計：每月幾面、誰給最多；台灣日期分月；沒有金牌就不顯示',()=>{
@@ -58,6 +59,11 @@ test('金牌月統計：每月幾面、誰給最多；台灣日期分月；沒�
  assert.equal(f.goldMonthsHtml([]),'');
  const many=f.goldMonthsHtml([{playerId:'P1',at:y+'-09-01T02:00:00Z'},{playerId:'P3',at:y+'-09-02T02:00:00Z'}]);assert.match(many,/2 位玩家/);
  const lots=f.goldMonthsHtml(Array.from({length:9},(_,i)=>({playerId:'P1',at:'2026-0'+(i+1)+'-10T02:00:00Z'})));assert.equal((lots.match(/ledger-gold-month"/g)||[]).length,6,'最多列最近 6 個月');
+});
+test('金牌月統計：一次存好幾面的照面數算；以前一大筆搬進來的另外一格，不算在那個月',()=>{
+ const f=appFns(),y=new Date(Date.now()+8*3600000).toISOString().slice(0,4),L=(at,amount,x={})=>({playerId:'P1',gold:true,at:y+at,amount,...x});
+ const html=f.goldMonthsHtml([L('-12-01T02:00:00Z',10),L('-12-02T02:00:00Z',30),L('-09-26T02:00:00Z',41,{openingBalance:true,goldCount:6}),L('-09-27T02:00:00Z',10,{openingBalance:true})]);
+ assert.deepEqual([...html.matchAll(/<small>([^<]+)<\/small><strong>(\d+)/g)].map(m=>m.slice(1)),[['12 月','4'],['9 月','1'],['以前就有的','6']]);
 });
 test('許願學會日期：花了幾天（台灣日期），當天學會另外寫',()=>{
  const f=appFns();

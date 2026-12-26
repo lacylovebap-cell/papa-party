@@ -1,0 +1,106 @@
+/* 12.26-GOLD.1 金牌綁學歌（主播端）：金牌清單、綁定歌曲、待練區和許願池的金牌標籤。
+   顏色全部跟主播主題（--qp-*，在 queue-plus.css；彈窗裡的 --sl-* 在 slim-dialog.css），深淺色共用。
+   #app#app、dialog#dialog#dialog 是為了蓋過淺色主題的共用按鈕規則。 */
+
+/* ---------- 最上面一排：標題、新增存歌、回全部存歌；搜尋另外一排 ---------- */
+html body #app#app .toolbar.gm-top{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:0 0 9px}
+.gm-top h3{flex:1 1 auto;min-width:0;margin:0;font-size:17px;font-weight:800;white-space:nowrap}
+html body #app#app .gm-top .ledger-gold-btn{margin-left:0}
+html body #app#app .gm-find{display:block;width:100%;box-sizing:border-box;margin:0!important}
+/* ---------- 三個分類：未綁定歌曲、已綁定歌曲、全部 ---------- */
+.gm-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0}
+html body #app#app .gm-tabs>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0!important;min-height:64px!important;margin:0!important;padding:8px 4px!important;border:1px solid color-mix(in srgb,var(--qp-acc) 36%,transparent)!important;border-radius:17px!important;background:color-mix(in srgb,var(--qp-acc) 9%,transparent)!important;box-shadow:none!important;color:var(--qp-text)!important;line-height:1.15;cursor:pointer}
+.gm-tabs b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.gm-tabs span{font-size:12.5px;font-weight:700;white-space:nowrap}
+html body #app#app .gm-tabs>button[aria-pressed=true]{border-color:transparent!important;background:var(--qp-main)!important;color:#fff!important;box-shadow:0 12px 24px -14px color-mix(in srgb,var(--qp-acc) 85%,#000),inset 0 1px 0 #ffffff2e!important}
+/* 淺色主題會把粗體、小字另外上色，選到的那格要跟著變白 */
+html body #app#app .gm-tabs>button :is(b,span){color:inherit!important}
+html body #app#app .gm-tabs>button:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+.gm-hint{margin:9px 2px 0;font-size:12.5px;line-height:1.5;color:color-mix(in srgb,var(--qp-text) 88%,transparent)}
+.gm-tabs~.gm-row:first-of-type{margin-top:10px}
+
+/* ---------- 一面金牌一列 ---------- */
+.gm-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:0 12px;margin:0 0 8px;padding:11px 10px 11px 12px;border:1px solid var(--qp-line);border-radius:17px;background:var(--qp-fill)}
+.gm-row:is(.is-doing,.is-done){border-color:color-mix(in srgb,var(--qp-acc) 42%,transparent);background:linear-gradient(105deg,color-mix(in srgb,var(--qp-acc) 15%,transparent),color-mix(in srgb,var(--qp-text) 4%,transparent) 72%)}
+/* 沒綁的是空心圈、綁了是實心圈再加一個小標記，不用看字也分得出來 */
+.gm-coin{position:relative;display:grid;place-items:center;width:40px;height:40px;box-sizing:border-box;border:2px dashed color-mix(in srgb,var(--qp-acc) 62%,var(--qp-text));border-radius:50%;font-size:21px;line-height:1}
+.gm-row:is(.is-doing,.is-done) .gm-coin{border:0;background:radial-gradient(circle at 32% 24%,color-mix(in srgb,#fff 34%,var(--qp-acc)),color-mix(in srgb,var(--qp-acc) 78%,#2b1650));box-shadow:0 6px 14px -8px color-mix(in srgb,var(--qp-acc) 90%,#000)}
+.gm-row:is(.is-doing,.is-done) .gm-coin::after{content:'🎓';position:absolute;right:-6px;bottom:-4px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,#fff 90%,var(--qp-acc));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--qp-acc) 70%,#fff);font-size:11px;line-height:1}
+.gm-row.is-done .gm-coin::after{content:'✓';background:#1f9d6b;box-shadow:0 0 0 1.5px color-mix(in srgb,#1f9d6b 55%,#fff);color:#fff;font-size:12px;font-weight:900}
+.gm-main{min-width:0}
+.gm-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;min-width:0}
+.gm-who b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:800;line-height:1.35}
+.gm-who small{font-size:12px;color:color-mix(in srgb,var(--qp-text) 84%,transparent)}
+.gm-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:1px;overflow:hidden;overflow-wrap:anywhere;font-size:12.5px;line-height:1.45;color:color-mix(in srgb,var(--qp-text) 84%,transparent)}
+.gm-was{display:block;margin-top:1px;font-size:12px;line-height:1.45;color:color-mix(in srgb,var(--qp-acc) 40%,var(--qp-text))}
+.gm-song{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;margin-top:2px;line-height:1.4}
+.gm-song b{font-size:14.5px;font-weight:800;color:color-mix(in srgb,var(--qp-acc) 46%,var(--qp-text));overflow-wrap:anywhere}
+.gm-song span{font-size:12.5px;color:color-mix(in srgb,var(--qp-text) 88%,transparent)}
+.gm-state{flex:none;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--qp-acc) 20%,transparent);font-size:12px;font-style:normal;font-weight:700;line-height:1.45;white-space:nowrap}
+.gm-state.is-done{background:color-mix(in srgb,#23b27a 22%,transparent)}
+.gm-act{display:flex;align-items:center;gap:4px}
+html body #app#app .gm-bind{min-width:0!important;min-height:38px!important;margin:0!important;padding:0 17px!important;border:0!important;border-radius:13px!important;background:var(--qp-main)!important;box-shadow:0 9px 18px -11px color-mix(in srgb,var(--qp-acc) 90%,#000)!important;color:#fff!important;font-size:14px!important;font-weight:800;line-height:1;white-space:nowrap}
+html body #app#app .gm-dots{display:grid!important;place-items:center;width:34px;min-width:34px!important;height:38px;min-height:38px!important;margin:0!important;padding:0!important;border:0!important;border-radius:12px!important;background:none!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:18px!important;line-height:1}
+html body #app#app .gm-dots[aria-expanded=true]{background:color-mix(in srgb,var(--qp-text) 12%,transparent)!important}
+@media(hover:hover){html body #app#app .gm-dots:hover{background:color-mix(in srgb,var(--qp-text) 10%,transparent)!important}}
+html body #app#app :is(.gm-bind,.gm-dots):focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+.gm-menu{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;padding-top:10px;border-top:1px dashed color-mix(in srgb,var(--qp-text) 22%,transparent)}
+.gm-menu[hidden]{display:none}
+.gm-menu p{flex:1 1 100%;margin:0 2px;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere;color:color-mix(in srgb,var(--qp-text) 88%,transparent)}
+html body #app#app .gm-menu button:not(.action-help){min-height:34px!important;margin:0!important;padding:0 13px!important;border:1px solid color-mix(in srgb,var(--qp-text) 22%,transparent)!important;border-radius:11px!important;background:color-mix(in srgb,var(--qp-text) 7%,transparent)!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:13px!important;font-weight:700}
+html body #app#app .gm-menu button.danger{border-color:color-mix(in srgb,#ff4f7b 50%,transparent)!important;color:color-mix(in srgb,#ff4f7b 52%,var(--qp-text))!important}
+
+/* ---------- 綁定歌曲：歌本、待練區、許願池 ---------- */
+html dialog#dialog#dialog .gs-form>.dialog-fields{display:flex;flex-direction:column;gap:9px}
+html dialog#dialog#dialog .gs-form .error:empty{display:none}
+.gs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gs-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px;margin:0 2px;font-size:14px;line-height:1.45}
+.gs-who b{font-size:15.5px;overflow-wrap:anywhere}
+.gs-old{margin:0 2px;font-size:12.5px;line-height:1.5}
+html dialog#dialog#dialog .gs-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border:1px solid var(--sl-line);border-radius:15px;background:var(--sl-fill)}
+html dialog#dialog#dialog .gs-ways>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0!important;min-height:46px!important;margin:0!important;padding:4px 2px!important;border:0!important;border-radius:12px!important;background:none!important;box-shadow:none!important;color:inherit!important;line-height:1.2;white-space:nowrap}
+.gs-ways b{font-size:13.5px;font-weight:800}
+html dialog#dialog#dialog .pa-slim .gs-ways :is(b,small){color:inherit!important;opacity:1}
+html dialog#dialog#dialog .pa-slim .gs-ways small{font-size:11.5px}
+html dialog#dialog#dialog .gs-ways>button[aria-pressed=true]{background:var(--qp-main)!important;color:#fff!important}
+html dialog#dialog#dialog .gs button:focus-visible{outline:2px solid var(--qp-acc);outline-offset:1px}
+.gs-pane{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gs-new{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:6px}
+html dialog#dialog#dialog .gs-in{width:100%;min-width:0;box-sizing:border-box;height:40px;min-height:40px!important;margin:0!important;padding:0 12px!important;border:1px solid var(--sl-line)!important;border-radius:12px!important;background:var(--sl-fill)!important;color:inherit;font-size:14px!important;line-height:normal}
+html dialog#dialog#dialog .gs-in:focus{border-color:var(--qp-acc)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--qp-acc) 24%,transparent)!important;outline:0}
+@media(pointer:coarse){html dialog#dialog#dialog .gs-in{font-size:16px!important}}
+.gs-list{display:flex;flex-direction:column;max-height:min(33dvh,226px);overflow:auto;overscroll-behavior:contain}
+.gs-list:empty{display:none}
+html dialog#dialog#dialog .gs-opt{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px!important;margin:0!important;padding:5px 9px!important;border:1px solid transparent!important;border-radius:12px!important;background:none!important;box-shadow:none!important;color:inherit!important;text-align:left;font-weight:400}
+.gs-opt>span{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.gs-opt b{overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
+html dialog#dialog#dialog .pa-slim .gs-opt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.gs-opt>i{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:99px;background:var(--sl-unit);font-size:11.5px;font-style:normal;font-weight:700;line-height:1.35}
+@media(hover:hover){html dialog#dialog#dialog .gs-opt:not(:disabled):hover{background:color-mix(in srgb,var(--qp-text) 7%,transparent)!important}}
+html dialog#dialog#dialog .gs-opt[aria-pressed=true]{border-color:color-mix(in srgb,var(--qp-acc) 80%,var(--qp-text))!important;background:color-mix(in srgb,var(--qp-acc) 25%,transparent)!important}
+.gs-cap{margin:7px 9px 1px;font-size:12px;font-weight:700;color:var(--sl-soft)}
+.gs-none{margin:6px 9px;font-size:12.5px;line-height:1.55;color:var(--sl-soft)}
+.gs-sum{margin:0 2px;font-size:12.5px;line-height:1.5;color:var(--sl-ink)}
+.gs-sum:empty{display:none}
+.gs-now{display:flex;align-items:center;gap:11px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--qp-acc) 45%,transparent);border-radius:15px;background:color-mix(in srgb,var(--qp-acc) 13%,transparent)}
+.gs-now>span{font-size:24px;line-height:1}
+.gs-now>div{display:flex;flex-direction:column;min-width:0;line-height:1.45}
+.gs-now b{font-size:15px}
+html dialog#dialog#dialog .pa-slim .gs-now small{font-size:12.5px}
+/* 新增存歌：勾了金牌才出現的那一塊 */
+[data-gs-ledger][hidden]{display:none!important}
+html dialog#dialog#dialog .ld-form [data-gs-ledger]{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid color-mix(in srgb,var(--qp-acc) 42%,transparent);border-radius:17px;background:color-mix(in srgb,var(--qp-acc) 8%,transparent)}
+.gs-count{display:flex;flex-direction:column;gap:4px}.gs-count[hidden]{display:none}
+html dialog#dialog#dialog .pa-slim .gs-count label{max-width:200px}
+html dialog#dialog#dialog .pa-slim .gs-count small{margin:0 2px;font-size:12px;line-height:1.45}
+.gs-head{display:flex;align-items:baseline;gap:8px;margin:0 2px;line-height:1.35}
+.gs-head b{font-size:14px;font-weight:800}
+html dialog#dialog#dialog .pa-slim .gs-head small{font-size:12px}
+[data-gs-ledger] .gs-list{max-height:min(26dvh,178px)}
+
+/* ---------- 待練區卡片：是誰的金牌 ---------- */
+html body #app#app .pz-gold{min-width:0!important;min-height:0!important;margin:0!important;padding:3px 10px!important;border:1px solid color-mix(in srgb,var(--qp-acc) 60%,transparent)!important;border-radius:999px!important;background:color-mix(in srgb,var(--qp-acc) 24%,transparent)!important;box-shadow:none!important;color:var(--qp-text)!important;font-size:12px!important;font-weight:800;line-height:1.35;cursor:pointer}
+html body #app#app .pz-gold.is-empty{border:1px dashed color-mix(in srgb,var(--qp-acc) 58%,var(--qp-text))!important;background:none!important;font-weight:700}
+html body #app#app .pz-gold:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px}
+.wish-zone{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:color-mix(in srgb,var(--qp-acc) 46%,var(--qp-text))}
+@media(max-width:360px){.gm-row{grid-template-columns:34px minmax(0,1fr) auto;gap:0 9px;padding-left:9px}.gm-coin{width:34px;height:34px;font-size:18px}html body #app#app .gm-bind{padding:0 13px!important}.gm-tabs span{font-size:11.5px}}

@@ -1,17 +1,17 @@
 /* 12.24-WISH.3 許願池 · 金牌學歌：顏色全部跟著主播主題（--pm-acc 主題色、--home-text 文字色），深淺色都適用。 */
 .wish-head-tags{flex:none;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .wish-gold-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap;
- color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 72%,var(--home-text,#fff));
- background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 16%,transparent);
- border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 48%,transparent)}
-.wish-card.is-gold{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 52%,transparent);
- background:linear-gradient(160deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 13%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent) 62%);
- box-shadow:0 0 0 1px color-mix(in srgb,var(--pm-acc,#9b6bd8) 14%,transparent) inset,0 8px 22px -14px color-mix(in srgb,var(--pm-acc,#9b6bd8) 70%,transparent)}
+ color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 72%,var(--home-text,#fff));
+ background:color-mix(in srgb,var(--qp-acc,#9b6bd8) 16%,transparent);
+ border:1px solid color-mix(in srgb,var(--qp-acc,#9b6bd8) 48%,transparent)}
+.wish-card.is-gold{border-color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 52%,transparent);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--qp-acc,#9b6bd8) 13%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent) 62%);
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--qp-acc,#9b6bd8) 14%,transparent) inset,0 8px 22px -14px color-mix(in srgb,var(--qp-acc,#9b6bd8) 70%,transparent)}
 html #app .wish-actions .wish-gold-link{font-weight:800}
 
 /* 彈窗：選金牌／選許願 */
 .wish-gold-intro{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;
- background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 10%,transparent);border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 26%,transparent)}
+ background:color-mix(in srgb,var(--qp-acc,#9b6bd8) 10%,transparent);border:1px solid color-mix(in srgb,var(--qp-acc,#9b6bd8) 26%,transparent)}
 .wish-gold-intro b{font-size:15.5px;line-height:1.4}
 .wish-gold-intro small{font-size:12.5px;line-height:1.5;opacity:.78}
 .wish-gold-hint{font-size:12.5px;line-height:1.55;margin:10px 2px 4px}
@@ -20,43 +20,43 @@ html #app .wish-actions .wish-gold-link{font-weight:800}
 .wish-gold-opt{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-radius:14px;cursor:pointer;
  background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent);border:1px solid color-mix(in srgb,var(--home-text,#fff) 12%,transparent);
  transition:background .15s,border-color .15s}
-.wish-gold-opt:hover{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 40%,transparent)}
+.wish-gold-opt:hover{border-color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 40%,transparent)}
 .wish-gold-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .wish-gold-dot{flex:none;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:2px solid color-mix(in srgb,var(--home-text,#fff) 40%,transparent);display:grid;place-items:center}
-.wish-gold-dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--pm-acc,#9b6bd8);transform:scale(0);transition:transform .15s}
+.wish-gold-dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--qp-acc,#9b6bd8);transform:scale(0);transition:transform .15s}
 .wish-gold-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .wish-gold-text b{font-size:14.5px;line-height:1.35}
 .wish-gold-text small{font-size:12px;opacity:.7}
-.wish-gold-opt:has(input:checked){background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 16%,transparent);border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 60%,transparent)}
-.wish-gold-opt:has(input:checked) .wish-gold-dot{border-color:var(--pm-acc,#9b6bd8)}
+.wish-gold-opt:has(input:checked){background:color-mix(in srgb,var(--qp-acc,#9b6bd8) 16%,transparent);border-color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 60%,transparent)}
+.wish-gold-opt:has(input:checked) .wish-gold-dot{border-color:var(--qp-acc,#9b6bd8)}
 .wish-gold-opt:has(input:checked) .wish-gold-dot::after{transform:scale(1)}
-.wish-gold-opt:has(input:focus-visible){outline:2px solid var(--pm-acc,#9b6bd8);outline-offset:2px}
+.wish-gold-opt:has(input:focus-visible){outline:2px solid var(--qp-acc,#9b6bd8);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.wish-gold-opt,.wish-gold-dot::after{transition:none}}
 @media (max-width:420px){.wish-head{flex-wrap:wrap}.wish-head-tags{justify-content:flex-start}}
 
 /* 12.24-WISH.4 存歌：右上角「🥇 金牌」按鈕、金牌紀錄、表單勾選 */
 html #app .toolbar .ledger-gold-btn{margin-left:auto;min-height:36px!important;padding:0 14px!important;border-radius:999px!important;font-weight:800;
- color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 72%,var(--home-text,#fff))!important;
- background:color-mix(in srgb,var(--pm-acc,#9b6bd8) 14%,transparent)!important;border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 50%,transparent)!important}
-html #app .toolbar .ledger-gold-btn.on{color:#fff!important;border-color:transparent!important;background:linear-gradient(135deg,var(--pm-acc,#9b6bd8),color-mix(in srgb,var(--pm-acc,#9b6bd8) 62%,#000))!important}
+ color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 72%,var(--home-text,#fff))!important;
+ background:color-mix(in srgb,var(--qp-acc,#9b6bd8) 14%,transparent)!important;border:1px solid color-mix(in srgb,var(--qp-acc,#9b6bd8) 50%,transparent)!important}
+html #app .toolbar .ledger-gold-btn.on{color:#fff!important;border-color:transparent!important;background:linear-gradient(135deg,var(--qp-acc,#9b6bd8),color-mix(in srgb,var(--qp-acc,#9b6bd8) 62%,#000))!important}
 .ledger-gold-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
 .ledger-gold-head b{font-size:16px}
 .ledger-gold-head small{opacity:.72;font-size:12.5px}
-.admin-row.is-gold{background:linear-gradient(90deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 10%,transparent),transparent 70%)}
+.admin-row.is-gold{background:linear-gradient(90deg,color-mix(in srgb,var(--qp-acc,#9b6bd8) 10%,transparent),transparent 70%)}
 .admin-row .wish-gold-tag{vertical-align:2px;margin-left:2px}
 .ledger-gold-wish{white-space:nowrap;font-size:12px;font-weight:700;opacity:.8;margin-left:4px}
 
 /* 12.24-WISH.6 金牌月統計（存歌 → 🥇 金牌）：一格一個月，手機可以左右滑；顏色跟著主播主題，深淺色都適用。 */
 .ledger-gold-months{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(112px,1fr);gap:8px;margin:8px 0 6px;padding:2px 2px 6px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .ledger-gold-month{scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:14px;
- background:linear-gradient(160deg,color-mix(in srgb,var(--pm-acc,#9b6bd8) 15%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent));
- border:1px solid color-mix(in srgb,var(--pm-acc,#9b6bd8) 34%,transparent)}
+ background:linear-gradient(160deg,color-mix(in srgb,var(--qp-acc,#9b6bd8) 15%,transparent),color-mix(in srgb,var(--home-text,#fff) 4%,transparent));
+ border:1px solid color-mix(in srgb,var(--qp-acc,#9b6bd8) 34%,transparent)}
 .ledger-gold-month small{font-size:12px;font-weight:700;opacity:.75}
-.ledger-gold-month strong{font-size:22px;line-height:1.15;font-weight:900;color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 70%,var(--home-text,#fff))}
+.ledger-gold-month strong{font-size:22px;line-height:1.15;font-weight:900;color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 70%,var(--home-text,#fff))}
 .ledger-gold-month strong i{font-style:normal;font-size:12.5px;font-weight:700;opacity:.8}
 .ledger-gold-month span{font-size:12px;line-height:1.35;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ledger-gold-month:first-child{border-color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 60%,transparent)}
+.ledger-gold-month:first-child{border-color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 60%,transparent)}
 @media (min-width:700px){.ledger-gold-months{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));overflow:visible}}
 
 /* 12.24-WISH.6 許願：學會日期＋花了幾天 */
-.wish-learned{display:block;margin-top:3px;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--pm-acc,#9b6bd8) 66%,var(--home-text,#fff))}
+.wish-learned{display:block;margin-top:3px;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--qp-acc,#9b6bd8) 66%,var(--home-text,#fff))}
