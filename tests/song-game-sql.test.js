@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql';
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',SPARE='202612260008_game_cards_spare_chars.sql';
 async function fixture(t){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
@@ -25,7 +25,7 @@ async function fixture(t){
  await db.exec(migration('202612110001_catalog_moods.sql'));
  await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");// 正式站由 202612110003 加上
  await db.exec(migration(GAME));
- await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));
+ await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));await db.exec(migration(SPARE));
  const account=async()=>(await q('insert into papa_accounts default values returning id'))[0].id;
  const p1=await account(),p2=await account(),p3=await account(),boss=await account(),stranger=await account();
  for(const [subject,id] of [[p1,'P1'],[p2,'P2'],[p3,'P3']]){
@@ -172,7 +172,7 @@ test('遊戲的表和函式不開放給瀏覽器直接呼叫',async t=>{
   await assert.rejects(f.start(f.player(),'who','easy'),/permission denied/);
   await f.db.exec('reset role');
  }
- for(const name of [GAME,MORE,CLUES,BOARD]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
+ for(const name of [GAME,MORE,CLUES,BOARD,SPARE]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
 });
 
 // ── 12.25-GAME.3 八種新玩法 ──
@@ -220,7 +220,11 @@ test('八種新玩法：答案和歌本一致，每題都有誰會唱；有提�
    if(game==='emoji'){choice(x);assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.em,'圖'+i);}
    if(game==='cat'){choice(x);assert.equal(x.opts[x.key],x.t);assert.equal(x.say,'貓說'+i);assert.equal(x.hint,'提示'+i);assert.notEqual(x.t,'只是推測歌');}
    if(game==='mask'){assert.equal(x.b,x.t);assert.ok(['1','02'].includes(x.mk));}
-   if(game==='cards')assert.match(x.b,/^[\u4e00-\u9fff]{3,8}$/);
+   if(game==='cards'){
+    assert.match(x.b,/^[\u4e00-\u9fff]{3,8}$/);
+    const n=r.questions.indexOf(x);assert.equal(x.x.length,Math.min(12-x.b.length,n<3?3:n<7?5:7),'第 '+(n+1)+' 題混進幾個字');
+    assert.ok(x.x.every(c=>[...c].length===1&&!x.b.includes(c))&&new Set(x.x).size===x.x.length,'歌名裡的字、重複的字都不要');
+   }
    if(game==='chain'){choice(x);assert.equal(x.opts[x.key],x.t);const a=at[x.from.t];if(i!=null&&a!=null){assert.equal((a+1)%4,i%4,'接得上');for(const [n,o] of x.opts.entries())if(n!==x.key&&at[o]!=null)assert.notEqual(at[o]%4,(a+1)%4,'錯的接不上');}}
    if(game==='find'){choice(x);assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.tag,TAGS[i%6]);for(const [n,o] of x.opts.entries())if(n!==x.key&&at[o]!=null){assert.notEqual(TAGS[at[o]%6],x.tag);assert.ok(!(x.tag==='動物'&&at[o]%6===0),'有爭議的不當錯答案');}}
    if(game==='work'){choice(x);assert.equal(x.opts[x.key],'《作品'+i+'》');assert.deepEqual(x.work,{n:'作品'+i,k:i%2?'電影':'戲劇',u:'主題曲'});}
@@ -242,6 +246,23 @@ test('八種新玩法：答案和歌本一致，每題都有誰會唱；有提�
  await assert.rejects(f.start(f.player(),'emoji','easy'),/GAME_INPUT_INVALID/);
  await assert.rejects(f.start(f.player(),'draw'),/GAME_INPUT_INVALID/);
  await assert.rejects(f.start(f.player(),'emoji','','tiny'),/GAME_ROOM_INVALID/);
+});
+
+test('打翻字卡的無關字：從別的歌名拿，不會剛好排得出另一首一樣長的歌',async t=>{
+ const f=await fixture(t),bases=['我愛你','我想你','風雨夜','天天天','海'],chars=[...new Set(bases.join(''))],counts=chars.map(c=>bases.join('').split(c).length-1),seen=new Set();
+ const spareFor=(base,many,from=counts)=>f.rpc('papa_game_spare_chars',[bases,chars,from,base,many]);
+ for(let n=0;n<60;n++){
+  const spare=await spareFor('我愛你',5);
+  assert.equal(spare.length,4);assert.ok(!spare.includes('想'),'加了「想」就排得出〈我想你〉');assert.ok(!['風','雨','夜'].every(c=>spare.includes(c)),'三個都給就排得出〈風雨夜〉');
+  spare.forEach(c=>seen.add(c));
+ }
+ assert.deepEqual([...seen].sort(),['夜','天','海','雨','風'].sort());
+ // 常見的字（5 次以上）先抽，用完才輪到少見的。
+ for(let n=0;n<20;n++)assert.deepEqual((await spareFor('我愛你',2,chars.map(c=>'海雨'.includes(c)?9:1))).sort(),['海','雨'].sort());
+ const can=(tiles,word)=>f.rpc('papa_game_can_spell',[tiles,word]);
+ assert.equal(await can('愛我你天','我愛你'),true);assert.equal(await can('天我','天天天'),false,'同一個字要用三次，就要有三張');assert.equal(await can('天我天天','天天天'),true);
+ // 出題很快：一局十題一次給完。
+ await facts(f);const t0=Date.now();await f.start(f.player(),'cards');assert.ok(Date.now()-t0<3000);
 });
 
 test('新玩法也帶愛聽狀態；意象猜歌會用補上的提示詞，一個字的歌名也不會露出來',async t=>{

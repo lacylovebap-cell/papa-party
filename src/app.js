@@ -564,7 +564,7 @@ const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
 // 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
-function loadGames(){return gamesReady||=import('./games.js?v=12.26-DICE.3').then(m=>m.createGames({document,api,toast:t=>toast(t),
+function loadGames(){return gamesReady||=import('./games.js?v=12.26-GAME.6').then(m=>m.createGames({document,api,toast:t=>toast(t),
  context:()=>({demo:demo||entryPending||!!draft,player:!!session,manager:!!admin,login:()=>loginDialog(),playerIdentity:crossIdentity(),managerIdentity:String(admin?.accountId||'')}),
  revision:()=>state.revision,refresh:()=>refresh(true),songSelection,liveFeeText,
  onRequested:()=>reloadOwnBar().catch(()=>{}),

@@ -81,8 +81,8 @@ html #gm-dialog .gm-lvl{flex-direction:column;gap:4px;min-height:96px;padding:14
 .gm-song.gm-sm{font-size:17px}
 .gm-by{color:var(--gm-sub);font-size:14px;font-weight:400}
 #gm-dialog .gm-ask{margin-top:10px;font-size:16px}
+#gm-dialog .gm-ask small{display:block;margin-top:2px;color:var(--gm-sub);font-size:13px;font-weight:400}
 #gm-dialog .gm-pre{margin:0 0 6px}
-.gm-song em{font-style:normal;color:var(--gm-pop)}
 .gm-ask em{font-style:normal;font-weight:700;color:var(--gm-pop);font-size:21px}
 .gm-ans{display:flex;flex-wrap:wrap;justify-content:center;gap:11px 8px;margin-top:14px}
 html #gm-dialog .gm-halves .gm-b{flex:1 1 calc(50% - 8px);max-width:calc(50% - 4px);min-height:56px}

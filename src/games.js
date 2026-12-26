@@ -1,6 +1,7 @@
-// 12.25-GAME.3 阿碧遊戲屋「歌歌躲貓貓」：小浮窗（可縮成泡泡），11 種玩法。
+// 12.25-GAME.3 阿碧遊戲屋「歌歌躲貓貓」：小浮窗（可縮成泡泡），9 種玩法。
 // 每一題答完都列出誰會唱，直接加入愛聽、提歌、現點；出題與小魚記帳在伺服器（gameHome／gameStart／gameFinish），愛聽、提歌、現點、許願沿用原本的接口與規則。
 // 12.25-DICE.1 多一個「阿碧骰子」（dice-game.js），不出題、不記小魚。
+// 12.26-GAME.6 打翻字卡混進無關的字；歌名接龍、歌名找東西看字就能答，拿掉（伺服器還會出，舊頁面玩到一半不會壞）。
 import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
 import {createDiceGame} from './dice-game.js?v=12.25-DICE.1';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,19 +13,16 @@ const GAMES={
  emoji:['🧩','emoji 猜歌','看圖猜歌名','看 emoji 排出來的圖，猜是哪一首歌'],
  cat:['🐱','阿碧說','聽阿碧一句話','阿碧說一句話，猜是在說哪一首歌'],
  mask:['🐾','貓掌遮字','把字補回去','歌名被貓掌遮住幾個字，把字補回去'],
- cards:['🃏','打翻字卡','把歌名排好','歌名的字卡打翻了，照順序排回去'],
+ cards:['🃏','打翻字卡','挑對字再排好','字卡打翻了，還混進無關的字，挑出對的排回去'],
  sneak:['🙈','偷藏了沒','在不在歌本裡','猜這首歌在不在這位主播的歌本裡'],
  who:['🏠','歌歌找主人','哪位主播有',''],
- chain:['🔗','歌名接龍','尾字接頭字','上一首的最後一個字，接下一首的第一個字，同音也可以'],
- find:['🔎','歌名找東西','歌名藏了什麼','題目說要找什麼，就從四個歌名裡找出來'],
  work:['🎬','哪部戲的歌','戲劇電影動畫','猜這首歌是哪部戲、電影、動畫或遊戲的歌'],
  year:['⏳','誰比較早','兩首比年份','兩首歌，猜哪一首比較早出']
 };
-const SHELVES=[['猜歌名',['image','emoji','cat','mask','cards']],['誰的歌本',['sneak','who']],['動動腦',['chain','find','work','year']]];
-const TAGS={天空星月:'天上的東西',季節時間:'季節或時間',吃的喝的:'吃的或喝的',身體:'身體的一部分',山海河川:'山、海、河或橋',交通:'車、船或橋',家人稱呼:'叫人的稱呼',音樂:'歌、曲或舞'};
+const SHELVES=[['猜歌名',['image','emoji','cat','mask','cards']],['誰的歌本',['sneak','who']],['動動腦',['work','year']]];
 const WORKS={戲劇:'哪部戲',電影:'哪部電影',動畫:'哪部動畫',遊戲:'哪款遊戲',音樂劇:'哪齣音樂劇'};
 // 選一個（value＝第幾個選項）、把字排進格子（value＝排出來的歌名，最多試三次）。
-const OPTION=new Set(['image','emoji','cat','chain','find','work','year']),TILE=new Set(['mask','cards']),TRIES=3;
+const OPTION=new Set(['image','emoji','cat','work','year']),TILE=new Set(['mask','cards']),TRIES=3;
 const PAW='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="6" ry="5"/><circle cx="4.4" cy="10.8" r="2.6"/><circle cx="9" cy="6" r="2.8"/><circle cx="15" cy="6" r="2.8"/><circle cx="19.6" cy="10.8" r="2.6"/></svg>';
 const ear=side=>'<svg class="gm-ear gm-ear-'+side+'" viewBox="0 0 54 29" aria-hidden="true"><path d="M2 28 L21 6 Q27 -1 33 6 L52 28"/><path d="M15 26 L24 14 Q27 11 30 14 L39 26 Z"/></svg>';
 const RETRY_QUOTE=/資料剛更新/,CHANGED=/資料剛更新|價格已變更|歌曲資料已更新/;
@@ -39,10 +37,10 @@ export function isRight(game,mode,q,value){
  const owners=ownerIds(q);
  return mode==='hard'?Array.isArray(value)&&value.length===owners.length&&value.every(id=>owners.includes(id)):owners.includes(value);
 }
-// 遮字、字卡：要補哪幾格（holes）、下面放哪些字（tiles）。遮字多放幾個別首歌的字當煙霧彈。
+// 遮字、字卡：要補哪幾格（holes）、下面放哪些字（tiles）。兩種都混進無關的字：遮字用同一局別首歌的字；字卡由伺服器挑（q.x），不會剛好排出另一首歌。
 export function tilesFor(game,q,questions=[]){
  const word=[...q.b],holes=game==='cards'?word.map((_,i)=>i):[...q.mk].map(Number),need=holes.map(i=>word[i]);
- if(game==='cards'){let tiles=shuffle(need);for(let n=0;n<9&&tiles.join('')===q.b;n++)tiles=shuffle(need);return {holes,tiles};}
+ if(game==='cards'){const all=[...need,...(q.x||[])];let tiles=shuffle(all);for(let n=0;n<9&&tiles.join('').includes(q.b);n++)tiles=shuffle(all);return {holes,tiles};}
  const others=shuffle([...new Set([...questions.flatMap(x=>x===q?[]:[...(x.b||'')]),...'我你愛心夢天風雨花月'])].filter(c=>/[一-鿿]/.test(c)&&!word.includes(c)));
  return {holes,tiles:shuffle([...need,...others.slice(0,Math.max(6,need.length+4)-need.length)])};
 }
@@ -58,7 +56,7 @@ export function ensureDiceStyle(document){
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.26-FATE.1',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.26-GAME.6',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
@@ -377,7 +375,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
    }).join('')+'</div>';
    if(many&&!done)answers+='<button type="button" class="gm-b gm-go gm-full" data-gm="submit" '+(S.sel.length===owners.length?'':'disabled')+'>就選這幾位！（'+S.sel.length+'／'+owners.length+'）</button>';
   }else if(TILE.has(S.game)){
-   content='<p class="gm-ask">'+(S.game==='mask'?'被貓掌遮住的是哪幾個字？':'字卡打翻了，把歌名排回去')+'</p>';
+   content='<p class="gm-ask">'+(S.game==='mask'?'被貓掌遮住的是哪幾個字？':'字卡打翻了，把歌名排回去'+(q.x?.length?'<small>混進 '+q.x.length+' 個無關的字</small>':''))+'</p>';
    answers=slotsHtml(q,done)+(done?'':tilesHtml()+hintsHtml(q));
   }else{
    content=clueHtml(q,song);
@@ -394,8 +392,6 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(S.game==='image')return '<div class="gm-clues">'+(q.img||[]).map(w=>'<span>'+h(w)+'</span>').join('')+'</div><div class="gm-by">'+h([...(q.moods||[]),q.tempo].filter(Boolean).join('・'))+'</div>'+ask('猜猜是哪一首？');
   if(S.game==='emoji')return '<div class="gm-emo">'+h(q.em)+'</div>'+ask('猜猜是哪一首？');
   if(S.game==='cat')return '<div class="gm-say"><img src="'+FACE+'" alt="阿碧"><p>'+h(q.say)+'</p></div>'+ask('阿碧在說哪一首？');
-  if(S.game==='chain'){const word=[...q.from.b],last=word.pop();return '<div class="gm-song">'+h(word.join(''))+'<em>'+h(last)+'</em></div><div class="gm-by">'+h(q.from.a)+'</div>'+ask('「'+h(last)+'」要接哪一首？同音也可以');}
-  if(S.game==='find')return '<p class="gm-ask gm-pre">哪一首的歌名裡有</p><div class="gm-song">'+h(TAGS[q.tag]||q.tag)+'？</div>'+(q.tag==='數字'?'<div class="gm-by">一、兩、千也算</div>':'');
   if(S.game==='work')return song+ask('這首是'+(WORKS[q.work.k]||'哪部作品')+'的歌？');
   return '<p class="gm-ask gm-pre">哪一首比較早出？</p><div class="gm-by">看歌手這個版本的年份</div>';
  }
@@ -447,7 +443,6 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   const q=question(),owners=ownerIds(q),title='《'+h(q.t)+'》',by='<div class="gm-by">'+h(q.a)+'</div>';
   const info=S.game==='sneak'?h(roomName(S.target))+(q.in?'的歌本有這首！':'的歌本沒有這首喔')
    :S.game==='who'?'有這首的是 '+owners.map(id=>'<span class="gm-nb">'+h(roomName(id))+'</span>').join('、')
-   :S.game==='chain'?'《'+h(q.from.b)+'》→'+title+by
    :S.game==='work'?title+'是《'+h(q.work.n)+'》的'+h(q.work.u||'歌')
    :S.game==='year'?title+'是 '+h(q.yrs[q.key])+' 年，《'+h(q.other.t)+'》是 '+h(q.yrs[1-q.key])+' 年'
    :'答案是'+title+by;
