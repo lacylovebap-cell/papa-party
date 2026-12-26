@@ -87,7 +87,7 @@ test('home and book search caches are separated by result limit and song revisio
 test('batch-add feedback uses the confirmed count when existing songs are skipped',async()=>{
  let submit;const messages=[],calls=[];
  const context=contextWithCatalog({sharedBrowse:{selected:new Set(['a','b']),items:[]},demo:false,draft:null,isAdmin:()=>true,nativeSelect:()=>'',catalogAddDialog:(rows,opts,done)=>{submit=f=>done({tagsById:new Map(),lyricsMode:f.get('lyricsMode')});},applyCatalogAddTags:async()=>{},renderSharedBrowse:()=>{},render:()=>{},$:()=>({open:true}),api:async body=>{calls.push(body);return {added:1,songIds:['new']};},refresh:async()=>{},toast:message=>messages.push(message)});
- vm.runInContext(segment('function addCatalogRows(','async function editStreamerLyrics('),context);
+ vm.runInContext(segment('async function runCatalogBatchAdd(','async function editStreamerLyrics('),context);
  await vm.runInContext('addSharedSongs()',context);await submit(new Map([['lyricsMode','shared']]));
  assert.match(messages[0],/已加入 1 首/);assert.equal(calls[0].variantIds.length,2);
 });
@@ -178,3 +178,29 @@ test('saving room language choices uses the dedicated scoped endpoint without mo
  assert.equal(context.filters.language,'');assert.equal(calls.some(row=>row.op==='mutate'),false);
 });
 
+
+test('batch tag writes use the fewest requests: shared tags once, then one request per extra tag',()=>{
+ const context=vm.createContext({});
+ vm.runInContext(segment('function catalogTagPlan(','async function quickAddVariant('),context);
+ const plan=m=>vm.runInContext('catalogTagPlan',context)(new Map(m));
+ const apply=steps=>{const out=new Map();for(const step of steps)for(const id of step.ids)out.set(id,step.mode==='replace'?[...step.tags]:step.mode==='clear'?[]:[...(out.get(id)||[]),...step.tags]);return out;};
+ assert.deepEqual(JSON.parse(JSON.stringify(plan([['s1',['情歌']],['s2',['情歌']]]))),[{mode:'replace',tags:['情歌'],ids:['s1','s2']}]);
+ const many=Array.from({length:40},(_,i)=>['s'+i,['經典','情緒'+i%4,'歌手'+i%5]]),steps=plan(many);
+ assert.equal(steps.length,1+4+5);assert.deepEqual([...steps[0].tags],['經典']);
+ const final=apply(steps);for(const [id,tags] of many)assert.deepEqual(final.get(id).sort(),[...tags].sort());
+ const none=plan([['a',['甲']],['b',['乙']],['c',['甲','乙']]]),final2=apply(none);
+ assert.deepEqual(final2.get('a'),['甲']);assert.deepEqual(final2.get('b'),['乙']);assert.deepEqual(final2.get('c').sort(),['乙','甲'].sort());
+});
+
+test('a failed chunk keeps the dialog, then a second press sends only the songs that were not added',async()=>{
+ const ids=Array.from({length:120},(_,i)=>'v'+i),calls=[],tagged=[],finished=[];let n=0,submit;
+ const context=vm.createContext({isAdmin:()=>true,toast:()=>{},invalidateCatalogTabs:()=>{},applyCatalogAddTags:async songIds=>tagged.push(...songIds),
+  catalogAddDialog:(rows,opts,done)=>{submit=()=>done({tagsById:new Map(),lyricsMode:'shared',ids:rows.map(r=>r.variantId).filter(id=>id!=='v119')});},
+  api:async body=>{calls.push(body.variantIds.length);if(++n===2)throw Error('網路中斷');return {added:body.variantIds.length,songIds:body.variantIds.map(x=>'song-'+x)};}});
+ vm.runInContext(segment('async function runCatalogBatchAdd(','function addSharedSongs('),context);
+ vm.runInContext('addCatalogRows',context)(ids.map(id=>({variantId:id,title:id})),async sent=>finished.push(...sent));
+ await assert.rejects(submit(),/已加入 50 首；還有 69 首沒加入（網路中斷）/);
+ assert.deepEqual(calls,[50,50]);assert.equal(tagged.length,50);assert.equal(finished.length,0);
+ await submit();
+ assert.deepEqual(calls,[50,50,50,19]);assert.equal(finished.length,119);assert.ok(!finished.includes('v119'));assert.equal(tagged.length,119);
+});

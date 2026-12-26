@@ -681,3 +681,19 @@ html dialog#dialog #modal-form>.dialog-actions{flex:0 0 auto;padding-bottom:max(
 html dialog#dialog .entity-results:empty{display:none}
 html dialog#dialog .entity-picker{margin-bottom:2px}
 html dialog#dialog .entity-picker label{margin-bottom:0}
+/* 12.26-BATCH.3 共同曲庫加入視窗：每首顯示幾個標籤、✕ 這首先不加、這首自己的新標籤；淺色主題補邊框 */
+html body dialog#dialog .cat-add-rowhead{display:flex;align-items:center;gap:8px;min-width:0}
+html body dialog#dialog .cat-add-rowhead .cat-add-title{flex:1 1 auto}
+html body dialog#dialog .cat-add-count{flex:0 0 auto;font-size:11px;font-weight:700;opacity:.75;white-space:nowrap}
+html body dialog#dialog .cat-add-count.cat-add-none{opacity:1;color:#e5484d}
+html[data-theme-v2=light] body dialog#dialog .cat-add-count.cat-add-none{color:#c62828}
+html body dialog#dialog button.cat-add-remove{flex:0 0 auto;font-size:14px!important;padding:2px 6px!important;opacity:.7}
+html body dialog#dialog button.cat-add-remove:hover{opacity:1}
+html body dialog#dialog .cat-add-row[hidden]{display:none!important}
+html body dialog#dialog .cat-add-owninput{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:34px;border-radius:10px;padding:6px 10px;font-size:13px}
+html body dialog#dialog .cat-add-removed{display:flex;align-items:center;gap:8px;margin-top:4px}
+html body dialog#dialog .cat-add-removed[hidden]{display:none}
+html[data-theme-v2=light] body dialog#dialog .cat-add-sec{border-color:#0000001a;background:#00000005}
+html[data-theme-v2=light] body dialog#dialog .cat-add-row{border-bottom-color:#00000014}
+html dialog .cf-batchbar.cf-in-dialog{color:var(--home-text,#f3eef8);background:color-mix(in srgb,var(--home-panel,#1c1626) 96%,transparent)!important;border-color:color-mix(in srgb,var(--home-accent,#a886cc) 70%,transparent)}
+html dialog .cf-batchbar.cf-in-dialog b{color:var(--home-text,#f3eef8)}
