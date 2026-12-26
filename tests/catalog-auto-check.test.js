@@ -233,6 +233,9 @@ test('伺服器：只有總裁能看、能改；排程要帶密碼',async t=>{
  const w=await world(t),{q,db,save,run}=w,edge=loadEdge(db,{adminUser:null});await q("insert into papa_notice_config(id,value) values('worker',$1) on conflict(id) do update set value=excluded.value",[{secret:'worker-secret-1'}]);
  const boss=await edge.call({op:'login',role:'super_admin',password:'x'}).catch(()=>null);
  assert.notEqual((await edge.call({op:'catalogChecks'})).status,200);assert.notEqual((await edge.call({op:'catalogCheckDecide',checkId:'00000000-0000-4000-8000-000000000000',expectedUpdated:new Date().toISOString(),decision:'save'})).status,200);
- assert.notEqual((await edge.call({op:'catalogCheckDevice',checkId:'00000000-0000-4000-8000-000000000000',rows:[]})).status,200);assert.notEqual((await edge.call({op:'catalogCheckWorker',secret:'wrong'})).status,200);const ok=await edge.call({op:'catalogCheckWorker',secret:'worker-secret-1'});assert.deepEqual([ok.status,ok.body],[200,{ok:true,passed:0,asked:0,later:0}],'沒有歌要查就馬上結束');
+ assert.notEqual((await edge.call({op:'catalogCheckDevice',checkId:'00000000-0000-4000-8000-000000000000',rows:[]})).status,200);assert.notEqual((await edge.call({op:'catalogCheckWorker',secret:'wrong'})).status,200);
+ // 先回「收到」再到背景查，資料庫那條對外的通道才不會被佔住（會擋到「準備好」的推播）
+ const net=outside(),live=loadEdge(db,{adminUser:null,outside:net.fetchImpl});await save('w1','papa','勇氣','棉子');let done=false;const go=await live.call({op:'catalogCheckWorker',secret:'worker-secret-1'});assert.deepEqual([go.status,go.body],[200,{ok:true,started:true}]);assert.equal((await w.state('w1')).status,'pending','回覆的時候還沒查完');
+ for(let i=0;i<100&&!done;i++){await new Promise(r=>setTimeout(r,100));done=(await w.state('w1')).by==='auto:new';}assert.equal(done,true,'背景有查完、有加進去');await new Promise(r=>setTimeout(r,300));assert.equal((await q('select until<now() free from papa_catalog_check_run'))[0].free,true,'做完有放開');
  const src=fs.readFileSync(new URL('../supabase/functions/party-api/song-check.js',import.meta.url),'utf8');assert.doesNotMatch(src,/api[_-]?key|artworkUrl|previewUrl/i,'不用金鑰，也不拿封面和試聽');void boss;void save;void run;
 });
