@@ -1,4 +1,4 @@
-// 共同曲庫（12.26-CAT.5）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
+// 共同曲庫（12.26-CAT.7）：一頁找歌、加歌。總裁多一塊「要妳看一下」：系統核對不出來的新歌，點一下就好。
 // 新歌的核對在資料庫和伺服器那邊自己跑，這裡不查、不在背景讀資料；
 // 只有打開這一頁、搜尋、翻頁、按按鈕的時候才讀。樣式寫在這個檔案裡，沒打開這一頁就不會下載。
 const KINDS={original:'原版',cover:'翻唱',live:'現場版',dj:'DJ版',remix:'改編版'};
@@ -118,7 +118,7 @@ html body #app#app .ch .ch-pair :is(span,mark){color:var(--qp-text)!important;op
 .ch-song:first-child{border-top:0}
 .ch-song h3{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
 html body #app#app .ch .ch-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-width:0;margin:0}
-.ch-row+.ch-row,.ch-people:not(:empty)+.ch-row{padding-top:9px;border-top:1px dashed color-mix(in srgb,var(--qp-line) 80%,transparent)}
+.ch-row+.ch-row,.ch-people+.ch-row{padding-top:9px;border-top:1px dashed color-mix(in srgb,var(--qp-line) 80%,transparent)}
 .ch-row>input{flex:none}
 html body #app#app .ch label.ch-row{flex-wrap:nowrap;color:var(--qp-text)!important;font-weight:400;cursor:pointer}
 .ch-info{flex:1 1 100%;min-width:0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
