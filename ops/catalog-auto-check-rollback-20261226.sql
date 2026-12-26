@@ -61,6 +61,12 @@ begin
  return NEW;
 end $function$;
 drop function if exists papa_catalog_look_notice();
+drop trigger if exists papa_catalog_check_call_t on papa_catalog_checks;
+drop function if exists papa_catalog_check_call();
+drop function if exists papa_catalog_check_end(boolean);
+drop function if exists papa_catalog_check_begin();
+drop function if exists papa_catalog_check_kick();
+drop table if exists papa_catalog_check_run;
 drop function if exists papa_catalog_check_decide(uuid,timestamptz,text,jsonb,text);
 drop function if exists papa_catalog_song_text(text,text,uuid,text,text,text);
 drop function if exists papa_catalog_check_page(int,int,boolean);

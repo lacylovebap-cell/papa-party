@@ -14,9 +14,11 @@ export const plain=s=>String(s??'').normalize('NFKC').toLowerCase().normalize('N
 const DIGIT={零:0,〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},UNIT={十:10,百:100,千:1000};
 const number=run=>{const c=[...run];if(!c.some(x=>UNIT[x]))return c.map(x=>DIGIT[x]).join('');let total=0,one=0;for(const x of c){if(UNIT[x]){total+=(one||1)*UNIT[x];one=0;}else one=DIGIT[x];}return String(total+one);};
 export const fold=s=>toSimple(plain(s)).replace(/[妳着衞褔]/g,c=>({妳:'你',着:'著',衞:'卫',褔:'福'})[c]);
-const loose=s=>fold(s).replace(/[零〇一二三四五六七八九十百千]{2,}/gu,number);
+const loose=s=>fold(String(s??'').replace(/℃|°\s*[cC]?/g,'度')).replace(/[零〇一二三四五六七八九十百千]{2,}/gu,number);
 // 去掉括號裡的說明：《I Do (電視劇《微笑pasta》插曲)》→ I Do
 export const bareTitle=title=>{let a=String(title??''),b;for(let i=0;i<6;i++){b=a.replace(PAIR,' ');if(b===a)break;a=b;}a=a.replace(/[（(【\[][^）)】\]]*$/u,' ').replace(/\s-\s.*$/,'').trim();return fold(a)?a:String(title??'');};
+// 兩種文字一起寫的歌名（유리구슬 Glass Bead）：其中一種就是正式歌名，不算打錯
+const halves=title=>String(title??'').match(/[\p{Script=Latin}\d'’.\- ]+|[^\p{Script=Latin}\d'’.\- ]+/gu)?.map(loose).filter(x=>len(x)>1)||[];
 const inside=title=>[...String(title??'').matchAll(/[（(【〈《<\[「『]([^()（）【】〈〉《》<>\[\]「」『』]+)[）)】〉》>\]」』]/gu)].map(m=>m[1]);
 const keys=(title,f=loose)=>new Set([bareTitle(title),title,...inside(title)].map(f).filter(Boolean));
 // 歌手拆開；名字後面括號的補充先拿掉：小峯峯(陳峯) → 小峯峯
@@ -145,7 +147,7 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
   if(guess&&result.kind==='ok')result={kind:formal.use.title?'title':'singer'};
   const options=[...(guess?[{title,artist}]:[]),...(result.options||[]).map(o=>({title:o.title,artist:o.id?o.artist:tidySinger(o.artist),...(o.id?{id:o.id}:{})})).filter((o,i,all)=>all.findIndex(x=>loose(x.title)===loose(o.title)&&fold(x.artist)===fold(o.artist))===i&&!(plain(o.title)===plain(title)&&plain(o.artist)===plain(artist)))].slice(0,4);
   // 曲庫本來就有的歌：總裁都審過了，只有很像打錯字的才拿出來問；查不到、別人也唱過的不吵她
-  if(item.rule==='library'){const wrong=result.kind==='singer'&&result.typo||result.kind==='title'&&!result.extra;return {ok:!wrong,fields:{},official:'',found:{kind:result.kind,...(wrong?{options}:{})}};}
+  if(item.rule==='library'){const wrong=result.kind==='singer'&&result.typo||result.kind==='title'&&!result.extra&&!halves(bare).includes(loose(result.options?.[0]?.title));return {ok:!wrong,fields:{},official:'',found:{kind:result.kind,...(wrong?{options}:{})}};}
   // 歌手類型：曲庫認識這位歌手就照曲庫的；不認識才查維基資料
   const types={...(hints.types||{})},ask=[...new Set([...(mine.length===1?mine:[]),...options.filter(o=>singersOf(o.artist).length===1).map(o=>o.artist)])].filter(n=>!types[n]);
   if(ask.length)Object.assign(types,await rpc('papa_catalog_singer_types',{names:ask}).catch(()=>({})));
@@ -173,21 +175,24 @@ export function createSongCheck({api,env=()=>undefined,fetchImpl=(...a)=>fetch(.
  }
  async function run(){
   if(env('SONG_CHECK_DISABLED')==='true')return {ok:true,skipped:'disabled'};
-  const started=now();let passed=0,asked=0,later=0;
-  while(now()-started<BUDGET_MS){
-   const items=await rpc('papa_catalog_check_claim',{max_rows:2});if(!Array.isArray(items)||!items.length)break;
-   for(const item of items){
-    let answer;
-    try{answer=await look(item);}catch(error){
+  // 同一時間只有一個在查：已經有人在查，新歌他會接著查到
+  if(!await rpc('papa_catalog_check_begin',{}))return {ok:true,busy:true};
+  const started=now();let passed=0,asked=0,later=0,again=false;
+  const back=async(item,error)=>{const note=String(error?.message||error).slice(0,80);later++;console.warn('song check later',note);await rpc('papa_catalog_check_later',{check_id:item.id,note}).catch(()=>null);};
+  try{
+   while(now()-started<BUDGET_MS){
+    const items=await rpc('papa_catalog_check_claim',{max_rows:2});if(!Array.isArray(items)||!items.length)break;
+    for(const item of items){
+     let answer;
      // 查詢服務忙線或暫時連不上：放回去，等一下再查；這一輪先停，不一直敲
-     const note=String(error?.message||error).slice(0,80);later++;console.warn('song check later',note);
-     await rpc('papa_catalog_check_later',{check_id:item.id,note}).catch(()=>null);
-     return {ok:true,passed,asked,later};
+     try{answer=await look(item);}catch(error){await back(item,error);return {ok:true,passed,asked,later};}
+     // 只有這一首存不進去：放回去，別首照樣查
+     let state='';try{state=await save(item,answer);}catch(error){await back(item,error);}
+     if(state==='passed')passed++;else if(state==='look')asked++;
     }
-    const state=await save(item,answer);
-    if(state==='passed')passed++;else if(state==='look')asked++;
    }
-  }
+   again=true;
+  }finally{await rpc('papa_catalog_check_end',{again}).catch(()=>null);}
   return {ok:true,passed,asked,later};
  }
  return {run,look,device};
