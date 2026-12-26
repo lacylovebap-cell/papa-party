@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',SPARE='202612260008_game_cards_spare_chars.sql';
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql';
 async function fixture(t){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
@@ -25,7 +25,7 @@ async function fixture(t){
  await db.exec(migration('202612110001_catalog_moods.sql'));
  await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");// 正式站由 202612110003 加上
  await db.exec(migration(GAME));
- await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));await db.exec(migration(SPARE));
+ await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));await db.exec(migration(HARDER));
  const account=async()=>(await q('insert into papa_accounts default values returning id'))[0].id;
  const p1=await account(),p2=await account(),p3=await account(),boss=await account(),stranger=await account();
  for(const [subject,id] of [[p1,'P1'],[p2,'P2'],[p3,'P3']]){
@@ -172,7 +172,7 @@ test('遊戲的表和函式不開放給瀏覽器直接呼叫',async t=>{
   await assert.rejects(f.start(f.player(),'who','easy'),/permission denied/);
   await f.db.exec('reset role');
  }
- for(const name of [GAME,MORE,CLUES,BOARD,SPARE]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
+ for(const name of [GAME,MORE,CLUES,BOARD,HARDER]){const sql=migration(name);assert.doesNotMatch(sql,/to anon|to authenticated/);}
 });
 
 // ── 12.25-GAME.3 八種新玩法 ──
@@ -198,7 +198,7 @@ async function facts(f){
  }
  return ids;
 }
-const choice=x=>{assert.ok(x.opts.length===4&&new Set(x.opts).size===4,x.t+'：'+x.opts);assert.ok(Number.isInteger(x.key)&&x.key>=0&&x.key<4);};
+const choice=(x,many=4)=>{assert.ok(x.opts.length===many&&new Set(x.opts).size===many,x.t+'：'+x.opts);assert.ok(Number.isInteger(x.key)&&x.key>=0&&x.key<many);};
 
 test('八種新玩法：答案和歌本一致，每題都有誰會唱；有提醒的歌不出題，歌名改過的不出跟歌名有關的題',async t=>{
  const f=await fixture(t);await facts(f);
@@ -216,19 +216,31 @@ test('八種新玩法：答案和歌本一致，每題都有誰會唱；有提�
    if(target)assert.ok(x.own.some(o=>o.r===target)||game==='year',game+' '+target+' '+x.t);
    if(at[x.t]>=12&&at[x.t]<16)assert.deepEqual(roomsOf(x),['michelle','papa'],x.t);
    assert.notEqual(x.t,'有提醒的歌');if(game!=='cards'&&game!=='image')assert.ok(!['歌名改過了','沒有資料歌'].includes(x.t),game+' '+x.t);
-   const i=at[x.t];
-   if(game==='emoji'){choice(x);assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.em,'圖'+i);}
+   const i=at[x.t],n=r.questions.indexOf(x),step=n<3?0:n<7?1:2;   // 前三題、中間、最後三題
+   if(game==='emoji'){choice(x,target==='michelle'?Math.max(4,x.opts.length):n<3?4:6);   // 米雪的歌太少，湊不滿六個就少幾個
+    assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.em,'圖'+i);}
    if(game==='cat'){choice(x);assert.equal(x.opts[x.key],x.t);assert.equal(x.say,'貓說'+i);assert.equal(x.hint,'提示'+i);assert.notEqual(x.t,'只是推測歌');}
-   if(game==='mask'){assert.equal(x.b,x.t);assert.ok(['1','02'].includes(x.mk));}
+   if(game==='mask'){
+    assert.equal(x.b,x.t);assert.equal(x.mk,[...new Set(x.mk)].sort().join(''),'位置由小到大、不重複');
+    const len=x.b.length,most=len>=5?len-2:len-1;
+    assert.ok(['1','02'].some(m=>[...m].every(c=>x.mk.includes(c))&&x.mk.length===Math.max(m.length,Math.min(m.length+step,most))),x.b+' '+x.mk+' 第 '+(n+1)+' 題');
+    assert.equal(x.x.length,Math.min(12-x.mk.length,4+step));assert.ok(x.x.every(c=>!x.b.includes(c))&&new Set(x.x).size===x.x.length);
+   }
    if(game==='cards'){
     assert.match(x.b,/^[\u4e00-\u9fff]{3,8}$/);
-    const n=r.questions.indexOf(x);assert.equal(x.x.length,Math.min(12-x.b.length,n<3?3:n<7?5:7),'第 '+(n+1)+' 題混進幾個字');
+    assert.equal(x.x.length,Math.min(12-x.b.length,3+step*2),'第 '+(n+1)+' 題混進幾個字');
     assert.ok(x.x.every(c=>[...c].length===1&&!x.b.includes(c))&&new Set(x.x).size===x.x.length,'歌名裡的字、重複的字都不要');
    }
-   if(game==='chain'){choice(x);assert.equal(x.opts[x.key],x.t);const a=at[x.from.t];if(i!=null&&a!=null){assert.equal((a+1)%4,i%4,'接得上');for(const [n,o] of x.opts.entries())if(n!==x.key&&at[o]!=null)assert.notEqual(at[o]%4,(a+1)%4,'錯的接不上');}}
-   if(game==='find'){choice(x);assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.tag,TAGS[i%6]);for(const [n,o] of x.opts.entries())if(n!==x.key&&at[o]!=null){assert.notEqual(TAGS[at[o]%6],x.tag);assert.ok(!(x.tag==='動物'&&at[o]%6===0),'有爭議的不當錯答案');}}
-   if(game==='work'){choice(x);assert.equal(x.opts[x.key],'《作品'+i+'》');assert.deepEqual(x.work,{n:'作品'+i,k:i%2?'電影':'戲劇',u:'主題曲'});}
-   if(game==='year'){assert.equal(x.opts.length,2);assert.equal(x.opts[x.key],x.t);assert.equal(x.opts[1-x.key],x.other.t);assert.ok(x.yrs[1-x.key]-x.yrs[x.key]>=3);assert.equal(x.by[x.key],x.a);assert.ok(x.other.own.length);}
+   if(game==='chain'){choice(x);assert.equal(x.opts[x.key],x.t);const a=at[x.from.t];if(i!=null&&a!=null){assert.equal((a+1)%4,i%4,'接得上');for(const [at4,o] of x.opts.entries())if(at4!==x.key&&at[o]!=null)assert.notEqual(at[o]%4,(a+1)%4,'錯的接不上');}}
+   if(game==='find'){choice(x);assert.equal(x.opts[x.key],x.t);if(i!=null)assert.equal(x.tag,TAGS[i%6]);for(const [at4,o] of x.opts.entries())if(at4!==x.key&&at[o]!=null){assert.notEqual(TAGS[at[o]%6],x.tag);assert.ok(!(x.tag==='動物'&&at[o]%6===0),'有爭議的不當錯答案');}}
+   if(game==='work'){choice(x,n<3?4:6);assert.ok(x.opts.every((o,at4)=>at4===x.key||!o.slice(1,-1).includes('作品'+i)&&!('作品'+i).includes(o.slice(1,-1))),'名字包在一起的不當選項');assert.equal(x.opts[x.key],'《作品'+i+'》');assert.deepEqual(x.work,{n:'作品'+i,k:i%2?'電影':'戲劇',u:'主題曲'});}
+   if(game==='year'){
+    const first=x.yrs[x.key],later=x.yrs.filter((_,at4)=>at4!==x.key),gap=[5,3,2][step],most=[11,7,5][step];
+    if(target)assert.ok(x.opts.length>=2&&x.opts.length<=4);else choice(x);
+    assert.equal(x.opts[x.key],x.t);assert.equal(x.by[x.key],x.a);assert.equal(x.yrs.length,x.opts.length);assert.ok(later.every(y=>y-first>=2),'答案是最早的');
+    if(!target&&first+gap+2<=2003)assert.ok(later.every(y=>y-first>=gap&&y-first<=most),'第 '+(n+1)+' 題差 '+gap+'～'+most+' 年：'+x.yrs);
+    assert.equal(x.other.t,x.opts[x.key===0?1:0],'還沒更新的舊頁面要用');assert.ok(x.other.own.length);
+   }
   }
   if(game==='chain')r.questions.forEach((x,n)=>{if(n)assert.equal(x.from.t,r.questions[n-1].t,'上一題的答案就是下一題的題目');});
  }
@@ -246,6 +258,16 @@ test('八種新玩法：答案和歌本一致，每題都有誰會唱；有提�
  await assert.rejects(f.start(f.player(),'emoji','easy'),/GAME_INPUT_INVALID/);
  await assert.rejects(f.start(f.player(),'draw'),/GAME_INPUT_INVALID/);
  await assert.rejects(f.start(f.player(),'emoji','','tiny'),/GAME_ROOM_INVALID/);
+});
+
+test('貓掌多遮幾個字：原本遮的照舊；五個字以上至少留兩個字，短的至少留一個',async t=>{
+ const f=await fixture(t),hide=(word,mk,more)=>f.rpc('papa_game_hide_more',[word,mk,more]);
+ for(let n=0;n<30;n++){
+  assert.equal(await hide('全世界失眠','13',0),'13');
+  const one=await hide('全世界失眠','13',1);assert.equal(one.length,3);assert.ok(one.includes('1')&&one.includes('3'));
+  assert.equal((await hide('全世界失眠','13',9)).length,3);assert.equal((await hide('小幸運','0',9)).length,2);assert.equal(await hide('後來','1',2),'1');
+  assert.equal((await hide('月亮代表我的心','024',2)).length,5);assert.equal(await hide('月亮代表我的心','01234',0),'01234');
+ }
 });
 
 test('打翻字卡的無關字：從別的歌名拿，不會剛好排得出另一首一樣長的歌',async t=>{

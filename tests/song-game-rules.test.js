@@ -5,23 +5,16 @@ import {isRight,gain,tilesFor,spell} from '../src/games.js';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
-test('遮字、字卡：該有的字都在，煙霧彈不含歌名裡的字，字卡不會一開始就排好',()=>{
- const round=[{b:'愛上一個不回家的人',mk:'0156'},{b:'月亮代表我的心'},{b:'甜蜜蜜'},{b:'NONONO'},{}];
+test('遮字、字卡：要用的字和無關的字全部都在，答案不會一開始就連在一起',()=>{
+ const mask={b:'愛上一個不回家的人',mk:'0156',x:['夜','風','想','天']},cards={b:'甜蜜蜜',x:['夜','風','想']};
  for(let n=0;n<200;n++){
-  const {holes,tiles}=tilesFor('mask',round[0],round);
-  assert.deepEqual(holes,[0,1,5,6]);assert.equal(tiles.length,8);
-  for(const c of '愛上回家')assert.ok(tiles.includes(c),c);
-  assert.equal(tiles.filter(c=>round[0].b.includes(c)).length,4,'其他字都不在歌名裡');
-  const cards=tilesFor('cards',{b:'甜蜜蜜'},round);
-  assert.deepEqual(cards.holes,[0,1,2]);assert.deepEqual([...cards.tiles].sort(),[...'甜蜜蜜'].sort());assert.notEqual(cards.tiles.join(''),'甜蜜蜜');
-  // 打翻字卡：伺服器給的無關的字（x）全部混進去，歌名的字一個都不會少，也不會一開始就連在一起。
-  const mixed=tilesFor('cards',{b:'甜蜜蜜',x:['夜','風','想']},round);
-  assert.deepEqual(mixed.holes,[0,1,2]);assert.deepEqual([...mixed.tiles].sort(),[...'甜蜜蜜夜風想'].sort());assert.ok(!mixed.tiles.join('').includes('甜蜜蜜'));
+  const m=tilesFor('mask',mask);
+  assert.deepEqual(m.holes,[0,1,5,6]);assert.deepEqual([...m.tiles].sort(),[...'愛上回家夜風想天'].sort());assert.ok(!m.tiles.join('').includes('愛上回家'));
+  const c=tilesFor('cards',cards);
+  assert.deepEqual(c.holes,[0,1,2]);assert.deepEqual([...c.tiles].sort(),[...'甜蜜蜜夜風想'].sort());assert.ok(!c.tiles.join('').includes('甜蜜蜜'));
+  // 伺服器沒給無關的字，還是玩得起來。
+  assert.deepEqual([...tilesFor('cards',{b:'甜蜜蜜'}).tiles].sort(),[...'甜蜜蜜'].sort());assert.deepEqual(tilesFor('mask',{b:'月牙灣',mk:'1'}).tiles,['牙']);
  }
- // 整局只有一題也有字可以挑。
- const alone=tilesFor('mask',{b:'月牙灣',mk:'1'},[{b:'月牙灣',mk:'1'}]);
- assert.equal(alone.tiles.length,6);assert.ok(alone.tiles.includes('牙'));
- assert.equal(new Set(alone.tiles).size,6);
 });
 
 test('排好的字拼回歌名才算對；選項題看第幾個；提示和排錯各少 3',()=>{

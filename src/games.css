@@ -131,7 +131,6 @@ html #gm-dialog .gm-free{border-style:solid;border-color:var(--gm-line)}
 #gm-dialog .gm-quip{margin-top:3px;font-size:13.5px;color:var(--gm-sub)}
 #gm-dialog .gm-fb .gm-sing{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:12px;font-size:16px}
 #gm-dialog .gm-sing small{font-weight:400}
-#gm-dialog .gm-which{margin-top:10px;font-weight:600;color:var(--gm-note)}
 /* 名單再長，「下一題」都看得到：名單捲到按鈕後面會淡掉 */
 .gm-foot{position:sticky;bottom:0;z-index:2;margin:0 -12px -14px;padding:14px 12px 15px;border-radius:0 0 24px 24px;background:linear-gradient(transparent,color-mix(in srgb,var(--gm-text) 6%,var(--gm-panel)) 14px)}
 html #gm-dialog .gm-foot .gm-full{margin-top:0}

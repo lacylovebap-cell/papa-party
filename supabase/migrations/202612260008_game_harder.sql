@@ -1,12 +1,25 @@
--- 12.26-GAME.6 打翻字卡變難：混進無關的字，要自己挑出對的字再排（怕怕 2026-12-26：看字就能答，太簡單）。
--- 題目多一個 x（無關的字）。舊的頁面不認得 x，照原本的玩法，不會壞。
--- 只改 papa_game_pick 的打翻字卡那一段（換順序也是一首歌的檢查改成看全部主播的歌），其他玩法一個字都沒動；歌名接龍、歌名找東西只從選單拿掉，出題的程式留著（還開著舊頁面的人玩到一半不會壞）。
--- 回滾：ops/game-cards-spare-chars-rollback-20261226.sql
+-- 12.26-GAME.6 小遊戲變難（怕怕 2026-12-26：看字就能答、大家都滿分的都要改難）。
+--  打翻字卡：混進無關的字，前三題 3 個、中間 5 個、最後三題 7 個。
+--  貓掌遮字：第 4 題起多遮 1 個字、第 8 題起多遮 2 個；一樣混進無關的字（4、5、6 個）。
+--  emoji 猜歌：選項挑 emoji 或字很像的歌；第 4 題起 6 選 1。
+--  哪部戲的歌：選項挑同一種作品、同一種曲風；第 4 題起 6 選 1。
+--  誰最早（原本的誰比較早）：兩首改成四首選最早的，越後面年份越接近（前三題差 5 年以上，最後三題差 2～5 年）。
+-- 意象猜歌、阿碧說、偷藏了沒、歌歌找主人沒動。歌名接龍、歌名找東西從選單拿掉，出題的程式留著（還開著舊頁面的人玩到一半不會壞）。
+-- 舊的頁面照樣能玩這些題目：字多了、選項多了都是同一種畫面；誰最早多給一首（o）是給還沒更新的舊頁面用的。
+-- 回滾：ops/game-harder-rollback-20261226.sql
 
 -- 這些字卡拼不拼得出這個歌名（同一個字要用幾次，就要有幾張）。
 create function public.papa_game_can_spell(tiles text,word text) returns boolean
 language sql immutable set search_path=public as $$
  select translate(word,tiles,'')='' and not exists(select 1 from regexp_split_to_table(word,'') c group by c having count(*)>length(tiles)-length(replace(tiles,c,'')))
+$$;
+
+-- 貓掌多遮幾個字：原本遮的照舊，再隨機多遮 more 個；五個字以上至少留兩個字，短的至少留一個。
+create function public.papa_game_hide_more(word text,mk text,more int) returns text
+language sql volatile set search_path=public as $$
+ select string_agg(i::text,'' order by i) from (
+  select i from generate_series(0,length(word)-1) i order by strpos(mk,i::text)=0,random()
+  limit greatest(length(mk),least(length(mk)+more,length(word)-case when length(word)>=5 then 2 else 1 end))) x
 $$;
 
 -- 挑幾個無關的字：從所有歌名用過的字（chars，counts＝用過幾次）裡抽，先抽常見的（5 次以上），才會猶豫；歌名本來就有的字不要。
@@ -28,8 +41,8 @@ language plpgsql volatile security definer set search_path=public as $$
 declare picked jsonb;bases text[];chars text[];counts int[];
 begin
  if game in ('image','emoji','cat','mask','cards') then
-  if game='cards' then
-   select array_agg(distinct b) into bases from (select btrim(regexp_replace(normalize(p.title,NFKC),'[(\[【].*$','')) b from unnest(pool) p) x where b ~ '^[一-鿿]{2,8}$';
+  if game in ('mask','cards') then
+   select array_agg(distinct b) into bases from (select btrim(regexp_replace(normalize(p.title,NFKC),'[(\[【].*$','')) b from unnest(pool) p) x where b ~ '^[一-鿿]{2,9}$';
    select array_agg(ch),array_agg(n) into chars,counts from (select ch,count(*)::int n from unnest(bases) b cross join lateral regexp_split_to_table(b,'') ch group by ch) x;
   end if;
   with songs as materialized(
@@ -39,7 +52,9 @@ begin
     case when f.title_key=p.title_key then f.emoji else '' end emoji,
     case when f.title_key=p.title_key and m.status<>'partial' then f.cat_line else '' end say,
     case when f.title_key=p.title_key then f.hint else '' end hint,
-    case when f.title_key=p.title_key then f.masks else '{}' end masks
+    case when f.title_key=p.title_key then f.masks else '{}' end masks,
+    -- emoji 拆成一個一個，拿來找很像的歌（膚色、連接符號、變體符號不算）。
+    case when game='emoji' and f.title_key=p.title_key then array(select distinct e from regexp_split_to_table(f.emoji,'') e where ascii(e) not in (65039,8205,8419) and ascii(e) not between 127995 and 127999) else '{}'::text[] end marks
    from unnest(pool) p join papa_catalog_moods m on m.variant_id=p.variant_id and m.caution=''
    left join papa_catalog_game_facts f on f.variant_id=p.variant_id
    where target='' or p.streamer_id=target
@@ -62,10 +77,15 @@ begin
     select s.title from songs s
     where game in ('image','emoji','cat') and s.title_key<>c.title_key
      and strpos(s.title_key,c.title_key)=0 and strpos(c.title_key,s.title_key)=0 and (s.emoji='' or s.emoji<>c.emoji)
-    order by (s.words&&c.words),case when s.variant_id=any(c.decoys) then 0 when s.tempo=c.tempo then 1 else 2 end,random() limit 3) o
+     and not (game='emoji' and c.marks<@s.marks)   -- 每個 emoji 都對得上的，等於兩個都對，不能拿來當錯的選項
+    order by case when game='emoji' then -least((select count(*) from unnest(s.marks) e where e=any(c.marks)),2) else 0 end,
+     case when game='emoji' then -least((select count(distinct x) from regexp_split_to_table(c.base,'') x where strpos(s.base,x)>0),2) else 0 end,
+     game<>'emoji' and (s.words&&c.words),case when s.variant_id=any(c.decoys) then 0 when s.tempo=c.tempo then 1 else 2 end,random() limit case when game='emoji' and c.seat>3 then 5 else 3 end) o
   ),options as (
    select seat,jsonb_agg(title order by shuffle) opts,array_position(array_agg(answer order by shuffle),true)-1 key
    from (select seat,title,true answer,random() shuffle from chosen union all select seat,title,false,random() from wrong) x group by seat
+  ),hidden as materialized(
+   select seat,papa_game_hide_more(base,masks[1+floor(random()*cardinality(masks))::int],case when seat<=3 then 0 when seat<=7 then 1 else 2 end) mk from chosen where game='mask'
   )
   select jsonb_agg(jsonb_build_object('tk',c.title_key,'ak',c.artist_key,'x',jsonb_strip_nulls(
     jsonb_build_object('t',c.title,'a',c.artist,'say',nullif(c.say,''))||case game
@@ -73,11 +93,11 @@ begin
        from jsonb_each_text(c.moods) e where e.value ~ '^[0-9]+$' and e.value::int>=3),'[]'::jsonb))
      when 'emoji' then jsonb_build_object('em',c.emoji)
      when 'cat' then jsonb_build_object('hint',nullif(c.hint,''))
-     when 'mask' then jsonb_build_object('b',c.base,'mk',c.masks[1+floor(random()*cardinality(c.masks))::int])
-     -- 混進無關的字：第 1～3 題 3 個、第 4～7 題 5 個、最後三題 7 個；跟歌名加起來最多 12 張，手機排得下。
+     -- 混進無關的字，跟要用的字加起來最多 12 張，手機兩排放得下。
+     when 'mask' then jsonb_build_object('b',c.base,'mk',h.mk,'x',to_jsonb(papa_game_spare_chars(bases,chars,counts,c.base,least(12-length(h.mk),case when c.seat<=3 then 4 when c.seat<=7 then 5 else 6 end))))
      else jsonb_build_object('b',c.base,'x',to_jsonb(papa_game_spare_chars(bases,chars,counts,c.base,least(12-length(c.base),case when c.seat<=3 then 3 when c.seat<=7 then 5 else 7 end)))) end
     ||case when game in ('image','emoji','cat') then jsonb_build_object('opts',o.opts,'key',o.key) else '{}'::jsonb end)) order by c.seat)
-   into picked from chosen c join options o using(seat) where game in ('mask','cards') or jsonb_array_length(o.opts)>=2;
+   into picked from chosen c join options o using(seat) left join hidden h using(seat) where game in ('mask','cards') or jsonb_array_length(o.opts)>=2;
 
  elsif game='chain' then
   -- 接龍：這題的答案就是下一題的題目；真的接不下去就換一首重新開始。
@@ -142,18 +162,22 @@ begin
 
  elsif game='work' then
   with songs as materialized(
-   select distinct on (f.work_name) p.title_key,p.artist_key,p.title,p.artist,f.work_kind,f.work_name,f.work_use,f.level,
+   select distinct on (f.work_name) p.title_key,p.artist_key,p.title,p.artist,f.work_kind,f.work_name,f.work_use,f.level,m.vibes,m.genres,p.title_key ~ '^[ -~]+$' latin,
     case when m.status<>'partial' then f.cat_line else '' end say
    from unnest(pool) p join papa_catalog_moods m on m.variant_id=p.variant_id and m.caution=''
    join papa_catalog_game_facts f on f.variant_id=p.variant_id and f.title_key=p.title_key and f.work_name<>''
    where target='' or p.streamer_id=target
    order by f.work_name,random()
-  ),works as materialized(select distinct work_name,work_kind from papa_catalog_game_facts where work_name<>''
+  ),works as materialized(
+   select distinct on (f.work_name) f.work_name,f.work_kind,m.vibes,m.genres,f.title_key ~ '^[ -~]+$' latin from papa_catalog_game_facts f join papa_catalog_moods m using(variant_id) where f.work_name<>'' order by f.work_name,f.level
   ),chosen as materialized(
    select s.*,(row_number() over(order by s.level,random()))::int seat from (select * from songs order by -ln(random()+1e-12)/(4-level) limit 10) s
   ),wrong as (
    select c.seat,o.work_name from chosen c cross join lateral (
-    select w.work_name from works w where w.work_name<>c.work_name order by w.work_kind<>c.work_kind,random() limit 3) o
+    -- 同一種作品、都是古風或都不是、都是英文歌或都不是，再看氣氛曲風像不像；第一集第二集這種名字包在一起的不要。
+    select w.work_name from works w where strpos(w.work_name,c.work_name)=0 and strpos(c.work_name,w.work_name)=0
+    order by (w.work_kind=c.work_kind)::int*3+(w.latin=c.latin)::int*3+(('古風'=any(w.vibes))=('古風'=any(c.vibes)))::int*3+(w.vibes&&array_remove(array_remove(c.vibes,'影視'),'經典'))::int+(w.genres&&c.genres)::int+random()*1.5 desc
+    limit case when c.seat>3 then 5 else 3 end) o
   ),options as (
    select seat,jsonb_agg('《'||work_name||'》' order by shuffle) opts,array_position(array_agg(answer order by shuffle),true)-1 key
    from (select seat,work_name,true answer,random() shuffle from chosen union all select seat,work_name,false,random() from wrong) x group by seat
@@ -163,7 +187,7 @@ begin
    into picked from chosen c join options o using(seat) where jsonb_array_length(o.opts)>=2;
 
  elsif game='year' then
-  -- 兩首至少差三年；答案是比較早的那首，另一首也帶「誰會唱」。
+  -- 四首選最早的那首。其他三首晚 5～11 年（前三題）、3～7 年（中間）、2～5 年（最後三題），越後面越接近。
   with songs as materialized(
    select distinct on (p.title_key) p.title_key,p.artist_key,p.title,p.artist,f.year,f.level,
     case when m.status<>'partial' then f.cat_line else '' end say
@@ -172,22 +196,26 @@ begin
    where target='' or p.streamer_id=target
    order by p.title_key,random()
   ),firsts as materialized(
-   select s.*,(row_number() over(order by s.level,random()))::int seat from (select * from songs order by -ln(random()+1e-12)/(4-level) limit 10) s
-  ),pairs as materialized(
-   select f.seat,case when f.year<s.year then to_jsonb(f) else to_jsonb(s) end a,case when f.year<s.year then to_jsonb(s) else to_jsonb(f) end b,random()<0.5 flip
-   from firsts f cross join lateral (
-    select * from songs s where abs(s.year-f.year)>=3 and strpos(s.title_key,f.title_key)=0 and strpos(f.title_key,s.title_key)=0
-    order by -ln(random()+1e-12)/(4-s.level) limit 1) s
+   select s.*,(row_number() over(order by s.level,random()))::int seat from (
+    select songs.* from songs cross join lateral (select count(*) n from songs o where o.year>=songs.year+2) later
+    where later.n>0 order by later.n>=3 desc,-ln(random()+1e-12)/(4-level) limit 10) s
+  ),gaps as (select firsts.*,case when seat<=3 then 5 when seat<=7 then 3 else 2 end gap,case when seat<=3 then 11 when seat<=7 then 7 else 5 end most from firsts
+  ),laters as materialized(
+   select g.seat,s.title_key,s.artist_key,s.title,s.artist,s.year from gaps g cross join lateral (
+    select * from songs o where o.year>=g.year+2 and strpos(o.title_key,g.title_key)=0 and strpos(g.title_key,o.title_key)=0
+    order by o.year<g.year+g.gap,o.year>g.year+g.most,-ln(random()+1e-12)/(4-o.level) limit 3) s
+  ),options as (
+   select seat,jsonb_agg(title order by shuffle) opts,jsonb_agg(artist order by shuffle) singers,jsonb_agg(year order by shuffle) years,
+    jsonb_agg(jsonb_build_object('tk',title_key,'ak',artist_key) order by shuffle) songs,array_position(array_agg(answer order by shuffle),true)-1 key
+   from (select seat,title_key,artist_key,title,artist,year,true answer,random() shuffle from firsts union all select seat,title_key,artist_key,title,artist,year,false,random() from laters) x group by seat
   )
-  select jsonb_agg(jsonb_build_object('tk',a->>'title_key','ak',a->>'artist_key','o',jsonb_build_object('tk',b->>'title_key','ak',b->>'artist_key'),
-    'x',jsonb_strip_nulls(jsonb_build_object('t',a->>'title','a',a->>'artist','say',nullif(a->>'say',''),'key',flip::int,
-     'opts',case when flip then jsonb_build_array(b->'title',a->'title') else jsonb_build_array(a->'title',b->'title') end,
-     'by',case when flip then jsonb_build_array(b->'artist',a->'artist') else jsonb_build_array(a->'artist',b->'artist') end,
-     'yrs',case when flip then jsonb_build_array(b->'year',a->'year') else jsonb_build_array(a->'year',b->'year') end))) order by seat)
-   into picked from pairs;
+  select jsonb_agg(jsonb_build_object('tk',f.title_key,'ak',f.artist_key,
+    'o',o.songs->case when o.key=0 then 1 else 0 end,   -- 只給還沒更新的舊頁面用（它只認得前兩個選項的年份）
+    'x',jsonb_strip_nulls(jsonb_build_object('t',f.title,'a',f.artist,'say',nullif(f.say,''),'key',o.key,'opts',o.opts,'by',o.singers,'yrs',o.years))) order by f.seat)
+   into picked from firsts f join options o using(seat) where jsonb_array_length(o.opts)>=2;
  end if;
  return picked;
 end $$;
 
-revoke all on function public.papa_game_can_spell(text,text),public.papa_game_spare_chars(text[],text[],int[],text,int),public.papa_game_pick(public.papa_game_song[],text,text) from public,anon,authenticated;
+revoke all on function public.papa_game_can_spell(text,text),public.papa_game_hide_more(text,text,int),public.papa_game_spare_chars(text[],text[],int[],text,int),public.papa_game_pick(public.papa_game_song[],text,text) from public,anon,authenticated;
 grant execute on function public.papa_game_pick(public.papa_game_song[],text,text) to service_role;

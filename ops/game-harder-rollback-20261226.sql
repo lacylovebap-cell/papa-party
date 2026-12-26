@@ -1,4 +1,4 @@
--- 回滾 202612260008_game_cards_spare_chars.sql：打翻字卡回到只有歌名的字。前端不用退（沒有無關的字就照舊）。
+-- 回滾 202612260008_game_harder.sql：出題回到變難以前。前端要一起退回（誰最早變回兩首，新畫面的字會對不上）。
 create or replace function public.papa_game_pick(pool public.papa_game_song[],game text,target text) returns jsonb
 language plpgsql volatile security definer set search_path=public as $$
 declare picked jsonb;
@@ -162,3 +162,4 @@ begin
 end $$;
 drop function if exists public.papa_game_spare_chars(text[],text[],int[],text,int);
 drop function if exists public.papa_game_can_spell(text,text);
+drop function if exists public.papa_game_hide_more(text,text,int);
