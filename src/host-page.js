@@ -1,3 +1,4 @@
+// 12.28-SHARE.91 看昨天：打烊後看剛結束那晚；麥序不列主持本人；班表空白或班表那位沒來時，算實際開著看板主持（接著上一小時）的人；同一位主持斷開的時段合併一張，活動只帶她實際主持的小時
 // 12.27-SHARE.90 看板放在後面久了，切回來不到一秒就是最新的（放在後面時 3 分鐘才抓一次，比以前省）；卡住的連線 15 秒放掉重抓；
 //   換檔視窗沒人按滿 10 分鐘就換到現在這檔；游標停在記事本時，通知、全麥、金牌也會更新；過時的提醒不再累積
 // 12.27-SHARE.89 看板底下那條通知多了「最近生日」：跟 PA Party「最近要生日的玩家」同一份，7 天內；今天生日的會變色
@@ -794,7 +795,8 @@ function evLine() {
 }
 // 昨天的打卡表也一樣帶入
 function evDayLine(s, all) {
-  const a = Date.parse(s.from), hours = []; for (let t = a; t < Date.parse(s.to); t += HOUR) hours.push(t);
+  // 看昨天的打卡表帶了 hours（中間斷開合併成一張時，只算她實際主持的那幾小時）；舊的沒帶就照 from–to
+  const a = Date.parse(s.from), hours = s.hours ? s.hours.map(Date.parse) : []; if (!s.hours) for (let t = a; t < Date.parse(s.to); t += HOUR) hours.push(t);
   const mine = all.filter(x => x.host === s.host).map(x => Date.parse(x.from)).sort((x, y) => x - y), i = mine.indexOf(a);
   return ev.line({host:s.host, day:bizDay(a), hours, hosts:all.map(x => x.host), from:i ? a : -Infinity, to:mine[i + 1] ?? Infinity, last:i === mine.length - 1});
 }

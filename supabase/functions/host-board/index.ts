@@ -406,7 +406,8 @@ async function dayBoard(share: string) {
       "未排檔：" + un.filter((id) => !times.has(id)).map((id) => nameOf(id) + "(" + songs(id) + ")").join("、"), "",
       "全麥：" + (full ? host + "全麥+" + full + "波" : ""), "金牌：" + [...gold].map(([id, n]) => nameOf(id) + "+" + n).join("、"),
       "冠廳：", "刷卡：", "辦卡：", "活動："].join("\n");
-    return { host, from: new Date(hours[0]).toISOString(), to: new Date(end).toISOString(), text };
+    // hours：她實際主持的那幾小時（中間斷開時 from–to 會跨過別人的小時，看板帶活動登記要照這個）
+    return { host, from: new Date(hours[0]).toISOString(), to: new Date(end).toISOString(), hours: hours.map((t) => new Date(t).toISOString()), text };
   });
   const yd = new Date(Y + TZ);
   return json({ day: (yd.getUTCMonth() + 1) + "/" + yd.getUTCDate() + "(" + WD[yd.getUTCDay()] + ")", sheets });
