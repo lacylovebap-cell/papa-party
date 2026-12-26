@@ -242,6 +242,8 @@ async function catalogOperation(b:any,who:any){
     page_limit:page.limit,page_offset:page.offset,membership_filter:checkedMembership(b.membership),sort_order:checkedListSort(b.sort),version_label_filter:checkedVersionLabel(b.versionLabel)});
    // 總裁打開第一頁時順便帶回要她看的前 3 首和幾個數字，不用另外再查一次。
    const look=isSuper(who)&&b.withAuto===true&&!page.offset?await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:3,page_offset:0}).catch(()=>null):null;
+   // 還有沒查完的（例如 Apple 剛好連不上）：她一打開這頁就叫伺服器接著查。定時器 5 天才看一次。
+   if(look?.summary?.queued||look?.summary?.oldQueued)await api('/rest/v1/rpc/papa_catalog_check_kick',{}).catch(()=>null);
    return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,filters:r.filters,...(look?{auto:look.summary||{},checks:look.rows||[],stuck:look.stuck||[]}:{})};
   }
   if(!isSuper(who))throw Error('僅限 PA Party總裁');

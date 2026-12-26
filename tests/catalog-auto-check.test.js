@@ -221,7 +221,11 @@ test('有新歌才叫伺服器：存檔就叫、一次存好幾首只叫一次�
  net.state.down=true;const bad=await check.run();assert.equal(bad.later,1);assert.deepEqual(await calls(),[],'連不上就先停');net.state.down=false;assert.equal(await rpc('papa_catalog_check_kick',[]),true,'定時器會再叫');assert.equal((await calls()).length,1);
  while((await check.run()).passed);await q("update papa_catalog_checks set not_before=now()-interval '1 minute' where state='queued'");await check.run();await calls();assert.equal(await rpc('papa_catalog_check_kick',[]),false,'沒有要查的就什麼都不做');assert.deepEqual(await calls(),[]);
  // 總裁教會一個歌手之後，同一位歌手的別首馬上重新核對
- const sql=fs.readFileSync(new URL('../supabase/migrations/202612260005_catalog_check_on_demand.sql',import.meta.url),'utf8');assert.match(sql,/cron\.schedule\('papa-catalog-check','\*\/30 \* \* \* \*'/,'平常半小時看一次');
+ const sql=fs.readFileSync(new URL('../supabase/migrations/202612260005_catalog_check_on_demand.sql',import.meta.url),'utf8');assert.match(sql,/cron\.schedule\('papa-catalog-check','\*\/30 \* \* \* \*'/,'第一版半小時看一次');
+ assert.match(fs.readFileSync(new URL('../supabase/migrations/202612260006_catalog_check_every_five_days.sql',import.meta.url),'utf8'),/cron\.schedule\('papa-catalog-check','17 21 \*\/5 \* \*','select public\.papa_catalog_check_kick\(\)'\)/,'怕怕決定：5 天看一次');
+ // 總裁打開共同曲庫：有沒查完的就接著查；都查完了就不叫，主播打開也不叫
+ const edge=loadEdge(db,{adminUser:null}),boss=(await edge.call({streamer:'papa',op:'adminLogin',password:'president-secret-2026'})).body.token,open=async()=>{const x=await edge.call({op:'catalogReviewList',status:'families',withAuto:true,q:'',language:'',versionKind:'',versionLabel:'',membership:'all',sort:'newest',lyricsFilter:'all',limit:20,offset:0,management:true,streamer:'papa',token:boss});assert.equal(x.status,200,JSON.stringify(x.body).slice(0,200));return (await calls()).length;};
+ assert.equal(await open(),0);await q("update papa_catalog_checks set state='queued',tries=1,not_before=now()-interval '1 minute',found='{\"note\":\"HTTP_403\"}' where candidate_id is null and id=(select id from papa_catalog_checks where candidate_id is null limit 1)");await calls();assert.equal(await open(),1);await q("update papa_catalog_checks set not_before=now()+interval '1 hour' where state='queued'");await calls();assert.equal(await open(),0,'還沒到時間就不敲');
  for(const role of ['anon','authenticated'])assert.equal((await q("select has_function_privilege($1,'papa_catalog_check_kick()','execute') a,has_table_privilege($1,'papa_catalog_check_run','select') b",[role]))[0].a,false);
 });
 
