@@ -148,6 +148,11 @@ test('金牌清單：未綁定、已綁定、全部各幾面；沒綁的有「�
  assert.match(ui.songTag(state.ledger.find(l=>l.id===x.ten)),/學《許願歌》/);assert.equal(ui.songTag(state.ledger.find(l=>l.id===x.plain)),'');
  assert.match(ui.medalTag(x.zone()[0]),/🥇 紫雲 12\/20/);assert.match(ui.medalTag({id:'zz',title:'別首',artist:'x'}),/is-empty[^>]+>🥇 綁金牌/);
 });
+test('歌本或待練區改過歌名，金牌清單跟著寫新的名字',()=>{
+ const x=setup();x.run('goldSong',{ledgerId:x.ten,songId:x.room().songs[0].songId});x.run('goldSong',{ledgerId:x.eight,title:'練練看',artist:'乙'});
+ const state=x.room();state.songs[0].title='正確歌名';state.settings.practiceZone[0].title='練練看（改）';const ui=screen(state);
+ assert.match(ui.songTag(state.ledger.find(l=>l.id===x.ten)),/學《正確歌名》/);assert.match(ui.songTag(state.ledger.find(l=>l.id===x.eight)),/學《練練看（改）》/);assert.match(ui.list(state.ledger,'正確歌名'),/<b>1<\/b><span>已綁定歌曲/);
+});
 test('名字和歌名有特殊符號不會變成程式碼',()=>{
  const x=setup();x.s.players[0].name='<img src=x>';x.run('goldSong',{ledgerId:x.ten,title:'<b>歌</b>',artist:'"手"'});const state=x.room(),ui=screen(state);
  assert.doesNotMatch(ui.list(state.ledger)+ui.songTag(state.ledger[0])+ui.medalTag(x.zone()[0]),/<img|<b>歌/);

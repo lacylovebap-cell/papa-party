@@ -8,6 +8,8 @@ const STAGE={want:'💡 想學',listen:'🎧 聽熟中',sing:'🎤 練唱中',wi
 const WAYS=[['book','🎵 歌本','已經會唱'],['zone','🎓 待練區','還沒學'],['wish','🌟 許願池','他許過的']];
 const norm=x=>String(x??'').normalize('NFKC').trim().toLocaleLowerCase();
 const song=x=>'《'+x.title+'》';
+// 歌名用現在的寫法：歌本裡那首或待練區那首改過名字，這裡跟著改；都找不到才用綁定當時留底的。
+const named=x=>x.song||x.item||x.link;
 // 備註只留她自己打的：快捷自動帶的「🏅 金牌歌單」每一筆都有，不用再寫一次。
 export const goldNote=l=>{const text=String(l?.note||'').trim().replace(/^(?:🏅|🥇)?\s*金牌歌單\s*/u,'').trim();return ['手動存歌','金牌'].includes(text)?'':text;};
 // 台灣日期：今年的只寫 12/23，別年的才加年份。
@@ -26,7 +28,7 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
  const goneText=x=>x.wish?.status==='暫不學'?'原本要學'+song(x.link)+'，後來改成暫不學':'原本要學'+song(x.link)+'，已經不在待練區';
  function row({l,n,of,slot,was}){
   const note=goldNote(l),name=h(playerName(l.playerId)),where='data-ledger="'+h(l.id)+'"',saved='存 '+Number(l.amount)+' 首'+(of>1?'（第 '+n+' 面，共 '+of+' 面）':'')+(l.openingBalance===true?' · 以前就有的存歌':'');
-  const main='<div class="gm-who"><b>'+name+'</b><small>'+h(time(l.at))+'</small></div>'+(slot?'<div class="gm-song"><b>'+h(song(slot.link))+'</b><span>'+h(slot.link.artist)+'</span><i class="gm-state is-'+slot.state+'">'+stateText(slot)+'</i></div>'
+  const main='<div class="gm-who"><b>'+name+'</b><small>'+h(time(l.at))+'</small></div>'+(slot?'<div class="gm-song"><b>'+h(song(named(slot)))+'</b><span>'+h(named(slot).artist)+'</span><i class="gm-state is-'+slot.state+'">'+stateText(slot)+'</i></div>'
    :'<small class="gm-note">'+saved+(note?' · '+h(note):'')+'</small>'+(was?'<small class="gm-was">'+h(goneText(was))+'</small>':''));
   const menu=(slot?'<button type="button" data-gs="swap" '+where+' data-link="'+h(slot.link.id)+'">換一首歌</button><button type="button" data-gs="free" '+where+' data-link="'+h(slot.link.id)+'">解除綁定</button>':'')+ledgerActions(l);
   return '<article class="gm-row is-'+(slot?slot.state:'free')+'" data-ledger-id="'+h(l.id)+'"><span class="gm-coin" aria-hidden="true">🥇</span><div class="gm-main">'+main+'</div><div class="gm-act">'+(slot?'':'<button type="button" class="gm-bind" data-gs="bind" '+where+' aria-label="'+name+' '+h(day(l.at))+' 的金牌：綁定歌曲">綁定</button>')+'<button type="button" class="gm-dots" data-gs="more" aria-expanded="false" aria-label="'+name+' '+h(day(l.at))+' 的金牌：更多">⋯</button></div><div class="gm-menu" hidden><p>'+saved+(note?' · '+h(note):'')+(slot?' · '+h(day(slot.link.at))+' 綁定':'')+'</p>'+menu+'</div></article>';
@@ -34,7 +36,7 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
  function list(rows,query=''){
   style();
   const q=norm(query),ids=q?new Set(findPlayers(query)):null;
-  const all=view().medals(rows).filter(m=>!q||ids.has(m.l.playerId)||m.slot&&norm(m.slot.link.title+' '+m.slot.link.artist).includes(q)).sort((a,b)=>stamp(b.l.at)-stamp(a.l.at)||a.n-b.n);
+  const all=view().medals(rows).filter(m=>!q||ids.has(m.l.playerId)||m.slot&&norm(named(m.slot).title+' '+named(m.slot).artist).includes(q)).sort((a,b)=>stamp(b.l.at)-stamp(a.l.at)||a.n-b.n);
   const free=all.filter(m=>!m.slot),used=all.filter(m=>m.slot),done=used.filter(m=>m.slot.state==='done').length;
   const shown=tab==='free'?free:tab==='used'?[...used].sort((a,b)=>stamp(b.slot.link.at)-stamp(a.slot.link.at)):all,p=paginate(shown,'ledger');
   const tabs='<div class="gm-tabs" role="group" aria-label="金牌分類">'+[['free','未綁定歌曲',free],['used','已綁定歌曲',used],['all','全部',all]].map(([id,name,x])=>'<button type="button" data-gs="tab" data-id="'+id+'" aria-pressed="'+(tab===id)+'"><b>'+x.length+'</b><span>'+name+'</span></button>').join('')+'</div>';
@@ -43,7 +45,7 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
   return tabs+(hint?'<p class="gm-hint">'+hint+'</p>':'')+(tab==='all'?months(rows):'')+(p.rows.map(row).join('')||blank(empty))+p.nav;
  }
  // 一般的存歌列表：綁過歌的金牌後面寫學哪首。
- const songTag=l=>goldCount(l)?view().slots(l).filter(x=>x.state!=='gone').map(x=>' <span class="ledger-gold-wish">學'+h(song(x.link))+'</span>').join(''):'';
+ const songTag=l=>goldCount(l)?view().slots(l).filter(x=>x.state!=='gone').map(x=>' <span class="ledger-gold-wish">學'+h(song(named(x)))+'</span>').join(''):'';
 
  // ---------- 選歌：歌本、待練區、許願池 ----------
  function chooser({playerId='',except='',optional=false}={}){
@@ -73,7 +75,7 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
   const inner=()=>'<div class="gs-ways" role="group" aria-label="從哪裡選歌">'+WAYS.map(([id,name,sub])=>'<button type="button" data-gs-way="'+id+'" aria-pressed="'+(way===id)+'"><b>'+name+'</b><small>'+(id==='wish'&&wished().length?wished().length+' 首':sub)+'</small></button>').join('')+'</div><div class="gs-pane">'+pane()+'<div class="gs-list">'+rows()+'</div></div><p class="gs-sum" aria-live="polite">'+summary()+'</p>';
   const start=()=>{way=wished().length?'wish':'zone';};
   function paint(all=true){if(!root)return;if(all){root.querySelector('.gs').innerHTML=inner();return;}root.querySelector('.gs-list').innerHTML=rows();root.querySelector('.gs-sum').innerHTML=summary();}
-  const typed=()=>{const title=draft.title.trim(),artist=draft.artist.trim();pick=title&&artist?{key:'new',way:'new',title,artist,payload:{title,artist,...(draft.variantId?{variantId:draft.variantId,lang:draft.lang}:{})}}:null;};
+  const typed=()=>{const title=draft.title.trim(),artist=draft.artist.trim();const v=view(),known=v.song({title,artist}),waits=known?null:v.item({title,artist});pick=title&&artist?{key:'new',way:'new',title,artist,payload:known?{songId:known.songId}:waits?{practiceId:waits.id}:{title,artist,...(draft.variantId?{variantId:draft.variantId,lang:draft.lang}:{})}}:null;};
   function choose(key){
    const at=key.indexOf(':'),kind=key.slice(0,at),id=key.slice(at+1);
    if(kind==='hit'){const x=hits[Number(id)];if(!x)return;Object.assign(draft,{title:x.title,artist:x.artist,variantId:x.variantId,lang:x.lang});hits=[];typed();paint();return;}
@@ -107,11 +109,11 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
  function openBind(ledgerId,linkId=''){
   const l=receipt(ledgerId);if(!l)return;style();
   const now=linkId?view().slots(l).find(x=>x.link.id===linkId):null,box=chooser({playerId:l.playerId,except:linkId});
-  modal(now?'換一首歌':'綁定歌曲',medalLine(l)+(now?'<p class="gs-old">現在綁的是 '+h(song(now.link))+'，選好新的就會換掉。'+(now.item&&now.state==='doing'?'原本那首會留在待練區。':'')+'</p>':'')+box.html,async()=>{const pick=box.value();if(!pick)throw Error('請先選一首歌');await bind(ledgerId,linkId,pick);},now?'換這首':'綁定');
+  modal(now?'換一首歌':'綁定歌曲',medalLine(l)+(now?'<p class="gs-old">現在綁的是 '+h(song(named(now)))+'，選好新的就會換掉。'+(now.item&&now.state==='doing'?'原本那首會留在待練區。':'')+'</p>':'')+box.html,async()=>{const pick=box.value();if(!pick)throw Error('請先選一首歌');await bind(ledgerId,linkId,pick);},now?'換這首':'綁定');
   const form=slim('gs-form');if(form)box.mount(form);
  }
  async function unbind(l,link){await dispatch('goldSong',{ledgerId:l.id,linkId:link.id,remove:true});toast('已解除，'+playerName(l.playerId)+'的這面金牌回到「未綁定歌曲」');}
- const askFree=(l,x)=>confirm('要解除'+song(x.link)+'和'+playerName(l.playerId)+' '+day(l.at)+' 的金牌嗎？\n'+(x.item&&x.state==='doing'?'歌會留在待練區，':'')+'這面金牌會回到「未綁定歌曲」。');
+ const askFree=(l,x)=>confirm('要解除'+song(named(x))+'和'+playerName(l.playerId)+' '+day(l.at)+' 的金牌嗎？\n'+(x.item&&x.state==='doing'?'歌會留在待練區，':'')+'這面金牌會回到「未綁定歌曲」。');
 
  // ---------- 從待練區、許願池挑金牌 ----------
  function openMedals({practiceId='',wishId=''}={}){
@@ -143,10 +145,10 @@ export function createGoldSong({document,h,modal,toast,confirm=()=>true,getState
   // 一次存好幾面的（20 首以上），寫這筆有幾面；以前一大筆搬進來的，可以改成實際幾面，首數不變。
   const amount=form.querySelector('[name=amount]');let own=old?.goldCount||null;
   const many=()=>Number(amount?.value)>=20||own!==null,countRow=()=>'<div class="gs-count"'+(many()?'':' hidden')+'><label>這筆有幾面金牌<input type="number" name="goldCount" min="1" max="99" step="1" inputmode="numeric" value="'+(own||autoGoldCount(amount?.value))+'"'+(many()?'':' disabled')+'></label><small>以前一次輸入的，改成實際幾面就好，首數不會變。</small></div>';
-  const have=now.length?'<p class="gs-old">已經綁定：'+now.map(x=>h(song(x.link))).join('、')+'</p>':'';
+  const have=now.length?'<p class="gs-old">已經綁定：'+now.map(x=>h(song(named(x)))).join('、')+'</p>':'';
   const sync=()=>{
    slot.hidden=!box.checked&&!now.length;if(slot.hidden)return;
-   if(!box.checked){slot.innerHTML='<p class="gs-old">取消金牌，'+now.map(x=>h(song(x.link))).join('、')+'的綁定也會一起拿掉。</p>';pick=null;slot.dataset.ready='';return;}
+   if(!box.checked){slot.innerHTML='<p class="gs-old">取消金牌，'+now.map(x=>h(song(named(x)))).join('、')+'的綁定也會一起拿掉。</p>';pick=null;slot.dataset.ready='';return;}
    if(slot.dataset.ready!=='1'){slot.dataset.ready='1';pick=full?null:chooser({playerId:playerId(),optional:true});slot.innerHTML=countRow()+'<div class="gs-head"><b>🎓 搭配學歌</b><small>一面金牌學一首</small></div>'+have+(pick?pick.html:'');if(pick)pick.mount(slot);return;}
    const row=slot.querySelector('.gs-count'),input=row?.querySelector('input');if(input){row.hidden=!many();input.disabled=!many();if(own===null&&document.activeElement!==input)input.value=autoGoldCount(amount?.value);}
    pick?.setPlayer(playerId());
