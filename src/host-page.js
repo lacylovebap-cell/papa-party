@@ -1,3 +1,4 @@
+// 12.26-SHARE.87 新增「活動」分頁（聖誕有禮・新年有你）：照主持原本的寫法登記（名字＋骰一顆／三顆＋結果、還沒骰幾次），自動算可以換什麼；查看、複製、匯出 Excel（host-event.js）。打卡表的「活動：」自動帶入這次主持登記的
 // 12.26-SHARE.86 看板自己不出聲、也不跳卡片：只留系統推播（電腦右下角、手機上方），聲音是系統通知的；玩家自己點歌才推，主播／主持自己登記的不推
 // 12.26-SHARE.85 匯班表：只框好幾天的格子（沒框日期列）會每 4 格分成一天，並問第一欄是哪一天（先跟預排班表比對自動判斷）；「小葵葵」也算主持小葵
 // 12.26-SHARE.84 匯班表：「小＋主持名字」（小樹兒、小烈子）不管寫在這一檔哪一格都算主持，不再被當成找不到的新主播；主持格空白或寫成主播時改用這位當主持
@@ -19,13 +20,14 @@
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
+import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.26-SHARE.87';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
 const LS = k => 'papa-host:' + share + ':' + k;
 const STATUS = {'空閒中':['空閒','free'],'忙碌中':['忙碌','busy'],'準備中':['準備','prep'],'暫停點歌':['暫停','pause']};
 const VERB = {pull:'提了',live:'點了',cancel:'取消了',kind:'改了類型',edit:'改了'};
-const TASKS = ['冠廳','刷卡','辦卡','活動'];
+const TASKS = ['冠廳','刷卡','辦卡']; // 活動：到「活動」分頁登記，打卡表自動帶入
 // 公版麥序模板：主持沒存過自己的模板就用這份
 const DEFAULT_TPL = '歡迎走進聲瑪樂團🎉\n🎤麥序：\n📒日任：\n收益低標差  首⚠️全麥低標差8波🏃\n更多優惠方案可詢問or右上角公告📣';
 const LIMIT = 2, HOUR = 3600e3, TZ = 8 * HOUR;
@@ -105,7 +107,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   try {
     const t = JSON.parse(new URLSearchParams(location.search).get('t') || '{}'), r = document.documentElement.style;
     if (t.bg) r.setProperty('--home-background', t.bg); if (t.panel) r.setProperty('--home-panel', t.panel);
-    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) { r.setProperty('--home-accent', t.accent); r.setProperty('--on-accent', '#fff'); }
+    if (t.text) r.setProperty('--home-text', t.text); if (t.accent) { r.setProperty('--home-accent', t.accent); r.setProperty('--on-accent', '#fff'); } if (t.text) applyTheme(themeOf(t.text));
   } catch {}
 }
 // ---------- 是誰在用（12.15）：這台裝置一個固定代號；從 PA Party 打開的帶 tk（伺服器簽的登入證明）----------
@@ -211,7 +213,7 @@ function demoAct(b) {
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-demo]'); if (!b) return;
   if (!demo) { demo = true; toast('🧪 展示模式：隨便按，都不會存'); render(); }
-  else { demo = false; version = ''; nextAt = 0; toast('已結束展示，回到真的資料'); load(true); }
+  else { demo = false; version = ''; nextAt = 0; toast('已結束展示，回到真的資料'); load(true); ev.reset(); }
 });
 async function act(body, refresh = true) {
   if (demo) return demoAct(body);
@@ -249,7 +251,7 @@ function showClosed(d) {
   nextAt = at ? at.getTime() + 5e3 : Infinity; // 休息中完全不連線，開門時才醒來
   $('hp-space').textContent = (d.space || '') + (host ? ' · ' + host : '');
   $('hp-main').innerHTML = '<div class="hc-card hc-closed"><div class="big">😴</div><b>休息中</b><p>營業時間 ' + h(d.hours || '') + (at ? '<br>' + hm(at.getTime()) + ' 會自動開始' : '') + '</p>' +
-    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button></p><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
+    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button>' + (host ? ' <button type="button" class="hc-b g" data-ev-open>🎲 活動登記</button>' : '') + '</p><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
   $('hp-updated').textContent = '休息中';
 }
 
@@ -601,8 +603,9 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : 'pad') + '">📋 一鍵複製</button></div>';
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : 'pad') + '">📋 一鍵複製</button></div>';
   if (tab === 'feed') tab = 'pad';
+  if (tab === 'event') return tabs + ev.html();
   if (tab === 'handover') {
     const ho = board.handover || {};
     return tabs + '<p class="hc-muted" style="margin:4px 2px 6px"><b>日任交接</b>：上一位主持留給下一位的事（例如每個人還剩多少任務要過）。所有主持共用，換檔不會清掉。</p>' +
@@ -610,6 +613,7 @@ function bottomHtml(feedN = 0) {
       '<div class="foot"><span id="hc-ho-saved">' + (hoDirty ? '儲存中…' : ho.at ? hm(Date.parse(ho.at)) + byTag(ho.by, ho.tag) + ' 已儲存' : '會自動儲存') + '</span></div>';
   }
   if (tab === 'checkin') {
+    if (!ev.ready()) setTimeout(ev.open, 0); // 打卡表的「活動：」要用
     const shift = ckShift();
     // 收益：只先列一格（第一個還沒填的），其他收起來，按「展開」才看全部
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
@@ -672,8 +676,8 @@ function goldList() {
 }
 const ovr = () => { const o = board?.mine?.checkinOverride; if (o == null) return null; try { const j = JSON.parse(o); if (j && typeof j.t === 'string') return j; } catch {} return {t:o, b:null}; };
 const ckHash = t => { let x = 0; for (const c of t) x = (x * 31 + c.charCodeAt(0)) | 0; return String(x); };
-function checkinOverrideOn() { const o = ovr(); return !!o && o.b === ckHash(checkinAuto()); }
-function checkinText() { const o = ovr(); if (o && o.b === ckHash(checkinAuto())) return o.t; return checkinAuto(); }
+function checkinOverrideOn() { const o = ovr(); if (!o) return false; const auto = checkinAuto(); return o.b === ckHash(auto) || (!ev.ready() && o.t.split('\n')[0] === auto.split('\n')[0]); }
+function checkinText() { return checkinOverrideOn() ? ovr().t : checkinAuto(); }
 // 同一天主持中間有斷開（例如 19–20、21–23）：可選合併成一張，或分段各打一張
 let ckMerge = store.get('ck-merge', true), ckSeg = -1;
 function shiftGroups() {
@@ -731,7 +735,20 @@ function checkinAuto() {
     ...order.map(id => nameOf(id) + (times.get(id) || 0) + '(' + songs(id) + ')'), '', '/',
     '未排檔：' + unOrder.filter(id => !times.has(id)).map(id => nameOf(id) + '(' + songs(id) + ')').join('、'), '',
     '全麥：' + (full ? view() + '全麥+' + full + '波' : ''), '金牌：' + goldList().join('、'),
-    ...TASKS.map(k => k + '：' + (tasks[k] || ''))].join('\n');
+    ...TASKS.map(k => k + '：' + (tasks[k] || '')), '活動：' + [tasks['活動'], evLine()].filter(Boolean).join('、')].join('\n');
+}
+// 打卡表的「活動：」：這位主持自己登記的，加上這幾個小時裡主播登記的（分段打卡就各算各的）
+function evLine() {
+  const g = shiftGroups(), merged = g.length < 2 || ckMerge, i = merged ? 0 : ckSeg >= 0 && ckSeg < g.length ? ckSeg : g.length - 1, last = merged || i === g.length - 1;
+  const hours = ckShift().map(s => Date.parse(s.hour)); if (!hours.length) return '';
+  const day = bizDay(hours[0]), hosts = Object.entries(board.schedule || {}).filter(([t, x]) => x?.host && bizDay(Number(t)) === day).map(([, x]) => x.host);
+  return ev.line({host:view(), day, hours, hosts, from:merged || !i ? -Infinity : Date.parse(g[i][0].hour), to:last ? Infinity : Date.parse(g[i + 1][0].hour), last});
+}
+// 昨天的打卡表也一樣帶入
+function evDayLine(s, all) {
+  const a = Date.parse(s.from), hours = []; for (let t = a; t < Date.parse(s.to); t += HOUR) hours.push(t);
+  const mine = all.filter(x => x.host === s.host).map(x => Date.parse(x.from)).sort((x, y) => x - y), i = mine.indexOf(a);
+  return ev.line({host:s.host, day:bizDay(a), hours, hosts:all.map(x => x.host), from:i ? a : -Infinity, to:mine[i + 1] ?? Infinity, last:i === mine.length - 1});
 }
 
 // ---------- 記事本（打字先存在這台裝置，1.2 秒後存上伺服器） ----------
@@ -827,7 +844,7 @@ function tplModal() {
 let dayData = null, dayPick = 0;
 async function dayModal() {
   modal('<b>📅 昨天的打卡表</b><p class="hc-muted">讀取中…</p>');
-  try { dayData = demo ? {day:'', sheets:[]} : await post({op:'day'}); }
+  try { dayData = demo ? {day:'', sheets:[]} : (await Promise.all([post({op:'day'}), ev.open()]))[0]; }
   catch (err) { document.querySelector('.hc-modal')?.remove(); return toast(err.message); }
   const me = board ? view() : host, i = (dayData.sheets || []).findIndex(s => s.host === me);
   dayPick = i < 0 ? 0 : i; dayRender();
@@ -836,7 +853,7 @@ function dayRender() {
   const ss = dayData?.sheets || [], s = ss[dayPick];
   const sel = ss.length > 1 ? '<p><select id="hc-day-pick" aria-label="選主持">' + ss.map((x, i) => '<option value="' + i + '"' + (i === dayPick ? ' selected' : '') + '>' + h(x.host) + ' ' + hh(Date.parse(x.from)) + ':00–' + hh(Date.parse(x.to)) + ':00</option>').join('') + '</select></p>' : '';
   modal('<b>📅 昨天 ' + h(dayData?.day || '') + ' 的打卡表</b><p class="hc-muted" style="font-size:12px">只能看、能複製，不能改</p>' +
-    (s ? sel + '<textarea id="hc-day-text" class="pad tall" readonly spellcheck="false">' + h(s.text) + '</textarea>' : '<p>昨天沒有排班紀錄</p>') +
+    (s ? sel + '<textarea id="hc-day-text" class="pad tall" readonly spellcheck="false">' + h(s.text.replace(/活動：$/, '活動：' + evDayLine(s, ss))) + '</textarea>' : '<p>昨天沒有排班紀錄</p>') +
     '<div class="row2"><button type="button" class="hc-b g" data-close>關閉</button>' + (s ? '<button type="button" class="hc-b" data-day-copy>📋 複製</button>' : '') + '</div>');
   document.querySelector('.hc-modal .box').classList.add('wide');
 }
@@ -882,12 +899,19 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製，可以直接貼上'); }
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }
 }
+// ---------- 活動登記（12.26-SHARE.87）：畫面和規則都在 host-event.js ----------
+const ev = eventPanel({scope:share, h, post, toast, copy, host: () => host, demo: () => demo, live: () => !!board && !frozenInfo,
+  need: () => !!$('hc-checkin'), changed: () => { if ($('hc-day-text')) dayRender(); if ($('hc-checkin') && document.activeElement?.id !== 'hc-checkin') render(); },
+  // 玩家名字建議：最近點歌的人（12 個字是被截斷的，不建議）；歌手建議：這檔麥序的在前面
+  names: () => [...(board?.feed || []), ...(board?.streamers || []).flatMap(s => s.rows || [])].map(f => f.who).filter(x => x && x.length < 12 && x !== '有人'),
+  singers: () => board ? [...new Set([...lineup(), ...(board.streamers || []).map(s => s.id), ...(board.ext || []).map(e => e.id)])].map(nameOf) : []});
+
 // ---------- 事件 ----------
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],.theme-sw,.hc-modal,.hp-seen';
+  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
@@ -895,6 +919,7 @@ document.addEventListener('click', async e => {
   if (q('[data-switch]')) { host = ''; store.set('host', ''); return render(); }
   if ((q('[data-ot]') || q('[data-ot-cancel]')) && demo) return toast('🧪 展示中：加班不會真的設定');
   if (q('[data-day-open]')) return dayModal();
+  if (q('[data-ev-open]')) { modal('<b>🎲 活動登記</b>' + ev.html() + '<div class="row2"><button type="button" class="hc-b g" data-close>關閉</button></div>'); document.querySelector('.hc-modal .box').classList.add('wide'); document.activeElement?.blur(); return ev.open(); }
   if (q('[data-day-copy]')) return copy($('hc-day-text')?.value || '');
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
@@ -978,8 +1003,8 @@ document.addEventListener('click', async e => {
   if (q('[data-ck-merge]')) { ckMerge = !ckMerge; store.set('ck-merge', ckMerge); toast(ckMerge ? '已合併成一張打卡表' : '已分段打卡，點上面的時段切換'); return render(); }
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
-  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); return render(); }
-  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
@@ -1182,7 +1207,7 @@ else {
   load(true);
   // 營業中每 15 秒（切到別的 App 30 秒）；休息中完全不連線（開門時才醒來）；選主播時暫停
   // 12.24：跳窗（05／55 分提醒、整點收益…）開著也照樣更新，只是放慢成每分鐘一次，新點歌照樣會響
-  setInterval(() => { idleRest(); if (!bubblePaused && !picker && Date.now() >= nextAt + (document.querySelector('.hc-modal') ? 45e3 : 0)) load(); }, 5000);
+  setInterval(() => { idleRest(); if (!bubblePaused) ev.tick(); if (!bubblePaused && !picker && Date.now() >= nextAt + (document.querySelector('.hc-modal') ? 45e3 : 0)) load(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
 }
 
@@ -1204,11 +1229,11 @@ document.addEventListener('pointerdown', e => {
 
 // ---------- 最下面「目前誰在看」（只有怕怕看得到）----------
 // 不另外開連線：大家的看板本來就每 15 秒更新，伺服器順便記（每台每分鐘一次）；只有怕怕這台每分鐘多抓一次這份小清單
-const ACT_TXT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', fullMic:'改全麥', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
+const ACT_TXT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', fullMic:'改全麥', checkin:'改打卡表', template:'改模板', handover:'寫交接處', event:'活動登記', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
 const SEEN_TAG = {login:['本人・PA Party 登入','ok'], usual:['本人・常用裝置','ok'], new:['新裝置','warn'], papa_as:['怕怕的裝置','warn'], unknown:['沒選身分','']};
 let seenAt = 0, seenData = null;
 const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m + ' 分鐘前'; };
-const actLine = p => p.act ? (ACT_TXT[p.act] || p.act) + (p.subject && ['pull','live','gold','goldAnswer','busy','note'].includes(p.act) ? '・' + nameOf(p.subject) : p.subject && ['addHost','addExt','askNew'].includes(p.act) ? '・' + p.subject : '') + ' ' + hm(Date.parse(p.actAt)) : '還沒操作';
+const actLine = p => p.act ? (ACT_TXT[p.act] || p.act) + (p.subject && ['pull','live','gold','goldAnswer','busy','note'].includes(p.act) ? '・' + nameOf(p.subject) : p.subject && ['addHost','addExt','askNew','event'].includes(p.act) ? '・' + p.subject : '') + ' ' + hm(Date.parse(p.actAt)) : '還沒操作';
 function seenHtml(d) {
   const ps = d.people || [];
   return '<div class="hp-seen-hd"><b>👀 目前誰在看</b><span>' + ps.length + ' 台・每分鐘更新</span><button type="button" class="hc-link" data-seen-log>修改紀錄</button></div>' +

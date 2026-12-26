@@ -403,3 +403,50 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 /* 12.21 合併打卡 */
 .ck-merge{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
 .ck-merge .hc-b{padding:4px 10px;font-size:13px}
+/* 12.26-SHARE.87 活動登記（主持看板的「活動」分頁、主播的 /sm/event/ 共用） */
+.ev{font-size:13px}
+.ev .chip.on{background:var(--home-accent);color:var(--on-accent);border:1px solid var(--home-accent)}
+.ev .chip{padding:6px 11px;font-size:12.5px}
+.ev-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+.ev-seg{display:inline-flex;border-radius:999px;background:color-mix(in srgb,var(--home-text) 8%,transparent);padding:3px;gap:2px}
+.ev-seg button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.ev-seg .on{background:var(--home-accent);color:var(--on-accent)}
+.ev-seg.w{display:flex;margin:4px 0 8px}.ev-seg.w button{flex:1;padding:8px 2px;font-size:13px}
+.ev-rule{font-size:12px;line-height:1.6;padding:8px 12px;margin-bottom:8px;border-radius:12px;background:color-mix(in srgb,var(--home-text) 5%,transparent)}.ev-rule p{margin:3px 0}
+.ev .note{font-size:16px;padding:9px 11px;margin:0 0 6px}
+.ev .hint{margin:8px 2px 0;opacity:.75;font-size:12.5px}
+.ev-g{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px;align-items:start;margin:2px 0}.ev-g>small{opacity:.65;font-weight:700;font-size:12px;padding-top:7px}.ev-g .chips{margin:0 0 5px}
+.ev-dice{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:380px;margin:0 auto}
+.ev-dice button{min-height:48px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--home-text) 35%,transparent);background:var(--home-panel);color:inherit;font:800 20px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.ev-dice button:active{background:var(--home-accent);color:var(--on-accent)}
+.ev-dice.d3{grid-template-columns:repeat(3,minmax(0,1fr))}.ev-dice.d3 button{font-size:15px}
+.ev-buf{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;min-height:34px;margin-top:6px}.ev-buf small{opacity:.6}.ev-buf .die.s{margin:0}.ev-buf .hc-link{margin-left:6px}
+.ev-n{text-align:center;margin:10px 0;font-size:14px}.ev-n .cnt{gap:10px}.ev-n .cnt button{width:36px;height:36px;font-size:19px}.ev-n .cnt b{min-width:26px;text-align:center;font-size:19px}
+.ev-use{display:block;width:100%;margin-top:7px;padding:8px 11px;text-align:left;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.ev-like{margin-top:8px;padding:8px 11px;border-radius:12px;background:color-mix(in srgb,var(--warn) 16%,transparent)}.ev-like p{margin:0 0 6px;font-weight:700}.ev-like .chips{margin:0}
+.ev-go{display:flex;align-items:center;gap:8px;margin-top:10px}
+.ev-go select{border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);background:var(--home-panel);color:inherit;font:inherit;font-size:12.5px;padding:8px 9px}
+.ev-go .hc-b{flex:1;font-size:15px;padding:11px 22px}
+.ev-last{display:flex;align-items:center;gap:8px;margin:10px 0;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--ok) 15%,transparent);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent)}.ev-last span{flex:1;min-width:0;overflow-wrap:anywhere}.ev-last .hc-link{white-space:nowrap}
+.ev-pend{margin-top:14px}.ev-pend>b{font-size:13px}.ev-pend .hc-muted{margin:2px 0 6px}
+.ev-r{margin-top:6px;border-radius:14px;background:color-mix(in srgb,var(--home-text) 5%,transparent);padding:8px 10px}.ev-r.open{outline:2px solid var(--home-accent);outline-offset:-1px}.ev-r .ev-dice{margin-top:8px}
+.ev-rh{display:flex;align-items:center;gap:8px}.ev-rh>span{flex:1;min-width:0;overflow-wrap:anywhere}.ev-rh b{font-size:14.5px}.ev-rh small{display:block;opacity:.6;font-size:11.5px}.ev-rh .hc-b{padding:7px 13px}
+.die{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1.5px dashed color-mix(in srgb,var(--home-text) 35%,transparent);font:800 15px system-ui,sans-serif;font-style:normal;opacity:.6}
+.die.on{border-style:solid;border-color:var(--home-accent);background:var(--home-accent);color:var(--on-accent);opacity:1}.die.s{width:22px;height:22px;border-radius:6px;font-size:12px;margin-right:4px}
+.ev-bar{display:inline-block;width:84px;height:7px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--home-text) 14%,transparent)}.ev-bar u{display:block;height:100%;background:var(--home-accent)}
+.ev-p{margin-top:8px;padding:9px 11px;border-radius:14px;background:color-mix(in srgb,var(--home-text) 5%,transparent)}
+.ev-p p{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;margin:5px 0}.ev-p small{opacity:.6;font-size:11.5px;margin-left:4px}
+.ev-ph{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.ev-ph b{font-size:15px;overflow-wrap:anywhere}.ev-ph .hc-link{margin-left:auto}
+.ev-k{font-size:11.5px;font-weight:700;opacity:.6;min-width:38px}
+.ev-w{padding:6px 8px 6px 10px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent)}.ev-w>span{flex:1;min-width:140px;overflow-wrap:anywhere}.ev-w.ok{background:none;padding:2px 0;opacity:.75}.ev-w.ok small{display:inline-block}
+.ev-dt{margin-top:6px;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--home-text) 12%,transparent);font-size:12.5px}.ev-dt p>span{flex:1;min-width:120px}
+.ev-p .ev-act{justify-content:flex-end}
+.ev-out{display:flex;gap:8px;margin-top:12px}.ev-out .hc-b{flex:1;padding:10px;font-size:13px}
+.ev-f{margin:2px 0 0}
+.side .ev-out [data-ev=copy]{display:none}
+.side .ev .chips{justify-content:flex-start}
+.hc-modal .ev{text-align:left}.hc-modal .ev p{opacity:1}.hc-modal .ev .hc-muted,.hc-modal .ev .hint{opacity:.7}.hc-modal .ev .ev-w.ok{opacity:.75}
+@media(max-width:400px){.side .seg>button[data-tab]{padding:7px 8px!important}.side .seg .seg-copy{padding:4px 8px!important}}
+@media(max-width:350px){.side .seg>button[data-tab]{white-space:nowrap}.side .seg .seg-copy{font-size:0!important}.side .seg .seg-copy::before{content:"📋";font-size:14px}}
+/* 主播的活動頁（/sm/event/）*/
+.evp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px}.evp-top h1{margin:0;font-size:17px}.hc-embed .evp-top{display:none}
+.evp-me{margin:0 0 8px;font-size:13px}.evp-pick{padding:12px 14px}.evp-pick .chips{margin:8px 0;gap:7px}.evp-pick .chip{padding:9px 15px;font-size:14px}

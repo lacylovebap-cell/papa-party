@@ -4,6 +4,7 @@
 //  op=day：昨天（前一個營業日）每位主持的打卡表，只讀（12.16）
 //  op=act：主持人手動操作（提歌圓點、現點、金牌、忙碌、備注、當檔名單、未排檔、記事本、快捷、任務、收益、新增其他主播／主持人）
 //  op=overtime：加班一次 +1 小時；cancel=true 取消加班
+//  op=event：活動登記（誰有幾次骰子、骰到什麼、給了沒），帶 since 只回有變的、帶 team 順便回主持和主播名單；act=event 是登記（12.26-SHARE.87，主持和同廳主播都能登記）
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
 //  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
@@ -92,7 +93,7 @@ async function whoOf(req: Request, b: any): Promise<Who> {
   const dev = cleanDev(b.dev), t = await readTk(b.tk);
   return { dev, label: deviceLabel(req.headers.get("user-agent") ?? "", dev, b.emb === 1 || b.emb === true), tkName: t?.name ?? "", tkSpace: t?.space ?? "" };
 }
-const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template", "fullMic"];
+const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template", "fullMic", "event"];
 // 記一筆修改／打開，回傳標籤（login／usual／new／papa／papa_as／unknown）
 async function track(space: string, w: Who | null, by: string, host: string, act: string, subject: string, hour: string, verified = false) {
   const ok = !!w && w.tkSpace === space;
@@ -341,11 +342,39 @@ async function dayBoard(share: string) {
   return json({ day: (yd.getUTCMonth() + 1) + "/" + yd.getUTCDate() + "(" + WD[yd.getUTCDay()] + ")", sheets });
 }
 
+// 活動登記：讀（帶 since 只拿有變的）
+const eventId = (v: unknown) => typeof v === "string" && /^[a-z0-9-]{1,24}$/.test(v) ? v : "";
+const EVENT_ERR: Record<string, string> = {
+  NAME: "請輸入玩家名字", SINGER: "請填是哪位歌手的卡", BAD: "這樣登記不了，再檢查一下", FULL: "這個活動的登記太多了，請找怕怕", GONE: "找不到這一筆，可能剛被改掉了",
+  ROLLED: "這次已經有人填過骰子了", CHILD: "「再骰一次」那次已經骰了，先把那次刪掉", USED: "這個已經給出去了，先按「取消」再改", CHANGED: "剛剛有人改過了，看一下最新的再按",
+};
+async function eventRows(share: string, b: any) {
+  const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
+  if (!s) return json({ error: "這個網址已失效" }, 404);
+  const ev = eventId(b.ev);
+  if (!ev) return json({ error: "活動不正確" }, 400);
+  const since = typeof b.since === "string" && Number.isFinite(Date.parse(b.since)) ? b.since.slice(0, 40) : null;
+  const [{ data, error }, team] = await Promise.all([db.rpc("papa_host_event_rows", { p_space: s.space_id, p_event: ev, p_since: since }), b.team === true ? eventTeam(s.space_id) : null]);
+  if (error) throw error;
+  return json(team ? { ...data, team } : data);
+}
+// 活動可以由誰登記：主持＋同廳的主播（PA Party 主播、其他主播）
+async function eventTeam(space: string) {
+  const [{ data: people }, { data: ext }, { data: dir }] = await Promise.all([
+    db.from("papa_host_people").select("name").eq("space_id", space).order("created_at"),
+    db.from("papa_host_ext").select("name").eq("space_id", space).is("deleted_at", null).order("name"),
+    db.rpc("papa_streamer_directory"),
+  ]);
+  const names = (list: any[]) => [...new Set(list.map((x) => cleanName(x)).filter(Boolean))];
+  return { hosts: names((people ?? []).map((x) => x.name)), singers: names([...((dir ?? []) as any[]).filter((x) => x.spaceId === space).map((x) => x.display_name), ...(ext ?? []).map((x) => x.name)]) };
+}
+
 // 主持人手動操作
 async function act(share: string, b: any, w: Who) {
   const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
   if (!s) return json({ error: "這個網址已失效" }, 404);
-  return await bumpAfter(s.space_id, await actCore(s.space_id, b, w));
+  const res = await actCore(s.space_id, b, w);
+  return b.act === "event" ? res : await bumpAfter(s.space_id, res); // 活動登記有自己的更新，不用叫大家的看板整個重抓
 }
 // 手動操作寫完之後：主持操作版本 +1（看板的「有沒有變」指紋就會不同，大家下一次更新就拿到新資料）
 async function bumpAfter(space: string, res: Response) {
@@ -379,7 +408,7 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
   const by = b.by ? cleanName(b.by) : host;
   // 12.24：只選名字「怕怕」不算，要有登入證明（從 PA Party 打開過的看板帶 tk，或 PA Party 主持氣泡）才有怕怕的權限
   const isPapa = by === "怕怕" && (verified || (!!w && w.tkSpace === space && w.tkName === "怕怕"));
-  if (by && by !== host && !isPapa && !["addHost", "swapHost", "askNew", "schedule", "handover"].includes(b.act)) return json({ error: by === "怕怕" ? PAPA_NEED : "這小時是「" + host + "」主持，妳只能看喔" }, 403);
+  if (by && by !== host && !isPapa && !["addHost", "swapHost", "askNew", "schedule", "handover", "event"].includes(b.act)) return json({ error: by === "怕怕" ? PAPA_NEED : "這小時是「" + host + "」主持，妳只能看喔" }, 403);
   // 記下這次是哪台裝置、用誰的身分改的（資料記在誰名下另外記）
   const tag = KNOWN_ACTS.includes(b.act)
     ? await track(space, w, by, b.act === "handover" ? HANDOVER : host, b.act, subject || (b.act === "addHost" || b.act === "addExt" || b.act === "askNew" ? cleanName(b.name) : ""), hs, verified)
@@ -428,7 +457,28 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
 
   if (!host) return json({ error: "請先選你是哪位主持" }, 400);
   const { data: known } = await db.from("papa_host_people").select("name").eq("space_id", space).eq("name", host).maybeSingle();
-  if (!known) return json({ error: "找不到這位主持人" }, 400);
+  if (!known && !(b.act === "event" && (await eventTeam(space)).singers.includes(host))) return json({ error: b.act === "event" ? "名單上找不到「" + host + "」，請重新選名字" : "找不到這位主持人" }, 400);
+
+  // 活動登記（12.26-SHARE.87）：全廳共用一份，主持和同廳主播都能登記，記是誰登記的；規則在前端 src/host-event.js
+  if (b.act === "event") {
+    const ev = eventId(b.ev), x = b.p && typeof b.p === "object" ? b.p : {};
+    if (!ev) return json({ error: "活動不正確" }, 400);
+    const int = (v: unknown) => Number.isSafeInteger(v) ? v : null, txt = (v: unknown) => typeof v === "string" ? v.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 20) : "";
+    const { data, error } = await db.rpc("papa_host_event_act", {
+      p_space: space, p_event: ev, p_do: String(b.do ?? "").slice(0, 12), p_by: host,
+      p: {
+        player: txt(x.player), from: typeof x.from === "string" ? x.from.slice(0, 20) : "", kind: txt(x.kind), src: txt(x.src), singer: txt(x.singer), what: txt(x.what),
+        n: int(x.n), id: int(x.id), expect: int(x.expect), play: int(x.play), pend: x.pend === true, day: /^\d{4}-\d{2}-\d{2}$/.test(x.day ?? "") ? x.day : null,
+        ids: (Array.isArray(x.ids) ? x.ids : []).map(int).filter((v: unknown) => v != null).slice(0, 60),
+        rolls: (Array.isArray(x.rolls) ? x.rolls : []).slice(0, 31).map((v: unknown) => int(v) ?? -1),
+      },
+    });
+    if (error) {
+      if (EVENT_ERR[error.message]) return json({ error: EVENT_ERR[error.message] }, 400);
+      throw error;
+    }
+    return json({ ok: true, ...(data as Record<string, unknown>) });
+  }
 
   if (b.act === "lineup" || b.act === "unassigned") {
     const ids = Array.isArray(b.ids) ? b.ids.filter((x: unknown) => typeof x === "string" && x.length < 80).slice(0, 30) : [];
@@ -630,6 +680,10 @@ Deno.serve(async (req) => {
     if (b.op === "act") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
       return await act(b.share, b, await whoOf(req, b));
+    }
+    if (b.op === "event") {
+      if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
+      return await eventRows(b.share, b);
     }
     if (b.op === "day") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);

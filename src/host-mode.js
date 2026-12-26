@@ -1,3 +1,4 @@
+// 12.26-HOST.17 待播多一顆「🎲 活動」（聲瑪才有）：主播自己也能登記、查看誰有什麼，跟主持看板的「活動」同一份。
 // 12.15-HOST.16 省流量：氣泡關起來時裡面的看板暫停連線，開著時這邊改 30 秒抓一次（看板自己會抓）。
 // 12.15-HOST.13 氣泡上方改成「誰主持 幾點–幾點 改時段」（看板傳上來），拿掉下播時間。
 // 12.15-HOST.12 主持模式（網頁）：氣泡裡直接放完整主持看板（跟 /SM/host 同一個、同一份資料），另一個分頁看即時通知。
@@ -124,6 +125,19 @@ export function createHostMode({document, apikey, token, active, toast = () => {
 
   // 12.25：🎙️ 已拿掉，氣泡收起後重新勾「主持」就會回來
   document.addEventListener('click', e => { if (e.target.closest?.('[data-host-show]')) setHidden(false); if (e.target.closest?.('[data-host-web]')) { if (board?.boardUrl) openHostWeb(board.boardUrl); else Promise.resolve(load(true)).then(() => board?.boardUrl ? openHostWeb(board.boardUrl) : toast('主持看板暫時打不開，稍後再試')); } });
+  // 活動登記：打開主播用的活動頁（/sm/event/），帶登入證明就不用選名字；關掉視窗就整個拿掉，不佔連線
+  const EVENT_UNTIL = '2027-01-31'; // 活動 1/8 結束，多留三週給大家兌換
+  const eventOn = () => !!board?.boardUrl && new Date(Date.now() + TZ).toISOString().slice(0, 10) <= EVENT_UNTIL;
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-host-event]')) openEvent(); });
+  function openEvent() {
+    if (!eventOn() || document.querySelector('dialog.host-ev')) return;
+    const d = document.createElement('dialog'); d.className = 'host-ev'; d.setAttribute('aria-label', '活動登記');
+    d.innerHTML = '<div class="host-head"><b>🎲 活動登記</b><button type="button" data-ev-close aria-label="關閉">✕</button></div><iframe class="host-frame" title="活動登記"></iframe>';
+    d.querySelector('iframe').src = board.boardUrl.replace('/host/?', '/event/?') + '&embed=1&t=' + themeParam();
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-ev-close]')) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d); d.showModal();
+  }
   function setHidden(v) {
     fabHidden = v; try { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); } catch {}
     if (v) { close(); toast('氣泡收起來了，重新勾一次「主持」就會再出現'); } else { mount(); paint(); open(); }
@@ -273,8 +287,9 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-now') { const t = String(e.data.text || '').slice(0, 40); if (t !== hostNow) { hostNow = t; const b = panel?.querySelector('.host-head b'); if (b) { b.textContent = '🎙️ ' + (hostNow || '主持'); if (!panel.querySelector('[data-host-shift]')) b.insertAdjacentHTML('afterend', '<button type="button" data-host-shift>改時段</button>'); } } } });
   function themeParam() {
     try {
-      const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim();
-      return encodeURIComponent(JSON.stringify({bg:v('--home-background'), panel:v('--home-panel'), text:v('--home-text'), accent:v('--home-accent')}));
+      // 主播沒設主題時用 PA Party 預設的深紫色，才不會跟著手機變成黑白
+      const cs = getComputedStyle(document.documentElement), v = (k, d) => cs.getPropertyValue(k).trim() || d;
+      return encodeURIComponent(JSON.stringify({bg:v('--home-background', '#100d16'), panel:v('--home-panel', '#1c1526'), text:v('--home-text', '#f1ecf7'), accent:v('--home-accent', '#9a6bce')}));
     } catch { return ''; }
   }
   function ensureFrame() {
@@ -285,6 +300,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     panel.querySelector('.host-frame-wrap').append(frame);
   }
   function paint() {
+    document.querySelectorAll('[data-host-event]').forEach(b => { b.hidden = !eventOn(); });
     if (!fab) return;
     fab.hidden = !board?.hosting || !active() || fabHidden;
     document.querySelectorAll('[data-host-show]').forEach(b => { b.hidden = !(board?.hosting && fabHidden); });
@@ -332,5 +348,5 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     paint(); schedule();
   }
 
-  return {sync, get hosting() { return !!board?.hosting; }};
+  return {sync, get hosting() { return !!board?.hosting; }, get eventOn() { return eventOn(); }};
 }
