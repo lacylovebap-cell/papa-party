@@ -1,3 +1,4 @@
+// 12.26-SHARE.86 看板自己不出聲、也不跳卡片：只留系統推播（電腦右下角、手機上方），聲音是系統通知的；玩家自己點歌才推，主播／主持自己登記的不推
 // 12.26-SHARE.85 匯班表：只框好幾天的格子（沒框日期列）會每 4 格分成一天，並問第一欄是哪一天（先跟預排班表比對自動判斷）；「小葵葵」也算主持小葵
 // 12.26-SHARE.84 匯班表：「小＋主持名字」（小樹兒、小烈子）不管寫在這一檔哪一格都算主持，不再被當成找不到的新主播；主持格空白或寫成主播時改用這位當主持
 // 12.24-SHARE.83 加速＋修正：伺服器沒變就快速回「沒變」（帶 fp）；跳窗開著也照樣每分鐘更新（新點歌照樣會響）；只選名字「怕怕」不算，要從 PA Party 打開過（登入證明）才有怕怕的權限
@@ -132,7 +133,7 @@ if (asHost) store.set('host', asHost);
 let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
 // 伺服器給的「有沒有變」指紋（12.24）：跟 version 一起送回去，沒變伺服器就不用整套重算
 let fp = '';
-let openRow = '', picker = null, soundOn = store.get('sound', true), lastAt = 0, audio = null, busyReq = false;
+let openRow = '', picker = null, soundOn = store.get('sound', true), busyReq = false;
 let showUn = store.get('show-un', false), showMore = false;
 let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, showHistory = false;
 let askedGold = new Set(), seenHour = hourOf(Date.now());
@@ -173,7 +174,7 @@ async function load(force) {
       return showClosed(d);
     }
     frozenInfo = d.closed ? d : null;
-    if (!d.same) { notify(d); board = d; version = d.v || ''; }
+    if (!d.same) { board = d; version = d.v || ''; }
     nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 30e3 : 15e3); // 休息中每分鐘； 切到別的 App 也繼續抓（30 秒一次），才收得到新點歌
     if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
@@ -449,21 +450,22 @@ async function pushSubscribe(silent) {
 const DEV = /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'pc';
 function pushHelp(why) {
   const steps = {
-    ios: '<b>iPhone／iPad</b><ol><li>用 <b>Safari</b> 打開主持看板</li><li>按下方「分享」→「加入主畫面」</li><li>從主畫面的「聲瑪主持」打開</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「不允許」：到 設定 → 通知 → 聲瑪主持 → 打開「允許通知」。</p>',
-    android: '<b>Android</b><ol><li>用 <b>Chrome</b> 打開主持看板（建議按「📲 安裝」裝成 App）</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：手機 設定 → 應用程式 → 聲瑪主持（或 Chrome）→ 通知 → 打開；或在網址列左邊的鎖頭 → 權限 → 通知 → 允許。</p>',
-    pc: '<b>電腦（Chrome／Edge）</b><ol><li>按「📲 安裝」裝成 App（也可以直接用瀏覽器）</li><li>按「📳 推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：點網址列左邊的鎖頭 → 網站設定 → 通知 → 允許。Windows 也要在 設定 → 系統 → 通知 打開瀏覽器的通知。</p>',
+    ios: '<b>iPhone／iPad</b><ol><li>用 <b>Safari</b> 打開主持看板</li><li>按下方「分享」→「加入主畫面」</li><li>從主畫面的「聲瑪主持」打開</li><li>按「🔕 開推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「不允許」：到 設定 → 通知 → 聲瑪主持 → 打開「允許通知」。</p>',
+    android: '<b>Android</b><ol><li>用 <b>Chrome</b> 打開主持看板（建議按「📲 安裝」裝成 App）</li><li>按「🔕 開推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：手機 設定 → 應用程式 → 聲瑪主持（或 Chrome）→ 通知 → 打開；或在網址列左邊的鎖頭 → 權限 → 通知 → 允許。</p>',
+    pc: '<b>電腦（Chrome／Edge）</b><ol><li>按「📲 安裝」裝成 App（也可以直接用瀏覽器）</li><li>按「🔕 開推播」→ 跳出詢問按「允許」</li></ol><p class="hc-muted">之前按過「封鎖」：點網址列左邊的鎖頭 → 網站設定 → 通知 → 允許。Windows 也要在 設定 → 系統 → 通知 打開瀏覽器的通知。</p>',
   };
-  modal('<b>📳 開推播</b>' + (why ? '<p>' + why + '</p>' : '') + '<div class="push-help">' + steps[DEV] + '</div><p class="hc-muted">推播只推給<b>班表上這小時的主持</b>，整點自動換下一位，不用另外設定。沒匯班表的小時不推。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
+  modal('<b>📳 開推播</b>' + (why ? '<p>' + why + '</p>' : '') + '<div class="push-help">' + steps[DEV] + '</div><p class="hc-muted">玩家自己點歌才推，主播、主持自己登記的不推。只推給<b>班表上這小時的主持</b>，整點自動換下一位，不用另外設定。沒匯班表的小時不推。</p><div class="row2"><button type="button" class="hc-b" data-close>知道了</button></div>');
 }
 // 🔔 開著＝推播也開（預設開）。已允許通知就自動登記；還沒問過就在第一次點畫面時問一次
 async function pushEnable(askIfNeeded = true) {
-  if (EMBED || !host || !pushSupported()) return;
+  if (EMBED || !host) return;
+  if (!pushSupported()) { if (askIfNeeded === true && DEV === 'ios') pushHelp('iPhone 要先加入主畫面，從主畫面打開才有推播。'); return; }
   const ios = DEV === 'ios', standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (ios && !standalone) return;
+  if (ios && !standalone) { if (askIfNeeded) pushHelp('iPhone 要先加入主畫面，從主畫面打開才有推播。'); return; }
   if (Notification.permission === 'denied') { if (askIfNeeded) pushHelp('這台裝置封鎖了通知，要先到設定打開，才會跳手機通知。'); return; }
   if (Notification.permission === 'default') { if (!askIfNeeded) return; const p = await Notification.requestPermission(); if (p !== 'granted') return; }
   if (pushHost() === host) return;
-  try { await pushSubscribe(true); } catch {}
+  try { await pushSubscribe(true); render(); } catch { if (askIfNeeded) toast('推播沒開成功，等一下再按一次'); }
 }
 async function pushDisable() {
   try { const reg = await navigator.serviceWorker?.getRegistration('/sm/host/'); const sub = await reg?.pushManager.getSubscription(); if (sub) { await post({op:'pushUnsub', endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
@@ -476,7 +478,7 @@ document.addEventListener('click', () => {
   if (pushAsked || !soundOn || !host || EMBED || !pushSupported() || Notification.permission !== 'default') return;
   pushAsked = true; pushEnable(true);
 }, true);
-const soundHtml = () => '<button type="button" class="hc-b g" data-sound aria-label="音效">' + (soundOn ? '🔔' : '🔕') + '</button>';
+const soundHtml = () => EMBED ? '' : '<button type="button" class="hc-b g" data-sound aria-label="' + (pushOnNow() ? '系統推播已開' : '系統推播沒開，按一下開啟') + '">' + (pushOnNow() ? '🔔' : '🔕 開推播') + '</button>';
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top) return;
   let w = document.querySelector('.hc-snd'); if (!w) { w = document.createElement('span'); w.className = 'hc-snd'; }
@@ -880,12 +882,6 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製，可以直接貼上'); }
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }
 }
-function notify(d) {
-  const newest = Math.max(0, ...(d.feed || []).map(f => Date.parse(f.at)));
-  if (lastAt && newest > lastAt && soundOn) { try { audio = audio || new Audio('/assets/notification.m4a'); audio.currentTime = 0; audio.play().catch(() => {}); } catch {} }
-  if (newest > lastAt) lastAt = newest;
-}
-
 // ---------- 事件 ----------
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
@@ -902,7 +898,13 @@ document.addEventListener('click', async e => {
   if (q('[data-day-copy]')) return copy($('hc-day-text')?.value || '');
   if (q('[data-ot]')) { try { const d = await post({op:'overtime', host}); version = ''; toast('⏰ 已加班 1 小時，到 ' + hm(Date.parse(d.closesAt || Date.now()))); load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
-  if (q('[data-sound]')) { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) { audio = audio || new Audio('/assets/notification.m4a'); audio.play().then(() => audio.pause()).catch(() => {}); pushEnable(); } else pushDisable(); toast(soundOn ? '🔔 通知已開（有人點歌會響，也會跳手機通知）' : '🔕 通知已關'); return render(); }
+  if (q('[data-sound]')) {
+    // 🔔＝這台的系統推播（聲音是系統通知的聲音，看板自己不出聲）
+    if (pushOnNow()) { soundOn = false; store.set('sound', false); await pushDisable(); toast('🔕 這台的推播已關'); return render(); }
+    soundOn = true; store.set('sound', true); await pushEnable();
+    if (pushOnNow()) toast('🔔 推播已開：妳主持的小時，玩家點歌會跳系統通知');
+    return render();
+  }
   // 點整個框（不是按鈕、輸入框、展開後的內容）也能展開
   if (!q('[data-row]') && !q('button,input,select,textarea,a,label,[data-pull],.det') && (el = q('[data-rowbox]'))) { openRow = openRow === el.dataset.rowbox ? '' : el.dataset.rowbox; return render(); }
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
