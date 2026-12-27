@@ -1309,7 +1309,7 @@ else {
 }
 
 // 12.28 推播到了（看板開著或放在後面）：馬上抓最新的，看板自己響聲音、浮窗多一則
-try { navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'papa-host-push' && !bubblePaused) refreshNow(true); }); } catch {}
+try { navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type !== 'papa-host-push' || bubblePaused) return; if (e.data.test) alerts.notify(e.data.kind, e.data.title, e.data.body, e.data.id); refreshNow(true); }); } catch {}
 // 12.28 按數字、按鈕：很短的「滴」一聲，讓主持知道有按到（自己輸入的不跳通知）
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button,[role=button],.hc-b,input[type=checkbox]');

@@ -67,6 +67,17 @@ const REMIND: Record<string, [string, string]> = {
   "55": ["⏳ 倒數 10 分鐘換檔！", "請確認這檔還沒完成的內容，並標記下一檔歌手進場。"],
   "00": ["🕐 換檔了，記得填收益", "請到主持看板填上一檔的收益。"],
 };
+// 測試（怕怕要的）：只推給怕怕自己的裝置（看板網頁登記成「怕怕」的＋PA Party 怕怕帳號），標明是測試，不動任何點歌、麥序、打卡表
+export async function testPush(db: any, kind: string, title: string, body: string) {
+  if (!["song", "popup", "other"].includes(kind)) return { skipped: "kind" };
+  const keys = await vapidKeys(db);
+  const id = "test-" + kind + "-" + Date.now();
+  const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("host", "怕怕");
+  const sent = keys && subs?.length ? await sendAll(db, subs, JSON.stringify({ id, kind, test: true, title: String(title).slice(0, 60), body: String(body).slice(0, 200), url: "./", expiresAt: Date.now() + 10 * 60e3 }), keys) : 0;
+  const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: "怕怕", recipient: "__admin__", type: "host", level: 1, body: String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
+  return { web: subs?.length ?? 0, sent, app: !error };
+}
+
 export async function remindNow(db: any, at: string) {
   const msg = REMIND[at];
   if (!msg) return { skipped: "at" };

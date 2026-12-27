@@ -128,8 +128,10 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   }
   // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響
   function popup(title, body) { add('popup', title, body || ''); ring('popup'); }
+  // 測試推播（怕怕要的）：直接照種類響、進浮窗，不用等點歌資料
+  function notify(kind, title, body, id) { if (!SND[kind] || kind === 'key') return; add(kind, title, body || '', id); ring(kind); }
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();
-  return {track, popup, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }};
+  return {track, popup, notify, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }};
 }

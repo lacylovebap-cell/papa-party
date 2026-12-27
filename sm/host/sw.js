@@ -10,7 +10,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   if (d.expiresAt && Date.now() > d.expiresAt) return;
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const mine = list.filter(c => c.url.startsWith(self.registration.scope));
-  for (const c of mine) { try { c.postMessage({ type: 'papa-host-push', kind: d.kind || 'song', id: d.id }); } catch {} }
+  for (const c of mine) { try { c.postMessage({ type: 'papa-host-push', kind: d.kind || 'song', id: d.id, test: !!d.test, title: String(d.title || ''), body: String(d.body || '') }); } catch {} }
   // 在 PA Party 主持氣泡裡的（embed=1）不算：氣泡可能收著，看板沒在跑
   if (!IOS && mine.some(c => c.visibilityState === 'visible' && c.focused !== false && !/[?&]embed=1/.test(c.url))) return;
   await self.registration.showNotification(String(d.title || '主持看板').slice(0, 80), {
