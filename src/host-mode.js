@@ -13,7 +13,7 @@
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
-import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.97';
+import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.98';
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const SEEN_KEY = 'papa-host-seen', POS_KEY = 'papa-host-fab-pos', HIDE_KEY = 'papa-host-fab-hide';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -308,7 +308,7 @@ export function createHostMode({document, apikey, token, active, autoPush = null
   addEventListener('message', e => {
     if (!frame || e.source !== frame.contentWindow || e.data?.type !== 'papa-host-sound') return;
     const k = e.data.kind;
-    if (k === 'key') sound.tone('key'); else if (['song', 'popup', 'other'].includes(k)) hostRing(k, e.data.items);
+    if (['key', 'tap', 'plus', 'minus', 'hold'].includes(k)) sound.tone(k); else if (['song', 'popup', 'other'].includes(k)) hostRing(k, e.data.items);
   });
   // PA Party 收到「主持」類通知（勾了主持才會有）：響主持音效，不響 PA Party 的（notifications.js 呼叫）
   window.__papaHostRing = n => active() ? hostRing(noticeKind(n?.body), [{name: n?.streamer_name}]) : Promise.resolve('mute');

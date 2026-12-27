@@ -1,3 +1,4 @@
+// 12.28-SHARE.98 換成怕怕在試聽頁挑的聲音：點擊小泡泡、加木頭叩、減水滴、長按長長嗡；點歌魔法棒、提醒電子嗶嗶、取消跨檔嘆氣
 // 12.28-SHARE.96 只響一次：網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播全開，同一件事整台只響一種聲音、只跳一則；主持自己的歌交給 PA Party 原本的音效
 // 12.28-SHARE.95 PA Party 主持氣泡裡的聲音改由 PA Party 響（氣泡裡的看板沒被點過不准出聲）；推播標題加「主持看板｜」；還沒點過看板時上方提醒點一下才會出聲
 // 12.28-SHARE.94 通知一定要開：選好名字就問、還沒開擋大視窗（封鎖、蘋果沒加主畫面教怎麼開）、已允許就自己登記（每 6 小時補一次）；🔔 不能再關；
@@ -34,7 +35,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.97';
+import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.98';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -655,7 +656,7 @@ let longAt = 0, longT = 0;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('[data-tap]'); if (!b) return;
   clearTimeout(longT);
-  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); navigator.vibrate?.(30); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
+  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); navigator.vibrate?.(30); alerts.key('hold'); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
@@ -1395,11 +1396,19 @@ try { navigator.serviceWorker?.addEventListener('message', e => {
   alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '').then(reply, () => reply(false));
   refreshNow(true);
 }); } catch {}
-// 12.28 按數字、按鈕：很短的「滴」一聲，讓主持知道有按到（自己輸入的不跳通知）
+// 12.28 按數字、按鈕：短短一聲，讓主持知道有按到（自己輸入的不跳通知）
+// 12.28-SHARE.98 怕怕挑的：一般點擊、加（＋、點數字 +1）、減（−）、長按（長按數字 −1）各一種聲音
+const keyKind = b => {
+  const d = b.dataset || {}, t = (b.textContent || '').trim();
+  if (d.tap != null || d.d === '1' || d.fullStep === '1' || /^[＋+]/.test(t) || /\+1$/.test(t)) return 'plus';
+  if (d.d === '-1' || d.fullStep === '-1' || /^[−－-]/.test(t) || /[−－-]1$/.test(t)) return 'minus';
+  return 'tap';
+};
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button,[role=button],.hc-b,input[type=checkbox]');
   if (!b || b.closest('.ha-box') || b.disabled) return;
-  alerts.key();
+  if (Date.now() - longAt < 900) return; // 剛長按過（已經響長按的聲音）
+  alerts.key(keyKind(b));
 }, true);
 // 氣泡關起來時暫停連線，打開時馬上抓最新的
 addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (bubblePaused) alerts.reset(); else refreshNow(); } }); // 收著時 PA Party 自己的通知已經響過，打開時不再補響

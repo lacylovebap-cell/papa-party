@@ -6,13 +6,20 @@
 //  主播、主持自己登記的（幫忙點歌、自己取消）不響、不進浮窗；主持按數字、按鈕只有很短的「滴」一聲（可關）。
 // 聲音用瀏覽器自己合成，不用下載音檔，不多花流量。
 const LS_KEY = 'papa-host-keysound';
-// 12.28-SHARE.97 怕怕：主持音效太短容易漏掉 → 拉長到一秒多、再大聲一點（按鍵「滴」照舊短短一聲）
+// 12.28-SHARE.98 怕怕自己在試聽頁挑的（同一格式：[頻率, 開始秒, 長度, 波形, 滑到的頻率, 音量]；'n' 開頭是噪音敲擊 [n, 開始, 長度, 濾波頻率, 音量]）
+//   按鍵：點擊＝小泡泡、加＝木頭叩、減＝水滴、長按＝長長嗡
+//   主持：有人點歌提歌＝魔法棒、系統提醒＝電子嗶嗶、取消跨檔＝嘆氣
 const SND = {
-  song: [[1319, 0, 0.55, 'sine', 0, 0.45], [1047, 0.32, 0.85, 'sine', 0, 0.45]],
-  popup: [[784, 0, 0.95, 'sine', 0, 0.45], [1568, 0, 0.6, 'sine', 0, 0.12], [784, 0.85, 1.15, 'sine', 0, 0.45], [1568, 0.85, 0.8, 'sine', 0, 0.12]],
-  other: [[620, 0, 0.3, 'sine', 260, 0.45], [620, 0.4, 0.65, 'sine', 220, 0.45]],
-  key: [[1760, 0, 0.05, 'sine', 0, 0.1]],
+  song: [[600, 0, 0.5, 'sine', 2400, 0.2], [2400, 0.45, 0.6, 'sine', 0, 0.2], [3200, 0.5, 0.5, 'sine', 0, 0.1]],
+  popup: [[1800, 0, 0.18, 'square', 0, 0.1], [1800, 0.3, 0.18, 'square', 0, 0.1], [1800, 0.6, 0.18, 'square', 0, 0.1]],
+  other: [[700, 0, 1.1, 'triangle', 350, 0.3]],
+  tap: [[500, 0, 0.09, 'sine', 1400, 0.3]],
+  plus: [[900, 0, 0.05, 'triangle', 600, 0.35], ['n', 0, 0.03, 2000, 0.15]],
+  minus: [[1400, 0, 0.1, 'sine', 600, 0.3]],
+  hold: [[520, 0, 0.35, 'triangle', 1040, 0.2]],
 };
+SND.key = SND.tap;
+const KEYS = ['tap', 'plus', 'minus', 'hold', 'key'];
 const MAX_CARDS = 3;
 
 // 12.28-SHARE.96「只響一次」：同一台裝置上，網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播，
@@ -20,6 +27,7 @@ const MAX_CARDS = 3;
 //   一件事的認法：有人點歌／提歌＝song:主播名、取消或跨檔＝other:主播名、系統提醒＝popup（同一個時間點只有一則）。
 const RING_CACHE = 'papa-host-ring', PARTY_LS = 'papa-host-party';
 const RING_TTL = {song: 45e3, other: 45e3, popup: 150e3};
+export const KEY_KINDS = KEYS;
 export const hostKey = (kind, name) => kind === 'popup' ? 'popup' : kind + ':' + String(name || '').trim();
 // PA Party 裡「主持」類通知的文字 → 哪一種聲音（跟 sw.js 同一套）
 export function noticeKind(body) {
@@ -71,10 +79,23 @@ export function createSound() {
   const unlock = () => { ctx(); };
   addEventListener('pointerdown', unlock, {passive: true, capture: true});
   addEventListener('keydown', unlock, {passive: true, capture: true});
+  let noise = null;
   function tone(kind) {
     const a = ctx(); if (!a || a.state !== 'running') return false;
     const now = a.currentTime + 0.02;
-    for (const [f, at, dur, type, f2, vol] of SND[kind] || []) {
+    for (const p of SND[kind] || []) {
+      if (p[0] === 'n') { // 敲擊聲：一小段噪音
+        try {
+          const [, at, dur, fq, vol] = p, t = now + at;
+          if (!noise) { noise = a.createBuffer(1, a.sampleRate >> 2, a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+          const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+          s.buffer = noise; fl.type = 'bandpass'; fl.frequency.value = fq;
+          g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          s.connect(fl); fl.connect(g); g.connect(a.destination); s.start(t); s.stop(t + dur + 0.02);
+        } catch {}
+        continue;
+      }
+      const [f, at, dur, type, f2, vol] = p;
       try {
         const o = a.createOscillator(), g = a.createGain(), t = now + at;
         o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -128,8 +149,9 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
     if (!embed && document.hidden && pushOn()) return Promise.resolve('mute');
     return ringKeys(kind, items);
   }
-  function key() { if (keyOn) tone('key'); }
-  function setKey(on) { keyOn = !!on; try { localStorage.setItem(LS_KEY, keyOn ? '1' : '0'); } catch {} paint(); if (keyOn) tone('key'); }
+  // 按鍵聲：點擊、加、減、長按各一種
+  function key(kind = 'tap') { if (keyOn) tone(KEYS.includes(kind) ? kind : 'tap'); }
+  function setKey(on) { keyOn = !!on; try { localStorage.setItem(LS_KEY, keyOn ? '1' : '0'); } catch {} paint(); if (keyOn) tone('tap'); }
 
   // ---------- 浮窗：剛剛的通知，點一下就消失 ----------
   let box = null;
@@ -217,7 +239,7 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   let expect = 0, expectAt = 0, lastSongAt = 0;
   // 12.28-SHARE.96 推播帶來主播名（name）：同一件事整台只響一次。回傳 Promise<boolean>：這台已經響了（看板響的或別人響過）
   async function fromPush(kind, title, body, id, name = '') {
-    if (!SND[kind] || kind === 'key') return false;
+    if (!SND[kind] || KEYS.includes(kind)) return false;
     if (kind === 'song' && Date.now() - lastSongAt < 20e3) return true; // 看板自己剛響過這首
     if (kind !== 'popup' && own(name)) return true; // 自己的歌：PA Party 響
     add(kind, title || '', body || '', kind === 'popup' ? popupId(title) : 'push:' + id);
