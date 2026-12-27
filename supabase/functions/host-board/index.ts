@@ -342,8 +342,8 @@ async function dayBoard(share: string) {
   const local = Date.now() + TZ;
   let L = local - (local % 86400e3) + fromMin * 60e3 - TZ;
   if (L > Date.now()) L -= 24 * HOUR;
-  const ext = s.extend_until ? Date.parse(s.extend_until) : NaN;
-  const openNow = Date.now() < L + openLen || (Number.isFinite(ext) && Date.now() < ext);
+  const extUntil = s.extend_until ? Date.parse(s.extend_until) : NaN;
+  const openNow = Date.now() < L + openLen || (Number.isFinite(extUntil) && Date.now() < extUntil);
   const Y = openNow ? L - 24 * HOUR : L;
   const a = new Date(Y).toISOString(), z = new Date(Y + 18 * HOUR).toISOString();
   const [{ data: plan }, { data: rows }, { data: hourly }, { data: live }, { data: ext }, { data: dir }] = await Promise.all([
