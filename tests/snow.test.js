@@ -37,8 +37,8 @@ test('雪地不用清空：一個雪人最多 300 塊，整片雪地可以放 90
  assert.equal(cleanWork(many(1)).p[0].x,-1500,'雪地比螢幕寬，左右遠一點也留著');assert.equal(cleanWork({v:3,p:[['b',-1,0,-2000,30]]}).p[0].y,-2000,'疊很高也留著');
  assert.ok(LIMIT.pieces===300&&FIELD.pieces===900);
 });
-test('排行榜加多少：新堆的才算，太小、幫我堆的、存過的不算',()=>{
- const o=(isNew,n,kg,fresh)=>({isNew,n,kg,fresh});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:1,kg:170});assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);
+test('排行榜加多少：新堆的才算（一顆雪球也算），太小、幫我堆的、存過的不算',()=>{
+ const o=(isNew,n,kg,fresh)=>({isNew,n,kg,fresh});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:2,kg:230},'一顆雪球 20 公斤以上也算一個');assert.deepEqual(snowGain([o(true,1,19,19)]),{made:0,kg:0},'太小的不算');assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);
 });
 test('下雪到 1/31；按鈕顏色在每種主題都看得清楚',()=>{
  for(const [d,on] of [['2026-11-29',false],['2026-11-30',true],['2026-12-28',true],['2027-01-31',true],['2027-02-01',false]])assert.equal(snowSeason(new Date(d+'T12:00:00')),on,d);

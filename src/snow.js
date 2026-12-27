@@ -1,11 +1,11 @@
 // 12.28-SNOW.1 玩雪（12.28-SNOW.2：縮放、雪地變寬、叫回存好的、預設開聲音）：頁面最下面的積雪。自己的頁面（玩家中心、主播的待播頁）堆雪，別人的主頁打雪仗。
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.3';
-import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=12.28-SNOW.3';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.3';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.3';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.3';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.4';
+import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=12.28-SNOW.4';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.4';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.4';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.4';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -33,7 +33,7 @@ export function snowTheme(read,hex){
  const on=ratio(accent,'#ffffff')>=ratio(accent,'#17121f')?'#ffffff':'#17121f';
  return {dark,accent,on,bg,panel,line:hex(read('--home-line'),mix(panel,text,.25)),text:ratio(text,panel)>=4.5?text:mix(text,dark?'#ffffff':'#000000',.4),title};
 }
-export function snowGain(now){const fresh=now.filter(o=>o.isNew&&o.n>1&&o.kg>=20),more=now.filter(o=>!o.isNew);return {made:Math.min(12,fresh.length),kg:Math.min(60000,fresh.reduce((s,o)=>s+o.kg,0)+more.reduce((s,o)=>s+o.fresh,0))};}
+export function snowGain(now){const fresh=now.filter(o=>o.isNew&&o.n>=1&&o.kg>=20),more=now.filter(o=>!o.isNew);return {made:Math.min(12,fresh.length),kg:Math.min(60000,fresh.reduce((s,o)=>s+o.kg,0)+more.reduce((s,o)=>s+o.fresh,0))};}
 
 export function createSnowSite({document,window=globalThis,api,toast=()=>{},context}){
  const doc=document,html=doc.documentElement,reduce=!!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches,SIDE=window.matchMedia?.('(max-height:480px) and (min-width:600px)')||{matches:false};
@@ -92,7 +92,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  }
  const likeHtml=p=>HEART+n0(p.likes),likeLabel=p=>p.name+'有 '+p.likes+' 個讚';
  // 被砸掉的雪球：每 500 下一顆，公斤一起扣。
- const dropLine=p=>p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 顆雪球，扣了 '+n0(p.lost_kg)+' 公斤':'';
+ const dropLine=p=>p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪，扣了 '+n0(p.lost_kg)+' 公斤':'';
+ const oneBall=p=>(p?.w?.p||[]).filter(q=>q.t==='b').length===1;
  function plate(draft=false){
   const p=mode==='fight'?foe:subject();$('owner').textContent=draft||!p?'還沒存檔':p.name+'堆的';$('words').textContent=p?.words||'';$('words').hidden=draft||!p?.words;for(const k of ['like','hits'])$(k).hidden=draft||!p;if(!p)return;
   $('like').innerHTML=likeHtml(p);$('like').setAttribute('aria-pressed',!!p.liked);$('like').setAttribute('aria-label',likeLabel(p));$('hits').textContent='被砸 '+n0(p.hits);$('hits').hidden=draft||!p.hits;$('drop').textContent=dropLine(p);$('drop').hidden=draft||!p.lost_n;$('body').setAttribute('aria-label',S.mine||draft?'繼續堆':'拿雪球砸'+p.name+'的雪人');
@@ -141,12 +142,13 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
 
  // ── 打雪仗：手停下來才一起送出次數
  let waiting=0,sendTimer=0;
- function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');const left=500-(foe.hits%500);$('rule').textContent='砸滿 500 下會掉一顆雪球，再 '+n0(left)+' 下'+(foe.lost_n?'・已經掉 '+n0(foe.lost_n)+' 顆、扣 '+n0(foe.lost_kg)+' 公斤':'');}
+ function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');const left=500-(foe.hits%500);$('rule').textContent=(oneBall(foe)?'只剩一顆了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球')+'，再 '+n0(left)+' 下'+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');}
  function struck(){foe.hits++;foe.mine=(foe.mine||0)+1;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾次');}return;}waiting++;clearTimeout(sendTimer);waiting>=40?flush():sendTimer=setTimeout(flush,2500);}
  function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;call('snowHit',{id:p.id,times:n}).then(r=>{const more=foe===p?waiting:0;p.hits=r.hits+more;p.mine=r.mine+more;
    // 砸滿 500 次：雪人掉一顆雪球（公斤也扣掉），畫面換成掉了之後的樣子。
    if(r.lost_n!=null){p.lost_n=r.lost_n;p.lost_kg=r.lost_kg;}
-   if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));if(mode==='fight'&&foe===p)snow.fight(w);say('砸掉'+(r.lost>1?' '+r.lost+' 顆':'一顆')+'雪球了！'+p.name+'要自己補回來');}}
+   if(r.gone){p.raw=null;p.w=null;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));say(p.name+'的雪人被砸到不見了！');if(mode==='fight'&&foe===p){rest();return;}}
+   else if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));if(mode==='fight'&&foe===p)snow.fight(w);say('砸掉'+(r.lost>1?' '+r.lost+' 塊':'一塊')+'雪了！'+p.name+'要自己補回來');}}
    if(mode==='fight'&&foe===p)tally();}).catch(e=>{if(mode==='fight')say(e.message||'剛剛那幾下沒記到');});}
  async function nextFoe(){flush();let list=G.rows,i=list.findIndex(p=>p.id===foe.id);if(i<0){await fetchAll({focus:foe.id});list=G.rows;i=list.findIndex(p=>p.id===foe.id);}
   for(let k=0;k<2;k++){const next=list.slice(i+1).find(p=>p.id!==S.me?.id);if(next)return fight(next);if(k)break;await fetchAll({page:G.page<G.pages?G.page+1:1});list=G.rows;i=-1;}say('目前只有這一個可以砸');}
@@ -208,7 +210,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const no=++ask,b=$('board'),own=p.id===S.me?.id;$('cap').textContent=own?'誰砸我':'誰砸了'+p.name;b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
   try{r=await call('snowHitters',{id:p.id,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='hits')return;p.hits=r.hits;
   b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 次',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
-  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 次。每被砸 500 次會掉一顆雪球，要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
+  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 次。每被砸 500 次會掉一塊雪（只剩一顆就變小，太小會不見），要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
  }
  async function chase(id){try{const p=G.rows.find(q=>q.id===id)||(await fetchAll({focus:id})).rows.find(q=>q.id===id);p?fight(p):say('他現在沒有放雪人');}catch(e){say(e.message);}}
 
