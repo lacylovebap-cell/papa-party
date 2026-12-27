@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.2';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.2';
-import {createFight} from './snow-fight.js?v=12.28-SNOW.2';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.3';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.3';
+import {createFight} from './snow-fight.js?v=12.28-SNOW.3';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
