@@ -423,9 +423,9 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .ev-n{text-align:center;margin:10px 0;font-size:14px}.ev-n .cnt{gap:10px}.ev-n .cnt button{width:36px;height:36px;font-size:19px}.ev-n .cnt b{min-width:26px;text-align:center;font-size:19px}
 .ev-use{display:block;width:100%;margin-top:7px;padding:8px 11px;text-align:left;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .ev-like{margin-top:8px;padding:8px 11px;border-radius:12px;background:color-mix(in srgb,var(--warn) 16%,transparent)}.ev-like p{margin:0 0 6px;font-weight:700}.ev-like .chips{margin:0}
-.ev-go{display:flex;align-items:center;gap:8px;margin-top:10px}
-.ev-go select{border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);background:var(--home-panel);color:inherit;font:inherit;font-size:12.5px;padding:8px 9px}
-.ev-go .hc-b{flex:1;font-size:15px;padding:11px 22px}
+.ev-for{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:5px 8px;border-radius:12px;font-size:12.5px}.ev-for.on{background:color-mix(in srgb,var(--warn) 16%,transparent);font-weight:700}
+.ev-for select{min-width:0;max-width:140px;border-radius:999px;border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);background:var(--home-panel);color:inherit;font:inherit;padding:6px 8px}
+.ev-ok{display:block;width:100%;margin-top:6px;font-size:15px;padding:11px 22px}
 .ev-last{display:flex;align-items:center;gap:8px;margin:10px 0;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--ok) 15%,transparent);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent)}.ev-last span{flex:1;min-width:0;overflow-wrap:anywhere}.ev-last .hc-link{white-space:nowrap}
 .ev-pend{margin-top:14px}.ev-pend>b{font-size:13px}.ev-pend .hc-muted{margin:2px 0 6px}
 .ev-r{margin-top:6px;border-radius:14px;background:color-mix(in srgb,var(--home-text) 5%,transparent);padding:8px 10px}.ev-r.open{outline:2px solid var(--home-accent);outline-offset:-1px}.ev-r .ev-dice{margin-top:8px}

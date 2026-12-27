@@ -1,3 +1,4 @@
+// 12.27-SHARE.88 可以選「算在哪一天、誰的檔」：幫別的主持補登記，資料算在她那檔
 // 12.26-SHARE.87 活動登記（聖誕有禮・新年有你）：主持看板的「活動」分頁、主播用的 /sm/event/ 都是這一份
 // 照主持原本寫打卡表的習慣做：名字＋骰一顆／骰三顆＋骰到什麼，一次登記完；還沒骰的先記幾次，之後補骰自動扣掉。
 // 資料只存「發生了什麼」，還差什麼、能換什麼一律照規則即時算，改了就跟著變。不同人登記的各自算，全部加起來。
@@ -180,11 +181,11 @@ export function applyLocal(rows, what, p, by, now = new Date().toISOString()) {
 }
 
 // ---------- 畫面（電腦網頁、手機網頁、主持氣泡、主播的活動頁同一份） ----------
-// o：{scope, h, post, toast, copy, host(), names(), singers(), team, demo(), live(), need(), changed()}，由 host-page.js、event-page.js 給
+// o：{scope, h, post, toast, copy, host(), hosts(), names(), singers(), team, demo(), live(), need(), changed()}，由 host-page.js、event-page.js 給
 export function eventPanel(o) {
   const h = o.h, $ = id => document.getElementById(id), clean = s => s.replace(/\s+/g, ' ').trim(), B = s => '<b>' + h(s) + '</b>';
   let rows = [], cursor = null, loaded = false, reading = false, sending = false, nextAt = 0, err = '', team = {hosts:[], singers:[]};
-  const st = {view:'in', name:'', mode:'', buf:[], n:1, pend:true, pick:'', singer:'', day:'', like:[], open:0, q:'', f:'all', more:'', rn:null, rule:false, last:null};
+  const st = {view:'in', name:'', mode:'', buf:[], n:1, pend:true, pick:'', singer:'', day:'', who:'', like:[], open:0, q:'', f:'all', more:'', rn:null, rule:false, last:null};
   const today = () => bizDay(Date.now());
   const put = list => { for (const r of list || []) { const i = rows.findIndex(x => x.id === r.id); if (i < 0) rows.push(r); else rows[i] = r; } };
   const find = name => { const k = clean(name).toLowerCase(); return k ? tally(rows).find(p => p.player.toLowerCase() === k) : null; };
@@ -208,9 +209,10 @@ export function eventPanel(o) {
     if (!['INPUT', 'SELECT'].includes(document.activeElement?.tagName) || !$('hc-ev')?.contains(document.activeElement)) paint(); // 正在打字就先不重畫
     if (loaded && (first || cursor !== was)) o.changed?.();
   }
-  async function send(what, p) {
+  // as：算在誰的檔（幫別人補登記）；by 一律是真正在按的人
+  async function send(what, p, as = o.host()) {
     if (sending) return null; sending = true;
-    try { const d = o.demo() ? applyLocal(rows, what, p, o.host()) : await o.post({op:'act', act:'event', ev:EVENT.id, do:what, host:o.host(), by:o.host(), p}); put(d.rows); return d.rows; }
+    try { const d = o.demo() ? applyLocal(rows, what, p, as) : await o.post({op:'act', act:'event', ev:EVENT.id, do:what, host:as, by:o.host(), p}); put(d.rows); return d.rows; }
     catch (e) { o.toast(e.message); load(); return null; } // 多半是別人剛改過：順便拿最新的
     finally { sending = false; }
   }
@@ -226,6 +228,9 @@ export function eventPanel(o) {
     for (let d = Date.parse(end + 'T00:00:00Z'); out.length < 30 && new Date(d).toISOString().slice(0, 10) >= EVENT.from; d -= 864e5) out.push(new Date(d).toISOString().slice(0, 10));
     return (out.length ? out : [t]).map(d => '<option value="' + d + '"' + (d === (st.day || end) ? ' selected' : '') + '>' + (d === t ? '今天' : dayMd(d)) + '</option>').join('');
   }
+  // 算在誰的檔：預設自己；其他主持、登記過的人都能選
+  const whose = () => st.who || o.host(), dayNow = () => st.day || (today() < EVENT.to ? today() : EVENT.to), other = () => whose() !== o.host() || dayNow() !== today();
+  const whoOpts = () => [...new Set([o.host(), ...(o.hosts?.() || []), ...team.hosts, ...rows.filter(r => !r.del).map(r => r.by)])].filter(Boolean).map(n => '<option value="' + h(n) + '"' + (n === whose() ? ' selected' : '') + '>' + h(n) + (n === o.host() ? '（我）' : '') + '</option>').join('');
   // 這位玩家現在的進度＋「先扣掉之前沒骰的」
   function nowHtml() {
     const p = find(st.name), m = mode(); if (!p) return '';
@@ -248,7 +253,7 @@ export function eventPanel(o) {
     return '<div class="ev-seg w">' + [['1', '骰 1 顆'], ['3', '骰 3 顆'], ['wait', '還沒骰'], ['more', '其他獎']].map(([k, t]) => '<button type="button" class="' + (k === m ? 'on' : '') + '" data-ev="mode" data-v="' + k + '" aria-pressed="' + (k === m) + '">' + t + '</button>').join('') + '</div>' +
       bodyHtml(m) + nowHtml() +
       (st.like.length ? '<div class="ev-like"><p>已經有登記過很像的名字，是同一個人嗎？</p><div class="chips">' + st.like.map(n => chip('like', n, '是「' + h(n) + '」')).join('') + chip('like', '', '不是，新的人') + '</div></div>' :
-      '<div class="ev-go"><select id="ev-day" aria-label="哪一天">' + dayOpts() + '</select><button type="button" class="hc-b" data-ev="reg">登記</button></div>');
+      '<div class="ev-for' + (other() ? ' on' : '') + '">算在 <select id="ev-day" aria-label="哪一天">' + dayOpts() + '</select><select id="ev-who" aria-label="誰的檔">' + whoOpts() + '</select> 的檔</div><button type="button" class="hc-b ev-ok" data-ev="reg">登記</button>');
   }
   function formHtml() {
     return '<div class="ev-form"><input id="ev-name" class="note" maxlength="20" autocomplete="off" placeholder="玩家名字" aria-label="玩家名字" value="' + h(st.name) + '"><div class="chips" id="ev-name-sug">' + nameSug() + '</div>' +
@@ -315,20 +320,20 @@ export function eventPanel(o) {
     // 名字很像登記過的人（雛菊／小雛菊）：先問是不是同一個，免得分成兩個人算
     if (!old && !force) { st.like = recent().map(p => p.player).filter(x => { const y = x.toLowerCase(); return y.includes(k) || k.includes(y); }).slice(0, 3); if (st.like.length) return paint(); }
     st.like = [];
-    const day = st.day || $('ev-day')?.value || today(), roll = m === '1' || m === '3', buf = st.buf.slice(), n = m === 'wait' ? st.n : 1;
-    const list = roll ? await send('reg', {player:name, play:Number(m), rolls:buf, pend:st.pend, day}) : await send('add', {player:name, kind:m === 'wait' ? 'dice' : pk.kind, src:m === 'wait' ? '' : pk.src, singer:m === 'more' && pk.kind === 'card' ? singer : '', n, day});
+    const day = dayNow(), as = whose(), tag = other() ? '（' + (day === today() ? '今天' : dayMd(day)) + ' ' + h(as) + '檔）' : '', roll = m === '1' || m === '3', buf = st.buf.slice(), n = m === 'wait' ? st.n : 1;
+    const list = roll ? await send('reg', {player:name, play:Number(m), rolls:buf, pend:st.pend, day}, as) : await send('add', {player:name, kind:m === 'wait' ? 'dice' : pk.kind, src:m === 'wait' ? '' : pk.src, singer:m === 'more' && pk.kind === 'card' ? singer : '', n, day}, as);
     if (!list) return;
     const p = find(list[0].player), who = B(p.player), undo = ['del', {ids:list.map(r => r.id)}];
     Object.assign(st, {name:'', buf:[], n:1, pend:true, pick:'', singer:'', mode:'', open:list[0].kind === 'card' ? list[0].id : 0});
-    if (m === 'wait') return done(who + ' 記了 ' + n + ' 次還沒骰' + (p.wait.length > n ? '，總共 ' + p.wait.length + ' 次' : ''), undo);
-    if (!roll) return done(list[0].kind === 'box' ? who + ' 可以用 ' + h(reward(list[0]).label) : who + ' 辦了 ' + h(pk.src + '（' + singer + '）') + '，下面填加碼骰子', undo);
+    if (m === 'wait') return done(who + ' 記了 ' + n + ' 次還沒骰' + (p.wait.length > n ? '，總共 ' + p.wait.length + ' 次' : '') + tag, undo);
+    if (!roll) return done(list[0].kind === 'box' ? who + ' 可以用 ' + h(reward(list[0]).label) + tag : who + ' 辦了 ' + h(pk.src + '（' + singer + '）') + '，下面填加碼骰子' + tag, undo);
     const paid = (old?.wait.length || 0) - p.wait.length, got = p.earned - (old?.earned || 0), tri = m === '3' ? cnt(buf, 2) : 0;
     done((got > 0 ? '🎉 ' : '') + who + ' 骰 ' + m + ' 顆：' + h(rollsText(Number(m), buf)) + '。' + (got > 0 ? '<b>湊滿了，可以換「' + CARD + '」' + (got > 1 ? ' ×' + got : '') + '</b>' : h(m === '1' ? oneText(p) : threeText(p))) +
-      (tri ? '。🎉 豹子：雙費半價 1 次' + (tri > 1 ? ' ×' + tri : '') : '') + (paid > 0 ? '（扣掉之前沒骰的 ' + paid + ' 次' + (p.wait.length ? '，還剩 ' + p.wait.length + ' 次' : '') + '）' : ''), undo, got > 0 ? p.player : '');
+      (tri ? '。🎉 豹子：雙費半價 1 次' + (tri > 1 ? ' ×' + tri : '') : '') + (paid > 0 ? '（扣掉之前沒骰的 ' + paid + ' 次' + (p.wait.length ? '，還剩 ' + p.wait.length + ' 次' : '') + '）' : '') + tag, undo, got > 0 ? p.player : '');
   }
   async function onClick(b) {
     const v = b.dataset.v, k = b.dataset.ev, id = Number(v);
-    if (k === 'view') { st.view = v; st.last = null; st.day = ''; paint(); return load(); }
+    if (k === 'view') { st.view = v; st.last = null; st.day = ''; st.who = ''; paint(); return load(); }
     if (k === 'rule') { st.rule = !st.rule; return paint(); }
     if (k === 'retry') { err = ''; paint(); return load(); }
     if (k === 'name') { st.name = v; st.like = []; return paint(); }
@@ -366,7 +371,7 @@ export function eventPanel(o) {
     else if (t.id === 'ev-q') { st.q = t.value; $('ev-list').innerHTML = listHtml(); }
     else if (t.id === 'ev-rn') st.rn = t.value;
   });
-  document.addEventListener('change', e => { if (e.target.id === 'ev-day') st.day = e.target.value; });
+  document.addEventListener('change', e => { if (e.target.id !== 'ev-day' && e.target.id !== 'ev-who') return; st[e.target.id === 'ev-day' ? 'day' : 'who'] = e.target.value; $('ev-rest').innerHTML = restHtml(); });
   document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return; if (e.target.id === 'ev-name') { e.preventDefault(); e.target.blur(); paint(); } else if (e.target.id === 'ev-singer') { e.preventDefault(); reg(false); } else if (e.target.id === 'ev-rn') { e.preventDefault(); document.querySelector('[data-ev="rnok"]')?.click(); } });
 
   return {

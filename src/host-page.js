@@ -1,3 +1,4 @@
+// 12.27-SHARE.88 「活動」登記可以選算在哪一天、誰的檔（幫別的主持補登記）
 // 12.26-SHARE.87 新增「活動」分頁（聖誕有禮・新年有你）：照主持原本的寫法登記（名字＋骰一顆／三顆＋結果、還沒骰幾次），自動算可以換什麼；查看、複製、匯出 Excel（host-event.js）。打卡表的「活動：」自動帶入這次主持登記的
 // 12.26-SHARE.86 看板自己不出聲、也不跳卡片：只留系統推播（電腦右下角、手機上方），聲音是系統通知的；玩家自己點歌才推，主播／主持自己登記的不推
 // 12.26-SHARE.85 匯班表：只框好幾天的格子（沒框日期列）會每 4 格分成一天，並問第一欄是哪一天（先跟預排班表比對自動判斷）；「小葵葵」也算主持小葵
@@ -20,7 +21,7 @@
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
-import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.26-SHARE.87';
+import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -556,7 +557,7 @@ function render() {
   const end = board.closesAt ? hm(Date.parse(board.closesAt)) : '';
   const ro = !canEdit();
   const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，改成每分鐘更新一次（有人點歌照樣會響、會跳通知）。按任何地方就恢復即時更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
-  const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? (host === '怕怕' ? '妳只能看（要幫忙改請從 PA Party 的「另開主持端」打開）' : '妳只能看') : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
+  const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? (host === '怕怕' ? '妳只能看（要幫忙改請從 PA Party 的「另開主持端」打開）' : '妳只能看（「活動」可以登記）') : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   tickMsgs = (bannerAll.match(/<div class="hc-watch">[\s\S]*?<\/span>/g) || []).map(x => x.replace('<div class="hc-watch">', ''));
   const msgN = tickMsgs.length;
   const banner = !msgN ? '' : msgOpen ? '<div class="hc-msgs" data-msg-box>' + bannerAll + '</div>' : '<div class="hc-watch hc-tick" data-msg role="button" tabindex="0">' + tickHtml(tickMsgs, msgIdx) + '</div>';
@@ -900,7 +901,7 @@ async function copy(text) {
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已複製'); }
 }
 // ---------- 活動登記（12.26-SHARE.87）：畫面和規則都在 host-event.js ----------
-const ev = eventPanel({scope:share, h, post, toast, copy, host: () => host, demo: () => demo, live: () => !!board && !frozenInfo,
+const ev = eventPanel({scope:share, hosts: () => board?.hosts || [], h, post, toast, copy, host: () => host, demo: () => demo, live: () => !!board && !frozenInfo,
   need: () => !!$('hc-checkin'), changed: () => { if ($('hc-day-text')) dayRender(); if ($('hc-checkin') && document.activeElement?.id !== 'hc-checkin') render(); },
   // 玩家名字建議：最近點歌的人（12 個字是被截斷的，不建議）；歌手建議：這檔麥序的在前面
   names: () => [...(board?.feed || []), ...(board?.streamers || []).flatMap(s => s.rows || [])].map(f => f.who).filter(x => x && x.length < 12 && x !== '有人'),
