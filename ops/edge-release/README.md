@@ -135,3 +135,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 給首頁抽歌卡片寫「幾天前唱過」。先套 `202612260001_draw_sung_at.sql`（沒套也不會壞，只是玩家看不到幾天前唱過）；
 同一批的 `202612260002_game_board_together.sql` 讓本週小魚榜主播和玩家排在同一張（只改資料庫函式，party-api 不用動）。
 退回：重新部署 `party-api-12.25-GAME.3.js`；資料庫可以不動，要拆的話用 `ops/draw-sung-at-rollback-20261226.sql`、`ops/game-board-together-rollback-20261226.sql`。
+
+12.28-GAME.8 = SNOW.6 plus 小魚新規則：多一個 op `gameHint`（買提示，花罐子裡的 10 條小魚，由資料庫扣）。
+需要先套 `202612280012_game_fish_rules.sql`（答對一題 1 條、連中 5／10 題各 +1、一局最多 12 條、結算壓上限和最短時間、不設每天上限）。
+退回：先退前端，再重新部署 `party-api-12.28-SNOW.6.js`，資料庫跑 `ops/game-fish-rules-rollback-20261228.sql`（買提示扣掉的小魚會留著）。
