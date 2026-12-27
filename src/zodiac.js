@@ -1,7 +1,7 @@
 // 12.06-ZODIAC.2 每日星座運勢 × 音樂指南 × 各主播獨立抽歌。
 // 玩家：只看自己的星座（伺服器用登入者的生日換算，前端沒有星座選擇器）。
 // 主播：十二星座總覽，點哪個才算哪個。抽歌／點歌／提歌全部沿用既有的跨主播 API（不另建流程）。
-import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
+import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {SIGNS,signByName,taipeiDay,FACET_LABELS,relaxedTagSets,requestAbility,recommendReason} from './zodiac-core.js?v=12.11-ABI.1';
 import {birthdayValue} from './welcome.js?v=12.06-WELCOME.1';
 

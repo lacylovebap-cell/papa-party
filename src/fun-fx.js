@@ -1,5 +1,5 @@
 // 小動畫：擲骰子、點歌愛心、線條小貓彩蛋。純前端，0 流量。
-import {diceHtml,createDiceSound,rollFace,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
+import {diceHtml,createDiceSound,rollFace,ROLL_MS} from './dice-cat.js?v=12.28-DICE.4';
 const reduce=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CAT=`<svg viewBox="0 0 120 70" width="96" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 52 C18 34 34 26 52 28 L78 30 C88 30 94 24 96 16 L99 8 L103 18 L110 10 L110 24 C112 34 104 42 94 42 L90 52"/><path d="M90 52 L90 62 M78 46 L78 62 M34 50 L32 62 M24 50 L20 62"/><path d="M18 50 C8 46 6 36 12 30"/><path class="ff-eye" d="M100 22 l3 0"/></svg>`;
 export function installFunFx({document,toast=()=>{},window=globalThis,muted=()=>false}){

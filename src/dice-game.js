@@ -1,5 +1,5 @@
 // 12.25-DICE.1 小遊戲「阿碧骰子」：選 1、3、5 顆一起骰，加總點數、數有幾隻阿碧（阿碧＝1 點）。不記小魚、不用連線。
-import {createDiceTray,createDiceSound} from './dice-cat.js?v=12.25-DICE.1';
+import {createDiceTray,createDiceSound} from './dice-cat.js?v=12.28-DICE.4';
 export const DICE_COUNTS=[1,3,5],DICE_LOG=6;
 // 骰完的結果：總點數、幾隻阿碧、有沒有特別的牌型。
 export function diceResult(faces){

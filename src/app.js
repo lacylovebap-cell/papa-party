@@ -12,11 +12,11 @@ import {createWhoNow} from './who-now.js?v=12.15-WHO.3';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
-import {createZodiac} from './zodiac.js?v=12.25-DICE.1';
+import {createZodiac} from './zodiac.js?v=12.28-DICE.4';
 import {createAbi,abiMuted} from './abi.js?v=12.28-ABI.7';
-import {installFunFx} from './fun-fx.js?v=12.26-FATE.1';
-import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
-import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips} from './draw-card.js?v=12.26-FATE.1';
+import {installFunFx} from './fun-fx.js?v=12.28-DICE.4';
+import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.28-DICE.4';
+import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips} from './draw-card.js?v=12.28-DICE.4';
 import {createWhatsNew} from './whats-new.js?v=12.28-IMP.1';
 import {upcomingBirthdays,birthdayListHtml,adminBannerHtml,celebrateBirthday} from './birthday.js?v=11.30-UI.1';
 import {showCongrats} from './congrats.js?v=12.20-CONGRATS.1';
@@ -64,7 +64,7 @@ import {createSongFavorites} from './song-favorites.js?v=10.20-WEB.1';
 import {ownBarRows,ownBarHtml,ownRowTitle,ownRowStage,rollOwnBar} from './own-bar.js?v=12.25-ADD.2';
 import {centerTab,centerHeroHtml,centerNavHtml,centerStatsHtml,centerProfileHtml,centerCollectionHtml,centerShelfHead} from './player-center.js?v=12.25-ADD.2';
 import {createPlayerLoves,createLovesPanel,loveMatches} from './player-loves.js?v=12.25-FIND.1';
-import {createQueueAdd,queueAddNotes} from './queue-add.js?v=12.26-FATE.1';
+import {createQueueAdd,queueAddNotes} from './queue-add.js?v=12.28-DICE.4';
 import {createCrossBook} from './cross-book.js?v=12.27-BOOK.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
@@ -553,10 +553,10 @@ const welcome=createWelcome({document,getMe:()=>me(),getPlayerId:()=>session?.pl
 const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'player',getAccount:()=>isAdmin()?('m-'+(admin?.accountId||admin?.streamerSlug||'')):('p-'+(session?.accountId||session?.loginId||session?.playerId||'guest'))});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./announce.css?v=12.04-WISH.1',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./wish-gold.css?v=12.26-GOLD.1',import.meta.url).href;document.head.append(css);}
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.28-DICE.4',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./slim-dialog.css?v=12.27-BOOK.1',import.meta.url).href;document.head.append(css);}
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./cross-book.css?v=12.27-BOOK.1',import.meta.url).href;document.head.append(css);}
-{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);}
+{const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.28-DICE.4',import.meta.url).href;document.head.append(css);}
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),loggedIn:!!session,login:()=>loginDialog(),identity:crossIdentity()+(isAdmin()?':m:'+(admin?.accountId||''):'')}),saveSelf:data=>dispatch('self',data),songSelection,revision:()=>state.revision,refresh:()=>refresh(true),liveFeeText});
@@ -568,7 +568,7 @@ const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
 // 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
-function loadGames(){return gamesReady||=import('./games.js?v=12.26-GAME.6').then(m=>m.createGames({document,api,toast:t=>toast(t),
+function loadGames(){return gamesReady||=import('./games.js?v=12.28-DICE.4').then(m=>m.createGames({document,api,toast:t=>toast(t),
  context:()=>({demo:demo||entryPending||!!draft,player:!!session,manager:!!admin,login:()=>loginDialog(),playerIdentity:crossIdentity(),managerIdentity:String(admin?.accountId||'')}),
  revision:()=>state.revision,refresh:()=>refresh(true),songSelection,liveFeeText,
  onRequested:()=>reloadOwnBar().catch(()=>{}),
@@ -662,7 +662,7 @@ function rollFate(){
  const draw=fateDraw=startDraw({songId:fateId,from:fateDraw?.face||1,still,names:Array.from({length:14},()=>titles[Math.floor(Math.random()*titles.length)])});
  fateSound.roll(draw.face===1?1:0,{ms:still?0:ROLL_MS});paint();
  Promise.resolve(globalThis.__drawRecord?.(draw.songId)).then(r=>{if(!r?.sungAt)return;draw.sungAt=r.sungAt;const sub=fateDraw===draw&&!draw.rolling?$('#fate-result .qd-t'):null,item=sub&&song(draw.songId);if(!item)return;const chips=fateChips(item),line=sub.querySelector('.qa-sub');if(line)line.innerHTML=chips;else sub.querySelector('.qd-by').insertAdjacentHTML('afterend','<small class="qa-sub">'+chips+'</small>');}).catch(()=>{});
- if(!still)runDraw(draw,{window,alive:()=>fateDraw===draw,name:()=>$('#fate-result .qd-name'),done:()=>{paint();if(draw.face===1){const die=$('#fate-result .ad');if(die)window.__paHearts?.(die);}}});
+ if(!still)runDraw(draw,{window,alive:()=>fateDraw===draw,name:()=>$('#fate-result .qd-name'),done:()=>{paint();if(draw.face===1){const die=$('#fate-result .dicecat');if(die)window.__paHearts?.(die);}}});
 }
 const newPracticeView={mode:'current',q:'',selected:new Set(),open:false,management:false,page:0,rows:[],total:0,loading:false,error:'',generation:0,scope:null,selectionScope:null,cache:new Map(),pending:null};
 function newPracticeIdentity(){return JSON.stringify([state.currentStreamer?.spaceId||'space-001',state.currentStreamer?.id||streamerSlug,streamerSlug,newPracticeView.management,newPracticeView.management?[admin?.accountId,admin?.role,admin?.spaceId,admin?.streamer_id,admin?.device]:[session?.accountId,session?.role,session?.spaceId,session?.playerId,session?.device],!!demo,!!draft]);}

@@ -17,10 +17,11 @@ export function spin(from,to){
  for(const y of [0,90,-90,180])for(const x of [0,90,180,270])for(const z of [0,90,180,270])if(same(mul(mul(mul(rx(x),ry(y)),rz(z)),end),start))return [x-(x>=180?720:360),y,z-360];
  return [-360,0,-360];
 }
-// from 有給＝要滾：從 from 那一面滾到 face。標籤用自己取的名字（ad-side…），網站上給 b、i、span 的樣式才不會影響到骰子。
+// from 有給＝要滾：從 from 那一面滾到 face。標籤用自己取的名字（dicecat-side…），網站上給 b、i、span 的樣式才不會影響到骰子。
+// 名稱（標籤、class）不能用 ad、ads 開頭：擋廣告外掛的清單有 .ad-spot 這種規則，電腦裝了外掛骰子會整顆不見（12.28-DICE.4）。
 export function diceHtml({face=1,from=0,happy=false,cls='',ms=0}={}){
  const [x,y,z]=from?spin(from,face):[0,0,0];
- return '<ad-die class="ad'+(from?' is-rolling':'')+(happy?' is-happy':'')+(cls?' '+cls:'')+'" aria-hidden="true" style="--ad-face:'+faceCss(face)+(ms?';--ad-ms:'+ms+'ms':'')+(from?';--ad-from:rotateX('+x+'deg) rotateY('+y+'deg) rotateZ('+z+'deg)':'')+'"><ad-cube class="ad-cube">'+'<ad-core></ad-core>'.repeat(6)+'<ad-side></ad-side>'.repeat(6)+'</ad-cube></ad-die>';
+ return '<dicecat-die class="dicecat'+(from?' is-rolling':'')+(happy?' is-happy':'')+(cls?' '+cls:'')+'" aria-hidden="true" style="--dicecat-face:'+faceCss(face)+(ms?';--dicecat-ms:'+ms+'ms':'')+(from?';--dicecat-from:rotateX('+x+'deg) rotateY('+y+'deg) rotateZ('+z+'deg)':'')+'"><dicecat-cube class="dicecat-cube">'+'<dicecat-core></dicecat-core>'.repeat(6)+'<dicecat-side></dicecat-side>'.repeat(6)+'</dicecat-cube></dicecat-die>';
 }
 // 原始檔很小聲（怕嚇到人），這裡放大一點點；重抽時上一聲會先收掉，不會疊在一起。
 const KEY='papa-dice-sound',clipUrl=name=>new URL('../assets/abi/'+name+'.m4a?v=1',import.meta.url).href;
@@ -54,9 +55,9 @@ export const TRAY_COUNTS=Object.keys(SPOTS).map(Number);
 export function createDiceTray(box,{window=globalThis,sound=null,random=Math.random}={}){
  let faces=[],run=0;
  const still=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,between=(a,b)=>a+random()*(b-a);
- box.classList.add('ad-tray');
+ box.classList.add('dicecat-tray');
  // 每一顆的位置、歪斜都差一點點，停下來才像真的丟出去。
- const paint=(dice,state)=>{box.dataset.count=String(dice.length);box.innerHTML=dice.map((d,i)=>'<ad-spot class="ad-spot" style="left:'+(SPOTS[dice.length][i][0]+d.x)+'%;top:'+(SPOTS[dice.length][i][1]+d.y)+'%;--tilt:'+d.tilt+'deg;--dx:'+d.dx+'px;--ad-ms:'+d.ms+'ms"><ad-shade class="ad-shade"></ad-shade>'+diceHtml({face:d.face,ms:d.ms,...state(d)})+'</ad-spot>').join('');box.classList.toggle('is-throwing',dice.some(d=>state(d).from));};
+ const paint=(dice,state)=>{box.dataset.count=String(dice.length);box.innerHTML=dice.map((d,i)=>'<dicecat-spot class="dicecat-spot" style="left:'+(SPOTS[dice.length][i][0]+d.x)+'%;top:'+(SPOTS[dice.length][i][1]+d.y)+'%;--tilt:'+d.tilt+'deg;--dx:'+d.dx+'px;--dicecat-ms:'+d.ms+'ms"><dicecat-shade class="dicecat-shade"></dicecat-shade>'+diceHtml({face:d.face,ms:d.ms,...state(d)})+'</dicecat-spot>').join('');box.classList.toggle('is-throwing',dice.some(d=>state(d).from));};
  const place=(count,make)=>Array.from({length:SPOTS[count]?count:1},(_,i)=>({x:between(-2,2),y:between(-3,3),tilt:Math.round(between(-9,9)),dx:Math.round(between(-150,150)),ms:ROLL_MS,...make(i)}));
  return {get faces(){return faces.slice();},
   show(count){run++;faces=[];paint(place(count,()=>({face:1})),()=>({}));},

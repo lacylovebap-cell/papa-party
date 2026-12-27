@@ -5,8 +5,8 @@
 //              每一首：「補登」「自帶」直接打勾；「時間備註」按了展開，游標直接在備註，馬上可以打字。放不下時按鈕換到歌名下面，不擋歌名。
 //              小註記：半首／占幾首、冠歌、待播已經有、最近唱過；玩家那格寫存歌「原本 → 加完剩幾首」。
 import {LOVE_TOP} from './player-loves.js?v=12.25-FIND.1';
-import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.25-DICE.1';
-import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips as chips} from './draw-card.js?v=12.26-FATE.1';
+import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.28-DICE.4';
+import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips as chips} from './draw-card.js?v=12.28-DICE.4';
 export const QUEUE_ADD_MAX=5;
 export const queueAddUnits=item=>Number(item?.creditCost??1);
 // 送出去的內容跟原本單首代播一模一樣，多首時整批一起送。

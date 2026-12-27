@@ -210,8 +210,8 @@ html #gm-bubble[hidden]{display:none}
 }
 
 /* ── 阿碧骰子（12.25-DICE.1；骰子本人在 dice-cat.css） ── */
-.gm-dialog .ad{--ad-acc:var(--gm-acc)}
-.gm-tile .ad{font-size:26px;margin:0 2px}
+.gm-dialog .dicecat{--dicecat-acc:var(--gm-acc)}
+.gm-tile .dicecat{font-size:26px;margin:0 2px}
 .dg-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:2px 0 13px}
 html #gm-dialog .dg-pick .gm-b[aria-pressed=true]{background:var(--gm-btn);border-color:transparent;color:var(--gm-btn-text)}
 html #gm-dialog .dg-tray{position:relative;display:block;width:100%;height:clamp(190px,36dvh,270px);min-height:0;margin:0;padding:0;border:2px solid var(--gm-line);border-radius:28px;background:radial-gradient(90% 80% at 50% 42%,color-mix(in srgb,var(--gm-acc) 34%,var(--gm-panel)),color-mix(in srgb,var(--gm-acc) 13%,var(--gm-panel)));box-shadow:inset 0 9px 24px #0000003d,inset 0 0 0 5px color-mix(in srgb,var(--gm-acc) 11%,transparent);cursor:pointer}

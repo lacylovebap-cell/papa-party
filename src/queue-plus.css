@@ -301,13 +301,13 @@ html dialog#dialog .qa-sheet-head h3{flex:1;min-width:0;margin:0;overflow:hidden
 /* ---------- 抽一首：抽到的那張卡（骰子本人在 dice-cat.css，內容在 draw-card.js）；首頁「今天聽什麼？」也用同一張 ---------- */
 /* 抽一首：就一顆骰子，剛打開時自己歪兩下，看得出來可以按 */
 html dialog#dialog#dialog .qa-find .qd-btn{display:grid!important;place-items:center;width:44px;min-width:0!important;height:40px;min-height:40px!important;padding:0!important;border:0!important;box-shadow:none!important;line-height:1;animation:sk-dice 1.5s ease-in-out .5s 2}
-.qd-btn .ad{font-size:31px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
-@media(hover:hover){.qd-btn:hover .ad{transform:rotate(-14deg) scale(1.12)}}
-.qd-btn:active .ad{transform:rotate(18deg) scale(.86)}
+.qd-btn .dicecat{font-size:31px;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+@media(hover:hover){.qd-btn:hover .dicecat{transform:rotate(-14deg) scale(1.12)}}
+.qd-btn:active .dicecat{transform:rotate(18deg) scale(.86)}
 /* 抽到的那張卡 */
 .qd-card{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:0 10px;margin-top:9px;padding:8px 9px 8px 10px;border:1.5px solid color-mix(in srgb,var(--qp-acc) 62%,transparent);border-radius:15px;background:linear-gradient(120deg,color-mix(in srgb,var(--qp-acc) 24%,transparent),color-mix(in srgb,var(--qp-acc) 9%,transparent))}
 .qd-stage{position:relative;height:56px}
-.qd-stage>.ad{position:absolute;left:6px;bottom:8px;font-size:39px}
+.qd-stage>.dicecat{position:absolute;left:6px;bottom:8px;font-size:39px}
 .qd-shadow{position:absolute;left:10px;right:10px;bottom:0;height:6px;border-radius:50%;background:#0000004d;filter:blur(2px)}
 .qd-t{min-width:0;min-height:62px;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
 html :is(dialog#dialog,#app#app) .qd-t>:is(small,b){display:block;margin:0}
@@ -319,7 +319,7 @@ html dialog#dialog#dialog .qd-act>button{flex:1 1 0;min-height:38px!important;fo
 html dialog#dialog#dialog .qd-act>.lv-add{flex-grow:1.35}
 html dialog#dialog#dialog .qd-act>button:disabled{opacity:.4;cursor:progress}
 @media(min-width:480px){.qd-card{grid-template-columns:54px minmax(0,1fr) auto}.qd-act{grid-column:3;margin:0}html dialog#dialog#dialog .qd-act>button{flex:none}}
-.is-rolling .qd-shadow{animation:qd-shadow .95s linear var(--ad-since,0ms) both}
+.is-rolling .qd-shadow{animation:qd-shadow .95s linear var(--dicecat-since,0ms) both}
 html :is(dialog#dialog,#app#app) .is-rolling .qd-name{opacity:.62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes qd-shadow{0%,30%,55%,75%,90%,100%{transform:none;opacity:1}15%{transform:scale(.55);opacity:.45}42%{transform:scale(.68);opacity:.55}65%{transform:scale(.82);opacity:.75}}
 /* 落地、加進去：歌名跳出來、旁邊冒小星星或愛心 */
@@ -328,7 +328,7 @@ html :is(dialog#dialog,#app#app) .is-rolling .qd-name{opacity:.62;white-space:no
 .qd-sparks{position:absolute;left:26px;bottom:30px;color:color-mix(in srgb,#ffc94d 78%,var(--qp-acc));pointer-events:none}
 .qd-sparks i{position:absolute;font-style:normal;font-size:15px;line-height:1;opacity:0;--a:calc(-160deg + var(--n)*35deg);animation:qd-spark .7s ease-out var(--since,0ms)}
 @keyframes qd-spark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(16px) rotate(calc(-1*var(--a))) scale(.3)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(47px) rotate(calc(-1*var(--a))) scale(1.15)}}
-@media(prefers-reduced-motion:reduce){.qd-card *,.qa-find .qd-btn,.qd-btn .ad{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.qd-card *,.qa-find .qd-btn,.qd-btn .dicecat{animation:none!important;transition:none!important}}
 
 /* 首頁「今天聽什麼？」的那張卡：骰子大一點，三顆按鈕排在下面 */
 html #app#app #fate-result:has(>.qd-card){display:block;padding:0;border:0;background:none;text-align:left}
@@ -336,7 +336,7 @@ html #app#app #fate-result{--sl-ink:var(--qp-text);--sl-soft:color-mix(in srgb,v
 html[data-theme-v2="light"] #app#app #fate-result{--sl-ink:color-mix(in srgb,var(--qp-text) 80%,#000);--sl-soft:color-mix(in srgb,var(--qp-text) 86%,#000);--sl-unit:color-mix(in srgb,var(--qp-acc) 17%,transparent)}
 html #app#app #fate-result>.qd-card{grid-template-columns:66px minmax(0,1fr);gap:0 12px;margin:0;padding:11px 12px 12px;color:var(--sl-ink)}
 #fate-result .qd-stage{height:70px}
-#fate-result .qd-stage>.ad{left:7px;bottom:10px;font-size:49px}
+#fate-result .qd-stage>.dicecat{left:7px;bottom:10px;font-size:49px}
 #fate-result .qd-shadow{height:7px}
 #fate-result .qd-sparks{left:32px;bottom:36px}
 #fate-result .qd-t{min-height:78px}

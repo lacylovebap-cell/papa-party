@@ -3,8 +3,8 @@
 // 12.25-DICE.1 多一個「阿碧骰子」（dice-game.js），不出題、不記小魚。
 // 12.26-GAME.6 變難：字卡、遮字混進無關的字，越後面遮越多；emoji、哪部戲的歌第 4 題起 6 選 1，選項都很像；誰比較早改成四首選最早的「誰最早」。
 //  歌名接龍、歌名找東西看字就能答，拿掉（伺服器還會出，舊頁面玩到一半不會壞）。
-import {diceHtml} from './dice-cat.js?v=12.25-DICE.1';
-import {createDiceGame} from './dice-game.js?v=12.25-DICE.1';
+import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
+import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const asset=path=>new URL('../assets/'+path,import.meta.url).href;
 const FACE=asset('abi/face.webp'),BLINK=asset('abi/face-blink.webp'),sticker=name=>asset('stickers/'+name+'.webp');
@@ -49,13 +49,15 @@ export const gain=(streak,hints)=>Math.max(0,10-3*hints)+(streak>=3?5:0);
 export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵喵大偵探':score>=40?'見習小貓':'剛睡醒的小貓';
 
 // 骰子的樣式平常是 app.js 一開始就載好的。頁面開著很久沒重整時，舊的 app.js 會配到新的這個檔案，少了那份樣式，骰子會整個看不見；沒有（或沒載成功）就自己補上。
+// 要認版本號：舊頁面載過的是舊版骰子樣式（名稱不一樣），那份在也要補上新的。
+const DICE_CSS='dice-cat.css?v=12.28-DICE.4';
 export function ensureDiceStyle(document){
- if(document.querySelector('link[href*="dice-cat.css"]')?.sheet)return false;
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./dice-cat.css?v=12.26-FATE.1',import.meta.url).href;document.head.append(css);return true;
+ if(document.querySelector('link[href*="'+DICE_CSS+'"]')?.sheet)return false;
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./'+DICE_CSS,import.meta.url).href;document.head.append(css);return true;
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.26-GAME.6',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.28-DICE.4',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);

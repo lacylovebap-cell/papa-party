@@ -9,7 +9,7 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('抽歌卡片：滾的時候不說是哪一首、按鈕之外都收起來；停下來才有歌名、歌手、小標籤；文字都有跳脫',()=>{
  const draw=startDraw({songId:'a',names:['別首<b>'],from:3,random:()=>0});assert.equal(draw.rolling,true);assert.equal(draw.face,1);
  const content={title:'秘密<歌>',by:'歌手&甲',chips:noteChips([['past','7 天前唱過'],['tag','甜<歌']]),note:'💬 碎碎念',actions:'<button>提歌</button>'},rolling=drawCardInner(draw,content);
- assert.match(drawCardClass(draw),/is-rolling/);assert.match(rolling,/骰子滾滾滾/);assert.match(rolling,/別首&lt;b&gt;/);assert.match(rolling,/--ad-since:-\d+ms/,'重畫時接著滾');assert.doesNotMatch(rolling,/秘密|歌手|天前唱過|碎碎念/);
+ assert.match(drawCardClass(draw),/is-rolling/);assert.match(rolling,/骰子滾滾滾/);assert.match(rolling,/別首&lt;b&gt;/);assert.match(rolling,/--dicecat-since:-\d+ms/,'重畫時接著滾');assert.doesNotMatch(rolling,/秘密|歌手|天前唱過|碎碎念/);
  draw.rolling=false;draw.at=Date.now();const done=drawCardInner(draw,content);assert.match(drawCardClass(draw),/is-fresh/);assert.match(done,/秘密&lt;歌&gt;/);assert.match(done,/歌手&amp;甲/);assert.match(done,/<i class="is-past">7 天前唱過<\/i><i class="is-tag">甜&lt;歌<\/i>/);assert.match(done,/碎碎念/);assert.match(done,/is-happy/,'停在阿碧那面會笑');
  draw.at-=5000;assert.equal(drawCardClass(draw),'qd-card','過一下再重畫，不會又跳一次');assert.doesNotMatch(drawCardInner(draw,content),/qd-sparks|is-landed/);
  assert.equal(startDraw({songId:'a',still:true}).rolling,false,'系統關動畫就直接出結果');
