@@ -450,3 +450,8 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 /* 主播的活動頁（/sm/event/）*/
 .evp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px}.evp-top h1{margin:0;font-size:17px}.hc-embed .evp-top{display:none}
 .evp-me{margin:0 0 8px;font-size:13px}.evp-pick{padding:12px 14px}.evp-pick .chips{margin:8px 0;gap:7px}.evp-pick .chip{padding:9px 15px;font-size:14px}
+/* 12.27-SHARE.89 最近生日（通知那一條） */
+.hc-tick:has(.bd-on){border-style:solid;border-color:#f0b64a;background:color-mix(in srgb,#f0b64a 20%,transparent)}
+.bd-box{flex-wrap:wrap;justify-content:flex-start;gap:6px 10px}.bd-box .chips{margin:0;gap:6px;flex:1;min-width:200px;justify-content:flex-start}
+.bd{display:inline-flex;align-items:baseline;gap:6px;font-style:normal;font-weight:700;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--home-text) 9%,transparent)}.bd small{font-weight:500;opacity:.65;font-size:11px}
+.bd.on{background:color-mix(in srgb,#f0b64a 32%,transparent)}.bd.on small{opacity:.85}

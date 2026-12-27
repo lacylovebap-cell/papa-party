@@ -233,6 +233,31 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   };
 }
 
+// 最近要生日的玩家（12.27-SHARE.89）：跟 PA Party「最近要生日的玩家」同一份資料，只給名字和月日，只給接下來 8 天的
+// （畫面顯示 7 天內，多給一天是為了半夜 12 點過後自己會往前推）。查不到就當沒有，不影響看板
+const bdays = new Map<string, [{ n: string; md: string }[], number]>();
+const daysTo = (md: string) => {
+  const t = new Date(Date.now() + TZ), y = t.getUTCFullYear(), base = Date.UTC(y, t.getUTCMonth(), t.getUTCDate()), [m, d] = md.split("-").map(Number);
+  for (const yr of [y, y + 1]) {
+    const leap = yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0), diff = Math.round((Date.UTC(yr, m - 1, m === 2 && d === 29 && !leap ? 28 : d) - base) / 864e5);
+    if (diff >= 0) return diff;
+  }
+  return 999;
+};
+async function birthdays(space: string) {
+  const c = bdays.get(space);
+  if (c && c[1] > Date.now() - 5 * 60e3) return c[0];
+  // 聲瑪是最早的空間，玩家資料的 space_id 是空的
+  const { data, error } = await db.from("papa_v2_entities").select("n:data->>name,md:data->>birthday,test:data->>test,arch:data->>archived")
+    .eq("kind", "players").or(space === "space-001" ? "space_id.is.null,space_id.eq.space-001" : "space_id.eq." + space).like("data->>birthday", "__-__");
+  if (error) { console.error("birthdays", error.message); return c?.[0] ?? []; }
+  const list = ((data ?? []) as any[]).filter((x) => x.n && x.test !== "true" && x.arch !== "true" && /^\d{2}-\d{2}$/.test(x.md))
+    .map((x) => ({ n: String(x.n).slice(0, 20), md: String(x.md), d: daysTo(x.md) })).filter((x) => x.d <= 8)
+    .sort((a, b) => a.d - b.d || a.n.localeCompare(b.n)).slice(0, 30).map(({ n, md }) => ({ n, md }));
+  bdays.set(space, [list, Date.now()]);
+  return list;
+}
+
 async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown, w?: Who, fpIn?: unknown) {
   const hs = pickHour(at), past = hs !== hourStart();
   const { data: st } = await db.rpc("papa_host_share_open", { p_token: share });
@@ -258,17 +283,18 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const hosts = (people ?? []).map((p) => p.name);
   // 打烊後：沒帶時間就只回「休息中」；帶了之前的小時，就回那一小時的畫面（停在最後的樣子）
   if (!st.open && !past) return json({ closed: true, space, opensAt: st.opensAt, hours: st.hours, hosts });
-  const [{ data: board, error }, manual, mine, { data: ho }] = await Promise.all([
+  const [{ data: board, error }, manual, mine, { data: ho }, bday] = await Promise.all([
     db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }),
     manualLayer(st.space, hs),
     host && hosts.includes(host) ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : Promise.resolve(null),
     db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
+    host && hosts.includes(host) ? birthdays(st.space) : [],
     // 誰在看：不多送請求，順著這次更新記下來（每台每分鐘最多一次）
     w && !past ? seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e)) : Promise.resolve(),
   ]);
   if (error) throw error;
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
-  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null } };
+  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}) };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
   if (v === ver) return json({ same: true, v: ver, fp });
   return json({ ...payload, v: ver, fp });

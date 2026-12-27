@@ -1,3 +1,4 @@
+// 12.27-SHARE.89 看板底下那條通知多了「最近生日」：跟 PA Party「最近要生日的玩家」同一份，7 天內；今天生日的會變色
 // 12.27-SHARE.88 「活動」登記可以選算在哪一天、誰的檔（幫別的主持補登記）
 // 12.26-SHARE.87 新增「活動」分頁（聖誕有禮・新年有你）：照主持原本的寫法登記（名字＋骰一顆／三顆＋結果、還沒骰幾次），自動算可以換什麼；查看、複製、匯出 Excel（host-event.js）。打卡表的「活動：」自動帶入這次主持登記的
 // 12.26-SHARE.86 看板自己不出聲、也不跳卡片：只留系統推播（電腦右下角、手機上方），聲音是系統通知的；玩家自己點歌才推，主播／主持自己登記的不推
@@ -22,6 +23,7 @@
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
+import {daysUntil} from './birthday.js?v=11.30-UI.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -523,6 +525,15 @@ document.addEventListener('click', e => {
   if (goldOpen && !t.closest('[data-gold-box],[data-gold-toggle]')) { goldOpen = false; ch = true; }
   if (ch) setTimeout(render, 0);
 }, true);
+// 最近要生日的玩家（12.27-SHARE.89）：跟 PA Party「最近要生日」同一份，7 天內；還有幾天在這裡算，過了半夜自己會變
+const bdayList = () => (board?.bday || []).map(x => ({n:x.n, md:Number(x.md.slice(0, 2)) + '/' + Number(x.md.slice(3)), d:daysUntil(x.md)})).filter(x => x.d != null && x.d <= 7).sort((a, b) => a.d - b.d);
+const bdayWhen = d => d === 0 ? '今天' : d === 1 ? '明天' : d + ' 天後';
+// 收合時一行：今天生日的寫在最前面；點開是每個人一格
+function bdayTick(list) {
+  const now = list.filter(x => !x.d), soon = list.filter(x => x.d).map(x => h(x.n) + ' ' + (x.d === 1 ? '明天' : x.md)).join('、');
+  return '<span' + (now.length ? ' class="bd-on"' : '') + '>' + (now.length ? '🎉 今天生日：<b>' + now.map(x => h(x.n)).join('、') + '</b>' + (soon ? '｜' + soon : '') : '🎂 最近生日：' + soon) + '</span>';
+}
+const bdayBox = list => '<div class="hc-watch bd-box"><b>🎂 最近生日</b><div class="chips">' + list.map(x => '<i class="bd' + (x.d ? '' : ' on') + '">' + (x.d ? '' : '🎉 ') + h(x.n) + '<small>' + x.md + '・' + bdayWhen(x.d) + '</small></i>').join('') + '</div></div>';
 // 跑馬燈：兩則以上每 4 秒換一則（只換字，不整頁重畫）
 function tickHtml(list, i) { return list.length ? list[i % list.length] + (list.length > 1 ? '<span class="tk-n">' + (i % list.length + 1) + '/' + list.length + '</span>' : '') : ''; }
 setInterval(() => {
@@ -559,8 +570,9 @@ function render() {
   const closedBar = resting ? '<div class="hc-watch"><span>💤 最後一檔 10 分鐘沒有操作，改成每分鐘更新一次（有人點歌照樣會響、會跳通知）。按任何地方就恢復即時更新</span></div>' : frozenInfo ? '<div class="hc-watch"><span>😴 已打烊（營業 ' + h(frozenInfo.hours || '') + '），停在 ' + hh(curH()) + ':00 這檔的畫面</span></div>' : '';
   const bannerAll = closedBar + (watching() ? '<div class="hc-watch"><span>👀 ' + hh(curH()) + ':00 是「<b>' + h(view()) + '</b>」主持，' + (ro ? (host === '怕怕' ? '妳只能看（要幫忙改請從 PA Party 的「另開主持端」打開）' : '妳只能看（「活動」可以登記）') : '妳可以幫忙調整') + '</span>' + (pastOK() ? '' : '<button type="button" class="hc-b" data-swap="' + new Date(hourOf(Date.now())).toISOString() + '">換我主持</button>') + '</div>' : '');
   tickMsgs = (bannerAll.match(/<div class="hc-watch">[\s\S]*?<\/span>/g) || []).map(x => x.replace('<div class="hc-watch">', ''));
+  const bd = bdayList(); if (bd.length) tickMsgs[bd[0].d ? 'push' : 'unshift'](bdayTick(bd)); // 今天有人生日就排第一則
   const msgN = tickMsgs.length;
-  const banner = !msgN ? '' : msgOpen ? '<div class="hc-msgs" data-msg-box>' + bannerAll + '</div>' : '<div class="hc-watch hc-tick" data-msg role="button" tabindex="0">' + tickHtml(tickMsgs, msgIdx) + '</div>';
+  const banner = !msgN ? '' : msgOpen ? '<div class="hc-msgs" data-msg-box>' + bannerAll + (bd.length ? bdayBox(bd) : '') + '</div>' : '<div class="hc-watch hc-tick" data-msg role="button" tabindex="0">' + tickHtml(tickMsgs, msgIdx) + '</div>';
   const msgBtn = '';
   $('hp-main').classList.toggle('ro', ro);
   const demoBtn = host === '怕怕' ? '<button type="button" class="hc-b g hc-demo-b' + (demo ? ' on' : '') + '" data-demo>' + (demo ? '🧪 展示中・結束' : '🧪 展示') + '</button>' : '';
@@ -912,7 +924,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   // 看別人的班：只能看（怕怕可以幫忙改）
-  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],.theme-sw,.hc-modal,.hp-seen';
+  const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
