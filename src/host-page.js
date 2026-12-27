@@ -34,7 +34,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.96';
+import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.97';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
