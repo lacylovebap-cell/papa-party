@@ -1,3 +1,4 @@
+// 12.28-HOST.22 PA Party 推播自己強制開：這台允許過通知就自動登記；沒問過就在畫面點一下時問，主持不用自己去按
 // 12.28-HOST.21 只響一次：氣泡、PA Party 的主持通知、兩種推播、同一台另開的網頁看板，同一件事整台只響一種聲音。
 //   主持自己的歌：只響 PA Party 原本的音效（氣泡不響）；別的主播的歌、系統提醒：PA Party 的「主持」通知改響主持音效。
 //   每 30 秒在這台記一下「PA Party 開著、登入的是誰、在不在畫面上、有沒有開推播」，另開的網頁看板看這個決定自己的歌要不要讓給 PA Party。
@@ -21,7 +22,7 @@ const VERB = {pull:'提了',live:'點了',cancel:'取消了',kind:'改了類型'
 const LIMIT = 2, HOUR = 3600e3, TZ = 8 * HOUR;
 const hourOf = ms => { const t = ms + TZ; return t - (t % HOUR) - TZ; };
 
-export function createHostMode({document, apikey, token, active, toast = () => {}}) {
+export function createHostMode({document, apikey, token, active, autoPush = null, toast = () => {}}) {
   let fab, panel, board = null, busy = false, timer = 0, lastLoad = 0, seen = 0;
   let picking = false, showEarlier = false, openRow = '', drag = null, moved = false, pickQ = '';
   let fabHidden = false; try { fabHidden = localStorage.getItem(HIDE_KEY) === '1'; } catch {}
@@ -319,11 +320,22 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     hostRing(d.kind, [{name: d.name}]).then(r => reply(r !== 'mute'), () => reply(false));
   }); } catch {}
   // 每 30 秒報一次「PA Party 開在這台」
+  // 12.28-HOST.22 怕怕：通知要自己強制開，不用主持按。這台已經允許過通知（例如主持看板問過）→ 自動幫 PA Party 登記推播；
+  //   還沒問過 → 在 PA Party 畫面隨便點一下就問（瀏覽器規定一定要點過才能問）；封鎖了才需要到設定打開
+  let autoAt = 0;
+  function tryAutoPush() {
+    if (!autoPush || !active() || Date.now() - autoAt < 10 * 60e3) return;
+    autoAt = Date.now();
+    let run; try { run = autoPush(); } catch { return; } // 要在點的當下直接問，不能等
+    Promise.resolve(run).then(() => { pushSt = ''; checkPush(); beat(); }, () => {});
+  }
+  let asked = false; // 沒問過的：這次打開只問一次（一直問瀏覽器會自己封鎖）
+  document.addEventListener('pointerdown', () => { try { if (!asked && active() && 'Notification' in window && Notification.permission === 'default') { asked = true; autoAt = 0; tryAutoPush(); } } catch {} }, {capture: true, passive: true});
   async function beat() {
-    if (!active() || !myName()) return;
+    if (!active()) return;
     let sub = false;
-    try { if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.getRegistration('/'); sub = !!(await reg?.pushManager?.getSubscription()); } } catch {}
-    partyBeat({name: myName(), vis: !document.hidden, sub});
+    try { if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.getRegistration('/'); sub = !!(await reg?.pushManager?.getSubscription()); if (!sub) tryAutoPush(); } } catch {}
+    if (myName()) partyBeat({name: myName(), vis: !document.hidden, sub});
   }
   setInterval(beat, 30e3); document.addEventListener('visibilitychange', beat); addEventListener('pageshow', beat);
   addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-now') { const t = String(e.data.text || '').slice(0, 40); if (t !== hostNow) { hostNow = t; const b = panel?.querySelector('.host-head b'); if (b) { b.textContent = '🎙️ ' + (hostNow || '主持'); if (!panel.querySelector('[data-host-shift]')) b.insertAdjacentHTML('afterend', '<button type="button" data-host-shift>改時段</button>'); } } } });

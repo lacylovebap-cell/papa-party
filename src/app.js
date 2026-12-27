@@ -7,7 +7,7 @@ import {createSongRanking} from './song-ranking.js?v=11.30-UI.1';
 import {createMonthStats} from './month-stats.js?v=11.03-MS.3';
 import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
 import {createMessenger} from './messenger.js?v=12.25-GAME.1';
-import {createHostMode} from './host-mode.js?v=12.28-HOST.21';
+import {createHostMode} from './host-mode.js?v=12.28-HOST.22';
 import {createWhoNow} from './who-now.js?v=12.15-WHO.3';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
@@ -617,7 +617,7 @@ function streakOf(pid){try{const v=JSON.parse(localStorage.getItem('pa-streak:'+
 window.addEventListener('pa-cat-found',()=>{if(!session?.playerId||demo||draft||entryPending||route==='admin')return;api({op:'catFound',streamer:streamerSlug,playerSession:true}).then(r=>{if(r?.awarded)setTimeout(()=>toast('🐾 解鎖全站隱藏勳章「小貓知己」！到勳章頁看看吧'),900);}).catch(()=>{});});
 let openChatOnLoad=new URLSearchParams(location.search).get('openChat')==='1';let openZodiacOnLoad=new URLSearchParams(location.search).get('openZodiac')==='1';
 const edgeDock=createEdgeDock({document,active:()=>!!admin&&isAdmin()&&!demo});
-const hostMode=createHostMode({document,apikey:PUBLISHABLE_KEY,toast:t=>toast(t),active:()=>!!admin&&isAdmin()&&!demo,token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
+const hostMode=createHostMode({document,apikey:PUBLISHABLE_KEY,toast:t=>toast(t),autoPush:()=>notifications.enablePush(),active:()=>!!admin&&isAdmin()&&!demo,token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
 const whoNow=createWhoNow({document,apikey:PUBLISHABLE_KEY,active:()=>isSuperAdmin()&&!demo&&!draft,playerName:id=>playerName(id),roomName:id=>state.streamers.find(r=>r.id===id)?.display_name||'主播',token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
 const messenger=createMessenger({document,context:()=>({demo:demo&&!window.__pmPreview,manager:!!admin,playerId:session?.playerId||'',streamerName:hostName(),games:!inNativeSpace()}),notifications,openChat:()=>chat.open().catch(e=>toast(e.message)),openBoard:()=>board.open().catch(e=>toast(e.message)),openCenter:()=>go('center'),birthdays:()=>{try{return birthdayListHtml(upcomingBirthdays(state.players));}catch{return '';}},pinned:()=>broadcasts.pendingHtml()+announcements.pinnedHtml(),dmRooms:()=>dmRoomsHtml(),openZodiac:()=>admin?zodiac.openManager():zodiac.openPlayer(),openGames:()=>openGames(isAdmin()?'manager':'auto'),onOpen:()=>{announcements.load().catch(()=>{});broadcasts.load().catch(()=>{});loadDmRooms().catch(()=>{});},toast:t=>toast(t)});
 createTutorialHints({document,tutorials,getAudience:()=>isAdmin()?'streamer':'player'});
