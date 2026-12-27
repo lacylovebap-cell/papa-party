@@ -72,12 +72,15 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
     const c = e.target.closest('[data-ha-id]'); if (!c) return;
     items = items.filter(x => x.id !== c.dataset.haId); paint(); flash();
   }
+  const seenIds = new Set();
   function add(kind, title, body, id) {
-    if (id && items.some(x => x.id === id)) return;
+    if (id && (items.some(x => x.id === id) || seenIds.has(id))) return false;
+    if (id) { seenIds.add(id); if (seenIds.size > 300) seenIds.clear(); }
     const d = new Date();
     items.unshift({kind, title, body, id: id || kind + ':' + d.getTime() + ':' + Math.random().toString(36).slice(2, 6), t: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')});
     if (items.length > 30) items.length = 30;
     paint(); flash();
+    return true;
   }
 
   // ---------- 電腦網頁：看板在背景時分頁標題一直閃，點回來才停 ----------
@@ -116,6 +119,7 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
       const songs = f.songs || '';
       if (was == null && (f.verb === 'live' || f.verb === 'pull')) {
         if (f.by === 'staff') continue; // 主播、主持幫忙登記的不通知
+        if (expect > 0 && Date.now() - expectAt < 90e3) { expect--; continue; } // 推播剛報過這首（已響、已進浮窗）
         song++; add('song', (f.streamer || '主播') + ' 有人' + (f.verb === 'pull' ? '提歌' : '點歌'), (f.who || '有人') + ' ' + (f.verb === 'pull' ? '提了' : '點了') + ' ' + songs, 'f:' + k);
       } else if (f.verb === 'cancel') {
         if (f.cancelBy === 'staff' || (was == null && f.by === 'staff')) continue; // 主播、主持自己取消的不通知
@@ -124,14 +128,24 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
         other++; add('other', (f.streamer || '主播') + ' 跨檔唱完', songs, 'x:' + k);
       }
     }
-    if (song) ring('song'); else if (other) ring('other');
+    if (song) { lastSongAt = Date.now(); ring('song'); } else if (other) ring('other');
   }
-  // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響
-  function popup(title, body) { add('popup', title, body || ''); ring('popup'); }
-  // 測試推播（怕怕要的）：直接照種類響、進浮窗，不用等點歌資料
-  function notify(kind, title, body, id) { if (!SND[kind] || kind === 'key') return; add(kind, title, body || '', id); ring(kind); }
+  // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響；伺服器推來的同一則不重複
+  const hourKey = () => { const d = new Date(); return d.getDate() + '-' + d.getHours(); };
+  function popup(title, body) { if (add('popup', title, body || '', 'p:' + title + ':' + hourKey())) ring('popup'); }
+  // 推播到了（12.28）：看板自己響這一種聲音、進浮窗，放在後面也響（系統通知就改成不出聲，見 sw.js）。回傳有沒有響
+  let expect = 0, expectAt = 0, lastSongAt = 0;
+  function fromPush(kind, title, body, id) {
+    if (!SND[kind] || kind === 'key') return false;
+    if (kind === 'song' && Date.now() - lastSongAt < 20e3) return true; // 看板自己剛響過這首
+    const added = add(kind, title || '', body || '', kind === 'popup' ? 'p:' + title + ':' + hourKey() : 'push:' + id);
+    if (!added) return true;
+    if (kind === 'song') { expect++; expectAt = Date.now(); }
+    return soundOn() ? tone(kind) : false;
+  }
+  const notify = (kind, title, body, id) => fromPush(kind, title, body, id);
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();
-  return {track, popup, notify, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }};
+  return {track, popup, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }};
 }

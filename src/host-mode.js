@@ -1,3 +1,4 @@
+// 12.28-HOST.19 這台的 PA Party 通知沒開：氣泡上方一條紅色提醒＋「開啟通知」（主持通知要靠 PA Party 原本的推播）
 // 12.28-HOST.18 氣泡打開時，裡面的看板自己響三種聲音；PA Party 原本的通知聲先不響主持通知（免得響兩次），氣泡收起來就照常響、照常推播。
 // 12.26-HOST.17 待播多一顆「🎲 活動」（聲瑪才有）：主播自己也能登記、查看誰有什麼，跟主持看板的「活動」同一份。
 // 12.15-HOST.16 省流量：氣泡關起來時裡面的看板暫停連線，開著時這邊改 30 秒抓一次（看板自己會抓）。
@@ -311,10 +312,11 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     em.hidden = !n || !panel.hidden; em.textContent = n > 99 ? '99+' : String(n);
     if (!board?.hosting && frame) { frame.remove(); frame = null; }
     if (panel.hidden || !board) return;
-    if (!panel.querySelector('.host-frame-wrap')) panel.innerHTML = '<div class="host-head"></div><div class="host-tabs"></div><div class="host-frame-wrap"></div><div class="host-body"></div>';
+    if (!panel.querySelector('.host-frame-wrap')) panel.innerHTML = '<div class="host-head"></div><div class="host-pushw"></div><div class="host-tabs"></div><div class="host-frame-wrap"></div><div class="host-body"></div>';
     const useBoard = !!board.boardUrl; // 通知已併進看板的「這小時通知」，不再分兩頁
     panel.classList.toggle('is-board', !!useBoard);
     panel.querySelector('.host-head').innerHTML = '<b>🎙️ ' + h(hostNow || '主持') + '</b>' + (frame ? '<button type="button" data-host-shift>改時段</button>' : '') + (board.boardUrl ? '<button type="button" data-host-board title="另外開一個主持端視窗">↗ 另開</button>' : '') + '<button type="button" data-host-close aria-label="關閉">✕</button>';
+    const pw = panel.querySelector('.host-pushw'); if (pw) { const w = pushWarn(); if (pw.innerHTML !== w) pw.innerHTML = w; pw.hidden = !w; }
     panel.querySelector('.host-tabs').innerHTML = '';
     panel.querySelector('.host-tabs').hidden = true;
     if (useBoard) ensureFrame();
@@ -338,7 +340,23 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   }
 
   const pauseBoard = on => { try { frame?.contentWindow?.postMessage({type:'papa-host-pause', on}, '*'); } catch {} };
-  function open() { mount(); document.documentElement.dataset.hostOpen = '1'; panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
+  // 這台的 PA Party 推播開了沒（主持通知走 PA Party 原本的推播）
+  let pushSt = '';
+  async function checkPush() {
+    let st = 'ok';
+    try {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) st = 'unsupported';
+      else if (Notification.permission === 'denied') st = 'denied';
+      else if (Notification.permission !== 'granted') st = 'ask';
+      else { const reg = await navigator.serviceWorker.getRegistration('/'); const sub = await reg?.pushManager?.getSubscription(); if (!sub) st = 'ask'; }
+    } catch { st = ''; }
+    if (st !== pushSt) { pushSt = st; paint(); }
+  }
+  const pushWarn = () => pushSt === 'ask' ? '<div class="host-push-warn" role="alert">⚠️ 這台的 PA Party 通知沒開，主持通知收不到 <button type="button" data-notice="enablePush" data-host-push-on>開啟通知</button></div>'
+    : pushSt === 'denied' ? '<div class="host-push-warn" role="alert">⚠️ 這台把 PA Party 的通知封鎖了，要到手機或瀏覽器的設定打開，主持通知才收得到</div>'
+    : pushSt === 'unsupported' ? '<div class="host-push-warn" role="alert">⚠️ 這個瀏覽器收不到通知，蘋果手機要從主畫面的 PA Party 打開</div>' : '';
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-host-push-on]')) setTimeout(checkPush, 4000); });
+  function open() { mount(); checkPush(); document.documentElement.dataset.hostOpen = '1'; panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
   function close() { delete document.documentElement.dataset.hostOpen; if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
 
   let checked = false;

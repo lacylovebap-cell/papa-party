@@ -1,3 +1,5 @@
+// 12.28-SHARE.94 通知一定要開：選好名字就問、還沒開擋大視窗（封鎖、蘋果沒加主畫面教怎麼開）、已允許就自己登記（每 6 小時補一次）；🔔 不能再關；
+//   放在後面也會自己換新版；推播到了先問看板，電腦看板在背景就響看板自己的三種聲音、系統通知改成不出聲
 // 12.28-SHARE.93 換檔時問「是不是代班」：上一小時是妳主持、這小時班表寫別人，跳一次彈窗；選「是」這小時算妳的（也通知總裁），選「不是」或沒選照班表
 // 12.28-SHARE.92 看板通知：三種聲音（有人點歌提歌「叮咚」、系統提醒「噹噹」、其他新消息「啵」）、按數字按鈕「滴」一聲（可關）、
 //   旁邊浮窗列出剛剛的通知（點一下就消失）、電腦網頁放在後面時分頁標題一直閃；主播主持自己登記的不響。看板開著時推播不另外跳（見 sw.js）
@@ -30,7 +32,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts} from './host-alerts.js?v=12.28-ALERT.1';
+import {createAlerts} from './host-alerts.js?v=12.28-SHARE.94';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -145,7 +147,8 @@ if (asHost) store.set('host', asHost);
 let board = null, version = '', nextAt = 0, host = store.get('host', ''), tab = store.get('tab', 'pad');
 // 伺服器給的「有沒有變」指紋（12.24）：跟 version 一起送回去，沒變伺服器就不用整套重算
 let fp = '';
-let openRow = '', picker = null, soundOn = store.get('sound', true), busyReq = false;
+// 12.28-SHARE.94 通知一律開（怕怕要的）：不再讓這台關掉提示音和推播，🔔 只顯示開了沒
+let openRow = '', picker = null, soundOn = true, busyReq = false;
 let showUn = store.get('show-un', false), showMore = false;
 let padUndo = [], padRedo = [], padTimer = 0, padDirty = false, showHistory = false;
 let askedGold = new Set(), seenHour = hourOf(Date.now());
@@ -405,7 +408,7 @@ let newVer = false;
 async function checkVer() {
   if (!MY_VER || demo) return;
   if (!newVer) {
-    if (document.hidden) return;
+    // 12.28 放在後面的看板也會自己換新版（以前要切回來才換）
     try {
       const t = await (await fetch(location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
       const v = (t.match(/host-page\.js\?v=([^"'&]+)/) || [])[1];
@@ -510,8 +513,10 @@ async function pushEnable(askIfNeeded = true) {
   if (ios && !standalone) { if (askIfNeeded) pushHelp('iPhone 要先加入主畫面，從主畫面打開才有推播。'); return; }
   if (Notification.permission === 'denied') { if (askIfNeeded) pushHelp('這台裝置封鎖了通知，要先到設定打開，才會跳手機通知。'); return; }
   if (Notification.permission === 'default') { if (!askIfNeeded) return; const p = await Notification.requestPermission(); if (p !== 'granted') return; }
-  if (pushHost() === host) return;
-  try { await pushSubscribe(true); render(); } catch { if (askIfNeeded) toast('推播沒開成功，等一下再按一次'); }
+  // 已經登記過：每 6 小時重新登記一次（推播失效、換瀏覽器時自己補回來）
+  const AT = 'papa-host-push-at:' + share;
+  if (pushHost() === host && Date.now() - (Number(localStorage.getItem(AT)) || 0) < 6 * HOUR) { paintGate(); return; }
+  try { await pushSubscribe(true); try { localStorage.setItem(AT, String(Date.now())); } catch {} render(); } catch { if (askIfNeeded) toast('推播沒開成功，等一下再按一次'); }
 }
 async function pushDisable() {
   try { const reg = await navigator.serviceWorker?.getRegistration('/sm/host/'); const sub = await reg?.pushManager.getSubscription(); if (sub) { await post({op:'pushUnsub', endpoint: sub.endpoint}); await sub.unsubscribe(); } } catch {}
@@ -524,6 +529,58 @@ document.addEventListener('click', () => {
   if (pushAsked || !soundOn || !host || EMBED || !pushSupported() || Notification.permission !== 'default') return;
   pushAsked = true; pushEnable(true);
 }, true);
+// ---------- 12.28-SHARE.94 通知一定要開：還沒開就擋一個大視窗，選好名字就問；封鎖、蘋果沒加主畫面就教怎麼開 ----------
+const isIOS = DEV === 'ios', isStand = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function gateState() {
+  if (EMBED || !host || demo) return '';
+  if (isIOS && !isStand()) return 'ios';
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission === 'default') return 'ask';
+  return pushHost() === host ? '' : 'sub';
+}
+function askPushNow() {
+  if (EMBED || !pushSupported() || Notification.permission !== 'default') return;
+  Notification.requestPermission().then(p => { if (p === 'granted') pushEnable(false); paintGate(); }).catch(() => {});
+}
+let gateSkip = (() => { try { return sessionStorage.getItem('papa-host-gate-skip') === '1'; } catch { return false; } })();
+let gateSubAt = 0;
+function paintGate() {
+  const st = gateState();
+  let g = document.querySelector('.hp-gate'), bar = document.querySelector('.hp-gate-bar');
+  if (st === 'sub' && Date.now() - gateSubAt > 30e3) { gateSubAt = Date.now(); pushEnable(false); } // 已允許、還沒登記：自己登記
+  if (!st || st === 'sub') { g?.remove(); bar?.remove(); return; }
+  const steps = {
+    ios: '<ol><li>用 <b>Safari</b> 打開這個看板</li><li>按下方「分享」→「加入主畫面」</li><li>從主畫面的「聲瑪主持」打開，會再問一次通知，按「允許」</li></ol>',
+    denied: DEV === 'android' ? '<ol><li>點網址列左邊的鎖頭 →「權限」→「通知」→ 允許</li><li>裝成 App 的：手機 設定 → 應用程式 → 聲瑪主持（或 Chrome）→ 通知 → 打開</li><li>改好按下面「我改好了」</li></ol>'
+      : isIOS ? '<ol><li>設定 → 通知 → 聲瑪主持 → 打開「允許通知」</li><li>改好按下面「我改好了」</li></ol>'
+      : '<ol><li>點網址列左邊的鎖頭 →「網站設定」→「通知」→ 允許</li><li>Windows 也要在 設定 → 系統 → 通知 打開瀏覽器的通知</li><li>改好按下面「我改好了」</li></ol>',
+    unsupported: '<p>這個瀏覽器收不到通知，請改用 Chrome（電腦、安卓）或 Safari 加入主畫面（蘋果）。</p>',
+  };
+  const msg = {ask: '開了才收得到有人點歌、提歌和 05 分、55 分、換檔的提醒，看板放在後面、手機鎖屏也會跳。',
+    ios: '蘋果手機要先把看板加到主畫面，從主畫面打開才收得到通知。', denied: '這台之前把通知封鎖了，要到設定打開。', unsupported: ''}[st];
+  if (gateSkip && st !== 'ask') {
+    g?.remove();
+    if (!bar) { bar = document.createElement('div'); bar.className = 'hp-gate-bar'; bar.setAttribute('role', 'alert'); document.body.prepend(bar); }
+    bar.innerHTML = '⚠️ 這台收不到通知 <button type="button" data-gate-open>怎麼開</button>';
+    return;
+  }
+  bar?.remove();
+  const html = '<div class="box"><div class="big">🔔</div><b>' + (st === 'ask' ? '請開啟通知' : '這台還收不到通知') + '</b><p>' + msg + '</p>' + (steps[st] || '') +
+    (st === 'ask' ? '<button type="button" class="hc-b" data-gate-ask>開啟通知</button><p class="hc-muted">跳出詢問時請按「允許」</p>'
+      : '<div class="row2">' + (st === 'denied' ? '<button type="button" class="hc-b" data-gate-recheck>我改好了</button>' : '') + '<button type="button" class="hc-b g" data-gate-skip>先用看板（收不到通知）</button></div>') + '</div>';
+  if (!g) {
+    g = document.createElement('div'); g.className = 'hp-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); document.body.append(g);
+    g.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.target.closest('[data-gate-ask]')) { if (Notification.permission === 'default') Notification.requestPermission().then(p => { if (p === 'granted') pushEnable(false); paintGate(); }); else paintGate(); }
+      if (e.target.closest('[data-gate-recheck]')) location.reload();
+      if (e.target.closest('[data-gate-skip]')) { gateSkip = true; try { sessionStorage.setItem('papa-host-gate-skip', '1'); } catch {} paintGate(); }
+    });
+  }
+  if (g.dataset.st !== st) { g.innerHTML = html; g.dataset.st = st; }
+}
+document.addEventListener('click', e => { if (e.target.closest?.('[data-gate-open]')) { gateSkip = false; try { sessionStorage.removeItem('papa-host-gate-skip'); } catch {} paintGate(); } });
 const soundHtml = () => EMBED ? '' : '<button type="button" class="hc-b g" data-sound aria-label="' + (pushOnNow() ? '系統推播已開' : '系統推播沒開，按一下開啟') + '">' + (pushOnNow() ? '🔔' : '🔕 開推播') + '</button>';
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top) return;
@@ -993,6 +1050,7 @@ document.addEventListener('click', async e => {
   // 看別人的班：只能看（怕怕可以幫忙改）
   const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
+  if (q('[data-who-new],[data-who]')) askPushNow(); // 選好名字就問要不要通知（瀏覽器規定要點了才能問）
   if ((el = q('[data-who-new]'))) { const name = el.dataset.whoNew; if (await act({act:'addHost', name}, false)) { host = name; store.set('host', name); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); } return; }
   if ((el = q('[data-who]'))) { host = el.dataset.who; store.set('host', host); version = ''; $('hp-main').innerHTML = '<p class="hc-muted pad">讀取中…</p>'; return load(true); }
   if (q('[data-new-host]')) { const n = $('hc-new-host').value.trim(); if (!n) return; const d = await act({act:'addHost', name:n}, false); if (d) { host = d.name; store.set('host', host); version = ''; load(true); } return; }
@@ -1005,8 +1063,8 @@ document.addEventListener('click', async e => {
   if (q('[data-ot-cancel]')) { if (!confirm('取消加班？看板會回到休息。')) return; try { await post({op:'overtime', cancel:true, host}); version = ''; load(true); } catch (err) { toast(err.message); } return; }
   if (q('[data-sound]')) {
     // 🔔＝這台的系統推播（聲音是系統通知的聲音，看板自己不出聲）
-    if (pushOnNow()) { soundOn = false; store.set('sound', false); await pushDisable(); toast('🔕 這台的推播已關'); return render(); }
-    soundOn = true; store.set('sound', true); await pushEnable();
+    if (pushOnNow()) { toast('🔔 這台的通知開著：有人點歌、系統提醒都會響、會跳通知'); return; }
+    await pushEnable(); paintGate();
     if (pushOnNow()) toast('🔔 推播已開：妳主持的小時，玩家點歌會跳系統通知');
     return render();
   }
@@ -1258,7 +1316,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); paintGate(); }
 
 // ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();
@@ -1309,6 +1367,8 @@ tick();
 if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) { $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>'; setInterval(tick, 10000); }
 else {
   load(true);
+  // 12.28 一打開就準備好收推播的小幫手（不用等按 🔔），推播到了才能叫看板響、浮窗列出來
+  if (!EMBED && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sm/host/sw.js', {scope: '/sm/host/'}).catch(() => {});
   // 營業中每 15 秒（放在後面 3 分鐘，切回來馬上抓）；休息中完全不連線（開門時才醒來）；選主播時暫停
   setInterval(beat, 5000);
   document.addEventListener('visibilitychange', wake); document.addEventListener('resume', wake);
@@ -1316,7 +1376,12 @@ else {
 }
 
 // 12.28 推播到了（看板開著或放在後面）：馬上抓最新的，看板自己響聲音、浮窗多一則
-try { navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type !== 'papa-host-push' || bubblePaused) return; if (e.data.test) alerts.notify(e.data.kind, e.data.title, e.data.body, e.data.id); refreshNow(true); }); } catch {}
+try { navigator.serviceWorker?.addEventListener('message', e => {
+  const d = e.data; if (d?.type !== 'papa-host-push') return;
+  let played = false;
+  if (!bubblePaused) { played = alerts.fromPush(d.kind, d.title, d.body, d.id); refreshNow(true); }
+  try { e.ports?.[0]?.postMessage({played}); } catch {} // 跟推播說看板自己響了，系統通知就不出聲
+}); } catch {}
 // 12.28 按數字、按鈕：很短的「滴」一聲，讓主持知道有按到（自己輸入的不跳通知）
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button,[role=button],.hc-b,input[type=checkbox]');

@@ -149,3 +149,6 @@ dialog.host-ev[open]{display:flex;flex-direction:column}
 dialog.host-ev::backdrop{background:#0008}
 dialog.host-ev .host-head b{flex:1}
 @media(max-width:560px){dialog.host-ev{width:100vw;height:100dvh;border:0;border-radius:0;padding-top:env(safe-area-inset-top)}}
+/* 12.28-HOST.19 這台的 PA Party 通知沒開 */
+.host-push-warn{background:var(--bad,#f299ab);color:#000;font-weight:700;font-size:13px;line-height:1.5;padding:8px 10px;border-radius:10px;margin:0 0 6px}
+.host-push-warn button{margin-left:6px;min-height:32px;padding:2px 10px;border-radius:8px;border:1px solid #0006;background:#fff9;color:#000;font:inherit;cursor:pointer}

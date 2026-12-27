@@ -38,3 +38,12 @@ hidden=false; docL.visibilitychange?.(); ok(document.title==='主持看板', '�
 const n = box.innerHTML.match(/剛剛的通知 (\d+)/)[1]; ok(+n>=4, '浮窗累積 '+n+' 則，最多顯示 3 張：'+((box.innerHTML.match(/data-ha-id/g)||[]).length));
 box.l.click({stopPropagation(){}, target:{closest:s=>s==='[data-ha-all]'?{}:null}}); ok(box.hidden, '全部看過就收起來');
 });
+test('推播到了：看板自己響、同一則系統提醒不重複', async () => {
+  const {createAlerts} = await import('../src/host-alerts.js?b');
+  const a = createAlerts({soundOn: () => true, pushOn: () => true});
+  assert.equal(a.fromPush('popup', '⏰ 05 分囉，請確認人員', 'x', 'remind-05'), true, '推播來的提醒會響');
+  a.popup('⏰ 05 分囉，請確認人員', 'x'); // 看板自己的計時也跳：不再加一則
+  assert.equal(a.fromPush('popup', '⏰ 05 分囉，請確認人員', 'x', 'remind-05b'), true);
+  a.track([]); a.track([{streamerId:'a', at:'t9', verb:'live', who:'玩家', songs:'《歌》'}]);
+  assert.equal(a.fromPush('song', '怕怕 有人點歌', '玩家 點了《歌》', 'host-1'), true, '看板剛響過的同一首不再響');
+});
