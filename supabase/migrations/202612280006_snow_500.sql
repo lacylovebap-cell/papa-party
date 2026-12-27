@@ -9,13 +9,15 @@ language sql immutable set search_path=public as $$
 $$;
 revoke all on function public.papa_snow_balls(jsonb) from public,anon,authenticated;
 grant execute on function public.papa_snow_balls(jsonb) to service_role;
--- 現在已經被砸的：照總次數一次補掉（例如 1000 下＝掉 2 顆）。
-with due as (select p.id,p.work old,papa_snow_chip(p.work,floor(p.hits/500.0)::int) new from public.papa_snow_people p where p.work is not null and p.hits>=500)
+-- 現在已經被砸的：照總次數一次補掉（例如 1000 下＝掉 2 顆）。SNOW.2 已經照 1000 下掉過的算進去，不重複掉。
+with due as (select p.id,p.work old,floor((p.hits-p.drop_base)/1000.0)::int before,
+  papa_snow_chip(p.work,greatest(0,floor(p.hits/500.0)::int-floor((p.hits-p.drop_base)/1000.0)::int)) new
+ from public.papa_snow_people p where p.work is not null and p.hits>=500)
 update public.papa_snow_people p set work=due.new,
  kg=greatest(0,p.kg-round(papa_snow_ball_kg(due.old)-papa_snow_ball_kg(due.new))::int),
- lost_n=papa_snow_balls(due.old)-papa_snow_balls(due.new),
+ lost_n=due.before+papa_snow_balls(due.old)-papa_snow_balls(due.new),
  lost_kg=round(papa_snow_ball_kg(due.old)-papa_snow_ball_kg(due.new))::int
-from due where p.id=due.id and due.new is distinct from due.old;
+from due where p.id=due.id;
 create or replace function public.papa_snow_save(requested_space text,actor jsonb,save_id uuid,new_work jsonb,new_words text,add_made integer,add_kg integer) returns jsonb
 language plpgsql volatile security definer set search_path=public as $$
 declare who bigint;person papa_snow_people;today date:=(now() at time zone 'Asia/Taipei')::date;used integer;allow integer;weight integer;said text:=btrim(coalesce(new_words,''));
