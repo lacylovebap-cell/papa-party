@@ -10,7 +10,7 @@ import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.1';
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
  +'<div class="stand" data-n="stand" hidden><div class="over"><span class="say" data-n="words"></span><div class="plate"><span class="tag" data-n="owner"></span><button type="button" class="tag" data-n="like"></button><button type="button" class="tag" data-n="hits"></button></div></div><button type="button" class="body" data-n="body"></button></div>'
- +'<div class="band" data-n="band"></div><p class="tip" data-n="tip" hidden></p>'
+ +'<div class="band" data-n="band"></div><div class="cam" data-n="cam" role="toolbar" aria-label="看雪地"><button type="button" class="round" data-z="in" aria-label="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="round" data-z="out" aria-label="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" class="chip" data-z="all">看全身</button></div><p class="tip" data-n="tip" hidden></p>'
  +'<div class="deck tools-deck" data-n="deck" role="toolbar" aria-label="堆雪工具"><div class="tools" data-n="tools"></div><div class="acts"><button type="button" class="chip" data-n="undo">上一步</button><button type="button" class="chip" data-go="all">看全部</button><button type="button" class="round" data-sound></button><span class="gap"></span><button type="button" class="go" data-n="save">存檔</button><button type="button" class="round" data-go="rest" aria-label="收起來">'+X+'</button></div><div class="opts row1" data-n="row1"></div><div class="opts row2" data-n="row2" hidden></div></div>'
  +'<div class="deck ring" data-n="ring" role="toolbar" aria-label="打雪仗"><div class="acts"><p><b data-n="foe"></b><span data-n="tally"></span></p><button type="button" class="chip" data-n="cheer"></button><button type="button" class="round" data-sound></button><button type="button" class="round" data-go="rest" aria-label="收起來">'+X+'</button></div><div class="opts"><button type="button" class="chip" data-go="next">換下一個人</button><button type="button" class="chip" data-go="hits">誰砸的</button><button type="button" class="chip" data-go="all">看全部</button><button type="button" class="chip" data-go="build">堆我的</button></div></div>'
  +'<p class="hint" data-n="hint" aria-live="polite"></p></div>'
@@ -33,7 +33,7 @@ export function snowTheme(read,hex){
  const on=ratio(accent,'#ffffff')>=ratio(accent,'#17121f')?'#ffffff':'#17121f';
  return {dark,accent,on,bg,panel,line:hex(read('--home-line'),mix(panel,text,.25)),text:ratio(text,panel)>=4.5?text:mix(text,dark?'#ffffff':'#000000',.4),title};
 }
-export function snowGain(now){const fresh=now.filter(o=>o.isNew&&o.n>1&&o.kg>=20),more=now.filter(o=>!o.isNew);return {made:Math.min(12,fresh.length),kg:Math.min(12000,fresh.reduce((s,o)=>s+o.kg,0)+more.reduce((s,o)=>s+o.fresh,0))};}
+export function snowGain(now){const fresh=now.filter(o=>o.isNew&&o.n>1&&o.kg>=20),more=now.filter(o=>!o.isNew);return {made:Math.min(12,fresh.length),kg:Math.min(60000,fresh.reduce((s,o)=>s+o.kg,0)+more.reduce((s,o)=>s+o.fresh,0))};}
 
 export function createSnowSite({document,window=globalThis,api,toast=()=>{},context}){
  const doc=document,html=doc.documentElement,reduce=!!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches,SIDE=window.matchMedia?.('(max-height:480px) and (min-width:600px)')||{matches:false};
@@ -47,17 +47,20 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  const say=(()=>{let k;return x=>{const t=$?.('toast');if(!t)return toast(x);t.textContent=x;try{if(t.hidePopover){t.setAttribute('popover','manual');if(t.matches(':popover-open'))t.hidePopover();t.showPopover();}}catch{}clearTimeout(k);k=setTimeout(()=>{t.textContent='';try{t.hidePopover?.();}catch{}},2400);};})();
  const theme=()=>colors,subject=()=>S.mine?S.me:S.host,needLogin=text=>{if(S.kind)return false;say(text);context().login?.();return true;};
 
- // ── 聲音：沙沙的踩雪聲直接用程式做，不用下載。預設關。
+ // ── 聲音：沙沙的踩雪聲直接用程式做，不用下載。預設開，自己按掉才關，會記住。
+ // 手機瀏覽器規定要先碰一下螢幕才能出聲，所以第一次碰雪地就把聲音叫醒。
  let ac=null;const noise=(ms,lo,hi,v)=>{if(!sfx)return;try{ac||=new window.AudioContext();const n=Math.round(ac.sampleRate*ms/1000),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**1.6;const s=ac.createBufferSource(),h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;h.type='highpass';h.frequency.value=lo;l.type='lowpass';l.frequency.value=hi;g.gain.value=v;s.connect(h).connect(l).connect(g).connect(ac.destination);s.start();}catch{}};
  const tone=(a,b,ms,v)=>{if(!sfx)return;try{ac||=new window.AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+ms/1000);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(t+ms/1000);}catch{}};
+ const wakeUp=()=>{if(!sfx)return;try{ac||=new window.AudioContext();if(ac.state!=='running')ac.resume?.();const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();}catch{}};
  const sound=k=>({roll:()=>noise(70,1500,5200,.16),drop:()=>noise(150,200,1400,.35),stick:()=>{noise(110,400,2600,.3);tone(420,640,130,.05);},pop:()=>tone(520,980,110,.07),throw:()=>noise(190,700,3200,.14),smack:()=>{noise(170,180,2300,.55);tone(260,90,150,.12);}})[k]?.();
 
  function mount(){
   if(host)return;const css=doc.createElement('style');css.textContent=PAGE_CSS;doc.head.append(css);
   host=doc.createElement('div');host.id='pa-snow';const sh=host.attachShadow({mode:'open'});sh.innerHTML='<style>'+SNOW_CSS+'</style>'+HTML;doc.body.append(host);
-  root=sh.querySelector('[data-n=root]');$=name=>sh.querySelector('[data-n='+name+']');colors=paintTheme();
+  root=sh.querySelector('[data-n=root]');$=name=>sh.querySelector('[data-n='+name+']');colors=paintTheme();sfx=get('sound')!=='off';
+  for(const n of ['pointerdown','touchend','keydown'])sh.addEventListener(n,wakeUp,{capture:true,passive:true});
   const cat=new window.Image();cat.src=new URL('../assets/abi/face.webp',import.meta.url).href;
-  snow=createSnow({canvas:$('snow'),theme,reduce,cat,start:16,on:{sound,frame:()=>place(),change:marks,ball:()=>{if(!stepNo){stepNo=1;hint();}},stack:n=>{if(n>1&&stepNo<2){stepNo=2;hint();}},drew:()=>{$('hint').textContent='';},full:()=>say('雪地滿了，先存檔再清空'),cat:()=>{tone(700,1150,160,.06);say('喵！被你發現了');},hit:struck}});
+  snow=createSnow({canvas:$('snow'),theme,reduce,cat,start:16,on:{sound,frame:()=>place(),change:marks,ball:()=>{if(!stepNo){stepNo=1;hint();}},stack:n=>{if(n>1&&stepNo<2){stepNo=2;hint();}},drew:()=>{$('hint').textContent='';},full:()=>say('雪地放不下了，先拿掉一些再堆'),view:camLabel,tall:()=>{if(!seen('tip-tall')){see('tip-tall');say('太高看不到？按「看全身」，或兩根手指、滾輪縮放');}},cat:()=>{tone(700,1150,160,.06);say('喵！被你發現了');},hit:struck}});
   wire(sh);
  }
  function paintTheme(){
@@ -99,7 +102,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  // ── 打開、收起來
  const spot=e=>{const r=$('stage').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
  function paintSky(){const c=$('sky'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;const s=scenery(w,h,Math.min(2,window.devicePixelRatio||1),colors,true);c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);}
- function deckTop(){window.requestAnimationFrame(()=>{const h=$(mode==='fight'?'ring':'deck').offsetHeight;if(h){$('stage').style.setProperty('--deck',h+8+'px');snow.top(SIDE.matches?0:h,SIDE.matches&&mode==='build'?328:0);}});}
+ function deckTop(){window.requestAnimationFrame(()=>{const h=$(mode==='fight'?'ring':'deck').offsetHeight;if(h){$('stage').style.setProperty('--deck',h+8+'px');$('stage').style.setProperty('--camtop',(SIDE.matches?8:h+8)+'px');snow.top(SIDE.matches?0:h,SIDE.matches&&mode==='build'?328:0);}});}
  function open(m,fresh=false){
   mode=m;root.classList.remove('build','fight');root.classList.add('on',m);html.classList.add('snow-on');see(m);shut();if(m==='fight')snow.fight(foe.w);snow.wake(m);
   if(m==='build'){if(fresh){snow.clear();stepNo=0;}else if(!snow.any()){if(snow.undump(get('draft:'+(S.who||'guest')))||S.who&&snow.undump(get('draft:guest')))stepNo=2;else if(S.me?.raw&&S.me.w){snow.load(S.me.raw,album().show);stepNo=2;}}bar();options();}else{tally();plate();}
@@ -122,12 +125,14 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  const dots=on=>PAL.map((c,i)=>'<button type="button" class="dot" data-c="'+i+'" style="--c:'+c+'" aria-label="'+PALNAME[i]+'" aria-pressed="'+(i===on)+'"></button>').join(''),pens=on=>['細','中','粗'].map((n,i)=>'<button type="button" class="pen" data-s="'+i+'" style="--d:'+[7,13,21][i]+'px" aria-label="'+n+'" aria-pressed="'+(i===on)+'"></button>').join('');
  function options(){
   const k=snow.tool(),{color,size,mold}=snow.ink(),a=$('row1'),b=$('row2'),keep=b.dataset.k===k?b.scrollLeft:0;b.hidden=k!=='mold'&&k!=='dress';b.dataset.k=k;
-  if(k==='hand')a.innerHTML='<button type="button" class="chip" data-do="auto">幫我堆一個</button><button type="button" class="chip" data-do="storm">下大雪</button><button type="button" class="chip" data-do="clear">清空</button>';
+  if(k==='hand')a.innerHTML='<button type="button" class="chip" data-do="auto">幫我堆一個</button><button type="button" class="chip" data-do="storm">下大雪</button>'+(S.me?.raw&&S.me.w?'<button type="button" class="chip" data-do="recall">叫回存好的</button>':'')+'<button type="button" class="chip" data-do="clear">清空</button>';
   if(k==='pen')a.innerHTML=pens(size)+'<hr>'+dots(color);if(k==='erase')a.innerHTML=pens(size)+'<hr><button type="button" class="chip" data-do="clear">清空</button>';
   if(k==='mold'){a.innerHTML=pens(size)+'<hr>'+dots(color);b.innerHTML=SHAPES.map(([id,n])=>'<button type="button" class="part" data-m="'+id+'" aria-pressed="'+(id===mold)+'"><canvas width="80" height="80"></canvas>'+n+'</button>').join('');for(const x of b.children){const g=x.firstChild.getContext('2d');g.translate(40,68);drawShape(g,x.dataset.m,28,PAL[color],false);}}
   if(k==='dress'){const c=snow.hue();a.innerHTML=dots(c);b.innerHTML=PARTS.map(p=>'<button type="button" class="part" data-p="'+p.id+'"><canvas width="80" height="80"></canvas>'+p.name+'</button>').join('');for(const x of b.children)drawIcon(x.firstChild.getContext('2d'),x.dataset.p,80,PAL[c]);}
   b.scrollLeft=keep;deckTop();
  }
+ // 看全身／回原本：雪人頂端超出畫面的時候亮起來。
+ function camLabel(){const v=snow?.view(),b=$?.('cam')?.querySelector('[data-z=all]');if(!v||!b)return;const t=v.home?'看全身':'回原本';if(b.textContent!==t)b.textContent=t;b.classList.toggle('need',v.home&&v.cut);}
  function marks(){$?.('undo')?.setAttribute('aria-disabled',!snow?.canUndo());}
  const any=a=>a[Math.floor(Math.random()*a.length)],slot=s=>any(PARTS.filter(x=>x.slot===s)).id;
  const random=()=>{const b=[{r:44+Math.random()*8,x:0},{r:32+Math.random()*7,x:Math.random()*16-8}];if(Math.random()<.7)b.push({r:23+Math.random()*7,x:Math.random()*16-8});const d={face:slot('face'),hat:slot('hat'),neck:slot('neck'),hand:any(['mic','stick','cane','branch'])};if(d.face!=='cat')d.nose='carrot';if(Math.random()<.2)d.eyes='shades';if(Math.random()<.6)d.body='buttons';return stack({b,d,c:1+Math.floor(Math.random()*9)});};
@@ -136,7 +141,10 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  let waiting=0,sendTimer=0;
  function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');}
  function struck(){foe.hits++;foe.mine=(foe.mine||0)+1;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾次');}return;}waiting++;clearTimeout(sendTimer);waiting>=40?flush():sendTimer=setTimeout(flush,2500);}
- function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;call('snowHit',{id:p.id,times:n}).then(r=>{const more=foe===p?waiting:0;p.hits=r.hits+more;p.mine=r.mine+more;if(mode==='fight'&&foe===p)tally();}).catch(e=>{if(mode==='fight')say(e.message||'剛剛那幾下沒記到');});}
+ function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;call('snowHit',{id:p.id,times:n}).then(r=>{const more=foe===p?waiting:0;p.hits=r.hits+more;p.mine=r.mine+more;
+   // 砸滿 1000 次：雪人掉一顆雪球（公斤也扣掉），畫面換成掉了之後的樣子。
+   if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));if(mode==='fight'&&foe===p)snow.fight(w);say('砸掉'+(r.lost>1?' '+r.lost+' 顆':'一顆')+'雪球了！'+p.name+'要自己補回來');}}
+   if(mode==='fight'&&foe===p)tally();}).catch(e=>{if(mode==='fight')say(e.message||'剛剛那幾下沒記到');});}
  async function nextFoe(){flush();let list=G.rows,i=list.findIndex(p=>p.id===foe.id);if(i<0){await fetchAll({focus:foe.id});list=G.rows;i=list.findIndex(p=>p.id===foe.id);}
   for(let k=0;k<2;k++){const next=list.slice(i+1).find(p=>p.id!==S.me?.id);if(next)return fight(next);if(k)break;await fetchAll({page:G.page<G.pages?G.page+1:1});list=G.rows;i=-1;}say('目前只有這一個可以砸');}
 
@@ -197,7 +205,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const no=++ask,b=$('board'),own=p.id===S.me?.id;$('cap').textContent=own?'誰砸我':'誰砸了'+p.name;b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
   try{r=await call('snowHitters',{id:p.id,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='hits')return;p.hits=r.hits;
   b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 次',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
-  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 次。雪人不會壞。':'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
+  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 次。每被砸 1000 次會掉一顆雪球，要自己補回來。':'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
  }
  async function chase(id){try{const p=G.rows.find(q=>q.id===id)||(await fetchAll({focus:id})).rows.find(q=>q.id===id);p?fight(p):say('他現在沒有放雪人');}catch(e){say(e.message);}}
 
@@ -205,7 +213,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  let picks=[],picked=0,now=[],saveId='',typing=false;
  function album(){const a=get('album:'+(S.who||'guest'))||{list:[]};a.list=(Array.isArray(a.list)?a.list:[]).filter(x=>x?.raw&&cleanWork(x.raw)).slice(0,12);a.show='';if(S.me?.raw&&S.me.w){const k=JSON.stringify(S.me.raw.p),hit=a.list.find(x=>JSON.stringify(x.raw.p)===k);if(hit)a.show=hit.id;else{a.show='now';a.list=[{id:'now',raw:S.me.raw,kg:kgOf(S.me.w)},...a.list.filter(x=>x.id!=='now')].slice(0,12);}}return a;}
  const uuid=()=>window.crypto?.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^window.crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
- const LABEL=(o,at)=>o.now?.isNew?'剛堆的':o.now?.id==='auto'?'幫你堆的':o.now?.fresh?'改過的':o.id===at?'現在放的':o.now?'存過的':'以前堆的';
+ const big=o=>o.raw.p.length>LIMIT.pieces||JSON.stringify(o.raw).length>LIMIT.size;
+ const LABEL=(o,at)=>big(o)?'太大存不下':o.now?.isNew?'剛堆的':o.now?.id==='auto'?'幫你堆的':o.now?.fresh?'改過的':o.id===at?'現在放的':o.now?'存過的':'以前堆的';
  function keep(){
   now=snow.works();const a=album(),got=new Set(now.map(o=>o.id));saveId=uuid();picks=[...now.map((o,i)=>({id:o.isNew||!o.id||o.id==='auto'?Date.now().toString(36)+i:o.id,raw:JSON.parse(JSON.stringify(o.w)),kg:o.kg,now:o})),...a.list.filter(x=>!got.has(x.id))].map(o=>({...o,w:cleanWork(o.raw)})).filter(o=>o.w);picked=0;
   $('cap').textContent='存檔';$('which').textContent=picks.length>1?'選一個放在主頁':'這個會放在主頁';$('msg').value=S.me?.words||'';count();
@@ -214,7 +223,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  }
  const mark=()=>[...$('picks').children].forEach((b,i)=>b.setAttribute('aria-checked',i===picked)),count=()=>{$('len').textContent=[...$('msg').value].length+'／10';},trim=()=>{if(!typing&&[...$('msg').value].length>LIMIT.words)$('msg').value=[...$('msg').value].slice(0,LIMIT.words).join('');count();};
  async function submit(e){
-  e.preventDefault();const o=picks[picked],b=$('keepgo');if(!o||b.disabled||needLogin('先登入，才存得起來'))return;const g=snowGain(now),a=album();b.disabled=true;
+  e.preventDefault();const o=picks[picked],b=$('keepgo');if(!o||b.disabled||needLogin('先登入，才存得起來'))return;if(big(o))return say('這個雪人太大了，拿掉一些再存');const g=snowGain(now),a=album();b.disabled=true;
   try{const r=await call('snowSave',{saveId,work:{v:3,p:o.raw.p},words:short($('msg').value),made:g.made,kg:g.kg});S.me=card(r);const fresh=picks.filter(q=>q.now),got=new Set(fresh.map(q=>q.id));
    put('album:'+S.who,{list:[...fresh.map(q=>({id:q.id,raw:q.raw,kg:q.kg})),...a.list.filter(q=>!got.has(q.id))].slice(0,12)});snow.counted(now.map(q=>({...q,id:picks.find(p=>p.now===q)?.id||q.id})));
    rest();show('all',{focus:S.me.id});say('存好了，大家都看得到');}catch(x){say(x.message||'沒有存成功，再試一次');}finally{b.disabled=false;}
@@ -234,7 +243,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   for(const n of ['pointerup','pointercancel'])window.addEventListener(n,e=>{if(!pull||pull.id!==e.pointerId)return;if(pull.go){snow.up(e.pointerId);skip=Date.now();}pull=null;});
   $('row2').addEventListener('wheel',e=>{if(!e.deltaX&&e.deltaY){$('row2').scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
   $('deck').addEventListener('click',e=>{const b=e.target.closest('.opts button');if(!b||Date.now()-skip<350)return;const d=b.dataset;
-   if(d.do==='auto'){snow.auto(random());stepNo=2;hint();}if(d.do==='storm'){snow.blizzard();say('下大雪了');}if(d.do==='clear'){snow.clear();stepNo=0;hint();}
+   if(d.do==='auto'){snow.auto(random());stepNo=2;hint();}if(d.do==='storm'){snow.blizzard();say('下大雪了');}if(d.do==='clear'){const any=snow.any();snow.clear();stepNo=0;hint();if(any)say('清空了，按「上一步」可以拿回來');}
+   if(d.do==='recall'){const a=album();if(!S.me?.raw)say('還沒有存好的雪人');else if(snow.has(a.show))say('它已經在雪地上了，按「看全身」找找看');else if(snow.recall(S.me.raw,a.show)){stepNo=2;hint();say('叫回來了，可以接著疊');}}
    if(d.s!==undefined){snow.ink(undefined,+d.s);options();}if(d.m){snow.ink(undefined,undefined,d.m);options();}if(d.c!==undefined){snow.tool()==='dress'?snow.hue(+d.c):snow.ink(+d.c);options();}if(d.p)snow.dress(d.p);});
   $('undo').addEventListener('click',()=>{if(!snow.undo())say('沒有可以退回的了');});$('save').addEventListener('click',()=>{if(!snow.any())return say('還沒堆東西，先玩一下');show('save');});
   $('like').addEventListener('click',()=>like(subject(),$('like')));$('cheer').addEventListener('click',()=>like(foe,$('cheer')));$('hits').addEventListener('click',()=>show('hits',subject()));
@@ -242,7 +252,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v);});
   sh.addEventListener('click',e=>{const k=e.target.closest?.('[data-go]')?.dataset.go;if(k==='rest')rest();if(k==='shut')shut();if(k==='all')show('all',mode==='fight'?{focus:foe.id}:{});if(k==='hits')show('hits',foe);if(k==='build')open('build');if(k==='next')nextFoe().catch(x=>say(x.message));});
   const spk='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z"/><path d="',ears=()=>{for(const b of sh.querySelectorAll('[data-sound]')){b.innerHTML=spk+(sfx?'M16 8.500a5 5 0 0 1 0 7M18.500 6a8.500 8.500 0 0 1 0 12':'M16 9l5 6M21 9l-5 6')+'"/></svg>';b.setAttribute('aria-pressed',sfx);b.setAttribute('aria-label',sfx?'關掉聲音':'打開聲音');}};
-  for(const b of sh.querySelectorAll('[data-sound]'))b.addEventListener('click',()=>{sfx=!sfx;ears();sound('pop');});ears();
+  for(const b of sh.querySelectorAll('[data-sound]'))b.addEventListener('click',()=>{sfx=!sfx;put('sound',sfx?null:'off');if(sfx)wakeUp();ears();sound('pop');});ears();
+  $('cam').addEventListener('click',e=>{const z=e.target.closest('button')?.dataset.z;if(z==='in')snow.zoom(1.35);if(z==='out')snow.zoom(1/1.35);if(z==='all'&&!snow.whole())say('還沒堆東西');camLabel();});
   $('sheet').addEventListener('click',e=>{if(e.target===$('sheet')){const r=$('sheet').getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)shut();}});$('sheet').addEventListener('close',()=>{view='';if(!mode&&shown)showStand();});
   $('learned').addEventListener('click',learned);$('learn').addEventListener('close',()=>{halt?.();halt=null;});$('learn').addEventListener('click',e=>{if(e.target===$('learn')&&e.detail){const r=$('learn').getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)learned();}});
   const slide=n=>$('row').scrollBy({left:n*270,behavior:reduce?'auto':'smooth'});$('left').addEventListener('click',()=>slide(-1));$('right').addEventListener('click',()=>slide(1));$('sheet').addEventListener('keydown',e=>{if(view==='all'&&/^Arrow(Left|Right)$/.test(e.key)&&e.target.tagName!=='INPUT'){e.preventDefault();slide(e.key==='ArrowLeft'?-1:1);}});

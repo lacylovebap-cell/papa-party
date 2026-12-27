@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
-import {cleanWork,packWork,stack,simplify} from '../src/snow-work.js';
+import {cleanWork,packWork,stack,simplify,LIMIT,FIELD} from '../src/snow-work.js';
 import {snowGain,snowTheme} from '../src/snow.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -19,7 +19,8 @@ test('身分只看伺服器驗過的；沒登入能看不能動',async()=>{
 });
 test('亂填的內容擋掉，不會送到資料庫',async()=>{
  calls.length=0;const ok={op:'snowSave',saveId:save,work,words:' 晚安喵 ',made:1,kg:50};await api.handle(player,ok);assert.equal(calls[0][1].new_words,'晚安喵');calls.length=0;
- for(const x of [{saveId:'1'},{work:null},{work:{v:3,p:[]}},{work:{v:3,p:Array(81).fill(0)}},{work:{v:3,p:['x'.repeat(8000)]}},{words:'一二三四五六七八九十甲'},{made:13},{made:1.5},{kg:-1}])await assert.rejects(api.handle(player,{...ok,...x}),/資料不正確/);
+ for(const x of [{saveId:'1'},{work:null},{work:{v:3,p:[]}},{work:{v:3,p:Array(301).fill(0)}},{work:{v:3,p:['x'.repeat(38000)]}},{words:'一二三四五六七八九十甲'},{made:13},{made:1.5},{kg:-1},{kg:60001}])await assert.rejects(api.handle(player,{...ok,...x}),/資料不正確/);
+ await api.handle(player,{...ok,work:{v:3,p:Array(300).fill(['b',-1,0,-40,40])},kg:60000});assert.equal(calls.at(-1)[1].new_work.p.length,300,'一個雪人可以到 300 塊');calls.length=0;
  for(const b of [{op:'snowHit',id:1,times:61},{op:'snowHit',id:'1',times:1},{op:'snowLike',id:1,want:1},{op:'snowRank',board:'x'},{op:'snowAll',page:0},{op:'snowHome',room:5}])await assert.rejects(api.handle(player,b),/資料不正確/);
  assert.equal(calls.length,0);assert.ok([...SNOW_OPS].every(o=>o.startsWith('snow')));assert.ok(Object.keys(SNOW_MESSAGES).every(k=>k.startsWith('SNOW_')));
 });
@@ -27,8 +28,14 @@ test('作品存了再讀一樣；別人亂存的東西不會畫',()=>{
  const raw=packWork(stack({b:[{r:46,x:0},{r:34,x:2}],d:{face:'smile',hat:'beanie',hand:'mic'},c:5}).p),w=cleanWork(JSON.parse(JSON.stringify(raw)));assert.deepEqual(packWork(w.p),raw);assert.ok(JSON.stringify(raw).length<400);
  const ink={v:3,p:[['s',-1,0,0,0,100,packWork([{t:'s',x:0,y:0,a:0,k:1,on:-1,items:[{t:'p',c:2,s:1,p:[[0,0],[40,-30],[90,10]]}]}]).p[0][6]]]};assert.deepEqual(cleanWork(ink).p[0].items[0].p.at(-1),[90,10]);
  for(const bad of [null,{},{v:3},{v:3,p:[]},{v:3,p:[['a',-1,0,0,30,0,2,'beanie']]},{v:3,p:[['z',0,0]]},{v:3,p:['<img>']}])assert.equal(cleanWork(bad),null);
- const odd=cleanWork({v:3,p:[['b',1,1e9,0,9999],['b',0,0,-9999,30],['a',0,0,0,30,0,99,'beanie'],['a',0,0,0,30,0,2,'__proto__']]});assert.equal(odd.p.length,2);assert.ok(odd.p.every(p=>Math.abs(p.x)<=1000&&p.r<=90));assert.ok(odd.p.some(p=>p.on===-1),'互相黏成一圈會斷開');
+ const odd=cleanWork({v:3,p:[['b',1,1e9,0,9999],['b',0,0,-9999,30],['a',0,0,0,30,0,99,'beanie'],['a',0,0,0,30,0,2,'__proto__']]});assert.equal(odd.p.length,2);assert.ok(odd.p.every(p=>Math.abs(p.x)<=3000&&p.r<=90));assert.ok(odd.p.some(p=>p.on===-1),'互相黏成一圈會斷開');
  assert.equal(simplify([[0,0],[5,0],[10,0]]).length,2);
+});
+test('雪地不用清空：一個雪人最多 300 塊，整片雪地可以放 900 塊',()=>{
+ const many=n=>({v:3,p:Array.from({length:n},(_,i)=>['b',-1,i*10-1500,-40,30])});
+ assert.equal(cleanWork(many(400)).p.length,300,'一個作品最多 300 塊');assert.equal(cleanWork(many(1000),FIELD).p.length,900,'雪地暫存可以到 900 塊');
+ assert.equal(cleanWork(many(1)).p[0].x,-1500,'雪地比螢幕寬，左右遠一點也留著');assert.equal(cleanWork({v:3,p:[['b',-1,0,-2000,30]]}).p[0].y,-2000,'疊很高也留著');
+ assert.ok(LIMIT.pieces===300&&FIELD.pieces===900);
 });
 test('排行榜加多少：新堆的才算，太小、幫我堆的、存過的不算',()=>{
  const o=(isNew,n,kg,fresh)=>({isNew,n,kg,fresh});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:1,kg:170});assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);

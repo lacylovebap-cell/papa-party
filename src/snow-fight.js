@@ -1,4 +1,4 @@
-// 打雪仗：拿旁邊的雪球（或自己在雪上滾一顆），往雪人甩過去。雪人不會壞，只會晃一晃、眨眨眼。
+// 打雪仗：拿旁邊的雪球（或自己在雪上滾一顆），往雪人甩過去。每一下只會晃一晃、眨眨眼；被砸滿 1000 下才會掉一顆雪球（伺服器算）。
 import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.28-SNOW.1';
 import {covers,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.1';
 const G=1500;

@@ -39,6 +39,13 @@ b{color:var(--title)}
 .tip{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);margin:0;padding:5px 16px;border-radius:99px;background:#27406e;color:#fff;font-size:14.5px;font-weight:700;white-space:nowrap;box-shadow:0 6px 20px rgba(20,30,70,.35);animation:nudge 1.5s ease-in-out infinite alternate}
 @keyframes nudge{from{transform:translateX(calc(-50% - 9px))}to{transform:translateX(calc(-50% + 9px))}}
 .on .tip{display:none}
+/* 堆雪時的視角按鈕：放大、縮小、看全身／回原本 */
+.cam{display:none;position:absolute;right:8px;top:calc(var(--camtop,70px) + 40px);flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto}
+.on.build .cam{display:flex}
+.cam button{background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(6,8,26,.28);touch-action:manipulation}
+.cam .round{width:40px;height:40px}
+.cam .chip{min-height:38px;padding:0 12px;font-size:14px}
+.cam .chip.need{background:var(--acc);color:var(--on);border-color:transparent}
 /* 工具 */
 .deck{display:none;position:absolute;inset:0 0 auto;margin:0 auto;width:min(100% - 16px,760px);padding:6px;border-radius:22px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;box-shadow:0 10px 30px rgba(6,8,26,.35)}
 .build .tools-deck,.fight .ring{display:block}

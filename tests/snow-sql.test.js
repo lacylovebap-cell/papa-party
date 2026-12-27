@@ -21,7 +21,7 @@ async function fixture(t){
  for(const f of files(/^2026100100\d\d_/,/^20261005000[123]_/,/^2026100800(?:0[1-9]|10)_/))await db.exec(migration(f));
  for(const f of files(/^2026100700\d\d_/,/^20261008001[1-4]_/,/^20261009000[1-9]_/))await db.exec(migration(f));
  await db.exec(migration('202612110001_catalog_moods.sql'));await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");
- await db.exec(migration('202612250003_song_game.sql'));await db.exec(migration('202612280004_snow.sql'));
+ await db.exec(migration('202612250003_song_game.sql'));await db.exec(migration('202612280004_snow.sql'));await db.exec(migration('202612280005_snow_bigger.sql'));
  const people={};for(const [key] of names){const a=(await q('insert into papa_accounts default values returning id'))[0].id;await q('insert into papa_account_legacy_players(account_id,legacy_player_id) values($1,$2)',[a,key]);await q("insert into papa_space_memberships(account_id,space_id,role) values($1,'space-001','player')",[a]);people[key]={role:'player',account_id:a,player_id:key};}
  const boss=(await q('insert into papa_accounts default values returning id'))[0].id,other=(await q('insert into papa_accounts default values returning id'))[0].id;
  let n=0;const save=(who,o={})=>rpc('save',SPACE,who,o.save||id(++n),o.w||work(n),o.words??'',o.made??1,o.kg??100);
@@ -39,7 +39,9 @@ test('存檔、同一次重送不重複加、一天上限、換作品',async t=>
  assert.equal((await q('select work_no from papa_snow_people'))[0].work_no,1,'作品一樣就不算換新的');
  await q('update papa_snow_people set day_made=195');me=await save(P1,{made:12,kg:1200});assert.equal(me.made,7,'一天最多算 200 個');
  me=await save(P1,{made:3,kg:900});assert.equal(me.made,7);assert.equal((await rpc('home',SPACE,P1,'')).me.made,7);
- for(const bad of [{words:'一二三四五六七八九十甲'},{words:'換\n行'},{made:13},{kg:-1},{w:{v:2,p:[]}},{w:{v:3,p:[]}},{w:{v:3,p:Array(81).fill(['b',-1,0,0,9])}},{w:{v:3,p:[['s',-1,0,0,0,100,[['p',0,0,0,0,'A'.repeat(9000)]]]]}}])await assert.rejects(save(P1,bad),/SNOW_INPUT_INVALID/);
+ for(const bad of [{words:'一二三四五六七八九十甲'},{words:'換\n行'},{made:13},{kg:-1},{w:{v:2,p:[]}},{w:{v:3,p:[]}},{w:{v:3,p:Array(301).fill(['b',-1,0,0,9])}},{w:{v:3,p:[['s',-1,0,0,0,100,[['p',0,0,0,0,'A'.repeat(41000)]]]]}},{kg:60001}])await assert.rejects(save(P1,bad),/SNOW_INPUT_INVALID/);
+ me=await save(P1,{w:{v:3,p:Array(300).fill(['b',-1,0,-40,40])},made:0,kg:0});assert.equal(me.w.p.length,300,'一個雪人可以到 300 塊');
+ me=await save(P1,{w:{v:3,p:[['s',-1,0,0,0,100,[['p',0,0,0,0,'A'.repeat(20000)]]]]},made:0,kg:0});assert.equal(me.w.p.length,1,'20 KB 的作品存得進去');
  const fake={role:'player',account_id:P1.account_id,player_id:'P2'};await assert.rejects(save(fake),/SNOW_ACTOR_INVALID/,'不能冒充別的玩家');assert.equal((await rpc('home',SPACE,fake,'')).me,null,'帳號不對也能看');
 });
 

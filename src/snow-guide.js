@@ -20,7 +20,7 @@ const SCENES={
 };
 export const GUIDE={
  build:{title:'雪怎麼玩',go:'開始玩',steps:[['roll','左右拖，\n雪球越滾越大'],['stick','拖過去就黏住，\n歪的也可以'],['dress','戴帽子、壓形狀、\n自己畫都可以']]},
- fight:{title:'打雪仗',go:'開始砸',steps:[['grab','拿旁邊的雪球，\n或自己滾一顆'],['hurl','往雪人一甩！\n不會壞，會記下\n誰砸了幾次']]}
+ fight:{title:'打雪仗',go:'開始砸',steps:[['grab','拿旁邊的雪球，\n或自己滾一顆'],['hurl','往雪人一甩！\n砸滿 1000 下\n掉一顆雪球']]}
 };
 // box：放三格圖的地方。回傳停止動畫的函式。
 export function playGuide(box,kind,theme,reduce=false){

@@ -1,4 +1,4 @@
-// 12.28-SNOW.1 玩雪：看主頁的雪人、看全部、排行榜、誰砸的、存檔、按讚、砸雪球、拿掉。
+// 12.28-SNOW.1 玩雪（12.28-SNOW.2：一個雪人最多 300 塊）：看主頁的雪人、看全部、排行榜、誰砸的、存檔、按讚、砸雪球、拿掉。
 // 規則和記帳都在資料庫函式裡；這裡只檢查輸入、用伺服器驗過的身分呼叫。沒登入也能看，動作要登入。
 export const SNOW_OPS=new Set(['snowHome','snowAll','snowRank','snowHitters','snowSave','snowLike','snowHit','snowTakeDown']);
 export const SNOW_MESSAGES={SNOW_ACTOR_INVALID:'這個帳號還不能玩雪，先用玩家或主播帳號登入',SNOW_INPUT_INVALID:'玩雪的資料不正確，重新整理再試一次',SNOW_PERSON_MISSING:'這個雪人已經不在了',SNOW_OWN:'自己的不能按讚，也不能砸',SNOW_FORBIDDEN:'只有總裁帳號可以拿掉作品'};
@@ -26,7 +26,7 @@ export function createSnowApi({api}){
   if(!me)throw Error('先登入，才會記下來');
   if(b.op==='snowSave'){
    const w=b.work,words=b.words??'';
-   if(!uuid(b.saveId)||w?.v!==3||!Array.isArray(w.p)||!w.p.length||w.p.length>80||JSON.stringify(w).length>7600||typeof words!=='string'||[...words.trim()].length>10||!whole(b.made,0,12)||!whole(b.kg,0,12000))throw bad();
+   if(!uuid(b.saveId)||w?.v!==3||!Array.isArray(w.p)||!w.p.length||w.p.length>300||JSON.stringify(w).length>38000||typeof words!=='string'||[...words.trim()].length>10||!whole(b.made,0,12)||!whole(b.kg,0,60000))throw bad();
    return call('save',{actor:me,save_id:b.saveId,new_work:{v:3,p:w.p},new_words:words.replace(/\s+/g,' ').trim(),add_made:b.made,add_kg:b.kg});
   }
   if(!whole(b.id,1,Number.MAX_SAFE_INTEGER))throw bad();
