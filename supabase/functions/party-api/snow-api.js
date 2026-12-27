@@ -26,8 +26,8 @@ export function createSnowApi({api}){
   if(!me)throw Error('先登入，才會記下來');
   if(b.op==='snowSave'){
    const w=b.work,words=b.words??'';
-   if(!uuid(b.saveId)||w?.v!==3||!Array.isArray(w.p)||!w.p.length||w.p.length>300||JSON.stringify(w).length>38000||typeof words!=='string'||[...words.trim()].length>10||!whole(b.made,0,12)||!whole(b.kg,0,60000))throw bad();
-   return call('save',{actor:me,save_id:b.saveId,new_work:{v:3,p:w.p},new_words:words.replace(/\s+/g,' ').trim(),add_made:b.made,add_kg:b.kg});
+   if(!uuid(b.saveId)||w?.v!==3||!Array.isArray(w.p)||w.h!==undefined&&w.h!==1||!w.p.length||w.p.length>300||JSON.stringify(w).length>38000||typeof words!=='string'||[...words.trim()].length>10||!whole(b.made,0,12)||!whole(b.kg,0,60000))throw bad();
+   return call('save',{actor:me,save_id:b.saveId,new_work:{v:3,p:w.p,...(w.h===1?{h:1}:{})},new_words:words.replace(/\s+/g,' ').trim(),add_made:b.made,add_kg:b.kg});
   }
   if(!whole(b.id,1,Number.MAX_SAFE_INTEGER))throw bad();
   if(b.op==='snowLike'){if(typeof b.want!=='boolean')throw bad();return call('like',{actor:me,target:b.id,want:b.want});}

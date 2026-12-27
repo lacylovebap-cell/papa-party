@@ -1,11 +1,11 @@
 // 12.28-SNOW.1 玩雪（12.28-SNOW.2：縮放、雪地變寬、叫回存好的、預設開聲音）：頁面最下面的積雪。自己的頁面（玩家中心、主播的待播頁）堆雪，別人的主頁打雪仗。
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.5';
-import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=12.28-SNOW.5';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.5';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.5';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.5';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.6';
+import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=12.28-SNOW.6';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.6';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.6';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.6';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -142,7 +142,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
 
  // ── 打雪仗：手停下來才一起送出次數
  let waiting=0,sendTimer=0;
- function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');const left=500-(foe.hits%500);$('rule').textContent=(oneBall(foe)?'只剩一顆了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球')+'，再 '+n0(left)+' 下'+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');}
+ function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');const left=500-(foe.hits%500);$('rule').textContent=(foe.w?.h?'有「幫我堆一個」的雪，砸滿 500 下整個雪人不見':oneBall(foe)?'只剩一顆了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球')+'，再 '+n0(left)+' 下'+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');}
  function struck(){foe.hits++;foe.mine=(foe.mine||0)+1;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾次');}return;}waiting++;clearTimeout(sendTimer);waiting>=40?flush():sendTimer=setTimeout(flush,2500);}
  function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;call('snowHit',{id:p.id,times:n}).then(r=>{const more=foe===p?waiting:0;p.hits=r.hits+more;p.mine=r.mine+more;
    // 砸滿 500 次：雪人掉一顆雪球（公斤也扣掉），畫面換成掉了之後的樣子。
@@ -234,12 +234,12 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   now=snow.works();const a=album(),got=new Set(now.map(o=>o.id));saveId=uuid();picks=[...now.map((o,i)=>({id:o.isNew||!o.id||o.id==='auto'?Date.now().toString(36)+i:o.id,raw:JSON.parse(JSON.stringify(o.w)),kg:o.kg,now:o})),...a.list.filter(x=>!got.has(x.id))].map(o=>({...o,w:cleanWork(o.raw)})).filter(o=>o.w);picked=0;
   $('cap').textContent='存檔';$('which').textContent=picks.length>1?'選一個放在主頁':'這個會放在主頁';$('msg').value=S.me?.words||'';count();
   $('picks').replaceChildren(...picks.map((o,i)=>{const b=el('button');b.type='button';b.setAttribute('role','radio');const c=el('canvas'),d=Math.min(2,window.devicePixelRatio||1);c.width=116*d;c.height=124*d;const g=c.getContext('2d');g.scale(d,d);g.drawImage(scenery(290,310,1,colors),0,0,116,124);const y=stripGround(g,i*50,116,124,colors,18)(58);g.save();g.beginPath();g.rect(0,0,116,y+3);g.clip();drawWork(g,o.w,{x:58,y:y+3,k:Math.min(1,fitWork(o.w,102,96)),dark:colors.dark,D:d});g.restore();b.append(c,el('b','',n0(o.kg)+' 公斤'),LABEL(o,a.show));b.addEventListener('click',()=>{picked=i;mark();});return b;}));mark();
-  const g=snowGain(now),auto=now.some(o=>o.id==='auto');$('sum').textContent=(g.made||g.kg?'排行榜加上這次的 '+(g.made?g.made+' 個、':'')+n0(g.kg)+' 公斤。':'')+(auto?'「幫我堆一個」堆的不算進排行榜。':'');$('sum').hidden=!$('sum').textContent;
+  const g=snowGain(now),auto=now.some(o=>o.id==='auto');$('sum').textContent=(g.made||g.kg?'排行榜加上這次的 '+(g.made?g.made+' 個、':'')+n0(g.kg)+' 公斤。':'')+(auto?'「幫我堆一個」堆的不算進排行榜。':'')+(now.some(o=>o.w?.h)?'用到「幫我堆一個」的雪人，被砸滿 500 下會整個不見。':'');$('sum').hidden=!$('sum').textContent;
  }
  const mark=()=>[...$('picks').children].forEach((b,i)=>b.setAttribute('aria-checked',i===picked)),count=()=>{$('len').textContent=[...$('msg').value].length+'／10';},trim=()=>{if(!typing&&[...$('msg').value].length>LIMIT.words)$('msg').value=[...$('msg').value].slice(0,LIMIT.words).join('');count();};
  async function submit(e){
   e.preventDefault();const o=picks[picked],b=$('keepgo');if(!o||b.disabled||needLogin('先登入，才存得起來'))return;if(big(o))return say('這個雪人太大了，拿掉一些再存');const g=snowGain(now),a=album();b.disabled=true;
-  try{const r=await call('snowSave',{saveId,work:{v:3,p:o.raw.p},words:short($('msg').value),made:g.made,kg:g.kg});S.me=card(r);if(r.stale){track();mend();shut();return say('被砸過的雪人不能用以前的樣子存回去，雪地上已經換成現在的樣子，要變大得自己再堆');}const fresh=picks.filter(q=>q.now),got=new Set(fresh.map(q=>q.id));
+  try{const r=await call('snowSave',{saveId,work:{v:3,p:o.raw.p,...(o.raw.h===1?{h:1}:{})},words:short($('msg').value),made:g.made,kg:g.kg});S.me=card(r);if(r.stale){track();mend();shut();return say('被砸過的雪人不能用以前的樣子存回去，雪地上已經換成現在的樣子，要變大得自己再堆');}const fresh=picks.filter(q=>q.now),got=new Set(fresh.map(q=>q.id));
    put('album:'+S.who,{list:[...fresh.map(q=>({id:q.id,raw:q.raw,kg:q.kg})),...a.list.filter(q=>!got.has(q.id))].slice(0,12)});snow.counted(now.map(q=>({...q,id:picks.find(p=>p.now===q)?.id||q.id})));track();
    rest();show('all',{focus:S.me.id});say('存好了，大家都看得到');}catch(x){say(x.message||'沒有存成功，再試一次');}finally{b.disabled=false;}
  }
