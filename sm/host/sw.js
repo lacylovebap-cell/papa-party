@@ -27,7 +27,8 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const played = acks.some(a => a && a.played);
   const seen = boards.some(c => c.visibilityState === 'visible' && c.focused !== false);
   if (!IOS && seen && played) return; // 看板開著在畫面上，已經自己響、浮窗也有了
-  await self.registration.showNotification(String(d.title || '主持看板').slice(0, 80), {
+  // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
+  await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
     body: d.body.slice(0, 300), tag: String(d.id || Date.now()), renotify: true, silent: !IOS && played,
     icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope },
   });

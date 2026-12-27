@@ -1,3 +1,4 @@
+// 12.28-SHARE.95 PA Party 主持氣泡裡的聲音改由 PA Party 響（氣泡裡的看板沒被點過不准出聲）；推播標題加「主持看板｜」；還沒點過看板時上方提醒點一下才會出聲
 // 12.28-SHARE.94 通知一定要開：選好名字就問、還沒開擋大視窗（封鎖、蘋果沒加主畫面教怎麼開）、已允許就自己登記（每 6 小時補一次）；🔔 不能再關；
 //   放在後面也會自己換新版；推播到了先問看板，電腦看板在背景就響看板自己的三種聲音、系統通知改成不出聲
 // 12.28-SHARE.93 換檔時問「是不是代班」：上一小時是妳主持、這小時班表寫別人，跳一次彈窗；選「是」這小時算妳的（也通知總裁），選「不是」或沒選照班表
@@ -32,7 +33,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts} from './host-alerts.js?v=12.28-SHARE.94';
+import {createAlerts} from './host-alerts.js?v=12.28-SHARE.95';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -581,6 +582,14 @@ function paintGate() {
   if (g.dataset.st !== st) { g.innerHTML = html; g.dataset.st = st; }
 }
 document.addEventListener('click', e => { if (e.target.closest?.('[data-gate-open]')) { gateSkip = false; try { sessionStorage.removeItem('papa-host-gate-skip'); } catch {} paintGate(); } });
+// 12.28-SHARE.95 瀏覽器規定：每次打開（或自動換新版）後要在看板上點過一下才准出聲。還沒點過就在上面放一條小提醒，點畫面任何地方就消失
+function soundHint() {
+  let b = document.querySelector('.hp-snd-hint');
+  const need = !EMBED && host && !demo && board && !frozenInfo && !alerts.soundReady;
+  if (!need) { b?.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.className = 'hp-snd-hint'; b.textContent = '🔈 點一下畫面任何地方，看板才能出聲（瀏覽器規定）'; document.body.prepend(b); }
+}
+addEventListener('pointerdown', () => setTimeout(soundHint, 300), {passive: true});
 const soundHtml = () => EMBED ? '' : '<button type="button" class="hc-b g" data-sound aria-label="' + (pushOnNow() ? '系統推播已開' : '系統推播沒開，按一下開啟') + '">' + (pushOnNow() ? '🔔' : '🔕 開推播') + '</button>';
 function soundBtn(bar = '') {
   const top = document.querySelector('.hc-top'); if (!top) return;
@@ -1316,7 +1325,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); paintGate(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); paintGate(); soundHint(); }
 
 // ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();

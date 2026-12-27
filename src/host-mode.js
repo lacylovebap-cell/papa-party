@@ -1,3 +1,4 @@
+// 12.28-HOST.20 氣泡裡的看板要響聲音（叮咚、噹噹、啵、按鍵滴）：由 PA Party 這邊響，因為點的是 PA Party 畫面，瀏覽器只准被點過的畫面出聲
 // 12.28-HOST.19 這台的 PA Party 通知沒開：氣泡上方一條紅色提醒＋「開啟通知」（主持通知要靠 PA Party 原本的推播）
 // 12.28-HOST.18 氣泡打開時，裡面的看板自己響三種聲音；PA Party 原本的通知聲先不響主持通知（免得響兩次），氣泡收起來就照常響、照常推播。
 // 12.26-HOST.17 待播多一顆「🎲 活動」（聲瑪才有）：主播自己也能登記、查看誰有什麼，跟主持看板的「活動」同一份。
@@ -7,6 +8,7 @@
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
+import {createSound} from './host-alerts.js?v=12.28-SHARE.95';
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const SEEN_KEY = 'papa-host-seen', POS_KEY = 'papa-host-fab-pos', HIDE_KEY = 'papa-host-fab-hide';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -286,6 +288,8 @@ export function createHostMode({document, apikey, token, active, toast = () => {
 
   // 氣泡內容：「主持看板」分頁＝跟 /SM/host 同一個看板（嵌進來，功能和資料完全一樣）；「通知」分頁＝即時點歌通知
   let tab = 'board', frame = null, hostNow = '';
+  const sound = createSound();
+  addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-sound' && ['song', 'popup', 'other', 'key'].includes(e.data.kind)) sound.tone(e.data.kind); });
   addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-now') { const t = String(e.data.text || '').slice(0, 40); if (t !== hostNow) { hostNow = t; const b = panel?.querySelector('.host-head b'); if (b) { b.textContent = '🎙️ ' + (hostNow || '主持'); if (!panel.querySelector('[data-host-shift]')) b.insertAdjacentHTML('afterend', '<button type="button" data-host-shift>改時段</button>'); } } } });
   function themeParam() {
     try {

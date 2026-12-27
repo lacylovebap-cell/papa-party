@@ -74,7 +74,7 @@ export async function testPush(db: any, kind: string, title: string, body: strin
   const id = "test-" + kind + "-" + Date.now();
   const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("host", "怕怕");
   const sent = keys && subs?.length ? await sendAll(db, subs, JSON.stringify({ id, kind, test: true, title: String(title).slice(0, 60), body: String(body).slice(0, 200), url: "./", expiresAt: Date.now() + 10 * 60e3 }), keys) : 0;
-  const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: "怕怕", recipient: "__admin__", type: "host", level: 1, body: String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
+  const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: "怕怕", recipient: "__admin__", type: "host", level: 1, body: "趴趴踢｜" + String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
   return { web: subs?.length ?? 0, sent, app: !error };
 }
 

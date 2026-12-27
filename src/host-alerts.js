@@ -14,18 +14,15 @@ const SND = {
 };
 const MAX_CARDS = 3;
 
-export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, esc = s => String(s ?? '')} = {}) {
-  let ac = null, base = null, items = [], flashTimer = 0, flashOn = false, origTitle = '', titleText = '';
-  let keyOn = true; try { keyOn = localStorage.getItem(LS_KEY) !== '0'; } catch {}
-
-  // ---------- 聲音 ----------
+// 合成聲音（看板和 PA Party 主持氣泡共用）：要先點過畫面才准出聲，第一次點畫面時就準備好
+export function createSound() {
+  let ac = null;
   function ctx() {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     if (!ac) { try { ac = new C(); } catch { return null; } }
     if (ac.state === 'suspended') ac.resume?.().catch(() => {});
     return ac;
   }
-  // 瀏覽器規定：要先點過畫面才准出聲，第一次點畫面時就先準備好
   const unlock = () => { ctx(); };
   addEventListener('pointerdown', unlock, {passive: true, capture: true});
   addEventListener('keydown', unlock, {passive: true, capture: true});
@@ -42,6 +39,20 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
       } catch {}
     }
     return true;
+  }
+  return {tone, unlock, get ready() { return !!ac && ac.state === 'running'; }};
+}
+
+export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, esc = s => String(s ?? '')} = {}) {
+  let base = null, items = [], flashTimer = 0, flashOn = false, origTitle = '', titleText = '';
+  const snd = createSound();
+  let keyOn = true; try { keyOn = localStorage.getItem(LS_KEY) !== '0'; } catch {}
+
+  // ---------- 聲音 ----------
+  // 12.28-SHARE.95 在 PA Party 主持氣泡裡：交給外面的 PA Party 響（使用者點的是 PA Party 畫面，氣泡裡的看板沒被點過，瀏覽器不准它出聲）
+  function tone(kind) {
+    if (embed) { try { parent.postMessage({type: 'papa-host-sound', kind}, location.origin); return true; } catch { return false; } }
+    return snd.tone(kind);
   }
   // 看板放在後面、這台又開了系統推播：交給系統通知響，看板不另外響（免得兩次）
   function ring(kind) {
@@ -147,5 +158,5 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();
-  return {track, popup, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }};
+  return {track, popup, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }, get soundReady() { return embed || snd.ready; }};
 }
