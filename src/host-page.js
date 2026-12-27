@@ -1,3 +1,5 @@
+// 12.27-SHARE.90 看板放在後面久了，切回來不到一秒就是最新的（放在後面時 3 分鐘才抓一次，比以前省）；卡住的連線 15 秒放掉重抓；
+//   換檔視窗沒人按滿 10 分鐘就換到現在這檔；游標停在記事本時，通知、全麥、金牌也會更新；過時的提醒不再累積
 // 12.27-SHARE.89 看板底下那條通知多了「最近生日」：跟 PA Party「最近要生日的玩家」同一份，7 天內；今天生日的會變色
 // 12.27-SHARE.88 「活動」登記可以選算在哪一天、誰的檔（幫別的主持補登記）
 // 12.26-SHARE.87 新增「活動」分頁（聖誕有禮・新年有你）：照主持原本的寫法登記（名字＋骰一顆／三顆＋結果、還沒骰幾次），自動算可以換什麼；查看、複製、匯出 Excel（host-event.js）。打卡表的「活動：」自動帶入這次主持登記的
@@ -160,18 +162,25 @@ const PAPA_NEED = '要用怕怕的權限，請從 PA Party 的「另開主持端
 const canEdit = () => !watching() || papaOk();
 const roMsg = () => host === '怕怕' && !papaOk() ? PAPA_NEED : '這小時是「' + view() + '」主持，妳只能看喔';
 const OWN = ['addHost', 'swapHost', 'askNew', 'schedule', 'handover'];
-async function post(body) {
-  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body})});
+async function post(body, signal) {
+  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body}), signal});
   const d = await r.json().catch(() => ({}));
   if (!r.ok || d.error) throw Error(d.error || '連線不穩，請再試一次');
   return d;
 }
+let reqNo = 0, reqAt = 0, reqCtl = null, gotAt = 0, fails = 0, again = false, slowed = false;
+// 連線卡住（電腦睡著、換網路、放後面太久）：不等了，放掉
+function dropReq() { if (!busyReq) return; reqNo++; busyReq = false; reqCtl?.abort(); }
+// 馬上抓最新的：剛送出的等它，超過 4 秒還沒回來的就放掉重抓
+function refreshNow(force) { if (busyReq && Date.now() - reqAt > 4e3) dropReq(); if (!busyReq) load(force); }
 async function load(force) {
   if (demo) { render(); return; }
-  if (busyReq) return; busyReq = true;
+  if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo;
   try {
-    const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()});
-    fp = d.fp || '';
+    const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
+    if (me !== reqNo) return;
+    gotAt = reqAt; fails = 0; fp = d.fp || ''; // 用「送出的時間」算新舊：被凍住前送出、回來才收到的不算剛更新
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
       const last = lastOpenHour(d.hours);
@@ -180,21 +189,44 @@ async function load(force) {
     }
     frozenInfo = d.closed ? d : null;
     if (!d.same) { board = d; version = d.v || ''; }
-    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 30e3 : 15e3); // 休息中每分鐘； 切到別的 App 也繼續抓（30 秒一次），才收得到新點歌
+    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 180e3 : 15e3); // 休息中每分鐘；放在後面 3 分鐘（切回來會馬上抓，見 wake）
+    slowed = !d.closed && document.hidden;
     if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
     if (host && board?.mine && board.mine.host !== view()) { version = ''; setTimeout(() => load(true), 0); } // 換成當班主持的資料
-    if (document.activeElement?.closest?.('.hc-card') && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { softUpdate(); }
-    else render();
+    const box = document.activeElement;
+    if (!['INPUT', 'TEXTAREA'].includes(box?.tagName) || !box.closest('.hc-card')) render();
+    else if (box.id && box.tagName === 'TEXTAREA' && notTyping()) renderKeep(box);
+    else softUpdate();
     $('hp-updated').textContent = '更新於 ' + new Date().toTimeString().slice(0, 8);
   } catch (err) {
-    nextAt = Date.now() + 30e3;
+    if (me !== reqNo) return;
+    nextAt = Date.now() + (++fails < 3 ? 5e3 : 30e3); // 剛斷線（例如電腦剛醒來）先快快再試兩次
     $('hp-updated').textContent = '連線不穩，稍後自動再試';
     if (!board) $('hp-main').innerHTML = '<p class="host-err">' + h(err.message) + '</p>';
-  } finally { busyReq = false; }
+  } finally { if (me === reqNo) { busyReq = false; if (again) { again = false; load(true); } } }
 }
-// 正在打字時不整個重畫（不然游標會跳），只更新麥序那一塊
-function softUpdate() { const list = document.querySelector('.list'); if (list && !list.contains(document.activeElement)) { const tmp = document.createElement('div'); tmp.innerHTML = listHtml(); list.replaceWith(tmp.firstChild); } }
+// 正在打字時不整個重畫（不然游標、注音會跳）：打字的那張卡不動，其他（通知、麥序、全麥、金牌、訊息）都換成最新的
+function softUpdate() { if (host) render(true); }
+// 游標還留在記事本／打卡表／交接處，但一分鐘沒打字（手機 5 分鐘；看板在後面 5 秒）：整張換成最新的，游標放回原位。氣泡裡沒在用的時候不搶游標
+let composing = false;
+document.addEventListener('compositionstart', () => { composing = true; }, true); document.addEventListener('compositionend', () => { composing = false; }, true);
+const notTyping = () => !composing && !padDirty && !hoDirty && (!IS_EMB || document.hasFocus()) && Date.now() - lastAct > (document.hidden ? 5e3 : matchMedia('(pointer:fine)').matches ? 60e3 : 300e3);
+function renderKeep(a) {
+  const {id, selectionStart: x, selectionEnd: y, scrollTop: top} = a; render();
+  const b = $(id); if (!b || b === a) return;
+  b.focus({preventScroll:true}); b.setSelectionRange(x, y); b.scrollTop = top;
+}
+function softPaint(html) {
+  const box = $('hp-main'), tmp = document.createElement('div'), me = document.activeElement; tmp.innerHTML = html;
+  const kid = (a, s) => [...a.children].find(x => x.matches(s)), put = (a, b) => { if (a && b && !a.contains(me)) a.replaceWith(b); };
+  const A = kid(box, '.stack'), B = kid(tmp, '.stack'); if (!A || !B) return;
+  put(A.previousElementSibling, B.previousElementSibling);
+  const [a1, a2] = A.children, [b1, b2] = B.children, msg = '[data-msg],[data-msg-box]';
+  if (a1.contains(me)) put(a1.querySelector('.list'), b1.querySelector('.list')); else a1.replaceWith(b1);
+  if (!a2.contains(me)) return a2.replaceWith(b2);
+  const x = kid(a2, msg), y = kid(b2, msg); if (x && y) x.replaceWith(y); else if (x) x.remove(); else if (y) a2.append(y);
+}
 // ---------- 展示模式（怕怕專用）：畫面照現在的資料，怎麼按都只改這台的畫面，不存、不影響真的資料 ----------
 let demo = false;
 function demoAct(b) {
@@ -226,7 +258,8 @@ async function act(body, refresh = true) {
 
 // ---------- 最後一檔沒人操作就自動休息 ----------
 // 打烊前 1 小時內（含加班），超過 10 分鐘沒有人按、打字，就改成每分鐘更新一次（SHARE.75：原本完全停，會聽不到點歌提示音）；一動就恢復 15 秒
-let lastAct = Date.now(), resting = false;
+let lastAct = Date.now(), backAt = 0, resting = false; // backAt＝最近一次切回看板
+const away10 = () => Date.now() - Math.max(lastAct, backAt) >= 10 * 60e3;
 ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, () => {
   lastAct = Date.now();
   if (resting) { resting = false; version = ''; nextAt = 0; load(true); }
@@ -234,7 +267,7 @@ let lastAct = Date.now(), resting = false;
 function idleRest() {
   if (resting) return true;
   const close = Date.parse(board?.closesAt || '');
-  if (!board || frozenInfo || !Number.isFinite(close) || Date.now() < close - HOUR || Date.now() - lastAct < 10 * 60e3) return false;
+  if (!board || frozenInfo || !Number.isFinite(close) || Date.now() < close - HOUR || !away10()) return false;
   resting = true; nextAt = Date.now() + 60e3; render(); $('hp-updated').textContent = '已改成每分鐘更新（10 分鐘沒有操作）';
   return true;
 }
@@ -550,7 +583,7 @@ document.addEventListener('pointerdown', e => {
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
-function render() {
+function render(soft) {
   if (!board || drag) return;
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
@@ -586,7 +619,7 @@ function render() {
   const tipHtml = (ids.some(id => !isAuto(id)) ? '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
   const tipBox = tipOpen && tipHtml ? '<div class="pop" data-tip-box>' + tipHtml + '</div>' : '';
   const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
-  $('hp-main').innerHTML = feedTicker() + '' + '<div class="stack">' +
+  const html = feedTicker() + '<div class="stack">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + ' <button type="button" class="hc-b g mini fold-b" data-line-fold>' + (lineFold ? '展開 ▾' : '收起 ▴') + '</button></b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
       (lineFold ? '' : (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox) + (lineFold ? '' :
       '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
@@ -598,6 +631,8 @@ function render() {
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div>') + '</div>' +
     '<div class="hc-card side">' + bottomHtml(feedN) + banner + '</div></div>';
+  if (soft === true) return softPaint(html);
+  $('hp-main').innerHTML = html;
   if (canEdit() && !pastOK()) checkGold();
 }
 
@@ -807,6 +842,14 @@ function checkGold() {
   }
 }
 
+// 停在之前的小時、10 分鐘沒人碰看板（放在後面、人不在）：自己回到現在這小時，才不會一直是舊的。收益視窗會留著，填了照樣記在上一檔
+let heldAt = 0;
+function leaveOld() {
+  if (!pastOK() || frozen || frozenInfo || demo || !board || !away10() || Date.now() - heldAt < 10 * 60e3) return;
+  const a = document.activeElement; if (a?.closest?.('.hc-card')) a.blur(); // 打到一半的先存到原本那小時
+  selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
+}
+
 // ---------- 整點換檔提醒 ----------
 function hourTick() {
   const now = hourOf(Date.now());
@@ -823,7 +866,8 @@ function hourTick() {
   if (ph !== host && !papaOk()) { version = ''; load(true); return; }
   // 她整點前已經先填好本檔收益：帶入那個數字讓她確認或改，沒填才叫她填
   const had = board.mine?.host === ph ? String((board.mine?.shift || []).find(x => Date.parse(x.hour) === prev)?.revenue || '').trim() : '';
-  if (!frozen) { selHour = prev; version = ''; load(true); } // 先停在上一檔，填完再換
+  // 先停在上一檔，填完再換（滿 10 分鐘沒人碰就自己換，見 leaveOld）；電腦睡了很久才醒的，直接到現在這小時
+  if (!frozen) { selHour = Date.now() - prev - HOUR < 10 * 60e3 ? prev : null; heldAt = Date.now(); version = ''; load(true); }
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
     (had ? '<p>記得截圖畫面，並確認本檔收益是 <b>' + h(had) + '</b>（不對可以直接改）</p>' : '<p>記得截圖畫面，並填寫本檔收益</p>') +
     '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
@@ -1045,6 +1089,7 @@ document.addEventListener('click', async e => {
     // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
     if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
       '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-newfile="1">換到新檔</button></div>');
+    else if (v && !frozen) toast('收益存好了，記在 ' + hh(hr) + ':00 那檔');
     return;
   }
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
@@ -1190,12 +1235,13 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); timedNotice(); showNotice(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); }
 
 // ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();
-function notice(icon, title, body) { noticeQ.push({icon, title, body}); showNotice(); }
+function notice(icon, title, body, until = Infinity) { noticeQ.push({icon, title, body, until}); showNotice(); }
 function showNotice() {
+  while (noticeQ.length && Date.now() >= noticeQ[0].until) noticeQ.shift(); // 還沒輪到就過時的（放在後面時累積的）不跳了
   if (!noticeQ.length || document.querySelector('.hc-modal') || picker) return;
   const n = noticeQ.shift();
   const m = document.createElement('div'); m.className = 'hc-modal hc-notice';
@@ -1211,22 +1257,42 @@ function showNotice() {
 function timedNotice() {
   if (!board || frozenInfo || !host) return;
   const d = new Date(), mi = d.getMinutes(), key = hourOf(Date.now()) + '@';
-  if (mi >= 5 && mi < 15 && !noticed.has(key + 5)) { noticed.add(key + 5); notice('⏰', '05 分囉，請確認人員', '麥序的人都到齊了嗎？<br>沒到的請在群組 <b>@麥序取消</b>。'); }
-  if (mi >= 55 && !noticed.has(key + 55)) { noticed.add(key + 55); notice('⏳', '倒數 10 分鐘換檔！', '請確認這檔還沒完成的內容或任務，並<b>標記下一檔歌手進場</b>。<br>要換主持的話，記得到「<b>交接處</b>」寫交接內容。'); }
+  if (mi >= 5 && mi < 15 && !noticed.has(key + 5)) { noticed.add(key + 5); notice('⏰', '05 分囉，請確認人員', '麥序的人都到齊了嗎？<br>沒到的請在群組 <b>@麥序取消</b>。', hourOf(Date.now()) + 15 * 60e3); }
+  if (mi >= 55 && !noticed.has(key + 55)) { noticed.add(key + 55); notice('⏳', '倒數 10 分鐘換檔！', '請確認這檔還沒完成的內容或任務，並<b>標記下一檔歌手進場</b>。<br>要換主持的話，記得到「<b>交接處</b>」寫交接內容。', hourOf(Date.now()) + HOUR); }
 }
-tick(); setInterval(tick, 10000);
-if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>';
+// 放在後面（12.27）：視窗被蓋住或切到別的分頁時，Chrome 會把計時器變慢、甚至整頁凍住，看板就停在舊的。
+// 看不見的時候抓了也是白抓，所以只留 3 分鐘一次（「目前誰在看」還認得這台），重點是切回來那一刻馬上抓最新的，見 wake
+let bubblePaused = false, beatAt = 0;
+function beat() {
+  const n = Date.now(); if (n - beatAt < 4e3) return; beatAt = n;
+  tick(); idleRest();
+  if (bubblePaused) return;
+  ev.tick();
+  if (busyReq && n - reqAt > 15e3) dropReq();
+  if (slowed && !document.hidden) { slowed = false; nextAt = 0; } // 保險：看得到了就恢復 15 秒
+  if ((!picker || document.hidden) && n >= nextAt) load(); // 選主播時先不更新；提醒視窗開著照樣更新
+}
+// 回到看板：馬上抓最新的，不等下一輪（打烊後最多一分鐘問一次）
+function wake() {
+  if (document.hidden || bubblePaused) return;
+  tick(); backAt = Date.now(); const rested = resting; resting = false;
+  const since = Date.now() - gotAt;
+  if (!board || frozenInfo) { if (since > 60e3) refreshNow(true); } // 打烊後：看看有沒有人按了加班
+  else if (rested || since > 3e3) refreshNow();
+}
+
+tick();
+if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) { $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>'; setInterval(tick, 10000); }
 else {
   load(true);
-  // 營業中每 15 秒（切到別的 App 30 秒）；休息中完全不連線（開門時才醒來）；選主播時暫停
-  // 12.24：跳窗（05／55 分提醒、整點收益…）開著也照樣更新，只是放慢成每分鐘一次，新點歌照樣會響
-  setInterval(() => { idleRest(); if (!bubblePaused) ev.tick(); if (!bubblePaused && !picker && Date.now() >= nextAt + (document.querySelector('.hc-modal') ? 45e3 : 0)) load(); }, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !resting && Date.now() >= nextAt) load(); });
+  // 營業中每 15 秒（放在後面 3 分鐘，切回來馬上抓）；休息中完全不連線（開門時才醒來）；選主播時暫停
+  setInterval(beat, 5000);
+  document.addEventListener('visibilitychange', wake); document.addEventListener('resume', wake);
+  ['pageshow', 'focus', 'online'].forEach(k => addEventListener(k, wake));
 }
 
 // 氣泡關起來時暫停連線，打開時馬上抓最新的
-let bubblePaused = false;
-addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (!bubblePaused) { nextAt = 0; load(); } } });
+addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (!bubblePaused) refreshNow(); } });
 // 氣泡上方的「改時段」：PA Party 叫看板打開改時段視窗
 addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-shift' && board) shiftModal(); });
 
