@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
+import {cleanWork,packWork,stack,simplify} from '../src/snow-work.js';
+import {snowGain,snowTheme} from '../src/snow.js';
+import {snowSeason} from '../src/fun-fx.js';
+
+const account='11111111-1111-4111-8111-111111111111',save='22222222-2222-4222-8222-222222222222',calls=[];
+const api=createSnowApi({api:async(p,b)=>{calls.push([p.split('/').pop(),b]);return {ok:true};}}),player={role:'player',accountId:account,playerId:'P1'},work={v:3,p:[['b',-1,0,-40,40]]};
+
+test('身分只看伺服器驗過的；沒登入能看不能動',async()=>{
+ calls.length=0;await api.handle(player,{op:'snowLike',id:3,want:true,actor:{player_id:'P2'},playerId:'P2'});assert.deepEqual(calls[0],['papa_snow_like',{requested_space:'space-001',actor:{role:'player',account_id:account,player_id:'P1'},target:3,want:true}]);
+ await api.handle({role:'super_admin',accountId:account},{op:'snowHit',id:3,times:5});assert.equal(calls[1][1].actor.streamer_id,'papa');
+ await api.handle(null,{op:'snowHome',room:'papa'});assert.equal(calls[2][1].actor,null);for(const op of ['snowAll','snowHitters'])await api.handle(null,{op,id:3});await api.handle(null,{op:'snowRank',board:'likes'});
+ for(const b of [{op:'snowSave',saveId:save,work,made:0,kg:0},{op:'snowLike',id:1,want:true},{op:'snowHit',id:1,times:1},{op:'snowTakeDown',id:1}])await assert.rejects(api.handle(null,b),e=>{assert.equal(['登入已到期，請重新登入','請重新登入管理','請先登入管理','請先登入'].includes(e.message),false,'不能讓主播被登出');return /先登入/.test(e.message);});
+ await assert.rejects(api.handle({role:'streamer_admin',accountId:account,streamer_id:'michelle'},{op:'snowTakeDown',id:1}),/總裁/);
+});
+test('亂填的內容擋掉，不會送到資料庫',async()=>{
+ calls.length=0;const ok={op:'snowSave',saveId:save,work,words:' 晚安喵 ',made:1,kg:50};await api.handle(player,ok);assert.equal(calls[0][1].new_words,'晚安喵');calls.length=0;
+ for(const x of [{saveId:'1'},{work:null},{work:{v:3,p:[]}},{work:{v:3,p:Array(81).fill(0)}},{work:{v:3,p:['x'.repeat(8000)]}},{words:'一二三四五六七八九十甲'},{made:13},{made:1.5},{kg:-1}])await assert.rejects(api.handle(player,{...ok,...x}),/資料不正確/);
+ for(const b of [{op:'snowHit',id:1,times:61},{op:'snowHit',id:'1',times:1},{op:'snowLike',id:1,want:1},{op:'snowRank',board:'x'},{op:'snowAll',page:0},{op:'snowHome',room:5}])await assert.rejects(api.handle(player,b),/資料不正確/);
+ assert.equal(calls.length,0);assert.ok([...SNOW_OPS].every(o=>o.startsWith('snow')));assert.ok(Object.keys(SNOW_MESSAGES).every(k=>k.startsWith('SNOW_')));
+});
+test('作品存了再讀一樣；別人亂存的東西不會畫',()=>{
+ const raw=packWork(stack({b:[{r:46,x:0},{r:34,x:2}],d:{face:'smile',hat:'beanie',hand:'mic'},c:5}).p),w=cleanWork(JSON.parse(JSON.stringify(raw)));assert.deepEqual(packWork(w.p),raw);assert.ok(JSON.stringify(raw).length<400);
+ const ink={v:3,p:[['s',-1,0,0,0,100,packWork([{t:'s',x:0,y:0,a:0,k:1,on:-1,items:[{t:'p',c:2,s:1,p:[[0,0],[40,-30],[90,10]]}]}]).p[0][6]]]};assert.deepEqual(cleanWork(ink).p[0].items[0].p.at(-1),[90,10]);
+ for(const bad of [null,{},{v:3},{v:3,p:[]},{v:3,p:[['a',-1,0,0,30,0,2,'beanie']]},{v:3,p:[['z',0,0]]},{v:3,p:['<img>']}])assert.equal(cleanWork(bad),null);
+ const odd=cleanWork({v:3,p:[['b',1,1e9,0,9999],['b',0,0,-9999,30],['a',0,0,0,30,0,99,'beanie'],['a',0,0,0,30,0,2,'__proto__']]});assert.equal(odd.p.length,2);assert.ok(odd.p.every(p=>Math.abs(p.x)<=1000&&p.r<=90));assert.ok(odd.p.some(p=>p.on===-1),'互相黏成一圈會斷開');
+ assert.equal(simplify([[0,0],[5,0],[10,0]]).length,2);
+});
+test('排行榜加多少：新堆的才算，太小、幫我堆的、存過的不算',()=>{
+ const o=(isNew,n,kg,fresh)=>({isNew,n,kg,fresh});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:1,kg:170});assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);
+});
+test('下雪到 1/31；按鈕顏色在每種主題都看得清楚',()=>{
+ for(const [d,on] of [['2026-11-29',false],['2026-11-30',true],['2026-12-28',true],['2027-01-31',true],['2027-02-01',false]])assert.equal(snowSeason(new Date(d+'T12:00:00')),on,d);
+ for(const [bg,panel,text,accent] of [['#0c0c32','#151628','#c3c3d5','#0000ff'],['#e1efed','#f8fbf9','#48615c','#20a46e'],['#0f0c18','#1b1528','#c8c3d5','#a681f8']]){const v={'--home-background':bg,'--home-panel':panel,'--home-text':text,'--home-accent':accent},t=snowTheme(k=>v[k]||'',(x,f)=>x||f);assert.equal(t.dark,panel!=='#f8fbf9');assert.match(t.accent,/^#[0-9a-f]{6}$/);if(accent==='#0000ff')assert.notEqual(t.accent,accent,'純藍在深色底要調亮');}
+});
+test('接在網站上：三個地方才出現、名字不當 HTML 塞進去、伺服器不看停在哪一頁',()=>{
+ const app=fs.readFileSync('src/app.js','utf8'),site=fs.readFileSync('src/snow.js','utf8'),edge=fs.readFileSync('supabase/functions/party-api/index.ts','utf8');
+ const from=app.indexOf('function snowContext(){'),code=app.slice(from,app.indexOf('function syncSnow(){'));
+ const run=o=>vm.runInNewContext(code+';snowContext()',{isAdmin:()=>o.route==='admin',tab:o.tab,route:o.route,managementPage:()=>false,snowSeason:()=>o.season!==false,demo:!!o.demo,draft:null,entryPending:false,inNativeSpace:()=>false,state:{currentStreamer:{id:'m1'},streamers:[{id:'m1',slug:'michelle'}]},session:o.player?{playerId:'P1'}:null,admin:o.admin?{streamerSlug:'michelle'}:null,isSuperAdmin:()=>false,me:()=>o.player?{}:null});
+ assert.equal(run({route:'home'}).on,true);assert.equal(run({route:'home'}).kind,'');assert.equal(run({route:'center',player:1}).who,'p:P1');assert.equal(run({route:'center'}).on,false);assert.equal(run({route:'book',player:1}).on,false);assert.equal(run({route:'admin',tab:'queue',admin:1}).who,'s:m1');assert.equal(run({route:'admin',tab:'songs',admin:1}).on,false);assert.equal(run({route:'home',season:false}).on,false);assert.equal(run({route:'home',demo:true}).on,false);assert.equal(run({route:'home',player:1,admin:1}).kind,'player');
+ assert.equal(/innerHTML=[^;]*\b(?:p|q|foe|m)\.(?:name|words)/.test(site.replace(/PARTS\.map\(p=>.*?\.join\(''\)/,'')),false);assert.match(edge,/SNOW_OPS\.has\(b\.op\)\?null:b\.streamer\|\|'papa'/);assert.match(edge,/return respond\(await snowApi\(\)\.handle\(who,b\)\)/);
+});

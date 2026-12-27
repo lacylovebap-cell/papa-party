@@ -4,8 +4,14 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'},SHUER={role:'主播',name:'樹兒'},XIAOBAI={role:'玩家',name:'小白'};
 export const WHATS_NEW=[
- // ── 12/28 批量匯入重做 ──
- {id:'2026-12-28-song-import-streamer',date:'2026-12-28',aud:'streamer',title:'📋 歌單整份貼上就好',parts:[
+ // ── 12/28 玩雪 ──
+ {id:'2026-12-28-snow-player',date:'2026-12-28',aud:'player',title:'⛄ 一起玩雪',parts:[
+  {sub:'主播首頁和玩家中心最下面',text:'左右拖就能滾雪球、堆雪人，怎麼歪都可以，也能自己畫。存檔後大家都看得到，還能留一句話。',by:PAPA},
+  {sub:'打雪仗、按讚、排行榜',text:'到別人的頁面，抓雪球往雪人甩過去。「看全部」裡有堆最多和最多讚。雪下到 1/31。',by:PAPA},
+ ]},
+ // ── 12/28 批量匯入重做、待播頁玩雪 ──
+ {id:'2026-12-28-update-streamer',date:'2026-12-28',aud:'streamer',title:'⛄ 待播頁也能玩雪、📋 歌單整份貼上就好',parts:[
+  {sub:'待播頁最下面',text:'直接拖就能堆，存好的雪人會站在你的首頁，玩家可以按讚、拿雪球砸。',by:PAPA},
   {sub:'歌本的「批量匯入」',text:'自動認歌名歌手、跟共同曲庫比對，有的直接帶好資料，有疑問的才問你，沒有的分批加，貼錯可以整批拿掉。',by:PAPA},
  ]},
  // ── 12/27 跨主播點歌看歌本 ──
