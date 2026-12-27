@@ -5,8 +5,8 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql';
-async function fixture(t){
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql',FISH='202612280012_game_fish_rules.sql';
+async function fixture(t,{fish=false}={}){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
  const rpc=async(name,args=[])=>(await q('select '+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') result',args))[0].result;
@@ -26,6 +26,7 @@ async function fixture(t){
  await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");// 正式站由 202612110003 加上
  await db.exec(migration(GAME));
  await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));await db.exec(migration(HARDER));
+ if(fish)await db.exec(migration(FISH));
  const account=async()=>(await q('insert into papa_accounts default values returning id'))[0].id;
  const p1=await account(),p2=await account(),p3=await account(),boss=await account(),stranger=await account();
  for(const [subject,id] of [[p1,'P1'],[p2,'P2'],[p3,'P3']]){
@@ -57,7 +58,8 @@ async function fixture(t){
  const start=(actor,game,mode='',target='')=>rpc('papa_game_round_start',['space-001',actor,game,mode,target]);
  const finish=(actor,round,score)=>rpc('papa_game_round_finish',['space-001',actor,round,score]);
  const home=actor=>rpc('papa_game_home',['space-001',actor]);
- return {db,q,rpc,start,finish,home,player,manager,p1,p2,p3,stranger,song,link};
+ const hint=(actor,round,seat,kind)=>rpc('papa_game_hint',['space-001',actor,round,seat,kind]);
+ return {db,q,rpc,start,finish,home,hint,player,manager,p1,p2,p3,stranger,song,link};
 }
 const roomsOf=x=>x.own.map(o=>o.r).sort();
 
@@ -299,4 +301,48 @@ test('新玩法也帶愛聽狀態；意象猜歌會用補上的提示詞，一�
  assert.deepEqual(await f.rpc('papa_game_clue_words',[['火焰','雨','雨','夏天'],'火']),['雨','夏天']);
  assert.deepEqual(await f.rpc('papa_game_clue_words',[['月亮','月','海','灣灣'],'月牙灣']),['月亮','海','灣灣'],'歌名裡有的字，一個字也不提示');
  assert.deepEqual(await f.rpc('papa_game_clue_words',[['月牙','海邊','月牙灣風景'],'月牙灣']),['海邊']);
+});
+
+// 12.28-GAME.8 小魚新規則：答對一題 1 條、每 5 題連中多 1 條（一局最多 12 條）、提示花罐子裡的 10 條、不設每天上限。
+test('小魚新規則：一局最多 12 條、太快結算會被壓低、不設每天上限、舊的小魚不動',async t=>{
+ const f=await fixture(t,{fish:true});
+ // 舊算法存的 600 條（假裝是昨天玩的）。
+ await f.q("insert into papa_game_fish(space_id,owner_kind,account_id,amount,reason,created_at) values('space-001','player',$1,600,'round',now()-interval '2 days')",[f.p1]);
+ const aged=async(round,sec)=>f.q("update papa_game_rounds set created_at=now()-($2||' seconds')::interval where id=$1",[round,String(sec)]);
+ let r=await f.start(f.player(),'who','easy');
+ assert.equal((await f.q('select max_score from papa_game_rounds where id=$1',[r.round]))[0].max_score,r.questions.length+Math.floor(r.questions.length/5));
+ assert.deepEqual([r.wallet.balance,r.wallet.cap,r.wallet.hintCost],[600,null,10]);
+ await aged(r.round,120);
+ let out=await f.finish(f.player(),r.round,140);
+ assert.equal(out.awarded,r.questions.length+Math.floor(r.questions.length/5),'舊頁面回報 140 也只記新算法的上限');
+ assert.equal(out.wallet.balance,600+out.awarded,'舊的 600 條不動');
+ const odd=await f.start(f.player(),'who','easy');await assert.rejects(f.finish(f.player(),odd.round,141),/GAME_SCORE_INVALID/);
+ // 一開局就回報：一題至少兩秒。
+ r=await f.start(f.player(),'who','easy');await aged(r.round,7);
+ out=await f.finish(f.player(),r.round,10);assert.equal(out.awarded,3);
+ // 不設每天上限：連玩 40 局都照記。
+ let today=out.wallet.today;
+ for(let n=0;n<40;n++){const x=await f.start(f.player(),'who','easy');await aged(x.round,60);out=await f.finish(f.player(),x.round,12);}
+ assert.ok(out.awarded>=10,'第 40 局還是照記');assert.ok(out.wallet.today>300,'今天賺超過 300 也照記');
+ // 本週榜只算賺的，買提示不扣榜上的數字。
+ const board=(await f.home(f.player())).board.find(x=>x.me);assert.equal(board.fish,out.wallet.today);
+});
+
+test('買提示：花罐子裡的 10 條，不夠不能買，同一題同一種只扣一次，結算後不能再買',async t=>{
+ const f=await fixture(t,{fish:true});
+ const r=await f.start(f.player(f.p2,'P2'),'who','easy'),me=f.player(f.p2,'P2');
+ await assert.rejects(f.hint(me,r.round,0,'hint'),/GAME_FISH_SHORT/,'新玩家罐子是空的');
+ await f.q("insert into papa_game_fish(space_id,owner_kind,account_id,amount,reason) values('space-001','player',$1,25,'round')",[f.p2]);
+ let out=await f.hint(me,r.round,0,'hint');assert.deepEqual([out.spent,out.wallet.balance],[10,15]);
+ out=await f.hint(me,r.round,0,'hint');assert.deepEqual([out.spent,out.wallet.balance],[0,15],'重按不重扣');
+ out=await f.hint(me,r.round,0,'cut');assert.deepEqual([out.spent,out.wallet.balance],[10,5]);
+ await assert.rejects(f.hint(me,r.round,1,'hint'),/GAME_FISH_SHORT/,'剩 5 條買不起');
+ await assert.rejects(f.hint(me,r.round,0,'free'),/GAME_INPUT_INVALID/);
+ await assert.rejects(f.hint(me,r.round,r.questions.length,'hint'),/GAME_INPUT_INVALID/);
+ await assert.rejects(f.hint(f.player(),r.round,1,'hint'),/GAME_ROUND_MISSING/,'別人的局不能扣');
+ await f.q("update papa_game_rounds set created_at=now()-interval '5 minutes' where id=$1",[r.round]);
+ out=await f.finish(me,r.round,4);assert.deepEqual([out.awarded,out.wallet.balance],[4,9]);
+ await assert.rejects(f.hint(me,r.round,2,'place'),/GAME_ROUND_DONE/);
+ const week=(await f.home(me)).board.find(x=>x.me);assert.equal(week.fish,25+4,'榜上只算賺的');
+ for(const role of ['anon','authenticated'])assert.equal((await f.q("select has_function_privilege($1,'public.papa_game_hint(text,jsonb,uuid,integer,text)','execute') ok",[role]))[0].ok,false,'瀏覽器不能直接扣小魚');
 });

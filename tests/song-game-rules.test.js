@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {isRight,gain,tilesFor,spell} from '../src/games.js';
+import {isRight,gain,tilesFor,spell,points,rankName,HINT_COST} from '../src/games.js';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -17,13 +17,16 @@ test('遮字、字卡：要用的字和無關的字全部都在，答案不會�
  }
 });
 
-test('排好的字拼回歌名才算對；選項題看第幾個；提示和排錯各少 3',()=>{
+test('排好的字拼回歌名才算對；選項題看第幾個；答對一題 1 條、連中 5 題多 1 條',()=>{
  const q={b:'月牙灣',mk:'02'};
  assert.equal(spell(q,[0,2],['月','灣']),'月牙灣');assert.equal(spell(q,[0,2],['灣','月']),'灣牙月');assert.equal(spell(q,[0,2],['月']),'月牙');
  for(const game of ['mask','cards']){assert.equal(isRight(game,'',q,'月牙灣'),true);assert.equal(isRight(game,'',q,'灣牙月'),false);assert.equal(isRight(game,'',q,''),false,'看答案不算對');}
  for(const game of ['image','emoji','cat','work','year']){assert.equal(isRight(game,'',{key:0},0),true);assert.equal(isRight(game,'',{key:0},1),false);}
  assert.equal(isRight('sneak','',{in:true},true),true);assert.equal(isRight('who','hard',{own:[{r:'a'},{r:'b'}]},['b','a']),true);
- assert.deepEqual([gain(1,0),gain(1,1),gain(1,2),gain(1,3),gain(1,4),gain(3,0),gain(3,4)],[10,7,4,1,0,15,5]);
+ assert.deepEqual([1,2,3,4,5,6,9,10,11].map(gain),[1,1,1,1,2,1,1,2,1]);
+ assert.equal(HINT_COST,10);
+ assert.deepEqual([points(10,10),points(7,10),points(0,10),points(3,0)],[100,70,0,0]);
+ assert.deepEqual([100,70,40,39].map(rankName),['阿碧認證歌本王','喵喵大偵探','見習小貓','剛睡醒的小貓']);
 });
 
 test('畫面、伺服器、資料庫認得的玩法一樣，伺服器的上限容得下滿分',()=>{
@@ -37,5 +40,7 @@ test('畫面、伺服器、資料庫認得的玩法一樣，伺服器的上限�
  assert.deepEqual(shelves,server.filter(id=>!retired.includes(id)),'其他玩法在選單上都找得到');
  for(const id of shelves)assert.match(ui,new RegExp('\\n '+id+':\\['));
  assert.doesNotMatch(ui,/歌名接龍',|歌名找東西',|S\.game==='(?:chain|find)'/);
- let best=0;for(let streak=1;streak<=10;streak++)best+=gain(streak,0);assert.equal(best,10*10+8*5);
+ // 一局 10 題全對最多 12 條；資料庫的上限（題數＋每 5 題 1 條）要容得下。
+ let best=0;for(let streak=1;streak<=10;streak++)best+=gain(streak);assert.equal(best,12);
+ assert.match(read('supabase/migrations/202612280012_game_fish_rules.sql'),/n\+n\/5\) returning id/);
 });
