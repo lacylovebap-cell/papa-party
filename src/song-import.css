@@ -1,0 +1,100 @@
+/* 12.28-IMP.1 批量匯入歌本。樣子跟著 slim-dialog.css，顏色跟著主播主題（深色、淺色都是）。按了「批量匯入」才下載。 */
+html dialog#dialog#dialog:has(.si){width:min(560px,calc(100vw - 16px))!important}
+html dialog#dialog#dialog .dialog-body:has(>.si)>#dialog-error:empty{display:none}
+html dialog#dialog#dialog .si{display:flex;flex-direction:column;gap:9px;min-width:0}
+/* 第一步：貼上 */
+html dialog#dialog#dialog .si>.si-text{height:clamp(170px,44dvh,400px);min-height:170px;margin:0;padding:12px 14px!important;border:1px solid var(--sl-line)!important;border-radius:16px!important;line-height:1.65;resize:none;overscroll-behavior:contain}
+html dialog#dialog#dialog .si>.si-note{margin:0;padding:0 3px;color:var(--sl-soft);font-size:12.5px;line-height:1.6}
+html dialog#dialog#dialog .si>.si-note>b{color:var(--sl-ink)}
+html dialog#dialog#dialog .si>.si-bad{margin:0;padding:0 3px;color:var(--sl-bad);font-size:12.5px;font-weight:700;line-height:1.5}
+.si>.si-bad:empty{display:none}
+/* 底部按鈕：主要的那顆最大 */
+html dialog#dialog#dialog .si>.si-foot{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0}
+html dialog#dialog#dialog .si-foot>small{flex:1 1 100%;padding:0 3px;font-size:12.5px;font-weight:700;text-align:center}
+html dialog#dialog#dialog .si-foot>button{flex:0 0 auto;min-height:42px!important;margin:0!important;padding:0 16px!important;border:1px solid var(--sl-line)!important;border-radius:14px!important;background:var(--sl-fill)!important;box-shadow:none!important;color:inherit!important;font-size:14px!important;font-weight:700;white-space:nowrap}
+html dialog#dialog#dialog .si-foot>button.primary{flex:1 1 0;border:0!important;background:var(--qp-main)!important;color:#fff!important;box-shadow:0 8px 18px -10px color-mix(in srgb,var(--qp-acc) 85%,#000)!important;font-size:15px!important}
+/* 第二步：四堆，數字就是按鈕 */
+html dialog#dialog#dialog .si>.si-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+html dialog#dialog#dialog .si-tiles>button{display:grid;gap:1px;min-width:0!important;min-height:58px!important;margin:0!important;padding:7px 2px 6px!important;border:1px solid var(--sl-line)!important;border-radius:15px!important;background:var(--sl-fill)!important;box-shadow:none!important;color:inherit!important;text-align:center;transform:none!important}
+html dialog#dialog#dialog .si-tiles>button>b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+html dialog#dialog#dialog .si-tiles>button>span{overflow:hidden;color:var(--sl-soft);font-size:12px;font-weight:700;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+html dialog#dialog#dialog .si-tiles>button.is-hot{border-color:color-mix(in srgb,var(--qp-acc) 58%,var(--qp-text))!important}
+html dialog#dialog#dialog .si-tiles>button:disabled{opacity:.76}
+html dialog#dialog#dialog .si-tiles>button[aria-selected=true]{border-color:transparent!important;background:var(--qp-main)!important;color:#fff!important}
+html dialog#dialog#dialog .si-tiles>button[aria-selected=true]>span{color:#fff}
+html dialog#dialog#dialog .si>.si-hint{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:22px;padding:0 3px;color:var(--sl-soft);font-size:12.5px;line-height:1.55}
+html dialog#dialog#dialog .si-hint>span{flex:1 1 240px;min-width:0}
+html dialog#dialog#dialog .si-hint>span>b{color:var(--sl-ink)}
+html dialog#dialog#dialog .si-hint>button{min-height:32px!important;margin:0!important;padding:0 12px!important;border:1px solid color-mix(in srgb,color-mix(in srgb,var(--qp-acc) 58%,var(--qp-text)) 68%,transparent)!important;border-radius:99px!important;background:color-mix(in srgb,var(--qp-acc) 14%,transparent)!important;box-shadow:none!important;color:var(--sl-ink)!important;font-size:12.5px!important;font-weight:700}
+/* 歌。換一堆看的時候，整個視窗高度固定，不會跳來跳去 */
+html dialog#dialog#dialog .si[data-step=sort]{height:min(calc(100dvh - 150px),690px)}
+html dialog#dialog#dialog .si>.si-list{flex:1 1 0;min-height:150px;overflow:hidden auto;overscroll-behavior:contain;border:1px solid var(--sl-line);border-radius:16px;background:var(--sl-fill);outline:0}
+html dialog#dialog#dialog .si-row{display:flex;align-items:center;gap:8px;min-height:46px;margin:0;padding:5px 10px 5px 12px}
+html dialog#dialog#dialog .si-list>*+*{border-top:1px solid color-mix(in srgb,var(--qp-text) 9%,transparent)}
+html dialog#dialog#dialog .si-row>label{display:flex!important;flex:1 1 0;align-items:center;gap:10px;min-width:0;min-height:36px;margin:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font-size:inherit;cursor:pointer}
+html dialog#dialog#dialog .si-row input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;width:19px;height:19px;min-height:0!important;margin:0;padding:0!important;border:1.5px solid color-mix(in srgb,var(--qp-text) 55%,transparent)!important;border-radius:6px!important;background:none!important;cursor:pointer}
+html dialog#dialog#dialog .si-row input[type=checkbox]:checked{border:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 8.4l2.7 2.7 5.6-6'/%3E%3C/svg%3E") center/100% 100% no-repeat,var(--qp-main)!important}
+html dialog#dialog#dialog .si-row:has(input[type=checkbox]:not(:checked))>:is(label>.si-name,.si-title,input[type=text],select,.si-swap){opacity:.7}
+html dialog#dialog#dialog .si-name{display:block;flex:1 1 0;min-width:0;line-height:1.4;overflow-wrap:anywhere}
+html dialog#dialog#dialog .si-name>b{margin-right:8px;font-size:14.5px;font-weight:700}
+html dialog#dialog#dialog .si-name>small{color:var(--sl-soft);font-size:13px;font-weight:500}
+html dialog#dialog#dialog .si .si-from{display:block;color:var(--sl-soft);font-size:12px;font-weight:500;line-height:1.4}
+html dialog#dialog#dialog .si-row>em{flex:none;color:var(--sl-link);font-size:12px;font-style:normal;font-weight:700}
+html dialog#dialog#dialog .si-mini{flex:none;min-height:30px!important;margin:0!important;padding:0 11px!important;border:1px solid var(--sl-line)!important;border-radius:99px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important;font-weight:700;white-space:nowrap}
+/* 曲庫沒有的：看起來像字，點了就能改 */
+html dialog#dialog#dialog .si-row.si-edit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;padding:7px 10px 7px 12px}
+html dialog#dialog#dialog .si-edit>input[type=checkbox]{grid-row:1/3;align-self:center}
+html dialog#dialog#dialog .si-edit>input[type=text]{width:100%;min-width:0;height:30px;min-height:30px!important;margin:0!important;padding:0 2px!important;border:0!important;border-bottom:1px dashed color-mix(in srgb,var(--qp-text) 24%,transparent)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:14.5px!important}
+html dialog#dialog#dialog .si-edit>input[data-si-title]{grid-area:1/2;font-weight:700}
+html dialog#dialog#dialog .si-edit>input[data-si-artist]{grid-area:2/2;font-size:13.5px!important}
+html dialog#dialog#dialog .si-edit>input[type=text]:focus{border-bottom:1px solid var(--qp-acc)!important;outline:0}
+html dialog#dialog#dialog .si-edit>select{grid-area:1/3;width:auto;min-width:70px;height:30px;min-height:30px!important;margin:0!important;padding:0 22px 0 9px!important;border:1px solid var(--sl-line)!important;border-radius:9px!important;background:linear-gradient(45deg,transparent 50%,currentColor 51%) right 13px top 53%/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 51%) right 8px top 53%/5px 5px no-repeat!important;-webkit-appearance:none;appearance:none;box-shadow:none!important;color:inherit!important;font-size:12.5px!important}
+html dialog#dialog#dialog .si-edit>.si-swap{grid-area:2/3;justify-self:stretch;min-width:0!important;min-height:28px!important;margin:3px 0 0!important;padding:0 8px!important;border:0!important;border-radius:9px!important;background:none!important;box-shadow:none!important;color:var(--sl-link)!important;font-size:15px!important;line-height:1}
+html dialog#dialog#dialog .si-edit>.si-from{grid-column:2/4}
+/* 要看一下的 */
+html dialog#dialog#dialog .si-card{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:11px 10px 12px 13px;border-radius:0;background:none;box-shadow:none}
+html dialog#dialog#dialog .si-card>header{display:flex;align-items:flex-start;gap:8px;margin:0;padding:0;border:0;background:none}
+html dialog#dialog#dialog .si-card>small{color:var(--sl-soft);font-size:12.5px;line-height:1.45}
+html dialog#dialog#dialog .si-card .si-x{flex:none;min-width:34px!important;min-height:28px!important;margin:-3px 0 -3px!important;padding:0 8px!important;border:0!important;border-radius:99px!important;background:none!important;box-shadow:none!important;color:var(--sl-soft)!important;font-size:13px!important;font-weight:700;line-height:1}
+html dialog#dialog#dialog .si-card .si-x[aria-pressed=true]{background:color-mix(in srgb,var(--qp-text) 14%,transparent)!important}
+html dialog#dialog#dialog .si-card.is-off>:is(small,.si-picks),html dialog#dialog#dialog .si-card.is-off .si-name{opacity:.7}
+html dialog#dialog#dialog .si-card.is-set:not(.is-off){background:color-mix(in srgb,var(--qp-acc) 10%,transparent)}
+html dialog#dialog#dialog .si-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+html dialog#dialog#dialog .si-picks>button{flex:0 1 auto;max-width:100%;min-height:36px!important;margin:0!important;padding:5px 14px!important;border:1px solid color-mix(in srgb,color-mix(in srgb,var(--qp-acc) 58%,var(--qp-text)) 68%,transparent)!important;border-radius:12px!important;background:color-mix(in srgb,var(--qp-acc) 12%,transparent)!important;box-shadow:none!important;color:var(--sl-ink)!important;font-size:13.5px!important;font-weight:600;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+html dialog#dialog#dialog .si-picks>button>b{margin-right:6px;font-weight:800}
+html dialog#dialog#dialog .si-picks>button[data-si-own]>b{margin:0 0 0 6px}
+html dialog#dialog#dialog .si-picks>button>i{margin-left:6px;opacity:.85;font-size:12px;font-style:normal}
+html dialog#dialog#dialog .si-picks>button[aria-pressed=true]{border-color:transparent!important;background:var(--qp-main)!important;color:#fff!important}
+html dialog#dialog#dialog .si-picks>input{flex:1 1 118px;width:auto;min-width:0;max-width:260px;height:36px;min-height:36px!important;margin:0!important;padding:0 12px!important;border:1px solid var(--sl-line)!important;border-radius:12px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:14px!important}
+html dialog#dialog#dialog .si-picks>input:focus{border-color:var(--qp-acc)!important}
+/* 清單底下：再看幾首、當成標題略過的行 */
+.si-empty{margin:0;padding:36px 16px;color:var(--sl-soft);font-size:13px;text-align:center}
+html dialog#dialog#dialog .si-list>.si-more{display:block;width:100%;min-height:44px!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--sl-link)!important;font-size:13px!important}
+html dialog#dialog#dialog .si-list>.si-skip{margin:0;padding:0;border-radius:0;background:none}
+html dialog#dialog#dialog .si-skip>summary{min-height:42px;padding:11px 13px;color:var(--sl-soft);font-size:12.5px;line-height:1.5;list-style:none;cursor:pointer}
+.si-skip>summary::-webkit-details-marker{display:none}
+.si-skip>summary::before{content:'▸ '}.si-skip[open]>summary::before{content:'▾ '}
+.si-skip>div{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 10px 4px 26px;font-size:13px}
+.si-skip>div>span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+html dialog#dialog#dialog .si-skip>div>button{flex:none;min-height:30px!important;margin:0!important;padding:0 11px!important;border:1px solid var(--sl-line)!important;border-radius:99px!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:12.5px!important}
+/* 加入中、加好了 */
+html dialog#dialog#dialog .si-going{display:grid;gap:14px;padding:46px 14px 40px;text-align:center}
+html dialog#dialog#dialog .si-going>b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.si-bar{height:12px;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--qp-text) 14%,transparent)}
+.si-bar>i{display:block;height:100%;border-radius:99px;background:var(--qp-main);transition:width .25s}
+html dialog#dialog#dialog .si-done{padding:18px 8px 8px;text-align:left}
+html dialog#dialog#dialog .si-done>b{display:block;margin:0 0 10px;font-size:21px;font-weight:800;text-align:center}
+html dialog#dialog#dialog .si-done>ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+html dialog#dialog#dialog .si-done li{margin:0;padding:10px 13px;border:1px solid var(--sl-line);border-radius:13px;background:var(--sl-fill);color:var(--sl-ink);font-size:13.5px;line-height:1.5}
+html dialog#dialog#dialog .si-rest{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--sl-ink);font-size:13px;font-weight:700}
+html dialog#dialog#dialog .si>.si-undo{align-self:center;min-height:36px!important;margin:0!important;padding:0 12px!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--sl-soft)!important;font-size:12.5px!important;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+/* 手機：輸入框的字至少 16px，蘋果手機點了才不會自己放大；按鈕大一點 */
+@media(pointer:coarse){
+ html dialog#dialog#dialog .si-edit>input[type=text],html dialog#dialog#dialog .si-picks>input{font-size:16px!important}
+ html dialog#dialog#dialog .si-edit>select{font-size:16px!important;min-width:82px}
+ html dialog#dialog#dialog .si-picks>button,html dialog#dialog#dialog .si-picks>input{min-height:40px!important}
+ html dialog#dialog#dialog .si-hint>button{min-height:36px!important}
+ html dialog#dialog#dialog .si-mini{min-height:34px!important}
+}
+/* 橫著拿、很矮的畫面 */
+@media(max-height:520px){html dialog#dialog#dialog .si>.si-text{height:max(150px,calc(100dvh - 270px))}html dialog#dialog#dialog .si[data-step=sort]{height:auto}html dialog#dialog#dialog .si>.si-list{flex:none;height:max(150px,calc(100dvh - 230px))}html dialog#dialog#dialog .si-tiles>button{min-height:46px!important}html dialog#dialog#dialog .si-tiles>button>b{font-size:16px}}

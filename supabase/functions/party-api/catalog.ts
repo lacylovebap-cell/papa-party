@@ -1,6 +1,6 @@
 // Catalog endpoints use targeted service-role queries. Never call load() or add
 // catalog/lyrics rows to the generic platform snapshot or ordinary read view.
-const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide','catalogCheckDevice']);
+const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogImportIndex','catalogImportAdd','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide','catalogCheckDevice']);
 const catalogUuid=(v:any)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const catalogPage=(b:any)=>({limit:Math.max(1,Math.min(50,Math.floor(Number(b.limit)||20))),offset:Math.max(0,Math.min(10000,Math.floor(Number(b.offset)||0)))});
 const catalogActor=(who:any)=>who?.accountId?'verified:'+JSON.stringify({account_id:who.accountId,role:who.role,space_id:who.spaceId||null,actor_streamer_id:who.streamer_id||null,player_id:who.playerId||null}):isSuper(who)?'president':who?.role==='streamer_admin'?'streamer:'+who.streamer_id:'player:'+String(who?.playerId||'anonymous');
@@ -74,6 +74,17 @@ async function catalogOperation(b:any,who:any){
   const selections=b.selections.map((x:any)=>({songId:x.songId,variantId:x.variantId,title:x.title,artist:x.artist}));
   if(selections.some((x:any)=>!catalogUuid(x.variantId)||typeof x.songId!=='string'||x.songId.length>200||typeof x.title!=='string'||typeof x.artist!=='string'))throw Error('匯入關聯不正確');
   return await api('/rest/v1/rpc/papa_catalog_import_link_batch',{room_id:room.id,selections,actor_id:catalogActor(who)});
+ }
+ // 12.28-IMP.1 批量匯入歌本：答案本一次給瀏覽器自己比對，貼幾百首也只讀這一次。
+ if(op==='catalogImportIndex'){
+  if(!isManager(who))throw Error('請先登入主播管理');
+  await catalogRoom(who,b.streamer||who.streamer_id,true);
+  return await api('/rest/v1/rpc/papa_catalog_import_index',{});
+ }
+ if(op==='catalogImportAdd'){
+  if(!isManager(who))throw Error('請先登入主播管理');
+  const room=await catalogRoom(who,b.streamer||who.streamer_id,true);
+  return await api('/rest/v1/rpc/papa_catalog_import_add',{room_id:room.id,items:checkedImportItems(b.items),actor_id:catalogActor(who)});
  }
  if(op==='catalogLinkSong'){
   if(!isManager(who))throw Error('請先登入主播管理');
@@ -344,6 +355,18 @@ async function catalogOperation(b:any,who:any){
  throw Error('未知共同曲庫操作');
 }
 
+// 一批最多 100 首。有曲庫編號的只收編號；沒有的收歌名、歌手和主播自己寫的欄位，其他一律不收。
+function checkedImportItems(items:any){
+ if(!Array.isArray(items)||!items.length||items.length>100)throw Error('一次最多匯入 100 首');
+ const text=(value:any,max:number)=>typeof value==='string'?value.trim().slice(0,max):'',seen=new Set();
+ return items.map((x:any)=>{
+  if(!x||typeof x!=='object'||Array.isArray(x)||!Number.isSafeInteger(x.k)||x.k<0||seen.has(x.k)||x.v!=null&&!catalogUuid(x.v)||x.tags!=null&&(!Array.isArray(x.tags)||x.tags.length>20||x.tags.some((t:any)=>typeof t!=='string')))throw Error('匯入資料不正確');
+  seen.add(x.k);const extra:any={...(x.tags?{tags:x.tags.map((t:any)=>text(t,50)).filter(Boolean)}:{}),...(x.isNew===true?{isNew:true}:{}),...(text(x.murmur,40)?{murmur:text(x.murmur,40)}:{})};
+  if(x.v!=null)return {k:x.k,v:x.v,...extra};
+  const title=text(x.title,200),artist=text(x.artist,200);if(!title||!artist)throw Error('有歌少了歌名或歌手，請補上再加');
+  return {k:x.k,title,artist,lang:text(x.lang,20),type:text(x.type,20),version:text(x.version,120),...extra};
+ });
+}
 function checkedMembership(value:any){if(value===undefined)return 'all';if(!['all','added','missing'].includes(value))throw Error('歌本篩選不正確');return value;}
 function checkedVersionLabel(value:any){if(value===undefined)return '';if(typeof value!=='string'||value.length>120)throw Error('版本名稱不正確');return value;}
 function checkedTagMatch(value:any){if(!['any','all'].includes(value))throw Error('標籤篩選不正確');return value;}

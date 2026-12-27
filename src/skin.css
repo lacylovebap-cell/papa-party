@@ -681,3 +681,10 @@ html dialog#dialog #modal-form>.dialog-actions{flex:0 0 auto;padding-bottom:max(
 html dialog#dialog .entity-results:empty{display:none}
 html dialog#dialog .entity-picker{margin-bottom:2px}
 html dialog#dialog .entity-picker label{margin-bottom:0}
+/* 12.28-IMP.1 批量匯入玩家、冠歌的核對清單：選單撐滿整排，名字被擠成一直排 */
+html dialog#dialog .import-review-row{display:flex;align-items:center;gap:10px}
+html dialog#dialog .import-review-row>.info{flex:1 1 0;min-width:0}
+html dialog#dialog .import-review-row>select{flex:0 0 auto;width:auto!important;min-width:84px;max-width:44%}
+/* 新主播的空歌本：直接放一顆「把整份歌單貼上來」 */
+html #app .sb-first{justify-content:center;margin:-6px 0 22px}
+html #app .sb-first>button{min-height:42px;padding:0 22px;border-radius:14px;font-size:14.5px;font-weight:800}

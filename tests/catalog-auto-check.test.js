@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import {createFullSchemaDb} from './support/full-schema-db.js';
 import {createPostgrestFetch} from './support/postgrest-fetch.js';
 import {loadEdge} from './support/edge-harness.js';
-import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf,readSingerTypes,singerQuery,createSongCheck,traditional} from '../supabase/functions/party-api/song-check.js';
-import {hasSimple,toTraditional} from '../supabase/functions/party-api/han-simple.js';
+import {readSingerTypes,singerQuery,createSongCheck,traditional} from '../supabase/functions/party-api/song-check.js';
+import {judgeSong,bareTitle,sameSinger,nearSinger,tidySinger,singersOf} from '../src/song-match.js';
+import {hasSimple,toTraditional} from '../src/han-simple.js';
 
 // ── 比對文字 ──
 const judge=(title,artist,rows)=>judgeSong({title,artist},rows),kind=(...a)=>judge(...a).kind,first=(...a)=>{const r=judge(...a);return [r.kind,r.options?.[0]?.title,r.options?.[0]?.artist];};
