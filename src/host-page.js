@@ -1,3 +1,4 @@
+// 12.28-SHARE.93 換檔時問「是不是代班」：上一小時是妳主持、這小時班表寫別人，跳一次彈窗；選「是」這小時算妳的（也通知總裁），選「不是」或沒選照班表
 // 12.28-SHARE.92 看板通知：三種聲音（有人點歌提歌「叮咚」、系統提醒「噹噹」、其他新消息「啵」）、按數字按鈕「滴」一聲（可關）、
 //   旁邊浮窗列出剛剛的通知（點一下就消失）、電腦網頁放在後面時分頁標題一直閃；主播主持自己登記的不響。看板開著時推播不另外跳（見 sw.js）
 // 12.28-SHARE.91 看昨天：打烊後看剛結束那晚；麥序不列主持本人；班表空白或班表那位沒來時，算實際開著看板主持（接著上一小時）的人；同一位主持斷開的時段合併一張，活動只帶她實際主持的小時
@@ -830,15 +831,21 @@ async function savePad() {
 function setPad(v) { const ta = $('hc-pad'); if (ta) ta.value = v; store.set('pad-prev@' + view(), v); padInput(v, false); }
 
 // ---------- 臨時換班：班表這小時寫的是別人主持，卻是我在開看板 ----------
+// 12.28-SHARE.93：換檔時問「是不是代班」。上一小時是她主持（班表寫她）、這小時班表寫別人 → 跳一次（每台每小時一次）。
+// 選「是」→ 班表這小時改成她（打卡表算她的，也通知總裁）；選「不是」或一直沒回答 → 照班表算原本那位。換到下一小時還沒回答，彈窗自己收掉
 function checkSwap() {
-  if (!board || !host || document.querySelector('.hc-modal')) return;
-  const hr = hourOf(Date.now()), plan = (board.schedule || {})[String(hr)];
-  if (!plan?.host || plan.host === host) return;
-  const key = 'swap@' + hr + '@' + plan.host;
+  if (!board || !host || pastOK() || frozen || frozenInfo || demo) return;
+  const hr = hourOf(Date.now()), open = document.querySelector('.hc-modal [data-swap-ask]');
+  if (open && Number(open.dataset.swapAsk) !== hr) open.closest('.hc-modal').remove();
+  if (document.querySelector('.hc-modal') || !bizHour(hr)) return;
+  const sch = board.schedule || {}, plan = sch[String(hr)]?.host, before = sch[String(hr - HOUR)]?.host;
+  if (!plan || plan === host || before !== host || !(board.hosts || []).includes(plan)) return;
+  const key = 'swap@' + hr + '@' + plan;
   if (store.get(key, false)) return;
   store.set(key, true);
-  modal('<div class="big">🔄</div><b>' + hh(hr) + ':00 班表是「' + h(plan.host) + '」主持</b><p>這小時換人了嗎？</p>' +
-    '<div class="row2"><button type="button" class="hc-b g" data-close>沒有，我只是看看</button><button type="button" class="hc-b" data-swap="' + new Date(hr).toISOString() + '">是，我接這小時</button></div>');
+  modal('<div class="big">🔄</div><b data-swap-ask="' + hr + '">' + hh(hr) + ':00 班表是「' + h(plan) + '」主持</b><p>妳是不是幫「' + h(plan) + '」代班？</p>' +
+    '<p class="hc-muted" style="font-size:12px">選「是」這小時就算妳的，也會通知總裁；選「不是」或沒選，照班表算「' + h(plan) + '」。</p>' +
+    '<div class="row2"><button type="button" class="hc-b g" data-close>不是，「' + h(plan) + '」有來</button><button type="button" class="hc-b" data-swap="' + new Date(hr).toISOString() + '">是，我代班</button></div>');
 }
 
 // ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
@@ -1044,7 +1051,7 @@ document.addEventListener('click', async e => {
     const mode = picker.mode; picker = null;
     return act({act: mode === 'on' ? 'lineup' : 'unassigned', ids});
   }
-  if ((el = q('[data-swap]'))) { document.querySelector('.hc-modal')?.remove(); const d = await act({act:'swapHost', hour:el.dataset.swap}); if (d) toast('已改成妳主持，也通知總裁了'); return; }
+  if ((el = q('[data-swap]'))) { document.querySelector('.hc-modal')?.remove(); const d = await act({act:'swapHost', hour:el.dataset.swap}); if (d) toast('這小時算妳代班了，也通知總裁了'); return; }
   if (q('[data-sch-open]')) { schText = ''; schStart = null; schGuess = null; schDay = null; schDayGuess = undefined; return schModal(); }
   if (q('[data-sch-add]')) {
     const r = schParse();
@@ -1251,7 +1258,7 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); }
 
 // ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
 const noticeQ = [], noticed = new Set();
