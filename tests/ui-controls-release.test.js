@@ -170,13 +170,13 @@ function crossHarness(){
  const calls=[],controls=[{disabled:false},{disabled:false}],error={textContent:''},results={innerHTML:''},rowNodes=new Map();let modal,readResponder=null,writeResponder=null,refreshes=0;
  const form={gift:false,querySelector:selector=>selector==='#cross-error'?error:selector.startsWith('[data-cross-pair=')?{value:''}:null,querySelectorAll:()=>controls};
  class FormData{constructor(form){this.form=form;}has(name){return name==='gift'&&this.form.gift;}}
- const crossView={key:'',generation:0,page:0,rows:[],total:0,loading:false,error:'',open:false,selected:new Map(),drafts:new Map(),submitted:false};
+ const crossView={key:'',generation:0,page:0,rows:[],total:0,loading:false,error:'',open:false,selected:new Map(),picks:new Map(),drafts:new Map(),submitted:false};
  const ctx=appContext({h,button,FormData,crossView,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'room-current',spaceId:'space1'}},demo:false,draft:null,blank:x=>'<p>'+h(x)+'</p>',check:()=>'',toast:()=>{},
   modal:(title,html)=>{modal={title,html};for(const id of crossView.drafts.keys()){const fields=new Map(['data-cross-query','data-cross-tags','data-cross-song','data-cross-results','data-cross-self'].map(k=>[k,{value:'愛',innerHTML:'',checked:false}]));rowNodes.set(id,{dataset:{crossRow:id},querySelector:selector=>fields.get(selector.slice(1,-1)),querySelectorAll:()=>[]});}},
   $:selector=>selector==='#cross-request-form'?form:selector==='#cross-results'?results:selector==='#dialog'?{open:true}:null,document:{querySelectorAll:()=>[...rowNodes.values()]},refresh:async()=>{refreshes++;},
   api:async body=>{calls.push(json(body));if(body.op==='requestsBatch')return writeResponder?writeResponder(body):{results:body.jobs.map(j=>({streamer:j.streamer,ok:true,count:j.rows.length}))};if(body.op==='playerStreamerSummary')return readResponder?readResponder(body):{rows:[],total:0};return readResponder?readResponder(body):{rows:[{songId:body.streamer+'-song',title:'歌',artist:'演唱者',tags:['甜歌'],creditCost:1}],total:1,tagOptions:['甜歌']};},
  });
- load(ctx,['crossIdentity','crossSummaryHtml','renderCrossStreamers','centerWaitingHtml','loadCrossSummary','openCrossRequest','crossRowElement','renderCrossSong','loadCrossSongs','chooseCrossSong','crossPairOptions']);
+ load(ctx,['crossIdentity','crossSummaryHtml','renderCrossStreamers','centerWaitingHtml','loadCrossSummary','openCrossRequest','crossRowElement','renderCrossSong','loadCrossSongs','setCrossSong','chooseCrossSong','crossPairOptions']);
  vm.runInContext("const crossStatusName={idle:'空閒中',preparing:'準備中',busy:'忙碌中',paused:'暫停點歌'};",ctx);
  return {ctx,crossView,calls,error,results,form,controls,rowNodes,run:code=>run(ctx,code),setRead:fn=>readResponder=fn,setWrite:fn=>writeResponder=fn,get refreshes(){return refreshes;},get modal(){return modal;}};
 }
@@ -184,21 +184,21 @@ const room=(id,status='idle')=>({streamerId:id,slug:id+'-slug',name:'主播 '+id
 function selectRooms(u,rows){for(const r of rows)u.crossView.selected.set(r.streamerId,r);}
 
 test('paused cross-streamers are disabled and refreshed server status removes an old selection',async()=>{
- const u=crossHarness(),a=room('a'),b=room('b','paused');u.crossView.rows=[a,b];u.crossView.selected.set('a',a);
+ const u=crossHarness(),a=room('a'),b=room('b','paused');u.crossView.rows=[a,b];u.crossView.selected.set('a',a);u.crossView.picks.set('a',{songId:'s1',title:'選好的',artist:'歌手'});
  assert.match(u.run('crossSummaryHtml()'),/data-cross-room="b"[^>]*disabled/);
- u.setRead(async()=>({rows:[{...a,status:'paused'},room('b')],total:2}));await u.run('loadCrossSummary(0,true)');assert.equal(u.crossView.selected.has('a'),false);
+ u.setRead(async()=>({rows:[{...a,status:'paused'},room('b')],total:2}));await u.run('loadCrossSummary(0,true)');assert.equal(u.crossView.selected.has('a'),false);assert.equal(u.crossView.picks.has('a'),false,'在歌本選好的歌也一起拿掉');
  selectRooms(u,[{...a,status:'paused'}]);await assert.rejects(u.run("openCrossRequest('saved')"),/暫停點歌/);assert.equal(u.crossView.drafts.size,0);
 });
 
 test('cross-summary responses are bound to player and Space identity',async()=>{
- const u=crossHarness();let finish;u.setRead(()=>new Promise(resolve=>finish=resolve));selectRooms(u,[room('old')]);
+ const u=crossHarness();let finish;u.setRead(()=>new Promise(resolve=>finish=resolve));selectRooms(u,[room('old')]);u.crossView.picks.set('old',{songId:'s1',title:'選好的',artist:'歌手'});
  const pending=u.run('loadCrossSummary(0,true)');u.ctx.session={accountId:'a2',playerId:'p2'};finish({rows:[room('private-old')],total:1});await pending;assert.equal(u.crossView.rows.length,0);
- const next=u.run('loadCrossSummary(0,true)');assert.equal(u.crossView.selected.size,0);finish({rows:[room('fresh')],total:1});await next;assert.equal(u.crossView.rows[0].streamerId,'fresh');
+ const next=u.run('loadCrossSummary(0,true)');assert.equal(u.crossView.selected.size,0);assert.equal(u.crossView.picks.size,0,'換了帳號，選好的歌也清掉');finish({rows:[room('fresh')],total:1});await next;assert.equal(u.crossView.rows[0].streamerId,'fresh');
  u.ctx.state.currentStreamer.spaceId='space2';const spaceRead=u.run('loadCrossSummary(0,true)');assert.equal(u.crossView.rows.length,0);finish({rows:[],total:0});await spaceRead;assert.equal(u.crossView.total,0);
 });
 
 test('cross-song searches use bounded server pages and dice retains selected tags',async()=>{
- const u=crossHarness();selectRooms(u,[room('a')]);await u.run("openCrossRequest('saved')");const d=u.crossView.drafts.get('a');d.tags=['甜歌','新練'];
+ const u=crossHarness();selectRooms(u,[room('a')]);u.crossView.picks.set('a',{songId:'s1',title:'歌本選好的',artist:'歌手'});await u.run("openCrossRequest('saved')");const d=u.crossView.drafts.get('a');assert.equal(d.chosen.songId,'s1','在歌本選好的歌會帶進來');d.tags=['甜歌','新練'];
  await u.run("loadCrossSongs('a',false,2)");const search=u.calls.at(-1);assert.equal(search.op,'playerSongChoices');assert.equal(search.page,2);assert.equal(search.limit,20);assert.equal(search.streamer,'a-slug');assert.deepEqual(search.tags,['甜歌','新練']);
  await u.run("loadCrossSongs('a',true,0)");const dice=u.calls.at(-1);assert.equal(dice.random,true);assert.equal(dice.q,'');assert.equal(dice.limit,1);assert.deepEqual(dice.tags,['甜歌','新練']);assert.equal(d.chosen.songId,'a-slug-song');
  let finish;u.setRead(()=>new Promise(resolve=>finish=resolve));const old=u.run("loadCrossSongs('a',false,0)");u.ctx.session={accountId:'other',playerId:'other'};finish({rows:[{songId:'private-old',title:'old',artist:'old'}],total:1});await old;assert.equal(d.chosen.songId,'a-slug-song');assert.equal(d.rows.some(s=>s.songId==='private-old'),false);

@@ -4,6 +4,10 @@
 // img: assets/whatsnew/ 底下的小圖（webp），可放多張。
 const PAPA={name:'怕怕'},MICHELLE={role:'主播',name:'米雪'},ZIYUN={role:'玩家',name:'紫雲',id:'1974023711'},KAZAMA={role:'主播',name:'風間駿'},SHUER={role:'主播',name:'樹兒'},XIAOBAI={role:'玩家',name:'小白'};
 export const WHATS_NEW=[
+ // ── 12/27 跨主播點歌看歌本 ──
+ {id:'2026-12-27-cross-book-player',date:'2026-12-27',aud:'player',title:'📖 跨主播點歌可以直接看歌本',parts:[
+  {sub:'不用離開也能挑歌',text:'每位主播旁邊多了「📖 歌本」，點開就能翻他的歌本、搜尋、選標籤，選好會自動帶回來。',by:XIAOBAI},
+ ]},
  // ── 12/26 金牌綁學歌 ──
  {id:'2026-12-26-gold-song-streamer',date:'2026-12-26',aud:'streamer',title:'🥇 金牌可以綁學歌了',parts:[
   {sub:'一面金牌學一首',text:'存歌的「🥇 金牌」分成未綁定、已綁定，哪面還沒學一看就知道；歌本、待練區、許願池一起連動。',by:MICHELLE},

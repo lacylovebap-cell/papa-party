@@ -41,10 +41,10 @@ html dialog#dialog .pa-slim .entity-picker{margin:0}
 html dialog#dialog#dialog .pa-slim .entity-results:not(:empty){max-height:min(34dvh,216px);margin:6px 0 0;overflow:auto}
 /* 勾選：小標籤，自己畫的勾跟著主題 */
 html dialog#dialog#dialog .pa-slim .check-row:not(.song-tag-options *):not(.pair-options *){display:inline-flex!important;flex-flow:row wrap;align-items:center;gap:6px;width:auto;min-height:30px;margin:0;padding:0 10px 0 8px;border:1px solid var(--sl-line);border-radius:10px;background:var(--sl-fill);color:var(--sl-ink);font-size:12.5px;font-weight:700;line-height:1.2;cursor:pointer}
-html dialog#dialog#dialog .pa-slim .check-row>input[type=checkbox],html dialog#dialog#dialog .cross-room-option>input{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;width:16px;height:16px;min-height:0;margin:0;padding:0;border:1.5px solid color-mix(in srgb,var(--qp-text) 55%,transparent);border-radius:5px;background:none;cursor:pointer}
-html dialog#dialog#dialog :is(.pa-slim .check-row,.cross-room-option)>input:checked{border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 8.4l2.7 2.7 5.6-6'/%3E%3C/svg%3E") center/100% 100% no-repeat,var(--qp-main)}
+html dialog#dialog#dialog .pa-slim .check-row>input[type=checkbox],html dialog#dialog#dialog .cross-room-option>label>input{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;width:16px;height:16px;min-height:0;margin:0;padding:0;border:1.5px solid color-mix(in srgb,var(--qp-text) 55%,transparent);border-radius:5px;background:none;cursor:pointer}
+html dialog#dialog#dialog :is(.pa-slim .check-row,.cross-room-option>label)>input:checked{border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 8.4l2.7 2.7 5.6-6'/%3E%3C/svg%3E") center/100% 100% no-repeat,var(--qp-main)}
 html dialog#dialog#dialog .pa-slim .check-row:has(>input:checked):not(.song-tag-options *):not(.pair-options *){border-color:color-mix(in srgb,var(--qp-acc) 70%,var(--qp-text));background:color-mix(in srgb,var(--qp-acc) 22%,transparent)}
-html dialog#dialog#dialog :is(.pa-slim .check-row,.cross-room-option)>input:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px;box-shadow:none!important}
+html dialog#dialog#dialog :is(.pa-slim .check-row,.cross-room-option>label)>input:focus-visible{outline:2px solid var(--qp-acc);outline-offset:2px;box-shadow:none!important}
 html dialog#dialog#dialog .pa-slim button:is(.lbl-tip,.action-help){border-color:color-mix(in srgb,var(--sl-link) 60%,transparent)!important;color:var(--sl-link)!important}
 html dialog#dialog .pa-slim .check-row>.lbl-tip{margin-left:-1px!important}
 html dialog#dialog#dialog .pa-slim .check-row>.lbl-tip-text{margin:0 0 7px;padding:5px 9px;white-space:normal}
@@ -102,16 +102,12 @@ html dialog#dialog .cr-bar>small{flex:1 1 auto;min-width:0;padding-left:3px;font
 html dialog#dialog#dialog .cr-link{min-height:28px!important;padding:0 9px!important;border:0!important;border-radius:9px!important;background:none!important;box-shadow:none!important;color:var(--sl-link)!important;font-size:12.5px!important}
 @media(hover:hover){html dialog#dialog#dialog .cr-link:not(:disabled):hover{background:color-mix(in srgb,var(--qp-acc) 16%,transparent)!important}}
 html dialog#dialog#dialog .cross-room-options{display:block;max-height:min(58dvh,430px);margin:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--sl-line);border-radius:16px;background:var(--sl-fill)}
-html dialog#dialog#dialog .cross-room-option{display:flex!important;align-items:center;gap:9px;min-height:46px;margin:0;padding:5px 11px;border:0;border-radius:0;background:none;cursor:pointer;transition:background .15s}
+html dialog#dialog#dialog .cross-room-option{display:flex!important;align-items:center;gap:8px;min-height:46px;margin:0;padding:5px 9px 5px 11px;border:0;border-radius:0;background:none;transition:background .15s}
 html dialog#dialog#dialog .cross-room-option+.cross-room-option{border-top:1px solid color-mix(in srgb,var(--qp-text) 9%,transparent)}
 @media(hover:hover){html dialog#dialog#dialog .cross-room-option:not(.is-off):hover{background:color-mix(in srgb,var(--qp-text) 6%,transparent)}}
 html dialog#dialog#dialog .cross-room-option.is-on{background:color-mix(in srgb,var(--qp-acc) 20%,transparent)}
-html dialog#dialog#dialog .cross-room-option.is-off{cursor:default}
-.cross-room-option.is-off>:is(input,.cr-av){opacity:.45}
-.cr-av{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--qp-acc) 58%,#a02a5c),color-mix(in srgb,var(--qp-acc) 46%,#37186f));color:#fff;font-size:13.5px;font-weight:800;line-height:1}
-html dialog#dialog .cr-av{color:#fff}
-html dialog#dialog .cross-room-option>.cr-av{display:grid;place-items:center;gap:0;flex:none}
-html dialog#dialog#dialog .cross-room-option>.cross-room-description{display:block;flex:1 1 0;min-width:0;color:var(--sl-ink);line-height:1.35}
+.cross-room-option.is-off>label>input{opacity:.45}
+html dialog#dialog#dialog .cross-room-option .cross-room-description{display:block;flex:1 1 0;min-width:0;color:var(--sl-ink);line-height:1.35}
 html dialog#dialog .cross-room-description>:is(b,small){display:block;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html dialog#dialog .cross-room-description>b{font-size:14px}
 html dialog#dialog .cross-room-description>small{font-size:11.5px}
@@ -133,7 +129,6 @@ html dialog#dialog #cross-request-form>.muted{font-size:11.5px;line-height:1.5}
 html dialog#dialog #cross-request-form>.error:empty{display:none}
 html dialog#dialog#dialog .pa-slim .cross-song-row{display:grid;gap:6px;margin:0;padding:9px 10px;border:1px solid var(--sl-line);border-radius:16px;background:var(--sl-fill)}
 .cr-who{display:flex;align-items:center;gap:8px}
-.cr-who .cr-av{width:26px;height:26px;font-size:12px}
 html dialog#dialog#dialog .cr-who h3{flex:1 1 auto;min-width:0;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px!important}
 html dialog#dialog#dialog .cross-song-row [data-cross-song]>:is(p,small){display:block;margin:0;font-size:12.5px;line-height:1.5}
 html dialog#dialog#dialog .cross-song-row [data-cross-song]>p{padding:5px 10px;border-radius:10px;background:color-mix(in srgb,#36c98f 16%,transparent)}

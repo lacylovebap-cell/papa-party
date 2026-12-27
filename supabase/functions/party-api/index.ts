@@ -1013,7 +1013,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(limit)||limit<1||limit>50||page*limit>10000000)throw Error('收藏分頁資料不正確');
   return respond(await api('/rest/v1/rpc/papa_song_favorites_page',{...common,page_limit:limit,page_offset:page*limit}));
  }
- if(b.op==='playerStreamerSummary'||b.op==='playerSongChoices'||b.op==='ownQueuePage'){
+ if(b.op==='playerStreamerSummary'||b.op==='playerSongChoices'||b.op==='playerRoomBook'||b.op==='ownQueuePage'){
   if(who?.role!=='player'||!who.playerId||!who.accountId)throw Error('請先登入玩家');
   const room=await catalogRoom(who,b.streamer||'papa');if((room.spaceId||'space-001')!=='space-001')throw Error('此 Space 的資料頁尚未開放');
   const page=b.page??0,limit=b.limit??20;if(!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(limit)||limit<1||limit>50||page*limit>10000000)throw Error('分頁資料不正確');
@@ -1021,6 +1021,9 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(b.op==='playerStreamerSummary')return respond(await api('/rest/v1/rpc/papa_player_streamer_summary',{requested_space:room.spaceId||'space-001',actor_context:context,page_limit:limit,page_offset:page*limit}));
   if(b.op==='ownQueuePage'){if(limit>20||!['newest','oldest'].includes(b.sort??'newest'))throw Error('待播分頁資料不正確');return respond(await api('/rest/v1/rpc/papa_player_queue_page',{requested_space:room.spaceId||'space-001',actor_context:context,requested_sort:b.sort??'newest',page_limit:limit,page_offset:page*limit}));}
   const q=b.q??'',tags=b.tags??[];if(typeof q!=='string'||q.length>100||!Array.isArray(tags)||tags.length>20||tags.some((t:any)=>typeof t!=='string'||!t||t.length>50)||b.random!==undefined&&typeof b.random!=='boolean')throw Error('歌曲篩選不正確');
+  // 跨主播點歌的「📖 歌本」：往下滑一次讀一批，用第幾首開始，不用頁碼
+  if(b.op==='playerRoomBook'){const offset=b.offset??0;if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw Error('歌本位置不正確');
+   return respond(await api('/rest/v1/rpc/papa_player_room_book',{requested_space:room.spaceId||'space-001',requested_room:room.id,actor_context:context,query_text:q.trim().replaceAll('國語','華語'),tags,page_limit:Math.min(limit,20),page_offset:offset}));}
   return respond(await api('/rest/v1/rpc/papa_player_song_choices',{requested_space:room.spaceId||'space-001',requested_room:room.id,actor_context:context,query_text:q.trim(),tags,page_limit:b.random?1:Math.min(limit,20),page_offset:b.random?0:page*Math.min(limit,20),random_choice:b.random===true}));
  }
  if(b.op==='operationReceipt'){

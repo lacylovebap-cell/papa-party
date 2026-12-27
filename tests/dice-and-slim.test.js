@@ -121,13 +121,16 @@ test('只有骰子的按鈕不能用 filter 或透明度：Safari 會把立體�
  assert.doesNotMatch(read('src/games.css').match(/@keyframes gm-appear\{.*\}/)[0],/opacity/);
 });
 
-function crossHtml(rows,total,page=0){
+function crossHtml(rows,total,page=0,picks=new Map()){
  const line=start=>app.split(/\r?\n/).find(x=>x.startsWith(start)),fn=app.slice(app.indexOf('function crossSummaryHtml(){'),app.indexOf('function renderCrossStreamers(){'));
- const ctx=appContext({h,crossView:{rows,total,page,selected:new Map([['r1',rows[0]]])},button:(label,act,id='',cls='',extra='')=>'<button data-act="'+act+'" data-id="'+id+'" '+extra+'>'+label+'</button>'});
- vm.runInContext(line('const crossStatusName=')+'\n'+line('const crossAvatar=')+'\n'+fn,ctx);return vm.runInContext('crossSummaryHtml()',ctx);
+ const ctx=appContext({h,crossView:{rows,total,page,selected:new Map([['r1',rows[0]]]),picks},songLabel:s=>s.title+'－'+s.artist,button:(label,act,id='',cls='',extra='')=>'<button data-act="'+act+'" data-id="'+id+'" '+extra+'>'+label+'</button>'});
+ vm.runInContext(line('const crossStatusName=')+'\n'+line('const crossBookButton=')+'\n'+fn,ctx);return vm.runInContext('crossSummaryHtml()',ctx);
 }
 test('跨主播點歌：一位一排，狀態一眼看得出來；暫停的不能勾；只有一頁不放頁碼，超過才放',()=>{
  const room=(id,status,extra={})=>({streamerId:id,slug:id,name:'主播<'+id,status,storedCredits:5,waitingCount:0,waitingTitle:'',...extra}),rows=[room('r1','idle',{waitingCount:2,waitingTitle:'慢冷'}),room('r2','paused'),room('r3','preparing')],one=crossHtml(rows,3);
- assert.equal((one.match(/<label class="cross-room-option/g)||[]).length,3);assert.match(one,/data-cross-room="r1" checked/);assert.match(one,/data-cross-room="r2"[^>]*disabled/);assert.match(one,/存歌 5 首 · 待播 2 首：慢冷/);assert.match(one,/cr-state is-paused">暫停點歌/);assert.match(one,/主播&lt;r1/);assert.doesNotMatch(one,/主播<r1|pagination|下一頁/);
+ assert.equal((one.match(/<div class="cross-room-option[ "]/g)||[]).length,3);assert.match(one,/data-cross-room="r1" checked/);assert.match(one,/data-cross-room="r2"[^>]*disabled/);assert.match(one,/存歌 5 首 · 待播 2 首：慢冷/);assert.match(one,/cr-state is-paused">暫停點歌/);assert.match(one,/主播&lt;r1/);assert.doesNotMatch(one,/主播<r1|pagination|下一頁/);
+ // 12.27-BOOK.1 名字前面沒有圓圈字；每位都有「歌本」，暫停點歌的也能看；選好的歌寫在下面，沒勾的不寫
+ assert.doesNotMatch(one,/cr-av|cr-pick/);assert.deepEqual([...one.matchAll(/data-act="crossBook" data-id="(\w+)"/g)].map(m=>m[1]),['r1','r2','r3']);assert.match(one,/aria-label="看主播&lt;r1的歌本"/);
+ const song={title:'<歌>',artist:'歌手'},picked=crossHtml(rows,3,0,new Map([['r1',song],['r3',song]]));assert.equal((picked.match(/cr-pick/g)||[]).length,1);assert.match(picked,/cr-pick">🎵 &lt;歌&gt;－歌手/);
  const many=crossHtml(rows,41,1);assert.match(many,/第 2 頁 · 共 41 位主播/);assert.match(many,/下一頁/);
 });

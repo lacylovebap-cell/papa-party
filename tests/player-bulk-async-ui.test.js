@@ -30,7 +30,7 @@ function ui(){
   }
  }};
  class FormData{constructor(form){this.form=form;}has(key){return this.form.fields.has(key);}get(key){return this.form.fields.get(key);}}
- const crossView={selected:new Map(),drafts:new Map(),submitted:false,rows:[],page:0,total:0,generation:0,key:'',loading:false,error:''};
+ const crossView={selected:new Map(),picks:new Map(),drafts:new Map(),submitted:false,rows:[],page:0,total:0,generation:0,key:'',loading:false,error:''};
  const selectedFavorites=new Set(['s1']),selectedFavoriteRows=new Map([['s1',{songId:'s1',title:'收藏歌',artist:'演唱者',creditCost:1}]]);
  const ctx=appContext({FormData,dialog,crossView,selectedFavorites,selectedFavoriteRows,session:{accountId:'a1',playerId:'p1'},state:{revision:5,currentStreamer:{id:'r1',spaceId:'space-001'}},streamerSlug:'papa',demo:false,draft:null,
   h:value=>String(value??''),button:(label,act)=>'<button data-act="'+act+'">'+label+'</button>',check:()=>'',blank:value=>value,song:()=>null,toast:value=>toasts.push(value),refresh:async()=>{refreshes++;},
@@ -39,7 +39,7 @@ function ui(){
   api:async body=>{calls.push(structuredClone(body));if(body.op==='requestsBatch')return writeResponse(body);if(body.op==='playerStreamerSummary')return {rows:[],total:0};return {rows:[{songId:body.streamer+'-song',title:'可點歌曲',artist:'演唱者',tags:[],creditCost:1}],total:1,tagOptions:[]};},
  });
  vm.runInContext("let favoriteSelectionIdentity=JSON.stringify(['a1','p1','space-001','r1']); const crossStatusName={idle:'空閒中',preparing:'準備中',busy:'忙碌中',paused:'暫停点歌'};",ctx);
- vm.runInContext(['modal','favoritesIdentity','requestSelectedFavorites','favoritePairOptions','crossIdentity','crossSummaryHtml','centerWaitingHtml','renderCrossStreamers','loadCrossSummary','openCrossRequest','crossRowElement','resetConfirmedCrossBatch','renderCrossSong','loadCrossSongs','chooseCrossSong','crossPairOptions'].map(declaration).join('\n'),ctx);
+ vm.runInContext(['modal','favoritesIdentity','requestSelectedFavorites','favoritePairOptions','crossIdentity','crossSummaryHtml','centerWaitingHtml','renderCrossStreamers','loadCrossSummary','openCrossRequest','crossRowElement','resetConfirmedCrossBatch','renderCrossSong','loadCrossSongs','setCrossSong','chooseCrossSong','crossPairOptions'].map(declaration).join('\n'),ctx);
  const run=code=>vm.runInContext(code,ctx);
  return {ctx,dialog,crossView,calls,toasts,selectedFavorites,selectedFavoriteRows,run,setWrite:fn=>writeResponse=fn,get current(){return current;},get closed(){return closed;},get refreshes(){return refreshes;},async favorite(kind='saved'){await run("requestSelectedFavorites('"+kind+"')");return current.form;},async cross(id='a'){crossView.selected.clear();crossView.selected.set(id,room(id));await run("openCrossRequest('saved')");run("chooseCrossSong('"+id+"','"+id+"-slug-song')");return current.form;}};
 }

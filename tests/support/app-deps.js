@@ -19,10 +19,11 @@ function constArrow(name){
 }
 const songArtistLabel=new Function('return '+constArrow('songArtistLabel'))();
 const songLabel=new Function('songArtistLabel','return '+constArrow('songLabel'))(songArtistLabel);
-const crossAvatar=new Function('h','return '+constArrow('crossAvatar'))(x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const crossBookButton=new Function('h','button','return '+constArrow('crossBookButton'))(esc,(label,act,id='',cls='',extra='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" data-id="'+esc(id)+'" '+extra+'>'+label+'</button>');
 
 export const appDeps={
- songArtistLabel,songLabel,crossAvatar,diceHtml,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
+ songArtistLabel,songLabel,crossBookButton,diceHtml,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
  // 下面是畫面狀態的預設值：測試沒特別指定時，用一般玩家、沒有篩選的狀態。
  publicRouteContext:null,songUntaggedOnly:false,catalogPageBusy:false,
  managementPage:()=>false,balAfterLedger:()=>'',queueBal:()=>'',queueHostNoteLine:()=>'',
