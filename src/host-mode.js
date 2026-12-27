@@ -1,6 +1,7 @@
-// 12.28-HOST.20 氣泡裡的看板要響聲音（叮咚、噹噹、啵、按鍵滴）：由 PA Party 這邊響，因為點的是 PA Party 畫面，瀏覽器只准被點過的畫面出聲
+// 12.28-HOST.20 主持專用音效（叮咚、噹噹、啵、按鍵滴）另外響，PA Party 原本的音效照舊不變（怕怕要分得出是主持的還是 PA Party 的）。
+//   氣泡裡的看板要響時由這邊響，因為點的是 PA Party 畫面，瀏覽器只准被點過的畫面出聲
 // 12.28-HOST.19 這台的 PA Party 通知沒開：氣泡上方一條紅色提醒＋「開啟通知」（主持通知要靠 PA Party 原本的推播）
-// 12.28-HOST.18 氣泡打開時，裡面的看板自己響三種聲音；PA Party 原本的通知聲先不響主持通知（免得響兩次），氣泡收起來就照常響、照常推播。
+// 12.28-HOST.18（已取消：PA Party 原本的音效不再讓給看板）
 // 12.26-HOST.17 待播多一顆「🎲 活動」（聲瑪才有）：主播自己也能登記、查看誰有什麼，跟主持看板的「活動」同一份。
 // 12.15-HOST.16 省流量：氣泡關起來時裡面的看板暫停連線，開著時這邊改 30 秒抓一次（看板自己會抓）。
 // 12.15-HOST.13 氣泡上方改成「誰主持 幾點–幾點 改時段」（看板傳上來），拿掉下播時間。
@@ -360,8 +361,8 @@ export function createHostMode({document, apikey, token, active, toast = () => {
     : pushSt === 'denied' ? '<div class="host-push-warn" role="alert">⚠️ 這台把 PA Party 的通知封鎖了，要到手機或瀏覽器的設定打開，主持通知才收得到</div>'
     : pushSt === 'unsupported' ? '<div class="host-push-warn" role="alert">⚠️ 這個瀏覽器收不到通知，蘋果手機要從主畫面的 PA Party 打開</div>' : '';
   document.addEventListener('click', e => { if (e.target.closest?.('[data-host-push-on]')) setTimeout(checkPush, 4000); });
-  function open() { mount(); checkPush(); document.documentElement.dataset.hostOpen = '1'; panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
-  function close() { delete document.documentElement.dataset.hostOpen; if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
+  function open() { mount(); checkPush(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
+  function close() { if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
 
   let checked = false;
   function sync() {
