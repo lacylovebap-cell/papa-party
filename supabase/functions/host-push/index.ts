@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     const { data: sec } = await db.from("papa_notice_config").select("value").eq("id", "host_push_secret").maybeSingle();
     if (!sec?.value || req.headers.get("x-host-push") !== sec.value) return json({ error: "forbidden" }, 403);
-    if (b.op === "test") return json(await testPush(db, String(b.kind || ""), String(b.title || ""), String(b.body || "")));
+    if (b.op === "test") return json(await testPush(db, String(b.kind || ""), String(b.title || ""), String(b.body || ""), String(b.target || "both")));
     if (b.op === "remind") return json(await remindNow(db, String(b.at || "")));
     return json(await pushNew(db, Number(b.id)));
   } catch (e) {

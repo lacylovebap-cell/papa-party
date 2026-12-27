@@ -39,11 +39,17 @@ export async function pushNew(db: any, id: number) {
   const songs = items.map((i: any) => "《" + String(i?.title ?? "").slice(0, 20) + "》").join("");
   const who = String(e.target_player_name_snapshot || e.actor_display_name_snapshot || "有人").slice(0, 12);
   const verb = a.kind === "saved" ? "提了" : "點了";
-  const name = String(me?.display_name || me?.slug || "主播").slice(0, 12);
+  const full = String(me?.display_name || me?.slug || "主播"), name = full.slice(0, 12);
+  // 12.28-SHARE.96 只響一次：主持自己的歌，PA Party 原本的推播已經會推（她的 PA Party 有開推播的話），看板不再重複推
+  if (full === hosts[0]) {
+    const { count } = await db.from("papa_push_subscriptions").select("id", { count: "exact", head: true }).eq("streamer_id", e.streamer_id).eq("recipient", "__admin__");
+    if ((count ?? 0) > 0) return { skipped: "own-party" };
+  }
   const keys = await vapidKeys(db);
   if (!keys) return { skipped: "vapid" };
   // kind：看板用來決定響哪一種聲音（song＝有人點歌提歌、popup＝系統提醒）
-  const payload = JSON.stringify({ id: "host-" + e.id, kind: "song", title: "🎤 " + name + " 有人" + (a.kind === "saved" ? "提歌" : "點歌"), body: who + " " + verb + " " + songs, url: "./", expiresAt: Date.now() + 30 * 60e3 });
+  // name：主播全名，同一台的 PA Party 推播、看板、氣泡用「song:主播名」認同一件事（只響一次）
+  const payload = JSON.stringify({ id: "host-" + e.id, kind: "song", name: full, title: "🎤 " + name + " 有人" + (a.kind === "saved" ? "提歌" : "點歌"), body: who + " " + verb + " " + songs, url: "./", expiresAt: Date.now() + 30 * 60e3 });
   return { sent: await sendAll(db, subs as any[], payload, keys) };
 }
 
@@ -68,14 +74,24 @@ const REMIND: Record<string, [string, string]> = {
   "00": ["🕐 換檔了，記得填收益", "請到主持看板填上一檔的收益。"],
 };
 // 測試（怕怕要的）：只推給怕怕自己的裝置（看板網頁登記成「怕怕」的＋PA Party 怕怕帳號），標明是測試，不動任何點歌、麥序、打卡表
-export async function testPush(db: any, kind: string, title: string, body: string) {
+// 12.28-SHARE.96 target：board＝只推主持看板、party＝只走 PA Party 的主持通知、both＝兩邊一起（測「只響一次」）。
+//   測試用的主播名是「測試主播」（當成別的主播的事，才會響主持音效）
+export async function testPush(db: any, kind: string, title: string, body: string, target = "both") {
   if (!["song", "popup", "other"].includes(kind)) return { skipped: "kind" };
+  if (!["board", "party", "both"].includes(target)) return { skipped: "target" };
   const keys = await vapidKeys(db);
-  const id = "test-" + kind + "-" + Date.now();
-  const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("host", "怕怕");
-  const sent = keys && subs?.length ? await sendAll(db, subs, JSON.stringify({ id, kind, test: true, title: String(title).slice(0, 60), body: String(body).slice(0, 200), url: "./", expiresAt: Date.now() + 10 * 60e3 }), keys) : 0;
-  const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: "怕怕", recipient: "__admin__", type: "host", level: 1, body: "趴趴踢｜" + String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
-  return { web: subs?.length ?? 0, sent, app: !error };
+  const id = "test-" + kind + "-" + Date.now(), name = "測試主播";
+  let web = 0, sent = 0, app = false;
+  if (target !== "party") {
+    const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("host", "怕怕");
+    web = subs?.length ?? 0;
+    if (keys && web) sent = await sendAll(db, subs as any[], JSON.stringify({ id, kind, name, test: true, title: String(title).slice(0, 60), body: String(body).slice(0, 200), url: "./", expiresAt: Date.now() + 10 * 60e3 }), keys);
+  }
+  if (target !== "board") {
+    const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: name, recipient: "__admin__", type: "host", level: 1, body: "趴趴踢｜" + String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
+    app = !error;
+  }
+  return { target, web, sent, app };
 }
 
 export async function remindNow(db: any, at: string) {

@@ -1,4 +1,4 @@
-// 主持看板推播（只管推播，不快取任何東西）
+// 主持看板推播（只管推播，不快取任何東西；只在 Cache 記「這件事響過了沒」）
 // 12.28-ALERT.1 看板開著、正在畫面上：不跳系統通知（免得跟看板自己的聲音響兩次），改叫看板馬上更新、自己響聲音；
 //   看板在背景、手機鎖屏：照樣跳系統通知，同時叫開著的看板更新，回來時旁邊浮窗會列出剛剛的。蘋果手機規定每次都要跳，所以一律跳。
 self.addEventListener('install', () => self.skipWaiting());
@@ -13,23 +13,41 @@ const ask = (c, msg) => new Promise(res => {
     c.postMessage(msg, [ch.port2]);
   } catch { res(null); }
 });
+// 12.28-SHARE.96 只響一次：PA Party 的推播（主持類）和這裡的推播可能同時到同一台。
+//   大家共用同一本「這件事響過了沒」（Cache），通知也用同一個標籤（後到的蓋掉先到的、不出聲），所以同一件事只響一次、只留一則。
+//   開著的畫面（看板、PA Party）都先問：誰已經自己響了，系統通知就不出聲。
+const HOST_TTL = { song: 45e3, other: 45e3, popup: 150e3 };
+async function hostClaim(key, kind) {
+  const run = async () => {
+    try {
+      const c = await caches.open('papa-host-ring'), u = '/__papa-host-ring/' + encodeURIComponent(key), r = await c.match(u);
+      if (r && Date.now() - Number(await r.text()) < (HOST_TTL[kind] || 45e3)) return false;
+      await c.put(u, new Response(String(Date.now()))); return true;
+    } catch { return true; }
+  };
+  try { if (self.navigator?.locks) return await self.navigator.locks.request('papa-host-ring', run); } catch {}
+  return run();
+}
 self.addEventListener('push', e => e.waitUntil((async () => {
   let d; try { d = e.data?.json(); } catch { return; }
   if (!d || typeof d.body !== 'string' || !d.body) return;
   if (d.expiresAt && Date.now() > d.expiresAt) return;
+  const kind = ['song', 'popup', 'other'].includes(d.kind) ? d.kind : 'song', name = String(d.name || '').slice(0, 40);
+  const key = kind === 'popup' ? 'popup' : kind + ':' + name;
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const mine = list.filter(c => c.url.startsWith(self.registration.scope));
-  const msg = { type: 'papa-host-push', kind: d.kind || 'song', id: d.id, test: !!d.test, title: String(d.title || ''), body: String(d.body || '') };
-  // 在 PA Party 主持氣泡裡的（embed=1）只叫它更新，不算：氣泡可能收著，PA Party 自己的通知會響
-  for (const c of mine) if (/[?&]embed=1/.test(c.url)) { try { c.postMessage(msg); } catch {} }
-  const boards = mine.filter(c => !/[?&]embed=1/.test(c.url));
-  const acks = await Promise.all(boards.map(c => ask(c, msg)));
+  const msg = { type: 'papa-host-push', kind, key, name, id: d.id, test: !!d.test, title: String(d.title || ''), body: String(d.body || '') };
+  // 在 PA Party 主持氣泡裡的（embed=1）只叫它更新：外面的 PA Party 畫面會回答
+  const isEmbed = c => /[?&]embed=1/.test(c.url);
+  for (const c of list) if (isEmbed(c)) { try { c.postMessage(msg); } catch {} }
+  const pages = list.filter(c => !isEmbed(c));
+  const acks = await Promise.all(pages.map(c => ask(c, msg)));
   const played = acks.some(a => a && a.played);
-  const seen = boards.some(c => c.visibilityState === 'visible' && c.focused !== false);
-  if (!IOS && seen && played) return; // 看板開著在畫面上，已經自己響、浮窗也有了
+  const seen = pages.some((c, i) => acks[i]?.played && c.visibilityState === 'visible' && c.focused !== false);
+  const first = await hostClaim(key, kind); // 畫面已經響了、或 PA Party 的推播先到了 → 不是第一個
+  if (!IOS && seen && played) return; // 開著在畫面上，已經自己響、浮窗也有了
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
   await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
-    body: d.body.slice(0, 300), tag: String(d.id || Date.now()), renotify: true, silent: !IOS && played,
+    body: d.body.slice(0, 300), tag: 'papa-host:' + key, renotify: first && !played, silent: !IOS && (played || !first),
     icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope },
   });
 })()));

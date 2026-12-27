@@ -24,6 +24,26 @@ function boundedNoticeUrl(input){
   return url.href;
  }catch{return null;}
 }
+// 12.28-HOST.21 只響一次：「主持」類通知（勾了主持才有；🎙️ 有人點歌／取消、⏰⏳🕐 系統提醒）可能跟主持看板的推播同時到。
+// 跟 /sm/host/sw.js 共用「這件事響過了沒」和通知標籤，並先問開著的畫面誰已經響了。PA Party 其他通知完全不變。
+const HOST_TTL={song:45e3,other:45e3,popup:150e3};
+const HOST_IOS=/iphone|ipad|ipod|macintosh/i.test(self.navigator?.userAgent||'')&&/safari/i.test(self.navigator?.userAgent||'')&&!/chrome|crios|edg|firefox/i.test(self.navigator?.userAgent||'');
+function hostNotice(data){
+ const b=String(data.body||'').replace(/^趴趴踢｜/,'').replace(/^【[^】]*】\s*/,'');if(!/^(🎙️|🎙|⏰|⏳|🕐)/.test(b))return null;
+ const kind=/^(⏰|⏳|🕐)/.test(b)?'popup':/取消|跨檔/.test(b)?'other':'song',name=String(data.title||'').replace(/^PA • PARTY · /,'').trim().slice(0,40);
+ return{kind,name,key:kind==='popup'?'popup':kind+':'+name};
+}
+async function hostClaim(key,kind){const run=async()=>{try{const c=await caches.open('papa-host-ring'),u='/__papa-host-ring/'+encodeURIComponent(key),r=await c.match(u);if(r&&Date.now()-Number(await r.text())<(HOST_TTL[kind]||45e3))return false;await c.put(u,new Response(String(Date.now())));return true;}catch{return true;}};try{if(self.navigator?.locks)return await self.navigator.locks.request('papa-host-ring',run);}catch{}return run();}
+const hostAsk=(c,msg)=>new Promise(res=>{try{const ch=new MessageChannel(),t=setTimeout(()=>res(null),1500);ch.port1.onmessage=e=>{clearTimeout(t);res(e.data||null);};c.postMessage(msg,[ch.port2]);}catch{res(null);}});
+async function hostPush(data,url,hn){
+ const list=await self.clients.matchAll({type:'window',includeUncontrolled:true}),msg={type:'papa-host-push',kind:hn.kind,key:hn.key,name:hn.name,id:data.id,title:String(data.title||''),body:String(data.body||'')};
+ const isEmbed=c=>/[?&]embed=1/.test(c.url);for(const c of list)if(isEmbed(c)){try{c.postMessage(msg);}catch{}}
+ const pages=list.filter(c=>!isEmbed(c)),acks=await Promise.all(pages.map(c=>hostAsk(c,msg))),played=acks.some(a=>a&&a.played);
+ const seen=pages.some((c,i)=>acks[i]?.played&&c.visibilityState==='visible'&&c.focused!==false),first=await hostClaim(hn.key,hn.kind);
+ if(!HOST_IOS&&seen&&played)return;
+ const quiet=data.silent===true||!HOST_IOS&&(played||!first);
+ await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:'papa-host:'+hn.key,renotify:!quiet,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
+}
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{event.waitUntil((async()=>{
@@ -35,6 +55,7 @@ self.addEventListener('push',event=>{event.waitUntil((async()=>{
  const target=data.link==null?null:noticeTarget(data.link);if(data.link!=null&&!target)return;
  const url=boundedNoticeUrl(target?noticeTargetPath(target):data.url||'./');if(!url)return;
  const existing=await self.registration.getNotifications({tag:data.id});if(existing.length)return;
+ const hn=hostNotice(data);if(hn){await hostPush(data,url,hn);return;}
  const cancelled=target?.entityType==='cancel'||new URL(url).searchParams.get('entityType')==='cancel';
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:data.id,data:{url,medalBody:target?.entityType==='achievement'||new URL(url).searchParams.get('entityType')==='achievement'?data.body.slice(0,200):''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(cancelled||data.silent===true?{silent:true}:{})});
 })());});

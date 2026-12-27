@@ -14,6 +14,50 @@ const SND = {
 };
 const MAX_CARDS = 3;
 
+// 12.28-SHARE.96「只響一次」：同一台裝置上，網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播，
+//   同一件事只響一種聲音、只跳一則通知。大家共用同一本「這件事響過了沒」（瀏覽器的 Cache，推播背景程式也看得到）。
+//   一件事的認法：有人點歌／提歌＝song:主播名、取消或跨檔＝other:主播名、系統提醒＝popup（同一個時間點只有一則）。
+const RING_CACHE = 'papa-host-ring', PARTY_LS = 'papa-host-party';
+const RING_TTL = {song: 45e3, other: 45e3, popup: 150e3};
+export const hostKey = (kind, name) => kind === 'popup' ? 'popup' : kind + ':' + String(name || '').trim();
+// PA Party 裡「主持」類通知的文字 → 哪一種聲音（跟 sw.js 同一套）
+export function noticeKind(body) {
+  const b = String(body || '').replace(/^趴趴踢｜/, '').replace(/^【[^】]*】\s*/, '');
+  if (/^(⏰|⏳|🕐)/.test(b)) return 'popup';
+  return /取消|跨檔/.test(b) ? 'other' : 'song';
+}
+// 搶「這件事由我響」：搶到才響；別人（別的分頁、推播）已經響過就不響。回傳 true＝搶到
+export async function claimRing(key, kind, dry = false) {
+  const ttl = RING_TTL[kind] || 45e3, url = '/__papa-host-ring/' + encodeURIComponent(key);
+  const run = async () => {
+    try {
+      if (typeof caches === 'undefined') throw 0;
+      const c = await caches.open(RING_CACHE), r = await c.match(url);
+      if (r && Date.now() - Number(await r.text()) < ttl) return false;
+      if (!dry) await c.put(url, new Response(String(Date.now())));
+      return true;
+    } catch {
+      try {
+        const m = JSON.parse(localStorage.getItem(RING_CACHE) || '{}');
+        if (m[key] && Date.now() - m[key] < ttl) return false;
+        if (!dry) { m[key] = Date.now(); for (const k in m) if (Date.now() - m[k] > 300e3) delete m[k]; localStorage.setItem(RING_CACHE, JSON.stringify(m)); }
+      } catch {}
+      return true;
+    }
+  };
+  try { if (navigator.locks && !dry) return await navigator.locks.request(RING_CACHE, run); } catch {}
+  return run();
+}
+// PA Party 開在這台嗎（PA Party 每 30 秒報一次）：自己的歌交給 PA Party 響原本的音效
+export function partyHere(name) {
+  try {
+    const p = JSON.parse(localStorage.getItem(PARTY_LS) || 'null');
+    if (!p || Date.now() - p.at > 100e3 || !name || p.name !== name) return false;
+    return !!(p.vis || p.sub); // 開在畫面上會自己響；放在後面但這台有 PA Party 推播，系統通知會響
+  } catch { return false; }
+}
+export function partyBeat(info) { try { localStorage.setItem(PARTY_LS, JSON.stringify({...info, at: Date.now()})); } catch {} }
+
 // 合成聲音（看板和 PA Party 主持氣泡共用）：要先點過畫面才准出聲，第一次點畫面時就準備好
 export function createSound() {
   let ac = null;
@@ -40,10 +84,18 @@ export function createSound() {
     }
     return true;
   }
-  return {tone, unlock, get ready() { return !!ac && ac.state === 'running'; }};
+  const ready = () => !!ac && ac.state === 'running';
+  // 一件事只響一次：這台已經有人響過就不響；這一頁還不能出聲（沒點過）就不搶，讓別人或系統通知響
+  async function ringOnce(key, kind) {
+    if (!ready()) { ctx(); if (!ready()) return (await claimRing(key, kind, true)) ? 'mute' : 'dup'; }
+    if (!(await claimRing(key, kind))) return 'dup';
+    tone(kind); return 'played';
+  }
+  return {tone, unlock, ringOnce, get ready() { return ready(); }};
 }
 
-export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, esc = s => String(s ?? '')} = {}) {
+// own(主播名)：這首是不是這台主持自己的歌、而且 PA Party 會在這台響（是的話看板不響，交給 PA Party 原本的音效）
+export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, own = () => false, esc = s => String(s ?? '')} = {}) {
   let base = null, items = [], flashTimer = 0, flashOn = false, origTitle = '', titleText = '';
   const snd = createSound();
   let keyOn = true; try { keyOn = localStorage.getItem(LS_KEY) !== '0'; } catch {}
@@ -54,11 +106,26 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
     if (embed) { try { parent.postMessage({type: 'papa-host-sound', kind}, location.origin); return true; } catch { return false; } }
     return snd.tone(kind);
   }
+  // 12.28-SHARE.96 響一件事（keys：這次有哪幾件事，例如兩位主播同時有人點歌）：整台只響一次。
+  //   在氣泡裡交給外面的 PA Party 去搶；自己的歌（names 對到 own）不響。回傳 Promise：'played' 響了／'dup' 別人響過／'mute' 沒響
+  async function ringKeys(kind, items) {
+    if (!soundOn()) return 'mute';
+    if (embed) { try { parent.postMessage({type: 'papa-host-sound', kind, items}, location.origin); } catch {} return 'played'; }
+    const mine = items.filter(it => !(kind !== 'popup' && own(it.name)));
+    if (!mine.length) return 'dup';
+    let res = 'dup';
+    for (const it of mine) {
+      const r = await snd.ringOnce(hostKey(kind, it.name), kind);
+      if (r === 'played') return 'played'; // 一次只響一聲；其他幾件也算這一聲（下面不再響）
+      if (r === 'mute') res = 'mute';
+    }
+    return res;
+  }
   // 看板放在後面、這台又開了系統推播：交給系統通知響，看板不另外響（免得兩次）
-  function ring(kind) {
-    if (!soundOn()) return;
-    if (document.hidden && pushOn()) return;
-    tone(kind);
+  function ring(kind, items = [{name: ''}]) {
+    if (!soundOn()) return Promise.resolve('mute');
+    if (!embed && document.hidden && pushOn()) return Promise.resolve('mute');
+    return ringKeys(kind, items);
   }
   function key() { if (keyOn) tone('key'); }
   function setKey(on) { keyOn = !!on; try { localStorage.setItem(LS_KEY, keyOn ? '1' : '0'); } catch {} paint(); if (keyOn) tone('key'); }
@@ -121,7 +188,7 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   function track(feed, show = () => true) {
     const now = new Map(feed.map(f => [keyOf(f), f]));
     if (!base) { base = new Map([...now].map(([k, f]) => [k, f.verb])); return; }
-    let song = 0, other = 0;
+    const song = [], other = [];
     for (const [k, f] of now) {
       const was = base.get(k);
       if (was === f.verb) continue;
@@ -131,30 +198,33 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
       if (was == null && (f.verb === 'live' || f.verb === 'pull')) {
         if (f.by === 'staff') continue; // 主播、主持幫忙登記的不通知
         if (expect > 0 && Date.now() - expectAt < 90e3) { expect--; continue; } // 推播剛報過這首（已響、已進浮窗）
-        song++; add('song', (f.streamer || '主播') + ' 有人' + (f.verb === 'pull' ? '提歌' : '點歌'), (f.who || '有人') + ' ' + (f.verb === 'pull' ? '提了' : '點了') + ' ' + songs, 'f:' + k);
+        song.push({name: f.streamer || ''}); add('song', (f.streamer || '主播') + ' 有人' + (f.verb === 'pull' ? '提歌' : '點歌'), (f.who || '有人') + ' ' + (f.verb === 'pull' ? '提了' : '點了') + ' ' + songs, 'f:' + k);
       } else if (f.verb === 'cancel') {
         if (f.cancelBy === 'staff' || (was == null && f.by === 'staff')) continue; // 主播、主持自己取消的不通知
-        other++; add('other', (f.streamer || '主播') + ' 有人取消', (f.who || '有人') + ' 取消了 ' + songs, 'c:' + k);
+        other.push({name: f.streamer || ''}); add('other', (f.streamer || '主播') + ' 有人取消', (f.who || '有人') + ' 取消了 ' + songs, 'c:' + k);
       } else if (f.verb === 'carry' && was != null) {
-        other++; add('other', (f.streamer || '主播') + ' 跨檔唱完', songs, 'x:' + k);
+        other.push({name: f.streamer || ''}); add('other', (f.streamer || '主播') + ' 跨檔唱完', songs, 'x:' + k);
       }
     }
-    if (song) { lastSongAt = Date.now(); ring('song'); } else if (other) ring('other');
+    if (song.length) { lastSongAt = Date.now(); ring('song', song); } else if (other.length) ring('other', other);
   }
   // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響；伺服器推來的同一則不重複
   const hourKey = () => { const d = new Date(); return d.getDate() + '-' + d.getHours(); };
-  function popup(title, body) { if (add('popup', title, body || '', 'p:' + title + ':' + hourKey())) ring('popup'); }
+  const popupId = title => 'p:' + title + ':' + hourKey();
+  function popup(title, body) { if (add('popup', title, body || '', popupId(title))) ring('popup'); }
   // 推播到了（12.28）：看板自己響這一種聲音、進浮窗，放在後面也響（系統通知就改成不出聲，見 sw.js）。回傳有沒有響
   let expect = 0, expectAt = 0, lastSongAt = 0;
-  function fromPush(kind, title, body, id) {
+  // 12.28-SHARE.96 推播帶來主播名（name）：同一件事整台只響一次。回傳 Promise<boolean>：這台已經響了（看板響的或別人響過）
+  async function fromPush(kind, title, body, id, name = '') {
     if (!SND[kind] || kind === 'key') return false;
     if (kind === 'song' && Date.now() - lastSongAt < 20e3) return true; // 看板自己剛響過這首
-    const added = add(kind, title || '', body || '', kind === 'popup' ? 'p:' + title + ':' + hourKey() : 'push:' + id);
-    if (!added) return true;
+    if (kind !== 'popup' && own(name)) return true; // 自己的歌：PA Party 響
+    add(kind, title || '', body || '', kind === 'popup' ? popupId(title) : 'push:' + id);
     if (kind === 'song') { expect++; expectAt = Date.now(); }
-    return soundOn() ? tone(kind) : false;
+    if (!soundOn()) return false;
+    return (await ringKeys(kind, [{name}])) !== 'mute';
   }
-  const notify = (kind, title, body, id) => fromPush(kind, title, body, id);
+  const notify = (kind, title, body, id, name) => fromPush(kind, title, body, id, name);
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();

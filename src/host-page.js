@@ -1,3 +1,4 @@
+// 12.28-SHARE.96 只響一次：網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播全開，同一件事整台只響一種聲音、只跳一則；主持自己的歌交給 PA Party 原本的音效
 // 12.28-SHARE.95 PA Party 主持氣泡裡的聲音改由 PA Party 響（氣泡裡的看板沒被點過不准出聲）；推播標題加「主持看板｜」；還沒點過看板時上方提醒點一下才會出聲
 // 12.28-SHARE.94 通知一定要開：選好名字就問、還沒開擋大視窗（封鎖、蘋果沒加主畫面教怎麼開）、已允許就自己登記（每 6 小時補一次）；🔔 不能再關；
 //   放在後面也會自己換新版；推播到了先問看板，電腦看板在背景就響看板自己的三種聲音、系統通知改成不出聲
@@ -33,7 +34,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts} from './host-alerts.js?v=12.28-SHARE.95';
+import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.96';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -477,7 +478,8 @@ document.addEventListener('change', e => {
   version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
 });
 const EMBED = document.documentElement.classList.contains('hc-embed');
-const alerts = createAlerts({embed: EMBED, soundOn: () => soundOn, pushOn: () => pushOnNow(), esc: h});
+// 12.28-SHARE.96 只響一次：這台的 PA Party 開著、登入的就是這位主持自己 → 她自己的歌交給 PA Party 響原本的音效，看板不響
+const alerts = createAlerts({embed: EMBED, soundOn: () => soundOn, pushOn: () => pushOnNow(), own: name => !!name && name === tkName() && partyHere(name), esc: h});
 let alertHour = null;
 let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0.58));
 // ---------- 推播（裝成 App 後，切到別的 App 也收得到有人點歌） ----------
@@ -1387,9 +1389,11 @@ else {
 // 12.28 推播到了（看板開著或放在後面）：馬上抓最新的，看板自己響聲音、浮窗多一則
 try { navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data; if (d?.type !== 'papa-host-push') return;
-  let played = false;
-  if (!bubblePaused) { played = alerts.fromPush(d.kind, d.title, d.body, d.id); refreshNow(true); }
-  try { e.ports?.[0]?.postMessage({played}); } catch {} // 跟推播說看板自己響了，系統通知就不出聲
+  const reply = played => { try { e.ports?.[0]?.postMessage({played}); } catch {} }; // 跟推播說這台已經響了，系統通知就不出聲
+  // 氣泡裡：外面的 PA Party 也收到同一則，由它響；這裡只更新畫面
+  if (EMBED || bubblePaused) { if (!bubblePaused) refreshNow(true); reply(false); return; }
+  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '').then(reply, () => reply(false));
+  refreshNow(true);
 }); } catch {}
 // 12.28 按數字、按鈕：很短的「滴」一聲，讓主持知道有按到（自己輸入的不跳通知）
 document.addEventListener('click', e => {

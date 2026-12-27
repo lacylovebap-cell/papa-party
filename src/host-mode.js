@@ -1,3 +1,6 @@
+// 12.28-HOST.21 只響一次：氣泡、PA Party 的主持通知、兩種推播、同一台另開的網頁看板，同一件事整台只響一種聲音。
+//   主持自己的歌：只響 PA Party 原本的音效（氣泡不響）；別的主播的歌、系統提醒：PA Party 的「主持」通知改響主持音效。
+//   每 30 秒在這台記一下「PA Party 開著、登入的是誰、在不在畫面上、有沒有開推播」，另開的網頁看板看這個決定自己的歌要不要讓給 PA Party。
 // 12.28-HOST.20 主持專用音效（叮咚、噹噹、啵、按鍵滴）另外響，PA Party 原本的音效照舊不變（怕怕要分得出是主持的還是 PA Party 的）。
 //   氣泡裡的看板要響時由這邊響，因為點的是 PA Party 畫面，瀏覽器只准被點過的畫面出聲
 // 12.28-HOST.19 這台的 PA Party 通知沒開：氣泡上方一條紅色提醒＋「開啟通知」（主持通知要靠 PA Party 原本的推播）
@@ -9,7 +12,7 @@
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
-import {createSound} from './host-alerts.js?v=12.28-SHARE.95';
+import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.96';
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const SEEN_KEY = 'papa-host-seen', POS_KEY = 'papa-host-fab-pos', HIDE_KEY = 'papa-host-fab-hide';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -191,7 +194,7 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   async function load(force = false) {
     if (busy || (!force && Date.now() - lastLoad < 8000)) return;
     busy = true;
-    try { board = await call({op:'board'}); lastLoad = Date.now(); paint(); }
+    try { board = await call({op:'board'}); lastLoad = Date.now(); paint(); beat(); }
     catch (err) { if (panel && !panel.hidden) panel.querySelector('.host-body')?.insertAdjacentHTML('afterbegin', '<p class="host-err">' + h(err.message) + '</p>'); }
     finally { busy = false; schedule(); }
   }
@@ -290,7 +293,39 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   // 氣泡內容：「主持看板」分頁＝跟 /SM/host 同一個看板（嵌進來，功能和資料完全一樣）；「通知」分頁＝即時點歌通知
   let tab = 'board', frame = null, hostNow = '';
   const sound = createSound();
-  addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-sound' && ['song', 'popup', 'other', 'key'].includes(e.data.kind)) sound.tone(e.data.kind); });
+  const myName = () => (board?.streamers || []).find(s => s.id === board?.me)?.name || '';
+  const isMine = name => !!name && name === myName();
+  // 一件事只響一次（items：這次有哪幾位主播的事）；自己的歌不響主持音效。回傳 'played'／'dup'（這台響過了）／'mute'（這頁還不能出聲）
+  async function hostRing(kind, items) {
+    const list = (Array.isArray(items) && items.length ? items : [{name: ''}]).slice(0, 10).map(it => ({name: String(it?.name || '').slice(0, 40)}))
+      .filter(it => kind === 'popup' || !isMine(it.name));
+    if (!list.length) return 'dup';
+    let res = 'dup';
+    for (const it of list) { const r = await sound.ringOnce(hostKey(kind, it.name), kind); if (r === 'played') return r; if (r === 'mute') res = 'mute'; }
+    return res;
+  }
+  addEventListener('message', e => {
+    if (!frame || e.source !== frame.contentWindow || e.data?.type !== 'papa-host-sound') return;
+    const k = e.data.kind;
+    if (k === 'key') sound.tone('key'); else if (['song', 'popup', 'other'].includes(k)) hostRing(k, e.data.items);
+  });
+  // PA Party 收到「主持」類通知（勾了主持才會有）：響主持音效，不響 PA Party 的（notifications.js 呼叫）
+  window.__papaHostRing = n => active() ? hostRing(noticeKind(n?.body), [{name: n?.streamer_name}]) : Promise.resolve('mute');
+  // 推播到了（PA Party 的或主持看板的都會問開著的畫面）：這台能響就響，跟推播說「響過了」，系統通知就不出聲
+  try { navigator.serviceWorker?.addEventListener('message', e => {
+    const d = e.data; if (d?.type !== 'papa-host-push') return;
+    const reply = played => { try { e.ports?.[0]?.postMessage({played}); } catch {} };
+    if (!active()) { reply(false); return; }
+    hostRing(d.kind, [{name: d.name}]).then(r => reply(r !== 'mute'), () => reply(false));
+  }); } catch {}
+  // 每 30 秒報一次「PA Party 開在這台」
+  async function beat() {
+    if (!active() || !myName()) return;
+    let sub = false;
+    try { if ('Notification' in window && Notification.permission === 'granted') { const reg = await navigator.serviceWorker?.getRegistration('/'); sub = !!(await reg?.pushManager?.getSubscription()); } } catch {}
+    partyBeat({name: myName(), vis: !document.hidden, sub});
+  }
+  setInterval(beat, 30e3); document.addEventListener('visibilitychange', beat); addEventListener('pageshow', beat);
   addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data?.type === 'papa-host-now') { const t = String(e.data.text || '').slice(0, 40); if (t !== hostNow) { hostNow = t; const b = panel?.querySelector('.host-head b'); if (b) { b.textContent = '🎙️ ' + (hostNow || '主持'); if (!panel.querySelector('[data-host-shift]')) b.insertAdjacentHTML('afterend', '<button type="button" data-host-shift>改時段</button>'); } } } });
   function themeParam() {
     try {
