@@ -1,3 +1,4 @@
+// 12.28-HOST.18 氣泡打開時，裡面的看板自己響三種聲音；PA Party 原本的通知聲先不響主持通知（免得響兩次），氣泡收起來就照常響、照常推播。
 // 12.26-HOST.17 待播多一顆「🎲 活動」（聲瑪才有）：主播自己也能登記、查看誰有什麼，跟主持看板的「活動」同一份。
 // 12.15-HOST.16 省流量：氣泡關起來時裡面的看板暫停連線，開著時這邊改 30 秒抓一次（看板自己會抓）。
 // 12.15-HOST.13 氣泡上方改成「誰主持 幾點–幾點 改時段」（看板傳上來），拿掉下播時間。
@@ -337,8 +338,8 @@ export function createHostMode({document, apikey, token, active, toast = () => {
   }
 
   const pauseBoard = on => { try { frame?.contentWindow?.postMessage({type:'papa-host-pause', on}, '*'); } catch {} };
-  function open() { mount(); panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
-  function close() { if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
+  function open() { mount(); document.documentElement.dataset.hostOpen = '1'; panel.hidden = false; fab.classList.add('on'); paint(); placePanel(); load(true); markSeen(); pauseBoard(false); }
+  function close() { delete document.documentElement.dataset.hostOpen; if (!panel) return; markSeen(); picking = false; panel.hidden = true; fab.classList.remove('on'); paint(); pauseBoard(true); }
 
   let checked = false;
   function sync() {

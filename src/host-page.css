@@ -455,3 +455,19 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .bd-box{flex-wrap:wrap;justify-content:flex-start;gap:6px 10px}.bd-box .chips{margin:0;gap:6px;flex:1;min-width:200px;justify-content:flex-start}
 .bd{display:inline-flex;align-items:baseline;gap:6px;font-style:normal;font-weight:700;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--home-text) 9%,transparent)}.bd small{font-weight:500;opacity:.65;font-size:11px}
 .bd.on{background:color-mix(in srgb,#f0b64a 32%,transparent)}.bd.on small{opacity:.85}
+/* 12.28-ALERT.1 剛剛的通知（浮窗）：點一下就消失；跟著深淺色和主播主題色 */
+.ha-box{position:fixed;right:12px;top:calc(64px + env(safe-area-inset-top,0px));width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 140px);overflow-y:auto;z-index:45;display:flex;flex-direction:column;gap:6px}
+.hc-embed .ha-box{top:8px;right:8px;width:min(260px,calc(100vw - 16px))}
+.ha-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--home-panel);color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 18px #0005}
+.ha-hd b{font-size:14px}
+.ha-all,.ha-key{min-height:36px;padding:4px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--home-text) 30%,transparent);background:transparent;color:var(--home-text);font:inherit;font-size:13px;cursor:pointer}
+.ha-key{align-self:flex-end;min-height:32px;font-size:12px;background:var(--home-panel)}
+.ha-card{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;background:var(--home-panel);color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-text) 22%,transparent);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer;box-shadow:0 6px 18px #0005}
+.ha-card>i{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--home-text)}
+.ha-song>i{background:var(--ok)}.ha-popup>i{background:var(--warn)}.ha-other>i{background:color-mix(in srgb,var(--home-text) 55%,transparent)}
+.ha-card>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ha-card b{font-size:14px}.ha-card span span{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.ha-card small{font-size:12px;opacity:.75}
+.ha-more{margin:0;font-size:12px;opacity:.8;text-align:right;background:var(--home-panel);color:var(--home-text);border-radius:8px;padding:4px 8px}
+@media print{.ha-box{display:none}}
+@media(max-width:600px){.ha-box:not(.hc-embed .ha-box){top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-height:45vh;flex-direction:column-reverse}.ha-box .ha-key{align-self:flex-start}}

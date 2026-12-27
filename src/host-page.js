@@ -1,3 +1,5 @@
+// 12.28-SHARE.92 看板通知：三種聲音（有人點歌提歌「叮咚」、系統提醒「噹噹」、其他新消息「啵」）、按數字按鈕「滴」一聲（可關）、
+//   旁邊浮窗列出剛剛的通知（點一下就消失）、電腦網頁放在後面時分頁標題一直閃；主播主持自己登記的不響。看板開著時推播不另外跳（見 sw.js）
 // 12.28-SHARE.91 看昨天：打烊後看剛結束那晚；麥序不列主持本人；班表空白或班表那位沒來時，算實際開著看板主持（接著上一小時）的人；同一位主持斷開的時段合併一張，活動只帶她實際主持的小時
 // 12.27-SHARE.90 看板放在後面久了，切回來不到一秒就是最新的（放在後面時 3 分鐘才抓一次，比以前省）；卡住的連線 15 秒放掉重抓；
 //   換檔視窗沒人按滿 10 分鐘就換到現在這檔；游標停在記事本時，通知、全麥、金牌也會更新；過時的提醒不再累積
@@ -27,6 +29,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
+import {createAlerts} from './host-alerts.js?v=12.28-ALERT.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -200,6 +203,7 @@ async function load(force) {
     else if (box.id && box.tagName === 'TEXTAREA' && notTyping()) renderKeep(box);
     else softUpdate();
     $('hp-updated').textContent = '更新於 ' + new Date().toTimeString().slice(0, 8);
+    trackAlerts();
   } catch (err) {
     if (me !== reqNo) return;
     nextAt = Date.now() + (++fails < 3 ? 5e3 : 30e3); // 剛斷線（例如電腦剛醒來）先快快再試兩次
@@ -468,6 +472,8 @@ document.addEventListener('change', e => {
   version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
 });
 const EMBED = document.documentElement.classList.contains('hc-embed');
+const alerts = createAlerts({embed: EMBED, soundOn: () => soundOn, pushOn: () => pushOnNow(), esc: h});
+let alertHour = null;
 let splitL = Math.min(0.75, Math.max(0.3, Number(store.get('split4', 0.58)) || 0.58));
 // ---------- 推播（裝成 App 後，切到別的 App 也收得到有人點歌） ----------
 const PUSH_KEY = 'papa-host-push:' + share;
@@ -686,6 +692,13 @@ function bottomHtml(feedN = 0) {
     (showHistory ? '<div class="hist">' + (hist.length ? hist.slice().reverse().map((v, i) => '<p><span>' + h(new Date(v.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false})) + byTag(v.by, v.tag) + '</span>' + h(v.text.slice(0, 40)) + '… <button type="button" class="hc-link" data-restore="' + h(v.at) + '">還原</button></p>').join('') : '<p class="hc-muted">還沒有歷史版本</p>') + '</div>' : '');
 }
 
+// 12.28 看板通知：每次更新完看有沒有新的點歌、提歌、取消（只響這小時看板上看得到的主播；看之前的小時不響）
+function trackAlerts() {
+  if (!board || frozenInfo || demo || !host) return;
+  if (pastOK()) { alertHour = null; alerts.reset(); return; }
+  const hr = curH(); if (alertHour !== hr) { alertHour = hr; alerts.reset(); }
+  const shown = new Set(feedList()); alerts.track(board.feed || [], f => shown.has(f));
+}
 function feedList() {
   const start = curH(), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
   // 這小時點的＋上一小時點了「還沒唱」的（跨過整點的那幾首也要看得到）
@@ -870,6 +883,7 @@ function hourTick() {
   const had = board.mine?.host === ph ? String((board.mine?.shift || []).find(x => Date.parse(x.hour) === prev)?.revenue || '').trim() : '';
   // 先停在上一檔，填完再換（滿 10 分鐘沒人碰就自己換，見 leaveOld）；電腦睡了很久才醒的，直接到現在這小時
   if (!frozen) { selHour = Date.now() - prev - HOUR < 10 * 60e3 ? prev : null; heldAt = Date.now(); version = ''; load(true); }
+  alerts.popup('⏰ ' + hh(prev) + ':00 這檔時間到，準備換檔', '記得截圖畫面，並填寫本檔收益');
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
     (had ? '<p>記得截圖畫面，並確認本檔收益是 <b>' + h(had) + '</b>（不對可以直接改）</p>' : '<p>記得截圖畫面，並填寫本檔收益</p>') +
     '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
@@ -1254,6 +1268,7 @@ function showNotice() {
     m.remove(); lastAct = Date.now(); version = ''; nextAt = 0; load(true); showNotice();
   });
   document.body.append(m);
+  alerts.popup(n.icon + ' ' + n.title, String(n.body).replace(/<[^>]*>/g, ''));
 }
 // 營業中（18:50 開始）：每小時 05 分、55 分各提醒一次
 function timedNotice() {
@@ -1293,8 +1308,16 @@ else {
   ['pageshow', 'focus', 'online'].forEach(k => addEventListener(k, wake));
 }
 
+// 12.28 推播到了（看板開著或放在後面）：馬上抓最新的，看板自己響聲音、浮窗多一則
+try { navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'papa-host-push' && !bubblePaused) refreshNow(true); }); } catch {}
+// 12.28 按數字、按鈕：很短的「滴」一聲，讓主持知道有按到（自己輸入的不跳通知）
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button,[role=button],.hc-b,input[type=checkbox]');
+  if (!b || b.closest('.ha-box') || b.disabled) return;
+  alerts.key();
+}, true);
 // 氣泡關起來時暫停連線，打開時馬上抓最新的
-addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (!bubblePaused) refreshNow(); } });
+addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (bubblePaused) alerts.reset(); else refreshNow(); } }); // 收著時 PA Party 自己的通知已經響過，打開時不再補響
 // 氣泡上方的「改時段」：PA Party 叫看板打開改時段視窗
 addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-shift' && board) shiftModal(); });
 
