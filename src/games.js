@@ -3,6 +3,8 @@
 // 12.25-DICE.1 多一個「阿碧骰子」（dice-game.js），不出題、不記小魚。
 // 12.26-GAME.6 變難：字卡、遮字混進無關的字，越後面遮越多；emoji、哪部戲的歌第 4 題起 6 選 1，選項都很像；誰比較早改成四首選最早的「誰最早」。
 //  歌名接龍、歌名找東西看字就能答，拿掉（伺服器還會出，舊頁面玩到一半不會壞）。
+// 12.28-GAME.8 小魚變難賺：答對一題 1 條、連中 5 題和 10 題各多 1 條；提示花罐子裡的 10 條（伺服器扣，gameHint）；不設每天上限。
+//  分數改成 100 分制（十題全對 100 分），只用來顯示和給稱號。
 import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -44,9 +46,12 @@ export function tilesFor(game,q){
  return {holes,tiles};
 }
 export const spell=(q,holes,chars)=>{const word=[...q.b];holes.forEach((at,k)=>{word[at]=chars[k]??'';});return word.join('');};
-// 答對 10；每用一個提示、每排錯一次少 3；連中第三題起每題多 5（伺服器的上限照同一套算）。
-export const gain=(streak,hints)=>Math.max(0,10-3*hints)+(streak>=3?5:0);
-export const rankName=score=>score>=110?'阿碧認證歌本王':score>=70?'喵喵大偵探':score>=40?'見習小貓':'剛睡醒的小貓';
+// 答對一題 1 條；連中第 5、第 10 題各多 1 條（一局 10 題最多 12 條，伺服器的上限照同一套算）。提示另外花罐子裡的小魚，不影響這裡。
+export const HINT_COST=10;
+export const gain=streak=>1+(streak>0&&streak%5===0?1:0);
+// 分數：答對幾成，十題全對 100 分。
+export const points=(right,total)=>total?Math.round(right/total*100):0;
+export const rankName=score=>score>=100?'阿碧認證歌本王':score>=70?'喵喵大偵探':score>=40?'見習小貓':'剛睡醒的小貓';
 
 // 骰子的樣式平常是 app.js 一開始就載好的。頁面開著很久沒重整時，舊的 app.js 會配到新的這個檔案，少了那份樣式，骰子會整個看不見；沒有（或沒載成功）就自己補上。
 // 要認版本號：舊頁面載過的是舊版骰子樣式（名稱不一樣），那份在也要補上新的。
@@ -57,7 +62,7 @@ export function ensureDiceStyle(document){
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.28-DICE.4',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.28-GAME.8',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
@@ -67,7 +72,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  document.body.append(dialog,bubble);
  const $=selector=>dialog.querySelector(selector),body=$('.gm-body'),layer=$('.gm-layer');
  const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
- let S=blank(),session=0,roundId=0,noteTimer=0,blinkTimer=0,intent='';
+ let S=blank(),session=0,roundId=0,noteTimer=0,armTimer=0,blinkTimer=0,intent='';
  const dice=createDiceGame({window:win});
 
  /* ── 身分：玩家用玩家登入、主播端用主播登入；換帳號就整個重來 ── */
@@ -148,7 +153,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  // 這一局所有「誰會唱」（誰比較早一題有兩首，兩首都算）。
  const allOwners=round=>(round?.questions||[]).flatMap(q=>q.own||[]);
  function prep(){
-  Object.assign(S,{sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false});
+  Object.assign(S,{sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,arm:'',buying:''});
   if(!TILE.has(S.game)||!question())return;
   Object.assign(S,tilesFor(S.game,question()));S.fill=S.holes.map(()=>null);
  }
@@ -156,7 +161,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   const q=question();if(!q||S.picked!==null)return;
   const ok=isRight(S.game,S.mode,q,value);
   S.picked=value;S.ok=ok;
-  if(ok){S.streak++;S.best=Math.max(S.best,S.streak);S.gain=gain(S.streak,(S.hint?1:0)+(S.cut.length?1:0)+(S.given>=0?1:0)+S.miss);S.score+=S.gain;}
+  if(ok){S.streak++;S.best=Math.max(S.best,S.streak);S.gain=gain(S.streak);S.score+=S.gain;}
   else{S.streak=0;S.gain=0;}
   S.react=pick(ok?['cat-zan','cat-wa']:['cat-wuwu','cat-buyao']);S.anim=true;
   S.log.push({q,ok,i:S.i});paint();reveal();
@@ -186,6 +191,24 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(tile<0)tile=S.fill.find((n,i)=>i>k&&n!==null&&S.tiles[n]===want);
   if(tile==null)return;
   S.fill=S.fill.map((n,i)=>i===k?tile:n===tile?null:n);S.given=k;settle(false);
+ }
+ // 買提示：第一下先問，第二下才請伺服器扣 10 條；扣到了才給提示。同一題同一種提示伺服器只扣一次。
+ const giveHint={hint:()=>{S.hint=true;},cut:()=>{const q=question();S.cut=shuffle((q.opts||[]).map((_,i)=>i).filter(i=>i!==q.key)).slice(0,2);},place:()=>placeOne()};
+ async function buyHint(act){
+  if(!giveHint[act]||S.picked!==null||S.buying||!S.round)return;
+  if(S.arm!==act){S.arm=act;paint();win.clearTimeout(armTimer);armTimer=win.setTimeout(()=>{if(S.arm===act){S.arm='';paint();}},4000);return;}
+  win.clearTimeout(armTimer);S.arm='';S.buying=act;paint();
+  const mine=roundId,seat=S.i;
+  try{
+   const r=await call({op:'gameHint',round:S.round.round,seat,hint:act});
+   if(mine!==roundId||seat!==S.i)return;
+   if(r?.wallet)S.wallet=r.wallet;S.buying='';
+   giveHint[act]();
+   if(act!=='place')paint();
+  }catch(error){
+   if(mine!==roundId)return;
+   S.buying='';paint();note('cat-wuwu',error.message||'提示沒買到，再試一次');
+  }
  }
  function reveal(){
   const fb=$('.gm-fb');if(!fb||!body.scrollTo)return;
@@ -309,7 +332,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   const el=$('.gm-toast');el.innerHTML='<img src="'+sticker(face)+'" alt=""><span>'+h(text)+'</span>';el.classList.add('gm-on');
   win.clearTimeout(noteTimer);noteTimer=win.setTimeout(()=>el.classList.remove('gm-on'),2600);
  }
- const shownWallet=()=>S.wallet?S.wallet.balance+(S.screen==='play'||S.save?.state==='saving'&&S.screen==='result'?S.score:0):null;
+ // 玩的時候只顯示罐子裡存好的（提示從這裡扣）；這局賺的另外寫「本場 ＋N」，結算完才收進罐子。
+ const shownWallet=()=>S.wallet?S.wallet.balance+(S.save?.state==='saving'&&S.screen==='result'?S.score:0):null;
  function paintBubble(){bubble.querySelector('span').textContent=S.screen==='dice'?'🎲':'🐟 '+(shownWallet()??'…');}
  const markOf=el=>el?.dataset?.gm&&dialog.contains(el)?[el.dataset.gm,el.dataset.v||'',el.dataset.r||'',el.dataset.kind||''].join('|'):'';
  function paint(top=false){
@@ -335,7 +359,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function hubHtml(){
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';
   const tile=id=>'<button type="button" class="gm-b gm-tile" data-gm="game" data-v="'+id+'"><i aria-hidden="true">'+GAMES[id][0]+'</i><span>'+GAMES[id][1]+'<small>'+GAMES[id][2]+'</small></span></button>';
-  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天拿了 '+h(S.wallet.today)+'／'+h(S.wallet.cap)+' 🐟':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')
+  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天賺了 '+h(S.wallet.today)+' 🐟</p><p class="gm-fine gm-rule">答對一題 1 條，連中 5 題多 1 條；提示一次花 '+HINT_COST+' 條':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')
    +'<h3 class="gm-sec">骰一骰</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>'+boardHtml();
  }
  function setupHtml(){
@@ -409,16 +433,23 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function tilesHtml(){
   const wide=S.tiles.length>5?Math.ceil(S.tiles.length/2):S.tiles.length,tiles=S.tiles.map((c,n)=>'<button type="button" class="gm-b" data-gm="tile" data-v="'+n+'" aria-disabled="'+S.fill.includes(n)+'">'+h(c)+'</button>');
   return [tiles.slice(0,wide),tiles.slice(wide)].filter(row=>row.length).map(row=>'<div class="gm-tiles">'+row.join('')+'</div>').join('')
-   +(S.miss?'<p class="gm-hint" role="status">不是這樣喵，還可以試 '+(TRIES-S.miss)+' 次（這題少 '+S.miss*3+'🐟）</p>':'');
+   +(S.miss?'<p class="gm-hint" role="status">不是這樣喵，還可以試 '+(TRIES-S.miss)+' 次</p>':'');
  }
- // 提示都少 3🐟；看答案算沒答對，重排不用錢。
+ // 提示每個花罐子裡的 10🐟（按第一下先問，再按一次才扣）；罐子不夠就不能按。看答案算沒答對，重排不用錢。
  function hintsHtml(q){
-  const one=(act,used,label)=>'<button type="button" class="gm-hint-btn" data-gm="'+act+'" '+(used?'disabled':'')+'>'+label+' <small>−3🐟</small></button>',free=(act,label)=>'<button type="button" class="gm-hint-btn gm-free" data-gm="'+act+'">'+label+'</button>';
+  const have=S.wallet?.balance??0,short=have<HINT_COST;
+  const one=(act,used,label)=>{
+   if(used)return '<button type="button" class="gm-hint-btn" disabled>'+label+'</button>';
+   if(S.buying===act)return '<button type="button" class="gm-hint-btn" disabled>'+label+' <small>扣小魚中…</small></button>';
+   if(short)return '<button type="button" class="gm-hint-btn gm-short" disabled title="罐子裡有 '+h(have)+' 條">'+label+' <small>要 '+HINT_COST+'🐟</small></button>';
+   return '<button type="button" class="gm-hint-btn'+(S.arm===act?' gm-arm':'')+'" data-gm="buy" data-v="'+act+'">'+(S.arm===act?'再按一次，花 '+HINT_COST+'🐟':label+' <small>'+HINT_COST+'🐟</small>')+'</button>';
+  },free=(act,label)=>'<button type="button" class="gm-hint-btn gm-free" data-gm="'+act+'">'+label+'</button>';
   const more=S.game==='cat'&&q.hint,tile=TILE.has(S.game),list=[];
   if(S.game!=='year')list.push(one('hint',S.hint,more?'💡 再說一句':'💡 誰唱的'));
   if(tile){if(S.holes.length>1)list.push(one('place',S.given>=0,'✏️ 先放一個字'));if(S.game==='cards')list.push(free('wipe','↺ 重排'));list.push(free('giveup','看答案'));}
   else if((q.opts||[]).length>2)list.push(one('cut',S.cut.length,'✂️ 刪掉兩個'));
-  return (list.length?'<div class="gm-hints">'+list.join('')+'</div>':'')+(S.hint?'<p class="gm-hint">'+(more?'「'+h(q.hint)+'」':'這首的歌手：'+h(q.a||'不詳'))+'</p>':'');
+  const tip=list.length&&short&&!S.hint&&!S.cut.length&&S.given<0?'<p class="gm-fine">提示一次 '+HINT_COST+' 條小魚，罐子裡有 '+h(have)+' 條，多答對幾題再來買喵</p>':'';
+  return (list.length?'<div class="gm-hints">'+list.join('')+'</div>'+tip:'')+(S.hint?'<p class="gm-hint">'+(more?'「'+h(q.hint)+'」':'這首的歌手：'+h(q.a||'不詳'))+'</p>':'');
  }
  // 會唱的主播一位一列；偷藏了沒把剛剛問的那位排最前面，沒有的話給許願。
  function ownersHtml(q,index){
@@ -451,15 +482,15 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   return '<section class="gm-panel gm-fb"><div class="gm-verdict"><img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(S.react)+'" alt=""><div><h3 class="'+(S.ok?'gm-ok':'gm-no')+'">'+(S.ok?'答對啦！＋'+S.gain+'🐟':S.gave?'答案在這裡喵':'差一點點～')+'</h3>'+info+quip+'</div></div>'+singers+'<div class="gm-foot"><button type="button" class="gm-b gm-go gm-full" data-gm="next">'+(S.i+1>=S.round.questions.length?'看成績':'下一題')+' →</button></div></section>';
  }
  function resultHtml(){
-  const right=S.log.filter(r=>r.ok).length,total=S.round?.questions.length||S.log.length,state=S.save?.state;
-  const saved=state==='done'?'<p class="gm-cap">'+(S.save.awarded<S.score?'今天的小魚拿滿 '+h(S.wallet.cap)+' 條了，這局記 '+h(S.save.awarded)+' 條，明天再來喵':'小魚收進罐子了，現在有 '+h(S.wallet.balance)+' 條')+'</p>'
+  const right=S.log.filter(r=>r.ok).length,total=S.round?.questions.length||S.log.length,state=S.save?.state,grade=points(right,total);
+  const saved=state==='done'?'<p class="gm-cap">'+(S.save.awarded<S.score?'這局答得太快，記 '+h(S.save.awarded)+' 條，':'小魚收進罐子了，')+'現在有 '+h(S.wallet.balance)+' 條</p>'
    :state==='error'?'<p class="gm-error" role="alert">'+h(S.save.message)+'</p><button type="button" class="gm-b" data-gm="resave">再記一次小魚</button>'
    :'<p class="gm-cap">小魚記帳中…</p>';
   // 答對、沒答對的歌都列出來，玩完還是能找誰會唱、加愛聽、提歌、現點。
   const seen=new Set(),fresh=x=>{const key=x.t+'\u0000'+x.a;return !seen.has(key)&&!!seen.add(key);};
   const list=ok=>S.log.filter(r=>r.ok===ok&&fresh(r.q)).map(r=>'<li><div class="gm-song gm-sm">'+h(r.q.t)+'</div><div class="gm-by">'+h(r.q.a)+'</div>'+singersHtml(r.q,r.i)+'</li>');
   const lost=list(false),hit=list(true);
-  return '<section class="gm-panel gm-card gm-done">'+ear('l')+ear('r')+'<img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(S.score>=70?'cat-zan':'cat-jiayou')+'" alt="" width="120"><div class="gm-big">＋'+S.score+' 🐟</div><div>'+rankName(S.score)+'</div><div class="gm-by">答對 '+right+'／'+total+' 題・最多連中 '+S.best+' 題</div>'+saved+paws(-1)+'</section><div class="gm-row"><button type="button" class="gm-b" data-gm="hub">換遊戲</button><button type="button" class="gm-b gm-go" data-gm="again" '+(state==='saving'?'disabled':'')+'>再玩一場</button></div>'+(lost.length?'<section class="gm-panel gm-fb"><h3>溜走的歌歌</h3><ul class="gm-lost">'+lost.join('')+'</ul></section>':'')
+  return '<section class="gm-panel gm-card gm-done">'+ear('l')+ear('r')+'<img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(grade>=70?'cat-zan':'cat-jiayou')+'" alt="" width="120"><div class="gm-big">＋'+(state==='done'?S.save.awarded:S.score)+' 🐟</div><div>'+grade+' 分・'+rankName(grade)+'</div><div class="gm-by">答對 '+right+'／'+total+' 題・最多連中 '+S.best+' 題</div>'+saved+paws(-1)+'</section><div class="gm-row"><button type="button" class="gm-b" data-gm="hub">換遊戲</button><button type="button" class="gm-b gm-go" data-gm="again" '+(state==='saving'?'disabled':'')+'>再玩一場</button></div>'+(lost.length?'<section class="gm-panel gm-fb"><h3>溜走的歌歌</h3><ul class="gm-lost">'+lost.join('')+'</ul></section>':'')
    +(hit.length?'<section class="gm-panel gm-fb"><button type="button" class="gm-b gm-fold" data-gm="more" aria-expanded="'+S.more+'">抓到的歌歌・'+hit.length+' 首<span aria-hidden="true">'+(S.more?'▴':'▾')+'</span></button>'+(S.more?'<ul class="gm-lost">'+hit.join('')+'</ul>':'')+'</section>':'')+boardHtml();
  }
 
@@ -480,11 +511,9 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   answer:({v})=>judge(S.game==='sneak'?v==='1':OPTION.has(S.game)?Number(v):v),
   toggle:({v})=>{const count=ownerIds(question()).length;if(S.sel.includes(v))S.sel=S.sel.filter(id=>id!==v);else if(S.sel.length<count)S.sel.push(v);else return note('cat-en','這題只要選 '+count+' 位喔');paint();},
   submit:()=>{if(S.sel.length===ownerIds(question()).length)judge(S.sel.slice());},
-  hint:()=>{S.hint=true;paint();},
-  cut:()=>{const q=question();S.cut=shuffle((q.opts||[]).map((_,i)=>i).filter(i=>i!==q.key)).slice(0,2);paint();},
+  buy:({v})=>buyHint(v),
   tile:({v})=>putTile(Number(v)),
   slot:({v})=>takeBack(Number(v)),
-  place:()=>placeOne(),
   wipe:()=>{S.fill=emptied();S.bad=false;paint();},
   giveup:()=>{S.gave=true;judge('');},
   more:()=>{S.more=!S.more;paint();},

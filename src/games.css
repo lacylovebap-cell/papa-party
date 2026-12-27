@@ -118,6 +118,10 @@ html #gm-dialog .gm-tiles .gm-b[aria-disabled="true"]{opacity:.25;box-shadow:non
 .gm-hints{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
 html #gm-dialog .gm-hint-btn{display:inline-flex;align-items:center;gap:4px;min-height:32px;height:auto;margin:0;padding:3px 12px;border:2px dashed var(--gm-edge);border-radius:99px;background:transparent;color:var(--gm-text);box-shadow:none;font-size:14px}
 html #gm-dialog .gm-hint-btn:disabled{opacity:.4}
+/* 12.28-GAME.8 提示要花 10🐟：按第一下變實線、底色淡淡的主題色，提醒再按一次才扣；罐子不夠的變淡。 */
+html #gm-dialog .gm-hint-btn.gm-arm{border-style:solid;background:var(--gm-chip);color:var(--gm-strong);font-weight:700}
+html #gm-dialog .gm-hint-btn small{color:var(--gm-sub)}
+.gm-lead+.gm-rule{margin:-6px 0 10px!important;font-size:12px}
 html #gm-dialog .gm-free{border-style:solid;border-color:var(--gm-line)}
 #gm-dialog .gm-hint{margin-top:10px;color:var(--gm-note)}
 
