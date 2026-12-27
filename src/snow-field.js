@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.4';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.4';
-import {createFight} from './snow-fight.js?v=12.28-SNOW.4';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.5';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.5';
+import {createFight} from './snow-fight.js?v=12.28-SNOW.5';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -158,7 +158,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   if(held&&held.far>5){const {p,ps}=held,x0=p.x;let nx=lerp(p.x,clamp(held.x+held.ox,6,W-6),Math.min(1,dt*18)),ny=lerp(p.y,held.y+held.oy,Math.min(1,dt*20));if(held.roll&&held.y+held.oy>gy(p.x)-p.r*1.6){const m=Math.max(110,p.r*8)*dt*8;nx=x0+clamp(nx-x0,-m,m);}
    let hi=1e9;for(const o of held.low)hi=Math.min(hi,gy(nx+o.x)-o.y);
    // 單獨一顆貼著雪走＝用滾的：越滾越大，走過的地方會凹下去。
-   if(ny>hi){ny=hi;const go=Math.abs(nx-x0);if(held.roll&&go>.05){p.rot=(p.rot||0)+(nx-x0)/p.r;const r0=p.r;p.r=Math.min(maxR(),p.r+go*.085*(1.12-p.r/maxR()*.85));held.low[0].y+=(p.r-r0)*.9;dig(nx,p.r,go*(p.r<maxR()-.5?.05:.012));held.go=(held.go||0)+go;if(held.go>22){held.go=0;on.sound?.('roll');if(Math.random()<.5)puff(nx-Math.sign(nx-x0)*p.r*.5,ny+p.r*.8,2,.6);}}}
+   if(ny>hi){ny=hi;const go=Math.abs(nx-x0);if(held.roll&&go>.05){p.rot=(p.rot||0)+(nx-x0)/p.r;const r0=p.r;if(p.old&&p.k0==null)p.k0=Math.PI*r0*r0/100;p.r=Math.min(maxR(),p.r+go*.085*(1.12-p.r/maxR()*.85));held.low[0].y+=(p.r-r0)*.9;dig(nx,p.r,go*(p.r<maxR()-.5?.05:.012));held.go=(held.go||0)+go;if(held.go>22){held.go=0;on.sound?.('roll');if(Math.random()<.5)puff(nx-Math.sign(nx-x0)*p.r*.5,ny+p.r*.8,2,.6);}}}
    shift(ps,nx-p.x,ny-p.y);
    if(p.t!=='s'&&(p.t!=='b'||p.r>9)){const s=new Set(ps);let b=null;for(const u of list)if(u.t==='b'&&!s.has(u)){const S=p.t==='b'?(p.r+u.r)*1.03:u.r*(REACH[PART[p.id].slot]||1.1),d=Math.hypot(p.x-u.x,p.y-u.y)/S;if(d<1&&(!b||d<b.d))b={u,d};}near=b?.u||null;}}
   for(const p of list){if(p.wait>0){p.wait-=dt;continue;}if(p.pop!==undefined&&p.pop){p.age=(p.age||0)+dt;p.pop=p.age>.4?0:Math.max(.05,Math.min(1,p.age/.12)*(1+Math.sin(p.age*15)*.28*(1-p.age/.4)));if(!p.pop)p.age=0;}
@@ -242,7 +242,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  // ── 存檔用：雪黏在一起的算同一個；只有手或帽子碰到的不算
  function works(){
   const sets=list.filter(p=>!p.on).map(tree),body=s=>s.filter(p=>p.t!=='a');for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++)if(body(sets[i]).length&&body(sets[j]).length&&meet(body(sets[i]),body(sets[j]))>1){sets[i]=sets[i].concat(sets[j]);sets.splice(j,1);j=i;}
-  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),kg=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?0:p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;return {ps,w:packWork(ps,(b.x0+b.x1)/2,y+2),kg:Math.round(kg),fresh:Math.round(fresh),n:bits(ps),isNew:fresh>=kg*.5,id:Object.entries(was).sort((a,b)=>b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.kg>=1).sort((a,b)=>b.kg-a.kg);
+  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),kg=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;return {ps,w:packWork(ps,(b.x0+b.x1)/2,y+2),kg:Math.round(kg),fresh:Math.round(fresh),n:bits(ps),isNew:fresh>=kg*.5,id:Object.entries(was).sort((a,b)=>b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.kg>=1).sort((a,b)=>b.kg-a.kg);
  }
  function load(raw,old='x',L){resize();const w=cleanWork(raw,L);if(!w)return;const y=gy(W/2)+2,base=list.length,ps=w.p.map(p=>add({...p,x:p.x+W/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});ax=W/2;focus=ps[0]||null;return base;}
  function auto(w){
@@ -252,6 +252,12 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  }
  const quit=()=>{pan=twin=null;pts.clear();last2=null;for(const o of [held,live,ghost,rub,turn])if(o)up(o.id);};
  // 把存好的叫回來：放在現在看的地方旁邊空的位置，可以接著疊。
+ // 雪人被砸過：把雪地上舊的那個換成伺服器上現在的樣子（raw 是 null＝被砸到不見，直接拿掉）。
+ // 疊在上面、還沒存的新雪會掉下來；上一步的紀錄一起清掉，免得按上一步又變回完整的。
+ function swap(id,raw){resize();const gone=list.filter(p=>p.old===id);if(!gone.length)return false;const w=raw?cleanWork(raw):null;if(raw&&!w)return false;quit();
+  const s=new Set(gone),b=around(gone),x=clamp((b.x0+b.x1)/2,0,W),left=list.filter(p=>p.on&&s.has(p.on));list=list.filter(p=>!s.has(p));if(s.has(sel))sel=null;if(s.has(focus))focus=null;
+  if(w){const c=around(w.p),y=gy(x)+2,ps=w.p.map(p=>add({...p,x:p.x+x-(c.x0+c.x1)/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old:id}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});focus=ps[0]||null;}
+  for(const p of left)p.on=null;loose(left);past.length=0;puff(x,gy(x)-20,16);on.change?.();return true;}
  function recall(raw,old){resize();const w=cleanWork(raw);if(!w||full(w.p.length))return false;mark();const b=around(w.p),m=(b.x1-b.x0)/2,v=view(),roots=list.filter(p=>!p.on).map(p=>around(tree(p)));
   const free=x=>Math.min(x-m-12,W-12-x-m,...roots.map(o=>Math.max(o.x0-(x+m),x-m-o.x1)));let x=clamp((v.x0+v.x1)/2,m+12,W-m-12),best=free(x);if(best<0)for(let i=0;i<=80;i++){const c=m+12+(W-2*m-24)*i/80,f=Math.min(free(c),30)-Math.abs(c-x)*.002;if(f>best){best=f;x=c;}}
   const y=gy(x)+2,ps=w.p.map(p=>add({...p,x:p.x+x-(b.x0+b.x1)/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});focus=ps[0]||null;sel=null;
@@ -267,10 +273,10 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   tool(v){if(v){tool=v;if(v!=='dress'&&sel?.t==='a'||v==='pen'||v==='erase')sel=null;}return tool;},ink(c,s,m){if(c!==undefined)color=c;if(s!==undefined)size=s;if(m)mold=m;return {color,size,mold};},
   hue(c){if(c!==undefined){hue=c;if(sel?.t==='a'){mark();sel.c=c;}}return hue;},
   undo(){if(!past.length)return false;restore(past.pop());return true;},canUndo:()=>past.length>0,
-  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,counted(w){for(const o of w)for(const p of o.ps)p.old=o.id;},
+  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,swap,mass:id=>list.reduce((n,p)=>n+(p.old===id&&p.t==='b'?p.k0??Math.PI*p.r*p.r/100:0),0),counted(w){for(const o of w)for(const p of o.ps){p.old=o.id;delete p.k0;}},
   // 整片雪地收成一小段文字：還沒存的先記在這台裝置，重新整理或換頁回來還在。
-  dump(){resize();if(!W||!list.length)return null;quit();return {w:packWork(list,W/2,gy(W/2)),old:list.map(p=>p.old||0)};},
-  undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;});return true;},
+  dump(){resize();if(!W||!list.length)return null;quit();return {w:packWork(list,W/2,gy(W/2)),old:list.map(p=>p.old||0),k0:list.map(p=>p.k0??null)};},
+  undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;const k=d.k0?.[i];if(p.old&&Number.isFinite(k)&&k>0)p.k0=k;});return true;},
   draft:()=>list.some(p=>!p.old),any:()=>list.some(p=>p.t!=='a'),redraw(){for(const p of list)p.im=null;},
   // 站在底下的那個在畫面哪裡（放名字用）
   stand(){if(!W)return null;if(play==='fight')return fight.spot()&&{...fight.spot(),h:H-fight.spot().top};if(play)return null;if(guest){const b=workBox(guest.w);return {x:W/2,w:b.w*guest.k,h:b.h*guest.k+snow[col(W/2)],sink};}if(!list.length)return null;const b=around(list),k=idle();return {x:ax,w:(b.x1-b.x0)*k,h:(gy(ax)-b.y0)*k+snow[col(ax)],sink};},
