@@ -620,7 +620,7 @@ const themeApi=createThemeApi({api,publicBase:SB_URL,isSuper,isManager,managerRo
  storage:(path:string,init:any)=>fetch(SB_URL+path,{...init,headers:{apikey:KEY,Authorization:'Bearer '+KEY,...(init.headers||{})}})});
 const publicAppHomes=createPublicAppHomes({api});
 const zodiacApi=createZodiacApi({api:(path:string,body?:unknown)=>api(path,body),env:(k:string)=>Deno.env.get(k)});
-const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.8,maxOutputTokens:1024}),env:(k:string)=>Deno.env.get(k)});
+const abiApi=createAbiApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.8,maxOutputTokens:1024,timeoutMs:8000,deadlineMs:15000}),env:(k:string)=>Deno.env.get(k)});
 let gameApiInstance:any=null;
 const gameApi=()=>gameApiInstance||=createGameApi({api:(path:string,body?:unknown)=>api(path,body)});
 let songAnalysisInstance:any=null;

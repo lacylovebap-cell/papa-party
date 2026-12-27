@@ -51,6 +51,7 @@ html.abi-open .abi-fab,html.abi-open .pm-fab{visibility:hidden}
 .abi-login{padding:12px;display:grid}
 .abi-note{display:block;padding:0 14px 10px;color:var(--abi-soft);font-size:11.5px}
 .abi-panel :is(button,input):focus-visible{outline:2px solid var(--abi-acc);outline-offset:2px}
+.abi-panel .abi-msg small.abi-slow{display:block;margin-top:6px;color:color-mix(in srgb,var(--abi-text) 85%,var(--abi-bg));font-size:12.5px}
 .abi-wait{display:flex;gap:5px;min-height:22px;align-items:center}.abi-wait i{width:7px;height:7px;border-radius:50%;background:var(--abi-soft);animation:abi-dot 1s infinite}.abi-wait i:nth-child(2){animation-delay:.15s}.abi-wait i:nth-child(3){animation-delay:.3s}
 @keyframes abi-dot{40%{transform:translateY(-4px);opacity:.5}}
 /* ── 會動的阿碧（動作取自怕怕的影片） ── */

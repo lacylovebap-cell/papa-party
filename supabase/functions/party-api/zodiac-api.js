@@ -33,22 +33,29 @@ export function createZodiacApi({api,env=()=>undefined,fetchImpl=globalThis.fetc
  const callGemini=(day,sign,vocabulary)=>{if(env('ZODIAC_AI_DISABLED')==='true')throw Error('AI_UNAVAILABLE');return ask(buildPrompt(day,sign,vocabulary));};
  // 同一套 Gemini 呼叫（型號輪替、忙線重試）也給小阿碧用；兩個功能的開關分開。
  // timeoutMs：給排程用（例如歌曲自動分析），Google 一直不回就放棄這次，不要卡到 Edge 被強制關掉。星座不傳，照舊。
- async function ask(prompt,{temperature=1,maxOutputTokens=8192,timeoutMs=0}={}){
+ // deadlineMs：給有人在等的對話用（小阿碧）。一次最多等 timeoutMs，沒回就馬上再問一次；全部加起來不超過 deadlineMs。
+ async function ask(prompt,{temperature=1,maxOutputTokens=8192,timeoutMs=0,deadlineMs=0}={}){
   const key=env('GEMINI_API_KEY'),custom=env('GEMINI_MODEL')||'';
   if(!key)throw Error('AI_UNAVAILABLE');
-  const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))],busyRetried=new Set();let lastBusy=0;
-  for(let i=0;i<list.length;i++){const model=list[i];
+  const list=[...new Set([workingModel,custom,...MODELS].filter(m=>m&&MODEL_OK.test(m)))],busyRetried=new Set(),until=deadlineMs>0?now()+deadlineMs:0;let lastBusy=0,askedTwice=false;
+  for(let i=0;i<list.length;i++){const model=list[i],rest=until?until-now():0;
+   if(until&&rest<1000)throw Error('AI_TIMEOUT');
+   const limit=until?Math.min(timeoutMs||rest,rest):timeoutMs;
    const generationConfig={responseMimeType:'application/json',temperature,maxOutputTokens};
    if(/^gemini-2\.5-flash/.test(model))generationConfig.thinkingConfig={thinkingBudget:0};
-   let response;
-   try{response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig}),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});}
-   catch(error){if(timeoutMs>0&&/abort|timeout/i.test(String(error?.name||'')+String(error?.message||'')))throw Error('AI_TIMEOUT');throw error;}
+   let response,body;
+   try{response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig}),...(limit>0?{signal:AbortSignal.timeout(limit)}:{})});if(response.ok)body=await response.json();}
+   catch(error){
+    if(!(limit>0&&/abort|timeout/i.test(String(error?.name||'')+String(error?.message||''))))throw error;
+    if(until&&!askedTwice){askedTwice=true;list.splice(i+1,0,model);continue;}
+    throw Error('AI_TIMEOUT');
+   }
    if(response.status===404){if(workingModel===model)workingModel='';continue;}
    // 503／500 等是 Google 那邊暫時忙線：等一下再試同一個型號，還不行就換下一個型號。
    if(response.status>=500||response.status===408){lastBusy=response.status;if(!busyRetried.has(model)){busyRetried.add(model);await sleep(1500);list.splice(list.indexOf(model)+1,0,model);}continue;}
    if(!response.ok)throw Error('AI_HTTP_'+response.status);
    workingModel=model;
-   const body=await response.json(),text=body?.candidates?.[0]?.content?.parts?.filter(p=>!p?.thought).map(p=>p?.text||'').join('')||'';
+   const text=body?.candidates?.[0]?.content?.parts?.filter(p=>!p?.thought).map(p=>p?.text||'').join('')||'';
    if(!text)throw Error('AI_EMPTY');
    return text;
   }

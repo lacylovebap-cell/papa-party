@@ -187,7 +187,14 @@ export function createAbiApi({api,ask,env=()=>undefined,now=()=>Date.now(),rando
   try{
    const history=(Array.isArray(b.history)?b.history:[]).filter(t=>t&&typeof t.text==='string').slice(-4).map(t=>({me:t.me===true,text:cleanText(t.text)}));
    ai=normalizeAbi(await ask(buildAbiPrompt({text,history,manager,host:room.name})),text);
-  }catch(error){console.warn('abi ai failed',String(error?.message||error).slice(0,80));return fallback();}
+  }catch(error){
+   const why=String(error?.message||error).slice(0,80);console.warn('abi ai failed',why);
+   // 12.28-ABI.7 是 Google 沒回，不是聽不懂：照字面找得到歌就先給歌；找不到就老實說，不記到「聽不懂的問題」，也不算次數。
+   if(!/^AI_(TIMEOUT|HTTP_5)|fetch|network|connect/i.test(why))return fallback();
+   try{await api('/rest/v1/rpc/papa_abi_give_back',{p_day:taipeiDay(now()),p_pool:'ai',p_who:me(who)});}catch{}
+   if(!p.found)return {reply:'想到一半卡住了喵，這次沒想出來，再問我一次好嗎？',rows:[],total:0,by:'late',retry:true};
+   return fallback();
+  }
   if(ai.care)return {reply:CARE_REPLY,rows:[],total:0,by:'care'};
   if(!ai.find||emptyWant({...ai.want,said:''})&&!p.found){await note(who,'unknown',noteworthy(text));return {reply:ai.reply,rows:[],total:0,by:'ai',...tell};}
   let want=ai.want,f=await search(scope,want);

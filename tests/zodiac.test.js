@@ -229,3 +229,16 @@ test('12.24-CAT.1 只有排程傳 timeoutMs：Google 不回就丟 AI_TIMEOUT；�
  const plain=createZodiacApi({api:async()=>({}),env:k=>({GEMINI_API_KEY:'k'}[k]),fetchImpl:async(url,init)=>{seen=init;return {status:200,ok:true,json:async()=>({candidates:[{content:{parts:[{text:'{}'}]}}]})};},sleep:async()=>{}});
  assert.equal(await plain.ask('x'),'{}');assert.equal(seen.signal,undefined,'星座不設時限');
 });
+
+test('12.28-ABI.7 有人在等的對話：一次沒回就馬上再問一次，還是沒回就放棄，總共不超過期限',async()=>{
+ const good={ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:'{"reply":"喵"}'}]}}]})},late=()=>{const e=new Error('The signal has been aborted');e.name='TimeoutError';throw e;};
+ const make=answer=>{let t=0;const seen=[],z=createZodiacApi({api:async()=>({}),env:k=>({GEMINI_API_KEY:'k'}[k]),now:()=>t,sleep:async ms=>{t+=ms;},fetchImpl:async(url,init)=>{seen.push(url.match(/models\/([^:]+)/)[1]);assert.ok(init.signal,'每一次都有時限');return answer(seen.length,ms=>{t+=ms;});}});return {seen,time:()=>t,ask:()=>z.ask('x',{timeoutMs:8000,deadlineMs:15000})};};
+ const once=make((n,pass)=>{if(n>1)return good;pass(8000);late();});
+ assert.equal(await once.ask(),'{"reply":"喵"}');assert.deepEqual(once.seen,['gemini-3.5-flash-lite','gemini-3.5-flash-lite'],'同一個型號再問一次');
+ const never=make((n,pass)=>{pass(n===1?8000:7000);late();});
+ await assert.rejects(never.ask(),/AI_TIMEOUT/);assert.equal(never.seen.length,2);assert.equal(never.time(),15000);
+ const half=make((n,pass)=>n>1?good:{ok:true,status:200,json:async()=>{pass(8000);late();}});
+ assert.equal(await half.ask(),'{"reply":"喵"}','連上了但內容一直沒來，也算沒回');
+ const busy=make((n,pass)=>{pass(4000);return {ok:false,status:503};});
+ await assert.rejects(busy.ask(),/AI_/);assert.ok(busy.time()<=20000&&busy.seen.length<=4,'忙線也不會一直試下去');
+});

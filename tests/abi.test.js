@@ -57,7 +57,7 @@ function edge({find=()=>[row('s1')],ai={reply:'辛苦了喵，來點溫柔的',f
   if(path.endsWith('papa_abi_room_facts'))return facts[body.room]||{songs:0,fresh:[],top:[]};
   if(path.endsWith('papa_abi_cache_get'))return cache.get(body.p_day+body.p_key)||null;
   if(path.endsWith('papa_abi_cache_put')){const k=body.p_day+body.p_key;if(!cache.has(k))cache.set(k,body.p_value);return cache.get(k);}
-  if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}
+  if(path.endsWith('papa_abi_take')){used++;return take?5:-1;}if(path.endsWith('papa_abi_give_back')){used--;return null;}
   if(path.endsWith('papa_abi_learned'))return lessons[body.p_key]||null;if(path.endsWith('papa_abi_note')){notes.push(body);return null;}if(path.endsWith('papa_abi_teach')){taught.push(body);return null;}if(path.endsWith('papa_practice_list'))return {rows:[{title:'小幸運',artist:'田馥甄',stage:'sing'}]};if(path.endsWith('papa_practice_find'))return body.room_id==='papa'?[{songId:'s1',title:'小幸運',notes:[{kind:'section',section:'副歌',title:'',body:'副歌要輕'}]}]:[];if(path.endsWith('papa_abi_report'))return {unknown:[{body:'會跳舞嗎',times:3,names:['小明','小華'],people:2}],missing:[],lessons:2,chats:8};
   throw Error('unexpected '+path);};
  const abi=createAbiApi({api,ask:async p=>{asked.push(p);if(ai instanceof Error)throw ai;return JSON.stringify(ai);},env:k=>k==='ABI_AI_DISABLED'&&off?'true':undefined,now:()=>Date.parse('2026-12-11T04:00:00Z'),random:()=>0});
@@ -79,6 +79,14 @@ test('難懂的話才叫 AI；沒額度、AI 壞掉或關閉時退回規則',asy
  for(const opt of [{take:false},{ai:Error('AI_HTTP_429')},{off:true}]){const x=edge({...none,...opt});const y=await x.abi.chat(player,room,{text:'今天被老闆罵了一整天'});assert.equal(y.by,opt.take===false?'limit':'rule');assert.deepEqual(y.rows,[]);assert.match(y.reply,opt.take===false?/額度用完/:/聽不太懂/);}
  const part=edge({...none,off:true});assert.equal((await part.abi.chat(player,room,{text:'今天工作好累喔'})).rows[0].songId,'s3');
  const limit=edge(none);await limit.abi.chat(player,room,{text:'今天被老闆罵了一整天'});const t=limit.calls.find(c=>c.path.endsWith('abi_take')).body;assert.equal(t.p_mine,AI_PER_PERSON);assert.equal(t.p_all,AI_PER_DAY);
+});
+test('12.28-ABI.7 Google 沒回：老實說、可以再問一次，不記到聽不懂；照字面找得到歌就先給歌',async()=>{
+ const none={find:b=>b.want.moods.length?[row('s3')]:[]};
+ for(const why of ['AI_TIMEOUT','AI_HTTP_503','error sending request: connection reset']){const e=edge({...none,ai:Error(why)}),r=await e.abi.chat(player,room,{text:'今天被老闆罵了一整天'});
+  assert.equal(r.by,'late',why);assert.equal(r.retry,true);assert.match(r.reply,/再問我一次/);assert.doesNotMatch(r.reply,/聽不太懂/);assert.equal(e.notes.length,0);assert.equal(e.used(),0,'沒回答到的不算次數');}
+ for(const why of ['AI_HTTP_429','AI_EMPTY']){const e=edge({...none,ai:Error(why)});assert.equal((await e.abi.chat(player,room,{text:'今天被老闆罵了一整天'})).by,'rule');assert.equal(e.used(),1);}
+ const part=await edge({...none,ai:Error('AI_TIMEOUT')}).abi.chat(player,room,{text:'今天工作好累喔'});assert.equal(part.rows[0].songId,'s3');assert.equal(part.retry,undefined);
+ assert.match(fs.readFileSync(new URL('../supabase/functions/party-api/index.ts',import.meta.url),'utf8'),/createAbiApi\([^\n]*timeoutMs:8000,deadlineMs:15000/);
 });
 test('今天推的：同一天同一位主播，每個人看到一樣',async()=>{
  let n=0;const e=edge({find:()=>[row('t'+(++n))]});
@@ -117,6 +125,21 @@ test('沒登入請他登入；換主播就清掉對話；出錯不會卡住；�
  x.c.identity='b';x.abi.sync();assert.equal(x.abi.state().log.length,0);
  let done;const slow=ui({reply:()=>new Promise(r=>done=r)});slow.abi.open();const w=slow.abi.say('嗨');slow.c.identity='b';slow.abi.sync();done({reply:'舊的',rows:[]});await w;assert.equal(slow.abi.state().log.length,0);
  const demo=ui({ctx:{demo:true}});demo.abi.open();assert.equal(demo.toasts.length,1);assert.equal(demo.abi.state().open,false);
+});
+test('12.28-ABI.7 等太久就停，不會一直轉；「再問一次」重問同一題，不用重打',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});const flush=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
+ let done=[];const x=ui({reply:()=>new Promise(r=>done.push(r))});x.abi.open();const asking=x.abi.say('你最怕什麼');await flush();
+ t.mock.timers.tick(5000);assert.equal(x.abi.state().busy,true);t.mock.timers.tick(19999);await flush();assert.equal(x.abi.state().busy,true);
+ t.mock.timers.tick(1);await asking;assert.equal(x.abi.state().busy,false);assert.match(x.html(),/等太久了喵/);assert.match(x.html(),/data-abi="again">再問一次/);
+ done[0]({reply:'遲到的回答',rows:[]});await flush();assert.doesNotMatch(x.html(),/遲到的回答/);
+ const again=x.click({abi:'again'});await flush();assert.deepEqual(x.calls[1],x.calls[0]);assert.doesNotMatch(x.html(),/等太久了喵|再問一次/);
+ done[1]({reply:'吸塵器喵',rows:[]});await flush();assert.deepEqual(x.abi.state().log.map(m=>m.text),['你最怕什麼','吸塵器喵']);assert.equal(x.abi.state().busy,false);
+});
+test('12.28-ABI.7 伺服器說這次沒想出來，也有「再問一次」；要重新登入的錯誤不放',async()=>{
+ let n=0;const x=ui({reply:async()=>++n===1?{reply:'想到一半卡住了喵',rows:[],retry:true}:{reply:'想到了喵',rows:[]}});x.abi.open();await x.abi.say('嗨嗨');
+ assert.match(x.html(),/想到一半卡住了喵[\s\S]*data-abi="again"/);x.click({abi:'again'});for(let i=0;i<8;i++)await Promise.resolve();
+ assert.deepEqual(x.abi.state().log.map(m=>m.text),['嗨嗨','想到了喵']);assert.doesNotMatch(x.html(),/data-abi="again"/);
+ const out=ui({reply:async()=>{throw Error('登入已到期，請重新登入');}});out.abi.open();await out.abi.say('嗨嗨');assert.match(out.html(),/登入已到期/);assert.doesNotMatch(out.html(),/data-abi="again"/);
 });
 test('接線：整合在 Edge 與前端，資料表只給後端',()=>{
  const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');

@@ -5,19 +5,21 @@ import {hitLabel,askedLocal} from './abi-core.js?v=12.25-GAME.1';
 import {catHtml,animate} from './abi-cat.js?v=12.11-ABI.1';
 
 const KEY='pa-abi-pos',SOUND='pa-abi-sound',LOG='pa-abi-log',SIZE=58;
+// 等 5 秒還沒回就先說一聲；最多等 25 秒，不會一直轉（伺服器那邊 15 秒左右就會放棄）。
+const SLOW=5000,WAIT=25000;
 // 有沒有把小阿碧關靜音（沒動過不算）：首頁骰子的喵聲跟著這個開關。
 export const abiMuted=(window,manager)=>{try{return window.localStorage.getItem(SOUND+(manager?'-m':''))==='0';}catch{return false;}};
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{},local=()=>null}){
  const mini=catHtml({part:'head',cls:'still'});
- let tipTimer=0,fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,left=null,moodTimer=0,lastMeow=0;const voices={};
+ let tipTimer=0,fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,left=null,moodTimer=0,lastMeow=0,slow=false,lastAsk=null;const voices={};
  const ctx=()=>context()||{};
  const isOpen=()=>!!panel&&!panel.hidden;
  const ACT={wish:'＋ 許願這首歌',prices:'看價格表',crownHelp:'如何冠歌？'};
 
  function mount(){
   if(fab)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./abi.css?v=12.11-ABI.2',import.meta.url).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./abi.css?v=12.28-ABI.7',import.meta.url).href;document.head.append(css);
   fab=document.createElement('button');fab.type='button';fab.className='abi-fab';fab.setAttribute('aria-label','和 AI 小阿碧聊天、找歌');fab.innerHTML='<span class="abi-orb" aria-hidden="true">'+catHtml({part:'head'})+'<i></i><i></i><i></i></span><span class="abi-tag" aria-hidden="true">AI</span>';document.body.append(fab);
   panel=document.createElement('section');panel.className='abi-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','AI 小阿碧');document.body.append(panel);
   try{const p=JSON.parse(window.localStorage.getItem(KEY)||'null');if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))place(p.x,p.y);}catch{}
@@ -44,7 +46,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   const c=ctx(),show=!c.hidden;
   if(!show){if(fab){fab.hidden=true;close();}return;}
   mount();fab.hidden=false;
-  if(who!==String(c.identity||'')){who=String(c.identity||'');log=saved();left=null;turn++;busy=false;if(isOpen())paint();}
+  if(who!==String(c.identity||'')){who=String(c.identity||'');log=saved();left=null;turn++;busy=false;lastAsk=null;if(isOpen())paint();}
  }
  // 表情：think 想事情、talk 說話、happy 找到歌、care 關心；說完話回到平常的樣子。
  function feel(next,back=0){clearTimeout(moodTimer);cat?.play(next);if(back)moodTimer=setTimeout(()=>feel('idle'),back);}
@@ -72,8 +74,9 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   const rows=(m.rows||[]).map(r=>{const card=songCard(r,c);if(!card||!many||r.room===seat)return card;seat=r.room;return '<li class="abi-who"><b>🎤 '+h(names.get(r.room)?.name||'')+'</b>'+(here(r)?'<small>這一頁</small>':'')+'</li>'+card;}).filter(Boolean).join('');
   const pick=last&&names.size>1&&m.want?[...names.values()].filter(r=>r.total>0).map(r=>'<button type="button" class="abi-chip" data-abi="only" data-room="'+h(r.slug)+'" data-name="'+h(r.name)+'">只看'+h(r.name)+'</button>').join(''):'';
   const more=last&&rows&&m.want&&m.total>(m.shown||0)?'<button type="button" class="abi-chip" data-abi="more">再來幾首</button>':'';
+  const again=last&&m.again&&lastAsk&&!busy?'<button type="button" class="abi-chip" data-abi="again">再問一次</button>':'';
   const act=m.act&&!c.manager&&ACT[m.act]?'<button type="button" class="abi-chip" data-act="'+m.act+'">'+ACT[m.act]+'</button>':'';
-  return '<div class="abi-msg">'+mini+'<div><p>'+h(m.text)+'</p>'+(rows?'<ul>'+rows+'</ul>':'')+(more||act||pick?'<div class="abi-more">'+more+pick+act+'</div>':'')+'</div></div>';
+  return '<div class="abi-msg">'+mini+'<div><p>'+h(m.text)+'</p>'+(rows?'<ul>'+rows+'</ul>':'')+(again||more||act||pick?'<div class="abi-more">'+again+more+pick+act+'</div>':'')+'</div></div>';
  }
  function paint(){
   if(!panel)return;const c=ctx(),draft=panel.querySelector('[data-abi-input]')?.value||'';
@@ -81,7 +84,7 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   if(!panel.querySelector('.abi-top'))panel.innerHTML='<button type="button" class="abi-top" data-abi="pet" aria-label="摸摸阿碧">'+catHtml()+'</button><div class="abi-box"></div>';
   cat||=animate(panel,window,isOpen);
   (panel.querySelector('.abi-box')||panel).innerHTML='<header>'+mini+'<div><b>小阿碧</b><small>AI 小貓・'+(c.manager?h(c.hostName||'主播')+'的歌本':'每位主播的歌都能問')+'</small></div><button type="button" data-abi="sound" aria-pressed="'+soundOn()+'" aria-label="'+(soundOn()?'關掉阿碧的聲音':'打開會有阿碧的聲音哦')+'" class="abi-sound"><span aria-hidden="true">'+(soundOn()?'🔈':'🔇')+'</span><em aria-hidden="true">'+(soundOn()?'阿碧聲音開著':'打開會有阿碧的聲音哦')+'</em></button><button type="button" data-abi="close" aria-label="關閉">✕</button></header>'+
-   '<div class="abi-log" role="log" aria-live="polite">'+intro+log.map((m,i)=>bubble(m,c,i===log.length-1)).join('')+(busy?'<div class="abi-msg">'+mini+'<div><p class="abi-wait" aria-label="阿碧正在想"><i></i><i></i><i></i></p></div></div>':'')+'</div>'+
+   '<div class="abi-log" role="log" aria-live="polite">'+intro+log.map((m,i)=>bubble(m,c,i===log.length-1)).join('')+(busy?'<div class="abi-msg">'+mini+'<div><p class="abi-wait" aria-label="阿碧正在想"><i></i><i></i><i></i></p>'+(slow?SLOWLY:'')+'</div></div>':'')+'</div>'+
    (c.loggedIn||c.manager?'<div class="abi-chips">'+chips(c).map(t=>'<button type="button" class="abi-chip" data-abi="ask" data-text="'+h(t)+'" '+(busy?'disabled':'')+'>'+h(t)+'</button>').join('')+'</div>'+
     '<form><input data-abi-input type="text" maxlength="'+(c.manager?400:120)+'" enterkeyhint="send" autocomplete="off" placeholder="跟阿碧說…" aria-label="跟阿碧說"><button type="submit" '+(busy?'disabled':'')+'>送出</button></form><small class="abi-note">'+(left===null?'':'今天還能動腦 '+left+' 次・')+'阿碧是 AI，會聽錯；聽不懂的問題會連同名字給總裁看，用來教牠。請不要輸入個人資料。</small>'
     :'<div class="abi-login"><button type="button" data-abi="login">玩家登入</button></div>');
@@ -93,17 +96,20 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
  }
  function open(){const c=ctx();if(c.hidden)return;if(c.demo)return toast('預覽模式不能跟阿碧聊天');mount();panel.hidden=false;document.documentElement.classList.add('abi-open');paint();cat?.start();feel('idle');meow('meow-soft');fit();if(window.matchMedia?.('(hover:hover)').matches)panel.querySelector('[data-abi-input]')?.focus();}
  function close(){if(!panel||panel.hidden)return;panel.hidden=true;document.documentElement.classList.remove('abi-open');fab?.focus?.({preventScroll:true});}
+ const SLOWLY='<small class="abi-slow">這題要想久一點，再等我一下喵…</small>';
  async function send(payload,after){
-  const c=ctx(),mine=++turn;busy=true;paint();feel('think');
+  const c=ctx(),mine=++turn;busy=true;slow=false;lastAsk={payload,after};paint();feel('think');let late=0;
+  // 只補一行字、不整塊重畫，正在打的下一句才不會被打斷。
+  const hint=setTimeout(()=>{if(mine!==turn)return;slow=true;panel?.querySelector('.abi-wait')?.insertAdjacentHTML?.('afterend',SLOWLY);const l=panel?.querySelector('.abi-log');if(l)l.scrollTop=l.scrollHeight;},SLOW);
   try{
-   const res=await api({op:'abiChat',...payload,...(c.manager?{management:true}:{})});
+   const res=await Promise.race([api({op:'abiChat',...payload,...(c.manager?{management:true}:{})}),new Promise((_,no)=>{late=setTimeout(()=>no(Object.assign(Error('late'),{late:true})),WAIT);})]);
    if(mine!==turn)return;
    if(Number.isInteger(res.left))left=res.left;
    const rows=(Array.isArray(res.rows)?res.rows:[]).filter(r=>r&&info(r));
-   log.push({text:rows.length||!res.rows?.length?String(res.reply||'喵？'):'剛剛找到的歌現在都不能點了喵，換個條件試試？',rows,want:res.want||null,rooms:Array.isArray(res.rooms)?res.rooms:[],scope:res.scope||'',total:Number(res.total)||0,act:res.act||(!rows.length&&res.want?'wish':''),shown:(after?.shown||0)+rows.length,seen:[...(after?.seen||[]),...rows.map(r=>r.songId)]});
+   log.push({text:rows.length||!res.rows?.length?String(res.reply||'喵？'):'剛剛找到的歌現在都不能點了喵，換個條件試試？',rows,want:res.want||null,rooms:Array.isArray(res.rooms)?res.rooms:[],scope:res.scope||'',total:Number(res.total)||0,act:res.act||(!rows.length&&res.want?'wish':''),shown:(after?.shown||0)+rows.length,seen:[...(after?.seen||[]),...rows.map(r=>r.songId)],...(res.retry===true?{again:true}:{})});
    feel(res.by==='care'?'care':rows.length?'happy':res.want?'care':'talk',res.by==='care'?0:rows.length?3600:2600);
-  }catch(error){if(mine!==turn)return;feel('talk',2000);log.push({text:'阿碧剛剛恍神了喵，請再說一次。'+(/[\u4e00-\u9fff]/.test(error?.message||'')?'（'+error.message+'）':'')});}
-  finally{if(mine===turn){busy=false;log=log.slice(-40);keep();paint();}}
+  }catch(error){if(mine!==turn)return;feel('talk',2000);log.push({text:error?.late?'等太久了喵，這題我先放下，再問我一次好嗎？':'阿碧剛剛恍神了喵，請再說一次。'+(/[\u4e00-\u9fff]/.test(error?.message||'')?'（'+error.message+'）':''),...(/登入/.test(error?.message||'')?{}:{again:true})});}
+  finally{clearTimeout(hint);clearTimeout(late);if(mine===turn){busy=false;slow=false;log=log.slice(-40);keep();paint();}}
  }
  function say(text){
   if(busy)return;const history=log.slice(-4).map(m=>({me:!!m.me,text:m.text}));
@@ -122,6 +128,8 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   if(a==='login'){close();return ctx().login?.();}
   if(a==='ask')return say(b.dataset.text);
   if(a==='add')return addToQueue(b.dataset.id);
+  // 上一題沒回答到：把那句「沒想出來」拿掉，同一題重問，不用重打。
+  if(a==='again'){if(busy||!log.at(-1)?.again||!lastAsk)return;log.pop();return send(lastAsk.payload,lastAsk.after);}
   if(a==='more'){const m=log.at(-1);if(busy||!m?.want)return;log.push({me:true,text:'再來幾首'});return send({more:{want:m.want,exclude:m.seen,...(m.scope?{room:m.scope}:{})}},m);}
   if(a==='only'){const m=log.at(-1);if(busy||!m?.want)return;log.push({me:true,text:'只看'+b.dataset.name});return send({more:{want:m.want,exclude:[],room:b.dataset.room}});}
  }
