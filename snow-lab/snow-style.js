@@ -48,7 +48,7 @@ b{color:var(--title)}
 .cam .chip{min-height:38px;padding:0 12px;font-size:14px}
 .cam .chip.need{background:var(--acc);color:var(--on);border-color:transparent}
 /* 這一個還能放多少：快滿才出現；2＝快滿了、3＝存不下 */
-.room{display:none;position:absolute;left:8px;top:calc(var(--camtop,70px) + 40px);max-width:calc(100% - 130px);margin:0;padding:6px 13px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--title);font-size:14px;font-weight:700;line-height:1.45;box-shadow:0 4px 14px rgba(6,8,26,.28);pointer-events:none}
+.room{display:none;position:absolute;left:max(8px,calc(50% - 380px));top:calc(var(--camtop,70px) + 40px);max-width:calc(100% - 130px);margin:0;padding:6px 13px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--title);font-size:14px;font-weight:700;line-height:1.45;box-shadow:0 4px 14px rgba(6,8,26,.28);pointer-events:none}
 .on.build .room{display:block}
 .room[data-lv="2"]{background:#ffd35c;border-color:#ffd35c;color:#3a2600}
 .room[data-lv="3"]{background:#d8344f;border-color:#d8344f;color:#fff}
