@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>玩雪檢查用（測完就拿掉）</title>
+<style>body{margin:0;padding:14px;font:16px/1.6 sans-serif;background:var(--home-background);color:var(--home-text);min-height:140vh}button{margin:3px;padding:8px 12px;font:inherit}pre{white-space:pre-wrap;font-size:13px}
+html{--home-background:#0f0c18;--home-panel:#1b1528;--home-text:#c8c3d5;--home-accent:#a681f8;--theme-title:#efe9ff;--home-line:#3a3350}html.light{--home-background:#e1efed;--home-panel:#f8fbf9;--home-text:#48615c;--home-accent:#20a46e;--theme-title:#1d3a34;--home-line:#c5d9d4}</style></head><body>
+<div id="bar"></div><pre id="log" aria-live="off"></pre><script type="module">
+import {createSnowSite} from './snow.js?v=lab9';
+const g=k=>JSON.parse(localStorage.getItem(k)||'null'),p=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),st=g('lab-st')||{place:'center',light:0},calls=[],notes=[];
+const tower=n=>({v:3,p:[...Array.from({length:n},(_,i)=>['b',i-1,i%2*6,-52-i*62,46]),['a',n-1,(n-1)%2*6,-52-(n-1)*62-34,42,2,2,'beanie'],['a',n-1,(n-1)%2*6,-52-(n-1)*62+4,42,0,2,'smile']]});
+let me=g('lab-me')||{w:tower(8),lost_n:0,lost_kg:0,save:'s0'};
+const card=()=>({id:9,kind:'player',name:'小魚',slug:null,w:me.w,words:'',made:1,kg:500,likes:0,hits:me.lost_n*500,lost_n:me.lost_n,lost_kg:me.lost_kg,me:true,save:me.save,liked:false});
+const kg=w=>Math.round((w?.p||[]).filter(q=>q[0]==='b').reduce((n,q)=>n+Math.PI*q[4]*q[4]/100,0));
+const api=async b=>{calls.push(b.op);await new Promise(r=>setTimeout(r,150));if(b.op==='snowHome')return {host:null,me:card()};if(b.op==='snowSave'){if(me.lost_n&&kg(b.work)>kg(me.w)+b.kg+2)return {...card(),stale:true};me={...me,w:{v:3,p:b.work.p.map(q=>q[0]==='b'?q.slice(0,5):q)},save:b.saveId};p('lab-me',me);return card();}if(b.op==='snowRank')return {rows:[],page:1,pages:1,mine:null};return {rows:[card()],total:1,page:1,pages:1};};
+const site=createSnowSite({document,window,api,toast:x=>notes.push('網站提示：'+x),context:()=>({on:st.place!=='book',place:st.place,room:'m1',kind:st.place==='admin'?'streamer':'player',who:'p:小魚',ownRoom:'m1',ids:{player:'p:小魚',streamer:'p:小魚'},boss:false,login(){},visit(){}})});
+const smash=n=>{me=me.lost_n+n>=8?{...me,w:null,lost_n:me.lost_n+n,lost_kg:me.lost_kg+66*n}:{...me,w:tower(8-me.lost_n-n),lost_n:me.lost_n+n,lost_kg:me.lost_kg+66*n};p('lab-me',me);};
+const keep=()=>p('lab-st',st),show=()=>{document.documentElement.classList.toggle('light',!!st.light);document.getElementById('log').textContent='頁面：'+st.place+'　模式：'+(site.test.mode()||'收著')+'　伺服器：'+((me.w?.p||[]).filter(q=>q[0]==='b').length)+' 顆、掉了 '+me.lost_n+'　雪地上：'+(site.test.snow()?.works().map(o=>o.ps.filter(x=>x.t==='b').length+' 顆').join('＋')||'空')+'\n呼叫：'+calls.join(' ')+'\n'+notes.join('\n');};
+const tap=()=>site.repair().then(r=>notes.push('打開堆雪：'+r));
+const B=[['存好再被砸3塊，點推播進來',()=>{p('lab-tap',1);smash(3);location.reload();}],['整個砸光，點推播進來',()=>{p('lab-tap',1);smash(8);location.reload();}],['開著時點通知',()=>{smash(2);tap();}],['開著時又被砸1塊',()=>{smash(1);site.renew();}],['別頁過來點通知',()=>{st.place='book';keep();site.sync();smash(1);st.place='center';site.sync();tap();}],['待播頁',()=>{st.place='admin';keep();site.sync();}],['玩家中心',()=>{st.place='center';keep();site.sync();}],['深淺色',()=>{st.light=st.light?0:1;keep();show();site.sync();}],['全部重來',()=>{localStorage.clear();p('pa-snow-seen',{'card-build':1,'card-fight':1,build:1,fight:1});location.reload();}]];
+document.getElementById('bar').append(...B.map(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();show();};return b;}));
+if(!g('pa-snow-seen'))p('pa-snow-seen',{'card-build':1,'card-fight':1,build:1,fight:1});show();site.sync();if(g('lab-tap')){localStorage.removeItem('lab-tap');tap();}setInterval(show,400);
+</script></body></html>
