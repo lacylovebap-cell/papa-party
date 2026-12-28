@@ -65,7 +65,7 @@ test('彈窗、待播頁說明的字',()=>{
  assert.match(trialNoteHtml(),/data-games="manager"[\s\S]*data-zodiac="manager"/);assert.doesNotMatch(trialNoteHtml({snow:false,games:false}),/堆，存好|data-games/);
  assert.doesNotMatch((html+trialNoteHtml()).replace(/<[^>]+>|&lt;/g,''),/[A-Za-z]{2,}/,'看得到的字沒有英文');
  const el=(text,more={})=>({textContent:text,getAttribute:()=>null,closest:()=>null,matches:()=>false,...more});
- assert.equal(lockedName(el('🎵 歌本')),'歌本');assert.equal(lockedName(el('＋ 加入待播')),'加入待播');assert.equal(lockedName(el('很長很長很長很長很長很長的一句話')),'');assert.equal(lockedName(el('',{closest:s=>s.includes('.pm-fab')&&!s.includes('.abi')})),'私訊');
+ assert.equal(lockedName(el('🎵 歌本')),'歌本');assert.equal(lockedName(el('＋ 加入待播')),'加入待播');assert.equal(lockedName(el('很長很長很長很長很長很長的一句話')),'');assert.equal(lockedName(el('✉️',{matches:s=>s==='[data-pm="chat"]'})),'私訊');assert.equal(lockedName(el('',{closest:s=>s.includes('.abi-fab')})),'小阿碧');
  assert.equal(lockedControl(null),null);
 });
 

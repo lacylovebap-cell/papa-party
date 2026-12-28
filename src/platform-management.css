@@ -64,3 +64,5 @@
 @media(max-width:767px){.pp-choice{grid-template-columns:1fr}.pp-choice-two{grid-template-columns:repeat(2,minmax(0,1fr))}.pp-grid{gap:8px}.pp-grid label{font-size:var(--fs-sm)}.pp-money input{padding-inline:8px}.pm-editor fieldset.pp-section{padding:12px}.pp-item-head{grid-template-columns:minmax(0,1fr) 80px}.pp-summary{grid-template-columns:auto minmax(0,1fr) 28px}.pp-summary-fees{grid-column:2;grid-row:2;text-align:left;font-size:var(--fs-sm)}}
 @media(prefers-reduced-motion:reduce){.pp-chevron::before{transition:none}}
 .platform-management .pm-primary{background:#5f3a82;border-color:#c49be6;color:#fff}.platform-management .pm-primary:hover:not(:disabled){background:#6d4596}
+/* 全站的 header 會黏在最上面；廳的卡片標題不要跟著黏，才不會蓋住網站上方的標誌和選單。 */
+.pm-space-card>header{position:static;z-index:auto}
