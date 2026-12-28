@@ -1,6 +1,6 @@
 // 打雪仗：拿旁邊的雪球（或自己在雪上滾一顆），往雪人甩過去。每一下只會晃一晃、眨眨眼；被砸滿 500 下才會掉一塊雪（只剩一顆就變小）（伺服器算）。
-import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.28-SNOW.6';
-import {covers,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.6';
+import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.28-SNOW.8';
+import {covers,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.8';
 const G=1500;
 // 雪球打在身上留下的一坨雪，過幾秒就掉光。
 function splat(g,m){

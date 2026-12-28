@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.6';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.6';
-import {createFight} from './snow-fight.js?v=12.28-SNOW.6';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.8';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.8';
+import {createFight} from './snow-fight.js?v=12.28-SNOW.8';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -25,7 +25,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  let calm=false,edge=0;
  const g=canvas.getContext('2d');let W=0,H=0,D=1,snow=new Float32Array(1),raf=0,timer=0,last=0,t=0,heavy=0,swell=0,play='',top=0;
  let seen=null,age=0,list=[],held=null,live=null,ghost=null,rub=null,turn=null,sel=null,focus=null,near=null;
- let tool='hand',color=0,hue=2,size=1,mold='heart',z=1,ax=0,guest=null,ga=0,low=0,sink=0,seeds=5;
+ let tool='hand',color=0,hue=2,size=1,mold='heart',z=1,ax=0,guest=null,ga=0,low=0,sink=0,seeds=5,made=0;const born=Math.random().toString(36).slice(2,7);
  // 堆雪的時候：雪地比螢幕寬（可以左右移到空地再堆），也可以縮放。cam＝螢幕上的點＝世界的點×s＋(x,y)。
  let VW=0,UP=0,cam={s:1,x:0,y:0},goal2=null,pan=null,twin=null,first=null,last2=null,tall=0,cut=false;const pts=new Map();
  const past=[],flakes=[],puffs=[],cat0={x:0,up:0,want:0,next:9,hop:0,seen:0},kit=document.createElement('canvas'),kg=kit.getContext('2d',{willReadFrequently:true});
@@ -39,7 +39,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  // ── 誰黏在誰身上：每一件最多黏一個「底」，拖底就整串一起走。
  const tree=p=>{const s=new Set([p]);for(let n=-1;n!==s.size;){n=s.size;for(const q of list)if(q.on&&s.has(q.on))s.add(q);}return list.filter(q=>s.has(q));},root=p=>{while(p.on)p=p.on;return p;};
  const shift=(ps,dx,dy)=>{for(const p of ps){p.x+=dx;p.y+=dy;}},front=ps=>{const s=new Set(ps);list=list.filter(q=>!s.has(q)).concat(ps);},busy=()=>held||live||ghost||rub||turn;
- const add=o=>{const p={on:null,a:0,k:1,up:0,vu:0,wait:0,seed:seeds++,...o};list.push(p);return p;},full=(n=1)=>{const m=list.reduce((s,p)=>s+(p.items?.length||0),0),q=list.reduce((s,p)=>s+(p.items||[]).reduce((a,i)=>a+(i.p?.length||1),0),0);if(list.length+n>FIELD.pieces||m>FIELD.items-3||q>FIELD.points-80){on.full?.();return true;}return false;};
+ const add=o=>{const p={on:null,a:0,k:1,up:0,vu:0,wait:0,seed:seeds++,...o,uid:born+(++made).toString(36)};list.push(p);return p;},full=(n=1)=>{const m=list.reduce((s,p)=>s+(p.items?.length||0),0),q=list.reduce((s,p)=>s+(p.items||[]).reduce((a,i)=>a+(i.p?.length||1),0),0);if(list.length+n>FIELD.pieces||m>FIELD.items-3||q>FIELD.points-80){on.full?.();return true;}return false;};
  const stand=(p,x)=>{p.on=null;p.gx=x;p.g0=gy(x);};
 
  // ── 上一步
@@ -242,7 +242,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  // ── 存檔用：雪黏在一起的算同一個；只有手或帽子碰到的不算
  function works(){
   const sets=list.filter(p=>!p.on).map(tree),body=s=>s.filter(p=>p.t!=='a');for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++)if(body(sets[i]).length&&body(sets[j]).length&&meet(body(sets[i]),body(sets[j]))>1){sets[i]=sets[i].concat(sets[j]);sets.splice(j,1);j=i;}
-  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),kg=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;const w=packWork(ps,(b.x0+b.x1)/2,y+2);if(ps.some(p=>p.bot))w.h=1;return {ps,w,kg:Math.round(kg),fresh:Math.round(fresh),n:bits(ps),isNew:fresh>=kg*.5,id:Object.entries(was).sort((a,b)=>b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.kg>=1).sort((a,b)=>b.kg-a.kg);
+  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),kg=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;const w=packWork(ps,(b.x0+b.x1)/2,y+2);if(ps.some(p=>p.bot))w.h=1;const help=was.auto||0;return {ps,w,kg:Math.round(kg),fresh:Math.round(fresh),help:Math.round(help),was,n:bits(ps),isNew:fresh>=kg*.5,id:Object.entries(was).filter(o=>o[1]>0).sort((a,b)=>(a[0]==='auto')-(b[0]==='auto')||b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.kg>=1).sort((a,b)=>b.kg-a.kg);
  }
  function load(raw,old='x',L){resize();const w=cleanWork(raw,L);if(!w)return;const y=gy(W/2)+2,base=list.length,ps=w.p.map(p=>add({...p,x:p.x+W/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old,...(w.h?{bot:1}:{})}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});ax=W/2;focus=ps[0]||null;return base;}
  function auto(w){
@@ -258,6 +258,10 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   const s=new Set(gone),b=around(gone),x=clamp((b.x0+b.x1)/2,0,W),left=list.filter(p=>p.on&&s.has(p.on));list=list.filter(p=>!s.has(p));if(s.has(sel))sel=null;if(s.has(focus))focus=null;
   if(w){const c=around(w.p),y=gy(x)+2,ps=w.p.map(p=>add({...p,x:p.x+x-(c.x0+c.x1)/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old:id,...(w.h?{bot:1}:{})}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});focus=ps[0]||null;}
   for(const p of left)p.on=null;loose(left);past.length=0;puff(x,gy(x)-20,16);on.change?.();return true;}
+ // 這幾件存好了（id＝存成哪一個）；上一步裡的也一起記，按上一步不會又變成沒存過。
+ function own(uids,id){const u=new Set(uids);for(const s of [list,...past])for(const p of s)if(u.has(p.uid)){p.old=id;delete p.k0;}}
+ // 在另一塊雪地讀回來的時候地面高低不一樣：整個一起移，讓它剛好站在雪上。
+ function seat(){for(const o of works()){const r=o.ps.filter(p=>!p.on),b=r.filter(p=>p.t==='b'),q=b.length?b:r,d=Math.max(...q.map(p=>gy(p.gx??p.x)))-Math.max(...q.map(p=>p.t==='b'?p.y+p.r*.9:bounds(p).y1-4));if(Math.abs(d)<40)shift(o.ps,0,d);}}
  function recall(raw,old){resize();const w=cleanWork(raw);if(!w||full(w.p.length))return false;mark();const b=around(w.p),m=(b.x1-b.x0)/2,v=view(),roots=list.filter(p=>!p.on).map(p=>around(tree(p)));
   const free=x=>Math.min(x-m-12,W-12-x-m,...roots.map(o=>Math.max(o.x0-(x+m),x-m-o.x1)));let x=clamp((v.x0+v.x1)/2,m+12,W-m-12),best=free(x);if(best<0)for(let i=0;i<=80;i++){const c=m+12+(W-2*m-24)*i/80,f=Math.min(free(c),30)-Math.abs(c-x)*.002;if(f>best){best=f;x=c;}}
   const y=gy(x)+2,ps=w.p.map(p=>add({...p,x:p.x+x-(b.x0+b.x1)/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old,...(w.h?{bot:1}:{})}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});focus=ps[0]||null;sel=null;
@@ -273,11 +277,11 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   tool(v){if(v){tool=v;if(v!=='dress'&&sel?.t==='a'||v==='pen'||v==='erase')sel=null;}return tool;},ink(c,s,m){if(c!==undefined)color=c;if(s!==undefined)size=s;if(m)mold=m;return {color,size,mold};},
   hue(c){if(c!==undefined){hue=c;if(sel?.t==='a'){mark();sel.c=c;}}return hue;},
   undo(){if(!past.length)return false;restore(past.pop());return true;},canUndo:()=>past.length>0,
-  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,swap,mass:id=>list.reduce((n,p)=>n+(p.old===id&&p.t==='b'?p.k0??Math.PI*p.r*p.r/100:0),0),counted(w){for(const o of w)for(const p of o.ps){p.old=o.id;delete p.k0;}},
+  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,swap,mass:id=>list.reduce((n,p)=>n+(p.old===id&&p.t==='b'?p.k0??Math.PI*p.r*p.r/100:0),0),counted(w){for(const o of w)own(o.ps.map(p=>p.uid),o.id);},own,held:()=>!!(busy()||pan||twin),seat,
   // 整片雪地收成一小段文字：還沒存的先記在這台裝置，重新整理或換頁回來還在。
-  dump(){resize();if(!W||!list.length)return null;quit();return {w:packWork(list,W/2,gy(W/2)),old:list.map(p=>p.old||0),k0:list.map(p=>p.k0??null),bot:list.map(p=>p.bot?1:0)};},
-  undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;const k=d.k0?.[i];if(p.old&&Number.isFinite(k)&&k>0)p.k0=k;if(d.bot?.[i]===1)p.bot=1;});return true;},
-  draft:()=>list.some(p=>!p.old),any:()=>list.some(p=>p.t!=='a'),redraw(){for(const p of list)p.im=null;},
+  dump(){resize();if(!W||!list.length)return null;quit();return {w:packWork(list,W/2,gy(W/2)),old:list.map(p=>p.old||0),k0:list.map(p=>p.k0??null),bot:list.map(p=>p.bot?1:0),u:list.map(p=>p.uid)};},
+  undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;const k=d.k0?.[i];if(p.old&&Number.isFinite(k)&&k>0)p.k0=k;if(d.bot?.[i]===1)p.bot=1;if(typeof d.u?.[i]==='string'&&d.u.length===list.length)p.uid=d.u[i].slice(0,16);});return true;},
+  draft:()=>list.some(p=>!p.old||p.old==='auto'),any:()=>list.some(p=>p.t!=='a'),redraw(){for(const p of list)p.im=null;},
   // 站在底下的那個在畫面哪裡（放名字用）
   stand(){if(!W)return null;if(play==='fight')return fight.spot()&&{...fight.spot(),h:H-fight.spot().top};if(play)return null;if(guest){const b=workBox(guest.w);return {x:W/2,w:b.w*guest.k,h:b.h*guest.k+snow[col(W/2)],sink};}if(!list.length)return null;const b=around(list),k=idle();return {x:ax,w:(b.x1-b.x0)*k,h:(gy(ax)-b.y0)*k+snow[col(ax)],sink};},
   grow(){swell=3;for(let i=0;i<snow.length;i++)snow[i]=Math.max(snow[i],goal(i));},peek(){cat0.next=0;cat0.want=0;},pick(p){sel=p;},

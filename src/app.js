@@ -463,7 +463,7 @@ async function api(body,retried=false){
   try{const result=await sendReceiptedOperation({...payload,...((payload.profilePlayerId||(requestManager?selectedPlayer:requestIdentity?.playerId))?{profilePlayerId:payload.profilePlayerId||(requestManager?selectedPlayer:requestIdentity.playerId)}:{})},{send,isCurrent:current});r=result.response;data=result.data;
    if(data.operationRecovered)syncRecovery.invalidate('operation-receipt');
   }catch(error){if(error.outcomeUnknown&&current())syncRecovery.invalidate('unknown-operation');throw error;}
- }else{r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:JSON.stringify(payload)});data=await r.json();}
+ }else{const text=JSON.stringify(payload);/* 12.28-SNOW.8 雪人存檔：App 被切走、關掉也讓它送完（瀏覽器規定 64KB 以內） */const post=more=>fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:text,...more});r=body.op==='snowSave'&&new TextEncoder().encode(text).length<60000?await post({keepalive:true}).catch(()=>post()):await post();data=await r.json();}
  // 12.05-AUTH.1 裝置登入遇到「請重新登入」類錯誤時，先丟掉手上的通行證、換新的再試一次；仍失敗才真的登出（避免一次偶發錯誤就把主播踢出去）。
  if(!r.ok||data.error){if(!retried&&managerSessionExpired(r,data)&&identity?.device&&deviceLogin?.forgetAccess){deviceLogin.forgetAccess();return api(body,true);}if(managerSessionExpired(r,data)&&identity?.device){await deviceLogin.logout(identity).catch(()=>{});if(identity===session){session=null;put('player',null);}}if(managerToken&&payload.token===managerToken&&managerSessionExpired(r,data))discardManagerSession(managerToken);const error=webApiFailure(r.status,data);if(error.staleRevision&&requestIdentity===(requestManager?admin:session)&&requestScope===syncReadIdentity())syncRecovery.invalidate('revision-conflict');throw error;}
  if(managerToken&&admin?.token!==managerToken)throw new Error('登入身分已變更，請重新操作');
@@ -592,11 +592,11 @@ let snowSite=null,snowReady=null;
 function snowContext(){
  const place=isAdmin()?tab==='queue'?'admin':'':route==='home'||route==='center'&&!managementPage()?route:'',open=!!place&&snowSeason()&&!demo&&!draft&&!entryPending&&!managementPage()&&!inNativeSpace()&&!!state.currentStreamer;
  const kind=isAdmin()?'streamer':session?.playerId?'player':admin?'streamer':'',ownRoom=!admin?'':isSuperAdmin()?'papa':state.streamers?.find(r=>r.slug===admin.streamerSlug)?.id||admin.streamerSlug||'';
- return {on:open&&(place!=='center'||!!me()),place,room:state.currentStreamer?.id||'',kind,who:kind==='player'?'p:'+session.playerId:kind?'s:'+ownRoom:'',ownRoom,boss:isAdmin()&&isSuperAdmin(),login:()=>loginDialog(),visit:slug=>{if(slug===streamerSlug)return go('home');const u=new URL(roomDestination(slug));for(const key of ['adminTab','tab','player','queue'])u.searchParams.delete(key);u.hash='home';location.href=u.href;}};
+ return {on:open&&(place!=='center'||!!me()),place,room:state.currentStreamer?.id||'',kind,who:kind==='player'?'p:'+session.playerId:kind?'s:'+ownRoom:'',ownRoom,ids:{player:session?.playerId?'p:'+session.playerId:'',streamer:admin?'s:'+ownRoom:''},boss:isAdmin()&&isSuperAdmin(),login:()=>loginDialog(),visit:slug=>{if(slug===streamerSlug)return go('home');const u=new URL(roomDestination(slug));for(const key of ['adminTab','tab','player','queue'])u.searchParams.delete(key);u.hash='home';location.href=u.href;}};
 }
 function syncSnow(){
  if(snowSite){snowSite.sync();return;}if(snowReady||!snowContext().on)return;
- snowReady=import('./snow.js?v=12.28-SNOW.6').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+ snowReady=import('./snow.js?v=12.28-SNOW.8').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
 }
 // 點過我歌的玩家：這個主播台待播／歷史裡出現過的玩家（不含測試單），附目前剩幾首存歌。
 function requestedPlayers(){const names=new Map((state.players||[]).map(p=>[p.playerId||p.id,p.name]));const seen=new Set();for(const q of state.queue||[])if(q.playerId&&!q.test)seen.add(q.playerId);return [...seen].filter(id=>names.has(id)).map(id=>({id,name:names.get(id),left:creditText(balanceMaps().get(id)?.at(-1)?.after||0)}));}

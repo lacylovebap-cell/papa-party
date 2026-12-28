@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {cleanWork,packWork,stack,simplify,LIMIT,FIELD} from '../src/snow-work.js';
-import {snowGain,snowTheme} from '../src/snow.js';
+import {snowGain,snowTheme,sameWork,unsaved,pickAuto} from '../src/snow.js';
 import {snowSeason} from '../src/fun-fx.js';
 
 const account='11111111-1111-4111-8111-111111111111',save='22222222-2222-4222-8222-222222222222',calls=[];
@@ -50,4 +50,20 @@ test('接在網站上：三個地方才出現、名字不當 HTML 塞進去、�
  const run=o=>vm.runInNewContext(code+';snowContext()',{isAdmin:()=>o.route==='admin',tab:o.tab,route:o.route,managementPage:()=>false,snowSeason:()=>o.season!==false,demo:!!o.demo,draft:null,entryPending:false,inNativeSpace:()=>false,state:{currentStreamer:{id:'m1'},streamers:[{id:'m1',slug:'michelle'}]},session:o.player?{playerId:'P1'}:null,admin:o.admin?{streamerSlug:'michelle'}:null,isSuperAdmin:()=>false,me:()=>o.player?{}:null});
  assert.equal(run({route:'home'}).on,true);assert.equal(run({route:'home'}).kind,'');assert.equal(run({route:'center',player:1}).who,'p:P1');assert.equal(run({route:'center'}).on,false);assert.equal(run({route:'book',player:1}).on,false);assert.equal(run({route:'admin',tab:'queue',admin:1}).who,'s:m1');assert.equal(run({route:'admin',tab:'songs',admin:1}).on,false);assert.equal(run({route:'home',season:false}).on,false);assert.equal(run({route:'home',demo:true}).on,false);assert.equal(run({route:'home',player:1,admin:1}).kind,'player');
  assert.equal(/innerHTML=[^;]*\b(?:p|q|foe|m)\.(?:name|words)/.test(site.replace(/PARTS\.map\(p=>.*?\.join\(''\)/,'')),false);assert.match(edge,/SNOW_OPS\.has\(b\.op\)\?null:b\.streamer\|\|'papa'/);assert.match(edge,/return respond\(await snowApi\(\)\.handle\(who,b\)\)/);
+});
+test('自動存檔：讀回來差一點點算一樣；沒展示過的存最大的，展示中的只更新同一個',()=>{
+ const A={v:3,p:[['b',-1,0,-41,46],['a',0,3,-80,30,12,2,'beanie']]},moved={v:3,p:[['b',-1,1,-40,46],['a',0,5,-80,30,13,2,'beanie']]};
+ assert.equal(sameWork(A,moved),true);assert.equal(sameWork(A,{...A,h:1}),false);assert.equal(sameWork(A,{v:3,p:A.p.slice(0,1)}),false);assert.equal(sameWork(A,{v:3,p:[A.p[0],['a',0,30,-80,30,12,2,'beanie']]}),false,'配件移動過要再存');assert.equal(sameWork(A,null),false);
+ const o=(id,kg,fresh,w=A,was={},help=0)=>({id,kg,fresh,help,w,was});
+ assert.deepEqual([o('',9,9),o('auto',9,0),o('x',9,2),o('x',9,0,A,{},5),o('x',9,0)].map(unsaved),[true,true,true,true,false]);
+ const big=o('',300,300),small=o('',50,50),kept=o('k',200,0,A,{k:200});
+ assert.deepEqual(pickAuto([big,kept,small]),{o:big,more:[small]},'還沒展示過：存最大的，其他的問他');assert.equal(pickAuto([kept]).o,null,'存過的不會自己再放上去');
+ assert.deepEqual(pickAuto([big,small],{tooBig:q=>q===big}),{o:small,more:[big]},'太大存不下的叫他自己處理');assert.deepEqual(pickAuto([o('bad',90,9)],{down:['bad']}),{o:null,more:[]},'被總裁拿掉的不自動放回去');
+ const now={show:'k',now:A,nowKg:200};assert.deepEqual(pickAuto([big,kept],now),{o:null,more:[big]},'展示中的不會被新堆的換掉');
+ const more=o('k',260,60,{v:3,p:[...A.p,['b',0,0,-120,30]]},{k:200});assert.deepEqual(pickAuto([more],now),{o:more,more:[]},'展示中的加了雪就更新');
+ const cut=o('k',90,0,{v:3,p:A.p.slice(0,1)},{k:90});assert.deepEqual(pickAuto([cut],now),{o:null,more:[cut]},'拆掉變小很多的先問他');
+});
+test('存檔送到一半被關掉也送完；只有自己的身分才自動存',()=>{
+ const app=fs.readFileSync('src/app.js','utf8'),site=fs.readFileSync('src/snow.js','utf8');assert.match(app,/body\.op==='snowSave'&&new TextEncoder\(\)\.encode\(text\)\.length<60000\?await post\(\{keepalive:true\}\)\.catch\(\(\)=>post\(\)\)/);assert.match(app,/ids:\{player:session\?\.playerId/);
+ assert.match(site,/context\(\)\.ids\?\.\[S\.kind\]===S\.who/);assert.match(site,/visibilitychange[^\n]*away\(\)/);assert.match(site,/addEventListener\('pagehide',away\)/);
 });
