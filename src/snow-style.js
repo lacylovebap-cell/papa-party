@@ -47,6 +47,11 @@ b{color:var(--title)}
 .cam .round{width:40px;height:40px}
 .cam .chip{min-height:38px;padding:0 12px;font-size:14px}
 .cam .chip.need{background:var(--acc);color:var(--on);border-color:transparent}
+/* 這一個還能放多少：快滿才出現；2＝快滿了、3＝存不下 */
+.room{display:none;position:absolute;left:max(8px,calc(50% - 380px));top:calc(var(--camtop,70px) + 40px);max-width:calc(100% - 130px);margin:0;padding:6px 13px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--title);font-size:14px;font-weight:700;line-height:1.45;box-shadow:0 4px 14px rgba(6,8,26,.28);pointer-events:none}
+.on.build .room{display:block}
+.room[data-lv="2"]{background:#ffd35c;border-color:#ffd35c;color:#3a2600}
+.room[data-lv="3"]{background:#d8344f;border-color:#d8344f;color:#fff}
 /* 工具 */
 .deck{display:none;position:absolute;inset:0 0 auto;margin:0 auto;width:min(100% - 16px,760px);padding:6px;border-radius:22px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;box-shadow:0 10px 30px rgba(6,8,26,.35)}
 .build .tools-deck,.fight .ring{display:block}
@@ -87,7 +92,7 @@ b{color:var(--title)}
 @media(max-width:360px){.chip{padding:0 9px;font-size:14px}.go{padding:0 13px}.round{width:36px}}
 @media(max-height:480px){.on .stage{height:96dvh}.on.build .stage{height:calc(96dvh - var(--nav))}.hint{display:none!important}}
 /* 手機橫放：工具放左邊一欄，右邊整片留給雪 */
-@media(max-height:480px) and (min-width:600px){.deck{inset:0 auto auto 8px;width:316px;max-height:calc(100% - 8px);overflow-y:auto;scrollbar-width:none}.tools button{display:block;min-height:50px;padding:5px 0 3px;font-size:12px}.tools svg{margin:0 auto 1px;width:21px;height:21px}.tools-deck .acts .chip{padding:0 10px;font-size:13.5px}.tools-deck .acts .go{padding:0 14px}.row1,.row2,.ring .opts{flex-wrap:wrap}.row2{overflow:visible}.row2 .part{width:56px;font-size:11.5px;touch-action:pan-y}.row2 .part canvas{width:34px;height:34px}}
+@media(max-height:480px) and (min-width:600px){.room{left:332px}.deck{inset:0 auto auto 8px;width:316px;max-height:calc(100% - 8px);overflow-y:auto;scrollbar-width:none}.tools button{display:block;min-height:50px;padding:5px 0 3px;font-size:12px}.tools svg{margin:0 auto 1px;width:21px;height:21px}.tools-deck .acts .chip{padding:0 10px;font-size:13.5px}.tools-deck .acts .go{padding:0 14px}.row1,.row2,.ring .opts{flex-wrap:wrap}.row2{overflow:visible}.row2 .part{width:56px;font-size:11.5px;touch-action:pan-y}.row2 .part canvas{width:34px;height:34px}}
 /* 視窗 */
 dialog{position:fixed;inset:auto 0 0;margin:0 auto;padding:0;border:1px solid var(--line);border-bottom:0;color:var(--text);background:var(--panel);overflow:hidden}
 dialog::backdrop{background:rgba(5,7,18,.55)}
@@ -171,6 +176,7 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .field input::placeholder{color:color-mix(in srgb,var(--title) 62%,transparent);opacity:1}
 .field:focus-within{outline:3px solid var(--acc);outline-offset:1px}
 .sum{margin:12px 0}
+.toobig{padding:10px 14px;border-radius:14px;background:#d8344f;color:#fff;font-weight:700;line-height:1.5}
 .keep .go{width:100%;min-height:50px;font-size:17px}
 .toast{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 18px) auto auto 50%;transform:translateX(-50%);z-index:2147483000;width:max-content;max-width:calc(100% - 32px);margin:0;padding:11px 20px;border:0;border-radius:99px;background:#fff;color:#22345c;font-weight:700;box-shadow:0 8px 26px rgba(8,12,34,.4);text-align:center;pointer-events:none}
 .toast:empty{display:none}

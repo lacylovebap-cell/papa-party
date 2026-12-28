@@ -1,11 +1,13 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.18';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.19';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
 // LIMIT：一個雪人最多多大（存檔、伺服器也照這個）；FIELD：整片雪地最多放多少，堆很多個也不用清空。
 export const LIMIT={pieces:300,items:600,points:6000,words:10,size:38000};
 export const FIELD={pieces:900,items:1800,points:18000};
+// DRAFT：從這台裝置讀回還沒存的雪地時用，放很寬，超過上限的也不能切掉。TEXT：資料庫存的時候每個逗號、冒號後面會多一格，也有上限。
+export const DRAFT={pieces:1500,items:9000,points:90000},TEXT=40000;
 const dot=(g,x,y,rx,ry,c)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fillStyle=c;g.fill();};
 const shades=c=>c==='#ffffff'?['#ffffff','#f6faff','#dbe6f8','#b0c4e6']:[mix(c,'#ffffff',.52),mix(c,'#ffffff',.2),c,mix(c,'#16224a',.26)];
 
@@ -92,6 +94,22 @@ export function cleanWork(w,L=LIMIT){
  for(const p of out)p.on=from[p.on]??-1;for(const p of out){let u=p,n=0;while(u.on>=0&&n++<=out.length)u=out[u.on];if(n>out.length)p.on=-1;}
  return out.some(p=>p.t!=='a')?{v:3,p:out}:null;
 }
+// 12.29-SNOW.19 這一個用了多少：n＝幾塊；lines＝畫的線用了幾成（幾筆、幾個點、存起來多大，看哪個先滿）。只在自己的裝置上算。
+export function usage(raw){
+ let items=0,points=0;for(const q of raw.p)if(q[0]==='s')for(const i of q[6]){items++;if(i[0]!=='s')points+=1+String(i[5]||'').length/2;}
+ const s=JSON.stringify(raw),size=Math.max(s.length/LIMIT.size,(s.length+(s.match(/[,:]/g)||[]).length)/TEXT);
+ return {n:raw.p.length,pieces:raw.p.length/LIMIT.pieces,lines:Math.max(items/LIMIT.items,points/LIMIT.points,size)};
+}
+export const tooBig=raw=>{const u=usage(raw);return u.pieces>1||u.lines>1;};
+// 堆的時候寫在旁邊的字：還很多就不寫；lv 1＝還能放、2＝快滿了、3＝存不下。塊數和線條只寫先滿的那個。
+export function roomOf(u){
+ if(!u||Math.max(u.pieces,u.lines)<.8)return null;const left=LIMIT.pieces-u.n,pct=Math.floor((1-u.lines)*100);
+ if(u.pieces>=u.lines)return left<0?{lv:3,text:'超過 '+-left+' 塊，存不下'}:left<=20?{lv:2,text:left?'快滿了，還能放 '+left+' 塊':'放滿了，再放就存不下'}:{lv:1,text:'還能放 '+left+' 塊'};
+ return u.lines>1?{lv:3,text:'畫的線太多，存不下'}:u.lines>=.93?{lv:2,text:'畫的線快滿了，剩 '+pct+'%'}:{lv:1,text:'畫的線還剩 '+pct+'%'};
+}
+// 存不下的時候：超過多少、要拿掉多少。
+export function overOf(raw){const u=usage(raw),n=u.n-LIMIT.pieces;return n>0?'超過 '+n+' 塊，存不下。用「擦掉」點掉 '+n+' 塊，或拖開分成兩個。':u.lines>1?'畫的線多了 '+Math.max(1,Math.ceil((u.lines-1)*100-1e-6))+'%，存不下。用「擦掉」點掉幾塊畫的，或拖開分成兩個。':'';}
+
 // 一般的雪人：幾顆球＋配件 → 一件一件的東西。「幫我堆一個」和以前存的都用這個。
 export function stack({b,d={},c=7}){
  const p=[];b.forEach((o,i)=>{const u=p[i-1];p.push({t:'b',on:i-1,x:u?u.x+o.x:0,y:u?u.y-(b[i-1].r+o.r)*.8:-o.r*.9,r:o.r,seed:i+2});});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
-import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped} from '../src/snow-work.js';
+import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped,usage,roomOf,overOf,tooBig,LIMIT as TOP,DRAFT} from '../src/snow-work.js';
 import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
@@ -174,4 +174,14 @@ test('換了沒的記號照樣過得了伺服器的檢查，不用重新部署',
 test('誰砸的：平常一句，詳情一行一件事；沒掉雪、沒扣公斤就不寫',()=>{
  assert.equal(tollOf({hits:26,lost_n:1,lost_kg:0}).say,'一共被砸 26 下，掉了 1 塊雪。');assert.equal(tollOf({hits:1200}).say,'一共被砸 1,200 下。');assert.equal(tollOf({hits:900,lost_n:3},true).say,'一共被砸 900 下，整個砸光了。');
  const m=tollOf({hits:26,lost_n:1,lost_kg:0}).more;assert.equal(m.length,4);assert.equal(m[0],'雪球越大越痛：小顆 1 下、中顆 2 下、大顆 3 下、超大顆 5 下');assert.ok(!m.join('').includes('公斤'));assert.equal(tollOf({hits:9,lost_n:2,lost_kg:5149}).more.at(-1),'一共扣了 5,149 公斤');
+});
+test('還能放幾塊：上限沒變，八成才出現，塊數和線條寫先滿的那個，超過要說多少、怎麼辦',()=>{
+ assert.deepEqual([TOP.pieces,TOP.items,TOP.points,TOP.size],[300,600,6000,38000]);
+ const balls=n=>({v:3,p:Array.from({length:n},(_,i)=>['b',i-1,i,-20,17])}),ink=(k,n=30)=>({v:3,p:[['s',-1,0,-60,0,100,Array.from({length:k},()=>['p',1,0,0,0,'jj'.repeat(n-1)])]]}),say=w=>roomOf(usage(w))?.text||'';
+ assert.equal(say(balls(200)),'');assert.equal(say(balls(260)),'還能放 40 塊');assert.equal(say(balls(290)),'快滿了，還能放 10 塊');assert.equal(say(balls(300)),'放滿了，再放就存不下');assert.equal(say(balls(312)),'超過 12 塊，存不下');
+ assert.equal(tooBig(balls(300)),false);assert.equal(tooBig(balls(301)),true);assert.match(overOf(balls(312)),/超過 12 塊.*點掉 12 塊.*分成兩個/);assert.equal(overOf(balls(300)),'');
+ assert.equal(say(ink(100)),'');assert.equal(say(ink(170)),'畫的線還剩 15%');assert.equal(say(ink(192)),'畫的線快滿了，剩 4%');assert.equal(say(ink(210)),'畫的線太多，存不下');assert.equal(tooBig(ink(200)),false);assert.equal(tooBig(ink(601,1)),true);assert.match(overOf(ink(210)),/多了 5%/);
+ // 沒超過的存進去、讀出來一塊都不少；讀草稿放很寬，超過的也不切掉
+ assert.equal(cleanWork(balls(300)).p.length,300);assert.equal(cleanWork(ink(200)).p[0].items.length,200);assert.equal(cleanWork(balls(312),DRAFT).p.length,312);assert.equal(cleanWork(ink(2500,2),DRAFT).p[0].items.length,2500);
+ for(const t of ['還能放 40 塊',overOf(balls(312)),overOf(ink(210))])assert.doesNotMatch(t,/[a-z]/i);
 });
