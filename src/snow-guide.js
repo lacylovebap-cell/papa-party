@@ -1,6 +1,6 @@
 // 第一次玩的小教學：三格會動的圖，看完按一下就關，之後不再跳。
-import {TAU,clamp,lerp,mix,ball} from './snow-man.js?v=12.29-SNOW.11';
-import {MOLD,PAL,drawShape,drawStrokes,drawWork,paint,stack,cleanWork,packWork} from './snow-work.js?v=12.29-SNOW.11';
+import {TAU,clamp,lerp,mix,ball} from './snow-man.js?v=12.29-SNOW.12';
+import {MOLD,PAL,drawShape,drawStrokes,drawWork,paint,stack,cleanWork,packWork} from './snow-work.js?v=12.29-SNOW.12';
 const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v);},part=(t,a,b)=>ease((t-a)/(b-a)),W=132,H=92,Y=74;
 // 一隻小手：指尖在 (x,y)。最後才畫，不會被雪地蓋住。
 let late=[];const finger=(g,...a)=>late.push(a),hand=(g,x,y,down=1)=>{g.save();g.globalAlpha=.25+.75*down;g.translate(x,y+4*(1-down));g.rotate(-.3);g.beginPath();g.moveTo(-3.8,4);g.arc(0,3.8,3.8,Math.PI,0);g.lineTo(3.8,12);g.quadraticCurveTo(9,9.5,9.6,13.5);g.quadraticCurveTo(14.6,11.5,15,16);g.quadraticCurveTo(19.4,15,19,20);g.quadraticCurveTo(18.6,28,14,31);g.lineTo(1,31);g.quadraticCurveTo(-4,27,-9.500,20.5);g.quadraticCurveTo(-11,15.500,-6.500,16.5);g.lineTo(-3.8,19);g.closePath();g.fillStyle='#ffffff';g.fill();g.lineWidth=2.1;g.lineJoin='round';g.strokeStyle='#27406e';g.stroke();g.restore();};

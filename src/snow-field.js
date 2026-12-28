@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.29-SNOW.11';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.11';
-import {createFight} from './snow-fight.js?v=12.29-SNOW.11';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.29-SNOW.12';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.12';
+import {createFight} from './snow-fight.js?v=12.29-SNOW.12';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -273,7 +273,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   wake(mode='build'){if(play===mode)return;quit();sel=null;if(!play&&mode==='build'&&list.length){const b=around(list);ax=W/2;if(b.x0<0||b.x1>W){const d=clamp((W-(b.x0+b.x1))/2,-W,W);shift(list,d,0);for(const p of list)if(!p.on)p.gx+=d;}}play=mode;resize();if(mode==='build')cam=home();swell=1.6;cat0.next=Math.min(cat0.next,7);run();on.change?.();on.view?.();},
   rest(){if(!play)return;quit();flakes.length=0;if(list.length){const b=around(list),d=W/2-(b.x0+b.x1)/2;shift(list,d,0);for(const p of list)if(!p.on)p.gx=(p.gx??p.x)+d;}sel=null;play='';cam={s:1,x:0,y:0};goal2=null;swell=2.4;heavy=0;puffs.length=0;run();on.view?.();},
   playing:()=>play,fresh(){past.length=0;on.change?.();},height:x=>snow[col(x)]||0,calm(v){if(calm===!!v)return;calm=!!v;if(!play&&timer)run();},top(v,side=0){top=v;edge=side;},low(v){low=v;},
-  guest(w){resize();const b=w&&workBox(w);guest=w?{w,k:Math.min(1,150/b.h,Math.min(210,W*.56)/b.w)}:null;ga=0;},fight(w){resize();fight.set(w);},
+  guest(w){resize();const b=w&&workBox(w);guest=w?{w,k:Math.min(1,150/b.h,Math.min(210,W*.56)/b.w)}:null;ga=0;},fight(w){resize();fight.set(w);},refoe(w,t){resize();fight.swap(w,t);},
   tool(v){if(v){tool=v;if(v!=='dress'&&sel?.t==='a'||v==='pen'||v==='erase')sel=null;}return tool;},ink(c,s,m){if(c!==undefined)color=c;if(s!==undefined)size=s;if(m)mold=m;return {color,size,mold};},
   hue(c){if(c!==undefined){hue=c;if(sel?.t==='a'){mark();sel.c=c;}}return hue;},
   undo(){if(!past.length)return false;restore(past.pop());return true;},canUndo:()=>past.length>0,

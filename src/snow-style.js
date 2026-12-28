@@ -30,6 +30,7 @@ b{color:var(--title)}
 .over{position:absolute;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px;pointer-events:none}
 .stand .over{bottom:100%;padding-bottom:6px;transition:opacity .2s}
 .plate{display:flex;gap:5px}
+.stand .plate{width:max-content;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
 .plate button{pointer-events:auto;min-height:32px;min-width:44px;justify-content:center;touch-action:manipulation}
 .sunk .over{opacity:0}
 .sunk .plate button{pointer-events:none}
@@ -123,6 +124,12 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .btns>button{flex:1;min-height:46px;padding:0 10px;border-radius:99px;border:1px solid var(--line);color:var(--title);font-weight:700}
 .btns>button.go{border:0;color:var(--on)}
 .board{flex:1;min-height:0;overflow-y:auto;padding:0 14px 6px}
+.duo{display:flex;justify-content:center;gap:12px}
+.duo figure{margin:0;text-align:center;font-size:14px;line-height:1.45}
+.duo canvas{display:block;border-radius:18px}
+.duo figcaption{padding-top:6px}
+.duo b{display:block;color:var(--title);font-size:16px}
+.foot p .chip{margin-top:6px}
 .rule{margin:2px 6px 8px;font-size:14px}
 .who-is{display:flex;align-items:center;gap:6px;font-size:16.5px;line-height:1.4}
 .rk{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:58px;padding:7px 12px 7px 8px;text-align:left;white-space:normal}

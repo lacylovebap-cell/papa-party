@@ -1,6 +1,6 @@
 // 打雪仗：拿旁邊的雪球（或自己在雪上滾一顆），往雪人甩過去。每一下只會晃一晃、眨眨眼；被砸滿 500 下才會掉一塊雪（只剩一顆就變小）（伺服器算）。雪球滾越大越痛：看 POWER（怕怕 12/28）。
-import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.29-SNOW.11';
-import {covers,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.11';
+import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.29-SNOW.12';
+import {covers,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.12';
 const G=1500;
 // 多大顆算幾下：[半徑, 幾下, 名字]。旁邊現成的（14、16）和剛挖起來的都是小顆，在雪上滾才會變大顆。
 export const POWER=[[38,5,'超大顆'],[28,3,'大顆'],[20,2,'中顆'],[0,1,'小顆']],BIGGEST=42;
@@ -26,7 +26,10 @@ export function createFight({size,gy,dig,heap,puff,theme,sound,reduce,on}){
  // 甩得有點歪也幫忙修一下，不然手機上很難丟中。
  function aim(f){const b=workBox(w),dx=X-f.x;if(Math.abs(f.vx)<140||Math.sign(dx)!==Math.sign(f.vx))return;const T=dx/f.vx,y1=gy(X)-b.h*k*.88,y2=gy(X)-b.h*k*.22,y=f.y+f.vy*T+.5*G*T*T;if(T>1.5)return;const to=clamp(y,y1,y2),d=(to-y)/T,max=Math.hypot(f.vx,f.vy)*.55+160;f.vy+=clamp(d,-max,max);}
  return {
-  set(v){w=v;fly=[];marks=[];words=[];held=null;n=0;place();fill();},place(){place();rest.forEach((r,i)=>{r.x=spots()[i]??r.x;});},
+  set(v){w=v;fly=[];marks=[];words=[];held=null;n=0;place();fill();},
+  // 掉了一塊：只換雪人的樣子，手上正在滾的、飛到一半的都留著。
+  swap(v,t){const y=gy(X)-workBox(w).h*k;w=v;marks=marks.filter(m=>w.p.some(q=>covers(q,m.x,m.y,4)));place();puff(X,y,16,1.6);if(t)words.push({x:X,y:Math.max(60,y-80),l:1.3,big:.4,t});},
+  place(){place();rest.forEach((r,i)=>{r.x=spots()[i]??r.x;});},
   spot:()=>w?{x:X,w:workBox(w).w*k,top:gy(X)-workBox(w).h*k}:null,target:()=>w,
   down(x,y,id){if(held||!w)return;let i=-1;rest.forEach((r,j)=>{if(r.r>6&&Math.hypot(x-r.x,y-(gy(r.x)-r.r*.8))<r.r+16&&(i<0||Math.abs(x-r.x)<Math.abs(x-rest[i].x)))i=j;});
    const r=i<0?null:rest[i];if(r){held={id,x,y,bx:r.x,by:gy(r.x)-r.r*.8,r:r.r,rot:0,seed:r.seed};r.r=0;r.R=base(i);r.s=.7;r.seed=Math.random()*90|0;sound('roll');}
