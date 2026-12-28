@@ -1,5 +1,5 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.16';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.17';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
@@ -77,21 +77,20 @@ export function simplify(p,e=1.1){if(p.length<3)return p.slice();const a=p[0],b=
 const B='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',num=v=>Math.round(Number(v)||0),deg=a=>num((a||0)*180/Math.PI)%360,rad=d=>num(d)*Math.PI/180;
 const squeeze=p=>{let x=num(p[0][0]),y=num(p[0][1]),s='';const h=[x,y];for(const q of p.slice(1)){let dx=num(q[0])-x,dy=num(q[1])-y;while(dx||dy){const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/31)),ax=Math.round(dx/n),ay=Math.round(dy/n);s+=B[ax+32]+B[ay+32];x+=ax;y+=ay;dx-=ax;dy-=ay;}}return [...h,s];};
 const unsqueeze=(x,y,s,max)=>{const p=[[x,y]];for(let i=0;i+1<s.length&&p.length<max;i+=2){const a=B.indexOf(s[i])-32,b=B.indexOf(s[i+1])-32;if(a<-31||b<-31)break;x+=a;y+=b;if(Math.abs(x)>900||Math.abs(y)>900)break;p.push([x,y]);}return p;};
-// ps 照前後順序；cx、cy 是作品站的地方。
-export const packWork=(ps,cx=0,cy=0)=>({v:3,p:ps.map(p=>{const on=typeof p.on==='number'?p.on:ps.indexOf(p.on),x=num(p.x-cx),y=num(p.y-cy);return p.t==='b'?['b',on,x,y,num(p.r)]:p.t==='a'?['a',on,x,y,num(p.r),deg(p.a),p.c,p.id]:['s',on,x,y,deg(p.a),num(p.k*100),p.items.map(i=>i.t==='s'?['s',i.c,i.s,num(i.x),num(i.y),i.k]:[i.t,i.c||0,i.s,...squeeze(i.p)])];})});
+// ps 照前後順序；cx、cy 是作品站的地方。雪球第 6 格是 1＝「幫我堆一個」堆的（每被砸 5 下掉一顆）。
+export const packWork=(ps,cx=0,cy=0)=>({v:3,p:ps.map(p=>{const on=typeof p.on==='number'?p.on:ps.indexOf(p.on),x=num(p.x-cx),y=num(p.y-cy);return p.t==='b'?['b',on,x,y,num(p.r),...(p.help?[1]:[])]:p.t==='a'?['a',on,x,y,num(p.r),deg(p.a),p.c,p.id]:['s',on,x,y,deg(p.a),num(p.k*100),p.items.map(i=>i.t==='s'?['s',i.c,i.s,num(i.x),num(i.y),i.k]:[i.t,i.c||0,i.s,...squeeze(i.p)])];})});
 // 別人存的一律重新檢查過才畫：數量、範圍、代號都要對，誰黏在誰身上不能繞圈圈。
 export function cleanWork(w,L=LIMIT){
  if(w?.v!==3||!Array.isArray(w.p))return null;const out=[],from=[];let points=0,items=0;
  w.p.slice(0,L.pieces).forEach((q,n)=>{if(!Array.isArray(q))return;const x=clamp(num(q[2]),-3000,3000),y=clamp(num(q[3]),-2400,60);let p=null;
-  if(q[0]==='b')p={t:'b',x,y,r:clamp(num(q[4]),6,90),seed:n+2};
+  if(q[0]==='b')p={t:'b',x,y,r:clamp(num(q[4]),6,90),seed:n+2,...(q[5]===1?{help:1}:{})};
   else if(q[0]==='a'&&PART[q[7]]&&PAL[num(q[6])])p={t:'a',x,y,r:clamp(num(q[4]),6,120),a:rad(q[5]),c:num(q[6]),id:q[7]};
   else if(q[0]==='s'&&Array.isArray(q[6])){const list=[];for(const i of q[6]){if(!Array.isArray(i)||++items>L.items)break;const c=num(i[1]),s=num(i[2]),X=clamp(num(i[3]),-900,900),Y=clamp(num(i[4]),-900,900);if(!PAL[c]||s<0||s>2)continue;
     if(i[0]==='s'&&P[i[5]])list.push({t:'s',c,s,x:X,y:Y,k:i[5]});else if((i[0]==='p'||i[0]==='x')&&typeof i[5]==='string'){const l=unsqueeze(X,Y,i[5],L.points-points);points+=l.length;list.push({t:i[0],c,s,p:l});if(points>=L.points)break;}}
    if(list.some(i=>i.t!=='x'))p={t:'s',x,y,a:rad(q[4]),k:clamp(num(q[5])/100,.3,3),items:list};}
   if(p){p.on=num(q[1]);from[n]=out.length;out.push(p);}});
  for(const p of out)p.on=from[p.on]??-1;for(const p of out){let u=p,n=0;while(u.on>=0&&n++<=out.length)u=out[u.on];if(n>out.length)p.on=-1;}
- // h：裡面有「幫我堆一個」的雪（被砸滿 500 下整個不見）
- return out.some(p=>p.t!=='a')?{v:3,p:out,...(w.h===1?{h:1}:{})}:null;
+ return out.some(p=>p.t!=='a')?{v:3,p:out}:null;
 }
 // 一般的雪人：幾顆球＋配件 → 一件一件的東西。「幫我堆一個」和以前存的都用這個。
 export function stack({b,d={},c=7}){
@@ -104,6 +103,8 @@ const boxed=new WeakMap();
 export function workBox(w){let r=boxed.get(w);if(!r){const b=around(w.p);r={x:b.x0,y:b.y0,w:b.x1-b.x0,h:Math.max(20,-b.y0)};boxed.set(w,r);}return r;}
 // 12.28-SNOW.10 公斤只算自己堆的雪球；壓的形狀、畫的雪不算。sizeOf＝全部的雪有多大，只拿來比是不是同一個雪人，不給人看。
 export const ballKg=ps=>ps.reduce((s,p)=>s+(p.t==='b'?Math.PI*p.r*p.r/100:0),0);
+// 「幫我堆一個」堆的雪球有幾顆。
+export const helped=w=>(w?.p||[]).reduce((n,p)=>n+(p.t==='b'&&p.help?1:0),0);
 export const isMold=p=>p.t==='s'&&p.items.some(i=>i.t==='s'),kgOf=w=>Math.round(ballKg(w.p)),sizeOf=w=>Math.round(w.p.reduce((s,p)=>s+weigh(p),0));
 // hop：被打到的時候帽子跳一下。
 export function drawWork(g,w,{x,y,k=1,t=9,dark=true,D=2,hop=0}={}){const b=workBox(w);g.save();g.translate(x,y);g.scale(k,k);g.translate(-(b.x+b.w/2),0);for(const p of w.p){const up=hop&&p.t==='a'&&PART[p.id].slot==='hat';if(up)g.translate(0,-hop);paint(g,p,{t,dark,D:Math.min(3,Math.max(.5,k*D))});if(up)g.translate(0,hop);}g.restore();return b;}

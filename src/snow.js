@@ -2,12 +2,12 @@
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 12.28-SNOW.8 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.16';
-import {GHOST,drawGhost,PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.16';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.16';
-import {POWER} from './snow-fight.js?v=12.29-SNOW.16';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.16';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.16';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.17';
+import {GHOST,drawGhost,PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold,helped} from './snow-work.js?v=12.29-SNOW.17';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.17';
+import {POWER} from './snow-fight.js?v=12.29-SNOW.17';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.17';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.17';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -40,7 +40,7 @@ export function snowGain(now){const fresh=now.filter(o=>o.isNew&&o.n>=1&&o.kg>=2
 
 // 兩個作品是不是同一個樣子（讀回來再存，位置會差一點點，差一點點算一樣）。
 export function sameWork(a,b){
- if(!a?.p?.length||!b?.p||a.p.length!==b.p.length||(a.h===1)!==(b.h===1))return false;const near=(x,y,d)=>Math.abs((Number(x)||0)-(Number(y)||0))<=d,[A,B]=[a.p[0],b.p[0]];
+ if(!a?.p?.length||!b?.p||a.p.length!==b.p.length)return false;const near=(x,y,d)=>Math.abs((Number(x)||0)-(Number(y)||0))<=d,[A,B]=[a.p[0],b.p[0]];
  return a.p.every((q,i)=>{const r=b.p[i];if(!Array.isArray(r)||q[0]!==r[0]||q[1]!==r[1]||!near(q[2]-A[2],r[2]-B[2],2)||!near(q[3]-A[3],r[3]-B[3],2))return false;
   return q[0]==='b'?near(q[4],r[4],1):q[0]==='a'?near(q[4],r[4],1)&&near(q[5],r[5],2)&&q[6]===r[6]&&q[7]===r[7]:near(q[4],r[4],2)&&near(q[5],r[5],3)&&JSON.stringify(q[6])===JSON.stringify(r[6]);});
 }
@@ -116,8 +116,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const k=S.mine||!S.host?.w?'build':'fight';$('tip').hidden=seen(k);$('tip').textContent=k==='build'?'左右拖拖看，雪可以直接堆':'左右拖雪，滾一顆砸它';place(true);
  }
  const likeHtml=p=>HEART+n0(p.likes),likeLabel=p=>p.name+'有 '+p.likes+' 個讚';
- // 被砸掉的雪：雪球 500 下一塊、公斤一起扣；壓的形狀 10 下一個。
- const dropLine=p=>hollow(p)?'雪人被砸光了'+(p.lost_kg?'，一共扣了 '+n0(p.lost_kg)+' 公斤':''):p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪，扣了 '+n0(p.lost_kg)+' 公斤':'';
+ // 被砸掉的雪：幫忙堆的 5 下一顆；自己堆的雪球 500 下一塊、公斤一起扣；壓的形狀 10 下一個。
+ const dropLine=p=>hollow(p)?'雪人被砸光了'+(p.lost_kg?'，一共扣了 '+n0(p.lost_kg)+' 公斤':''):p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪'+(p.lost_kg?'，扣了 '+n0(p.lost_kg)+' 公斤':''):'';
  const molds=w=>(w?.p||[]).filter(isMold).length;
  const oneBall=p=>(p?.w?.p||[]).filter(q=>q.t==='b').length===1;
  // 在還沒有雪人的主播頁堆：底下站的是自己剛堆好的，名字、讚也要是自己的。
@@ -149,9 +149,9 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  // 一次只送一個；先記在這台裝置再送，送出去沒等到回答（例如 App 被滑掉）的，下次打開跟伺服器對帳，不會算兩次。
  let job=null,left=0,asking=false,told=false,deny='',tried='',soon=0,calm=0,changed=0,saves=0,fails=0,ready=null;
  const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),still=()=>!!S.kind&&context().ids?.[S.kind]===S.who;
- // 「幫我堆一個」剛堆的雪球多帶一個 1：不算排行榜，但被砸過的人重新堆也存得進去（資料庫看完就拿掉）。
+ // 「幫我堆一個」堆的雪球一顆一顆帶著記號（見 snow-work.js 的 packWork）：不算排行榜，被砸 5 下掉一顆，不會連自己堆的一起不見。
  // 換掉站著的雪人時，資料庫會把舊的留一版：第一塊最後面多帶一格，'new'＝換另一個，'same:上次存檔的編號'＝還是同一個（資料庫看完就拿掉）。
- const parcel=(o,swap=false)=>{const p=o.now?o.raw.p.map((q,i)=>q[0]==='b'&&o.now.ps[i]?.old==='auto'?[...q,1]:q):[...o.raw.p];if(S.me?.w&&JSON.stringify(o.raw).length+80<=LIMIT.size)p[0]=[...p[0],swap?'new':'same:'+(S.me.save||'')];return {v:3,p,...(o.raw.h===1?{h:1}:{})};};
+ const parcel=(o,swap=false)=>{const p=[...o.raw.p];if(S.me?.w&&JSON.stringify(o.raw).length+80<=LIMIT.size)p[0]=[...p[0],swap?'new':'same:'+(S.me.save||'')];return {v:3,p};};
  const flag=id=>(get('album:'+S.who)?.list||[]).find?.(x=>x?.id===id)?.auto||0,shelve=(s,auto)=>{const a=get('album:'+S.who)||{list:[]},list=(Array.isArray(a.list)?a.list:[]).filter(x=>x?.id&&x.id!==s.as);put('album:'+S.who,{list:[{id:s.as,raw:s.raw,kg:s.kg,...(auto?{auto}:{})},...list].slice(0,12)});};
  function choose(f){const now=S.me?.raw&&S.me.w?S.me.raw:null,m=S.who&&get('mine:'+S.who)||{},r=pickAuto(f.works(),{show:now?album().show:'',now,nowSize:now?sizeOf(S.me.w):0,down:Array.isArray(m.down)?m.down:[],tooBig:o=>big({raw:o.w})});left=r.more.length;return r;}
  function autosave(f=snow,again=0){
@@ -224,20 +224,20 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  const any=a=>a[Math.floor(Math.random()*a.length)],slot=s=>any(PARTS.filter(x=>x.slot===s)).id;
  const random=()=>{const b=[{r:44+Math.random()*8,x:0},{r:32+Math.random()*7,x:Math.random()*16-8}];if(Math.random()<.7)b.push({r:23+Math.random()*7,x:Math.random()*16-8});const d={face:slot('face'),hat:slot('hat'),neck:slot('neck'),hand:any(['mic','stick','cane','branch'])};if(d.face!=='cat')d.nose='carrot';if(Math.random()<.2)d.eyes='shades';if(Math.random()<.6)d.body='buttons';return stack({b,d,c:1+Math.floor(Math.random()*9)});};
 
- // 下一次掉什麼：先掉自己堆的雪球，雪球都沒了才掉壓的形狀；畫的雪砸不掉。
+ // 下一次掉什麼：先掉「幫我堆一個」堆的，再掉自己堆的雪球，雪球都沒了才掉壓的形狀；畫的雪砸不掉。
  // 砸幾下掉一次（跟資料庫的 papa_snow_need 同一個規則）；toward＝離下一次掉已經累積幾下。
- const need=w=>w?.h||(w?.p||[]).some(q=>q.t==='b')?500:molds(w)?10:0,toward=p=>Number.isFinite(p.toward)?p.toward:p.hits%500;
- const nextFall=p=>{const w=p.w,some=(w?.p||[]).some(q=>q.t==='b')?oneBall(p)?'只剩一顆雪球了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球':molds(w)?'只剩壓的形狀了，每 10 下掉一個':'',n=need(w);
-  return !n?'只剩畫的雪，砸不掉':(w?.h?'有「幫我堆一個」的雪，砸滿 500 下整個雪人不見':some)+'，再 '+n0(n-toward(p)%n)+' 下';};
+ const need=w=>helped(w)?5:(w?.p||[]).some(q=>q.t==='b')?500:molds(w)?10:0,toward=p=>Number.isFinite(p.toward)?p.toward:p.hits%500;
+ const nextFall=p=>{const w=p.w,k=helped(w),some=k?'幫忙堆的先掉，每 5 下一顆（剩 '+k+' 顆）':(w?.p||[]).some(q=>q.t==='b')?oneBall(p)?'只剩一顆雪球了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球':molds(w)?'只剩壓的形狀了，每 10 下掉一個':'',n=need(w);
+  return !n?'只剩畫的雪，砸不掉':some+'，再 '+n0(n-toward(p)%n)+' 下';};
  // ── 打雪仗：手停下來才一起送出幾下（大顆的一次算好幾下，見 snow-fight.js 的 POWER）
  let waiting=0,sendTimer=0;
- function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 下'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 下':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');$('soft').hidden=!molds(foe.w)||need(foe.w)===10||!!foe.w?.h;$('foewas').hidden=!looks(foe);}
+ function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 下'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 下':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊'+(foe.lost_kg?'、扣 '+n0(foe.lost_kg)+' 公斤':''):'');$('soft').hidden=!molds(foe.w)||need(foe.w)!==500;$('foewas').hidden=!looks(foe);}
  function struck(p=1){const n=need(foe.w),t=n?toward(foe)+p:0;foe.toward=n?t%n:0;foe.hits+=p;foe.mine=(foe.mine||0)+p;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾下');}return;}waiting+=p;clearTimeout(sendTimer);waiting>=40||n&&t>=n?flush():sendTimer=setTimeout(flush,2500);}
  function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;p.out=(p.out||0)+n;call('snowHit',{id:p.id,times:n}).finally(()=>{p.out-=n;}).then(r=>{if(r.hits<(p.top||0))return;p.top=r.hits;const more=(foe===p?waiting:0)+p.out;p.hits=r.hits+more;p.mine=r.mine+more;
-   // 掉了雪：雪球 500 下一塊（公斤也扣掉）、壓的形狀 10 下一個，畫面換成掉了之後的樣子。晚到的舊回答不用。
+   // 掉了雪：幫忙堆的 5 下一顆、自己堆的雪球 500 下一塊（公斤也扣掉）、壓的形狀 10 下一個，畫面換成掉了之後的樣子。晚到的舊回答不用。
    if(r.lost_n!=null){p.lost_n=r.lost_n;p.lost_kg=r.lost_kg;}if(r.lost>0)p.was=true;
    if(r.gone){p.raw=null;p.w=null;p.gone=true;p.was=false;p.past=(p.past||0)+1;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));say(p.name+'的雪人被砸到不見了！');if(mode==='fight'&&foe===p){rest();return;}}
-   else if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));const m=r.molds||0,b=r.lost-m;if(mode==='fight'&&foe===p)snow.refoe(w,m?'掉了 '+m+' 個形狀！':'');if(b)say('砸掉'+(b>1?' '+b+' 塊':'一塊')+'雪了！'+p.name+'要自己補回來');}}
+   else if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));const m=r.molds||0,k=r.helps||0,b=r.lost-m-k;if(mode==='fight'&&foe===p)snow.refoe(w,k?'掉了 '+k+' 顆！':m?'掉了 '+m+' 個形狀！':'');if(b)say('砸掉'+(b>1?' '+b+' 塊':'一塊')+'雪了！'+p.name+'要自己補回來');}}
    {const n=need(p.w),t=Number.isFinite(r.toward)?r.toward+more:r.hits%500+more;p.toward=n?Math.min(t,n-1):0;}
    if(mode==='fight'&&foe===p){tally();if(r.lost>0)plate();}}).catch(e=>{const x=e?.message||'';if(mode==='fight')say(x||'剛剛那幾下沒記到');if(/不在了/.test(x)){if(mode==='fight'&&foe===p)rest();load(true);}});}
  async function nextFoe(){flush();let list=G.rows,i=list.findIndex(p=>p.id===foe.id);if(i<0){await fetchAll({focus:foe.id});list=G.rows;i=list.findIndex(p=>p.id===foe.id);}
@@ -307,7 +307,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const no=++ask,b=$('board'),own=p.id===S.me?.id;$('cap').textContent=own?'誰砸我':'誰砸了'+p.name;b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
   try{r=await call('snowHitters',{id:p.id,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='hits')return;p.hits=r.hits;
   b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 下',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
-  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 下。雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+'算 '+q[1]+' 下').join('、')+'。雪球每滿 500 下掉一塊（只剩一顆就變小，太小會不見）；雪球掉光後換壓的形狀，10 下就掉一個。要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(looks(p)?[button(lookName(p),()=>show('was',p))]:[]),...(own||hollow(p)?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
+  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 下。雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+'算 '+q[1]+' 下').join('、')+'。幫忙堆的先掉，5 下一顆；自己堆的雪球每滿 500 下掉一塊（只剩一顆就變小，太小會不見）；雪球掉光後換壓的形狀，10 下就掉一個。要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(looks(p)?[button(lookName(p),()=>show('was',p))]:[]),...(own||hollow(p)?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
  }
  // 生前的樣貌，跟現在的排在一起看（同一個比例）。兇手＝砸最後一下的人，跟「攻擊最多」同一個算法；沒記到的寫查不到。
  // 每被砸光一次、每自己換掉一個就是一版，用日期選；自己換掉的不算被砸光、沒有兇手。內容按了才跟伺服器拿，一次一版。只能看，不能拿來補。
@@ -358,7 +358,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   now=snow.works();const a=album(),mine=new Map(a.list.filter(x=>x.auto).map(x=>[x.id,x.auto]));for(const o of now)if(mine.get(o.id)===1)o.isNew=false;const got=new Set(now.map(o=>o.id));saveId=uuid();picks=[...now.map((o,i)=>({id:o.isNew&&!mine.has(o.id)||!o.id||o.id==='auto'?Date.now().toString(36)+i:o.id,raw:JSON.parse(JSON.stringify(o.w)),kg:o.kg,now:o})),...a.list.filter(x=>!got.has(x.id))].map(o=>({...o,w:cleanWork(o.raw)})).filter(o=>o.w).map(o=>({...o,kg:kgOf(o.w)}));picked=0;
   $('cap').textContent=asking?'離開前先存檔':'存檔';$('which').textContent=!S.kind?'還沒登入，雪人還沒存':picks.length>1?(asking?'還有雪人沒存，選一個放在主頁':'選一個放在主頁'):'這個會放在主頁';$('keepgo').textContent=S.kind?'存好，放到我的主頁':'登入並存檔';$('msg').value=S.me?.words||'';count();
   $('picks').replaceChildren(...picks.map((o,i)=>{const b=el('button');b.type='button';b.setAttribute('role','radio');const c=el('canvas'),d=Math.min(2,window.devicePixelRatio||1);c.width=116*d;c.height=124*d;const g=c.getContext('2d');g.scale(d,d);g.drawImage(scenery(290,310,1,colors),0,0,116,124);const y=stripGround(g,i*50,116,124,colors,18)(58);g.save();g.beginPath();g.rect(0,0,116,y+3);g.clip();drawWork(g,o.w,{x:58,y:y+3,k:Math.min(1,fitWork(o.w,102,96)),dark:colors.dark,D:d});g.restore();b.append(c,el('b','',n0(o.kg)+' 公斤'),LABEL(o,a.show));b.addEventListener('click',()=>{picked=i;mark();});return b;}));mark();
-  const g=snowGain(now),auto=now.some(o=>o.id==='auto');$('sum').textContent=(S.kind?'':'登入後會自動存好、放到你的主頁。現在關掉的話，只記在這台裝置，別人看不到。')+(asking&&S.kind?'沒選到的會收進「以前堆的」，之後還可以換。':'')+(g.made||g.kg?'排行榜加上這次的 '+(g.made?g.made+' 個、':'')+n0(g.kg)+' 公斤。':'')+(now.some(o=>o.size>o.kg+1)?'公斤只算自己堆的雪球，壓的形狀和畫的雪不算。':'')+(auto?'「幫我堆一個」堆的不算進排行榜。':'')+(now.some(o=>o.w?.h)?'用到「幫我堆一個」的雪人，被砸滿 500 下會整個不見。':'');$('sum').hidden=!$('sum').textContent;
+  const g=snowGain(now),auto=now.some(o=>o.id==='auto');$('sum').textContent=(S.kind?'':'登入後會自動存好、放到你的主頁。現在關掉的話，只記在這台裝置，別人看不到。')+(asking&&S.kind?'沒選到的會收進「以前堆的」，之後還可以換。':'')+(g.made||g.kg?'排行榜加上這次的 '+(g.made?g.made+' 個、':'')+n0(g.kg)+' 公斤。':'')+(now.some(o=>o.size>o.kg+1)?'公斤只算自己堆的雪球，壓的形狀和畫的雪不算。':'')+(auto?'「幫我堆一個」堆的不算進排行榜。':'')+(now.some(o=>helped(o.ps?{p:o.ps}:null))?'幫忙堆的比較脆，會先掉，砸 5 下就掉一顆。':'');$('sum').hidden=!$('sum').textContent;
  }
  const mark=()=>[...$('picks').children].forEach((b,i)=>b.setAttribute('aria-checked',i===picked)),count=()=>{$('len').textContent=[...$('msg').value].length+'／10';},trim=()=>{if(!typing&&[...$('msg').value].length>LIMIT.words)$('msg').value=[...$('msg').value].slice(0,LIMIT.words).join('');count();};
  // 選的不是現在放的那一個＝換了。這台裝置認不出現在放的是哪一個時（在別台存的），樣子差很多才算。
