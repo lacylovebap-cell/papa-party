@@ -259,13 +259,13 @@ export function createHostMode({document, apikey, token, active, autoPush = null
   }
 
   function nameOf(id) {
-    return (board?.streamers || []).find(s => s.id === id)?.name || (board?.ext || []).find(e => e.id === id)?.name || '（已移除）';
+    return (board?.streamers || []).find(s => s.id === id)?.name || (board?.ext || []).find(e => e.id === id)?.name || (board?.locked || []).find(s => s.id === id)?.name || '（已移除）';
   }
   function lineup() { return board?.mine?.lineup || []; }
   function pickerHtml() {
     const chosen = new Set(lineup().length ? lineup() : (board.watch || []));
     const freq = board.freq || {}, q = pickQ.trim().toLowerCase();
-    const list = [...(board.streamers || []).map(s => ({id:s.id, name:s.name, tag:STATUS[s.status]?.[0] || ''})), ...(board.ext || []).map(e => ({id:e.id, name:e.name, tag:'手動'}))]
+    const list = [...(board.streamers || []).map(s => ({id:s.id, name:s.name, tag:STATUS[s.status]?.[0] || ''})), ...(board.ext || []).filter(e => !(board.streamers || []).some(s => s.name === e.name)).map(e => ({id:e.id, name:e.name, tag:'手動'}))]
       .filter(x => !q || x.name.toLowerCase().includes(q))
       .sort((a, b) => (chosen.has(b.id) - chosen.has(a.id)) || ((freq[b.id] || 0) - (freq[a.id] || 0)) || a.name.localeCompare(b.name, 'zh-Hant'));
     return '<div class="host-pick"><input class="host-q" data-host-q placeholder="搜尋主播" value="' + h(pickQ) + '"><div class="host-pick-list">' +

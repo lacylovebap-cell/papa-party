@@ -354,9 +354,10 @@ async function dayBoard(share: string) {
     db.from("papa_host_ext").select("id,name").eq("space_id", space),
     db.rpc("papa_streamer_directory"),
   ]);
-  const streamers = ((dir ?? []) as any[]).map((x) => ({ id: String(x.id), name: String(x.display_name ?? "") }));
+  const streamers = ((dir ?? []) as any[]).map((x) => ({ id: String(x.id), name: String(x.display_name ?? ""), open: x.active !== false }));
   const nameOf = (id: string) => id.startsWith("host:") ? id.slice(5) : id.startsWith("ext:") ? (ext ?? []).find((e) => e.id === id)?.name ?? "（已移除）" : streamers.find((x) => x.id === id)?.name ?? "（已移除）";
-  const idOf = (n: string) => streamers.find((x) => x.name === n)?.id ?? (ext ?? []).find((e) => e.name === n)?.id ?? "host:" + n;
+  // 還沒開通的主播歌數是主持手動記的，跟看板上一樣先找手動那一筆（12.29）
+  const idOf = (n: string) => streamers.find((x) => x.name === n && x.open)?.id ?? (ext ?? []).find((e) => e.name === n)?.id ?? streamers.find((x) => x.name === n)?.id ?? "host:" + n;
   const rowOf = (host: string, t: number) => (rows ?? []).find((r) => r.host === host && Date.parse(r.hour) === t);
   const counts = (host: string, t: number) => t < Y + openLen || !!String(rowOf(host, t)?.revenue ?? "").trim();
   // 每位主持連續排班的一段＝一張打卡表（跟看板上一樣）

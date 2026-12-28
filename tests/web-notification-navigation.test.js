@@ -34,7 +34,7 @@ function harness(overrides={}){
   session:{playerId:'P1',accountId:'account-1',sessionId:'device-1',token:'token-1'},admin:null,
   state:{currentStreamer:{id:'papa',spaceId:'space-001'},streamers:[{id:'papa',slug:'papa',spaceId:'space-001'},{id:'mi',slug:'michelle',spaceId:'space-002'}],settings:{current_space:'shengma'},queue:queues(),ledger:[],players:[{playerId:'P1',name:'玩家甲'}],songs:[],crowns:[],cards:[],wishes:[]},
   scrollToPlayerLedger:false,queueNoteLine:()=>'',queueTags:()=>'',historyView:'all',ledgerFilter:'all',storedBalanceHtml:()=>'',route:'home',tab:'songs',subtab:'overview',selectedPlayer:'other',queueHistory:false,ledgerQuery:'old search',pages:{},listSorts:{queueHistory:'newest'},pendingNoticeTarget:null,noticeLanding:null,
-  nativePlayerView:{open:false},playerArchiveView:{open:false},unavailableReadScope:null,syncReadIdentity:()=>'fixture-scope',isAdmin:()=>Boolean(context.admin&&context.route==='admin'),api:async()=>({found:false}),
+  nativePlayerView:{open:false},playerArchiveView:{open:false},unavailableReadScope:null,closedHomeScope:null,trial:{active:()=>false,sync:()=>false},syncReadIdentity:()=>'fixture-scope',isAdmin:()=>Boolean(context.admin&&context.route==='admin'),api:async()=>({found:false}),
   $:selector=>selector==='#dialog'?dialog:selector==='#app'?appNode:null,
   managementPage:()=>false,document:{documentElement:{classList:{toggle(){},add(){},remove(){},contains:()=>false}},querySelector:selector=>selector==='dialog[open]'&&dialog.open?dialog:null,querySelectorAll(selector){return rowNodes.filter(row=>selector==='[data-ledger-id]'?'ledgerId'in row.dataset:'queueId'in row.dataset);}},
   h:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),

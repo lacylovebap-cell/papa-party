@@ -305,11 +305,13 @@ function showClosed(d) {
 }
 
 // ---------- 名單 ----------
+// 12.29 手動那一筆跟已開通的主播同名時，只列自動算歌數的那一筆（總裁開通後就換過去）
+const extOnly = () => (board?.ext || []).filter(e => !(board.streamers || []).some(s => s.name === e.name));
 const nameOf = id => {
   if (!board) return id;
   if (id.startsWith('host:')) return id.slice(5);
   if (id.startsWith('ext:')) return (board.ext || []).find(e => e.id === id)?.name || '（已移除）';
-  return (board.streamers || []).find(s => s.id === id)?.name || '（已移除）';
+  return (board.streamers || []).find(s => s.id === id)?.name || (board.locked || []).find(s => s.id === id)?.name || '（已移除）';
 };
 const isAuto = id => !id.startsWith('ext:') && !id.startsWith('host:');
 // 主持本人：是 PA Party 主播就用她的主播資料（自動），在其他主播名單裡就用那一筆，都不是才另外記
@@ -739,7 +741,7 @@ function render(soft) {
 function pickerHtml() {
   const q = (picker.q || '').trim();
   const chosen = new Set(picker.chosen);
-  const all = [...(board.streamers || []).map(s => ({id:s.id, name:s.name, tag:STATUS[s.status]?.[0] || ''})), ...(board.ext || []).map(e => ({id:e.id, name:e.name, tag:'手動'}))]
+  const all = [...(board.streamers || []).map(s => ({id:s.id, name:s.name, tag:STATUS[s.status]?.[0] || ''})), ...extOnly().map(e => ({id:e.id, name:e.name, tag:'手動'}))]
     .filter(x => !q || x.name.toLowerCase().includes(q.toLowerCase()))
     // 已勾的在前，再來是最近 30 天比較常排的，其餘照名字
     .sort((a, b) => (chosen.has(b.id) - chosen.has(a.id)) || ((board.freq?.[b.id] || 0) - (board.freq?.[a.id] || 0)) || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -1076,7 +1078,7 @@ const ev = eventPanel({scope:share, hosts: () => board?.hosts || [], h, post, to
   need: () => !!$('hc-checkin'), changed: () => { if ($('hc-day-text')) dayRender(); if ($('hc-checkin') && document.activeElement?.id !== 'hc-checkin') render(); },
   // 玩家名字建議：最近點歌的人（12 個字是被截斷的，不建議）；歌手建議：這檔麥序的在前面
   names: () => [...(board?.feed || []), ...(board?.streamers || []).flatMap(s => s.rows || [])].map(f => f.who).filter(x => x && x.length < 12 && x !== '有人'),
-  singers: () => board ? [...new Set([...lineup(), ...(board.streamers || []).map(s => s.id), ...(board.ext || []).map(e => e.id)])].map(nameOf) : []});
+  singers: () => board ? [...new Set([...lineup(), ...(board.streamers || []).map(s => s.id), ...extOnly().map(e => e.id)])].map(nameOf) : []});
 
 // ---------- 事件 ----------
 document.addEventListener('click', async e => {
@@ -1211,7 +1213,7 @@ document.addEventListener('click', async e => {
   if (q('[data-close]')) document.querySelector('.hc-modal')?.remove();
 });
 let schText = '';
-const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...(board?.ext || []).map(x => ({id:x.id, name:x.name}))];
+const schPeople = () => [...(board?.streamers || []).map(x => ({id:x.id, name:x.name})), ...extOnly().map(x => ({id:x.id, name:x.name}))];
 let schStart = null;
 let schDay = null, schDayGuess; // 好幾天一起貼但沒框到日期列：第一欄是哪一天（null＝自動判斷）
 const schFull = () => (board?.scheduleFull || []).includes(host) && (host !== '怕怕' || papaOk());

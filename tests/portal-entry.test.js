@@ -6,7 +6,7 @@ import {legacyPortalDestination} from '../src/portal-routing.js';
 
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const bootstrap=source.slice(source.indexOf('async function start(){'),source.indexOf('\nlet lastHour=',source.indexOf('async function start(){')));
-function fixture({mode='player',session=null,admin=null,entryPending=true,readError=false}={}){
+function fixture({mode='player',session=null,admin=null,entryPending=true,readError=false,closed=false}={}){
  const effects=[];
  const context=vm.createContext({URL,demo:false,session,admin,route:'home',entryPending,
   location:{href:'https://paparty.app/v2.html?portalLogin='+mode},
@@ -15,7 +15,8 @@ function fixture({mode='player',session=null,admin=null,entryPending=true,readEr
   async loginDialog(){effects.push('player-login');},
   async adminLogin(){effects.push('admin-login');},
   async openSpaceEntry(){effects.push('verified-entry:'+context.route);return false;},
-  async refresh(){effects.push('room-read');if(readError)throw Error('Scope denied');},
+  async refresh(){effects.push('room-read');if(readError)throw Error('Scope denied');if(closed)throw Error('主播頁暫未開放');},
+  roomClosed:error=>error?.message==='主播頁暫未開放',showClosedHome(){effects.push('closed-home');},
   managementPage:()=>false,
   header(){effects.push('error');},$:()=>({}),card:()=>'',h:String,button:()=>''
  });
@@ -30,6 +31,10 @@ test('portal player entry opens the existing player login without reading a room
 test('portal manager entry opens manager login even when a player is signed in',async()=>{
  const f=fixture({mode:'admin',session:{role:'player'}});await f.run();
  assert.deepEqual(f.effects,['entry-screen','admin-login']);assert.equal(f.context.route,'admin');
+});
+test('主頁沒開放的主播：管理登入照樣跳出來，玩家登入只看到「還沒開放」',async()=>{
+ const boss=fixture({mode:'admin',entryPending:false,closed:true});await boss.run();assert.deepEqual(boss.effects,['room-read','closed-home','admin-login']);
+ const player=fixture({mode:'player',entryPending:false,closed:true});await player.run();assert.deepEqual(player.effects,['room-read','closed-home']);
 });
 test('portal player entry does not borrow a manager identity',async()=>{
  const f=fixture({admin:{role:'super_admin'}});await f.run();assert.deepEqual(f.effects,['entry-screen','player-login']);
