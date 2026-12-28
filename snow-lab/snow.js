@@ -1,12 +1,12 @@
 // 12.28-SNOW.1 玩雪（12.28-SNOW.2：縮放、雪地變寬、叫回存好的、預設開聲音）：頁面最下面的積雪。自己的頁面（玩家中心、主播的待播頁）堆雪，別人的主頁打雪仗。
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
-// 12.28-SNOW.8 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
+// lab2 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.8';
-import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=12.28-SNOW.8';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.8';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.8';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.8';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=lab2';
+import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf} from './snow-work.js?v=lab2';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=lab2';
+import {GUIDE,playGuide} from './snow-guide.js?v=lab2';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=lab2';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -111,9 +111,11 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  // 被砸掉的雪球：每 500 下一顆，公斤一起扣。
  const dropLine=p=>p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪，扣了 '+n0(p.lost_kg)+' 公斤':'';
  const oneBall=p=>(p?.w?.p||[]).filter(q=>q.t==='b').length===1;
+ // 在還沒有雪人的主播頁堆：底下站的是自己剛堆好的，名字、讚也要是自己的。
+ const standing=()=>subject()||(snow?.any()&&!snow.draft()?S.me:null);
  function plate(draft=false){
-  const p=mode==='fight'?foe:subject();$('owner').textContent=draft||!p?(S.kind?'還沒存檔':'還沒存檔，登入就會存'):p.name+'堆的';$('words').textContent=p?.words||'';$('words').hidden=draft||!p?.words;for(const k of ['like','hits'])$(k).hidden=draft||!p;if(!p)return;
-  $('like').innerHTML=likeHtml(p);$('like').setAttribute('aria-pressed',!!p.liked);$('like').setAttribute('aria-label',likeLabel(p));$('hits').textContent='被砸 '+n0(p.hits);$('hits').hidden=draft||!p.hits;$('drop').textContent=dropLine(p);$('drop').hidden=draft||!p.lost_n;$('body').setAttribute('aria-label',S.mine||draft?'繼續堆':'拿雪球砸'+p.name+'的雪人');
+  const p=mode==='fight'?foe:standing();$('owner').textContent=draft||!p?(S.kind?'還沒存檔':'還沒存檔，登入就會存'):p.name+'堆的';$('words').textContent=p?.words||'';$('words').hidden=draft||!p?.words;for(const k of ['like','hits'])$(k).hidden=draft||!p;if(!p)return;
+  $('like').innerHTML=likeHtml(p);$('like').setAttribute('aria-pressed',!!p.liked);$('like').setAttribute('aria-label',likeLabel(p));$('hits').textContent='被砸 '+n0(p.hits);$('hits').hidden=draft||!p.hits;$('drop').textContent=dropLine(p);$('drop').hidden=draft||!p.lost_n;$('body').setAttribute('aria-label',S.mine||draft||p===S.me?'繼續堆':'拿雪球砸'+p.name+'的雪人');
  }
  function place(force){const b=$('stand'),s=snow?.stand();if(!s){if(!b.hidden){b.hidden=true;seat='';}return;}const k=[s.x,s.w,s.h,(s.sink||0)>.5?1:0].map(Math.round).join();if(k===seat&&!force)return;seat=k;b.hidden=false;const w=Math.max(60,s.w);Object.assign(b.style,{left:s.x-w/2+'px',width:w+'px',height:Math.max(40,(s.h-44)*((s.sink||0)>.5?.32:1))+'px'});b.classList.toggle('sunk',(s.sink||0)>.5);}
  // 往下捲時雪人先縮進雪裡，不擋內容；待播頁一直只露出頭，不擋歌單。
@@ -134,7 +136,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  // 雪地先記在這台裝置：只要不是「整片就是現在展示的那一個」都記，重新整理、換頁回來還在。
  const draft=(f=snow)=>{if(!f)return;const d=f.dump(),at=S.who&&S.me?.w?album().show:'';put('draft:'+(S.who||'guest'),d&&d.old.some(o=>!o||o==='auto'||o!==at)?d:null);if(S.who&&d)put('draft:guest',null);};
 
- // ── 自動存檔（12.28-SNOW.8）
+ // ── 自動存檔（lab2）
  // 一次只送一個；先記在這台裝置再送，送出去沒等到回答（例如 App 被滑掉）的，下次打開跟伺服器對帳，不會算兩次。
  let job=null,left=0,asking=false,told=false,deny='',tried='',soon=0,calm=0,changed=0,saves=0,ready=null;
  const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),still=()=>!!S.kind&&context().ids?.[S.kind]===S.who;
@@ -336,7 +338,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
    if(d.do==='recall'){const a=album();if(!S.me?.raw)say('還沒有存好的雪人');else if(snow.has(a.show))say('它已經在雪地上了，按「看全身」找找看');else if(snow.recall(S.me.raw,a.show)){stepNo=2;hint();say('叫回來了，可以接著疊');}}
    if(d.s!==undefined){snow.ink(undefined,+d.s);options();}if(d.m){snow.ink(undefined,undefined,d.m);options();}if(d.c!==undefined){snow.tool()==='dress'?snow.hue(+d.c):snow.ink(+d.c);options();}if(d.p)snow.dress(d.p);});
   $('undo').addEventListener('click',()=>{if(!snow.undo())say('沒有可以退回的了');});$('save').addEventListener('click',async()=>{if(!snow.any())return say('還沒堆東西，先玩一下');if(job){say('正在自動存檔，等一下下');await job.catch(()=>{});}if(mode==='build')show('save');});
-  $('like').addEventListener('click',()=>like(subject(),$('like')));$('cheer').addEventListener('click',()=>like(foe,$('cheer')));$('hits').addEventListener('click',()=>show('hits',subject()));
+  $('like').addEventListener('click',()=>like(standing(),$('like')));$('cheer').addEventListener('click',()=>like(foe,$('cheer')));$('hits').addEventListener('click',()=>{const p=standing();if(p)show('hits',p);});
   $('keep').addEventListener('submit',submit);$('msg').addEventListener('compositionstart',()=>{typing=true;});$('msg').addEventListener('compositionend',()=>{typing=false;trim();});$('msg').addEventListener('input',trim);
   $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v);});
   sh.addEventListener('click',e=>{const k=e.target.closest?.('[data-go]')?.dataset.go;if(k==='rest')leave();if(k==='shut')shut();if(k==='all')show('all',mode==='fight'?{focus:foe.id}:{});if(k==='hits')show('hits',foe);if(k==='build')open('build');if(k==='next')nextFoe().catch(x=>say(x.message));});

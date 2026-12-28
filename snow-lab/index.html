@@ -2,7 +2,7 @@
 <style>body{margin:0;padding:14px;font:16px/1.6 sans-serif;background:var(--home-background);color:var(--home-text);min-height:140vh}button{margin:3px;padding:8px 12px;font:inherit}pre{white-space:pre-wrap;font-size:13px}
 html{--home-background:#0f0c18;--home-panel:#1b1528;--home-text:#c8c3d5;--home-accent:#a681f8;--theme-title:#efe9ff;--home-line:#3a3350}html.light{--home-background:#e1efed;--home-panel:#f8fbf9;--home-text:#48615c;--home-accent:#20a46e;--theme-title:#1d3a34;--home-line:#c5d9d4}</style></head><body>
 <div id="bar"></div><pre id="log" aria-live="off"></pre><script type="module">
-import {createSnowSite} from './snow.js?v=lab';
+import {createSnowSite} from './snow.js?v=lab2';
 const g=k=>JSON.parse(localStorage.getItem(k)||'null'),p=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),DB=()=>g('lab-db')||{},st=g('lab-st')||{user:'',place:'home'},calls=[];
 const card=(k,v)=>{const d=DB()[k];return d?{id:d.id,kind:'player',name:k,slug:null,w:d.w,words:d.words,made:d.made,kg:d.kg,likes:0,hits:0,lost_n:0,lost_kg:0,me:k===v,save:k===v?d.save:null,liked:false}:null;};
 const api=async b=>{calls.push(b.op);await new Promise(r=>setTimeout(r,120));const me=st.user,db=DB();if(b.op==='snowHome')return {host:null,me:me?card(me,me):null};if(b.op==='snowAll'){const r=Object.keys(db).filter(k=>db[k].w).map(k=>card(k,me));return {rows:r,total:r.length,page:1,pages:1};}
@@ -11,7 +11,7 @@ const site=createSnowSite({document,window,api,toast:x=>{note('網站提示：'+
 const notes=[];function note(x){notes.push(x);show();}
 function show(){const db=DB();document.getElementById('log').textContent='身分：'+(st.user||'沒登入')+'　頁面：'+st.place+'\n伺服器：'+Object.entries(db).map(([k,d])=>k+' '+(d.w?.p.length||0)+' 塊、'+d.made+' 個、'+d.kg+' 公斤').join('；')+'\n裝置：'+Object.keys(localStorage).filter(k=>k.startsWith('pa-snow-')&&k!=='pa-snow-seen').join('、')+'\n呼叫：'+calls.join(' ')+'\n'+notes.join('\n');}
 const B=[['登入小魚',()=>{st.user='小魚';}],['登出',()=>{st.user='';}],['換到別頁',()=>{st.place='book';}],['回主頁',()=>{st.place='home';}],['玩家中心',()=>{st.place='center';}],['深淺色',()=>document.documentElement.classList.toggle('light')],['全部清掉',()=>{localStorage.clear();p('pa-snow-seen',{'card-build':1,'card-fight':1,build:1,fight:1});}],
- ['放一個舊草稿再重開',()=>{localStorage.removeItem('lab-db');p('pa-snow-draft:p:小魚',{w:{v:3,p:[['b',-1,0,-52,58],['b',0,6,-138,42],['a',1,6,-172,42,2,2,'beanie'],['a',1,6,-134,42,0,2,'smile']]},old:[0,0,0,0],k0:[null,null,null,null],bot:[0,0,0,0]});st.user='小魚';p('lab-st',st);location.reload();}],['重開',()=>location.reload()]];
+ ['放一個舊草稿再重開',()=>{localStorage.removeItem('lab-db');p('pa-snow-draft:p:小魚',{w:{v:3,p:[['b',-1,0,-52,58],['b',0,6,-138,42],['a',1,6,-172,42,2,2,'beanie'],['a',1,6,-134,42,0,2,'smile']]},old:[0,0,0,0],k0:[null,null,null,null],bot:[0,0,0,0]});st.user='小魚';p('lab-st',st);location.reload();}],['打開堆雪',()=>setTimeout(()=>site.test.open('build'),50)],['重開',()=>location.reload()]];
 document.getElementById('bar').append(...B.map(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();p('lab-st',st);site.sync();show();};return b;}));
 if(!g('pa-snow-seen'))p('pa-snow-seen',{'card-build':1,'card-fight':1,build:1,fight:1});site.sync();setInterval(show,500);show();
 </script></body></html>
