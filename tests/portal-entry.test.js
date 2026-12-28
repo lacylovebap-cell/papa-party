@@ -6,14 +6,14 @@ import {legacyPortalDestination} from '../src/portal-routing.js';
 
 const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const bootstrap=source.slice(source.indexOf('async function start(){'),source.indexOf('\nlet lastHour=',source.indexOf('async function start(){')));
-function fixture({mode='player',session=null,admin=null,entryPending=true,readError=false,closed=false}={}){
+function fixture({mode='player',session=null,admin=null,entryPending=true,readError=false,closed=false,streamerSlug='papa',extra=''}={}){
  const effects=[];
- const context=vm.createContext({URL,demo:false,session,admin,route:'home',entryPending,
-  location:{href:'https://paparty.app/v2.html?portalLogin='+mode},
+ const context=vm.createContext({URL,demo:false,streamerSlug,session,admin,route:'home',entryPending,
+  location:{href:'https://paparty.app/v2.html?portalLogin='+mode+extra},
   history:{state:null,replaceState(_state,_title,url){context.location.href=String(url);}},
   showSpaceEntry(){effects.push('entry-screen');},
   async loginDialog(){effects.push('player-login');},
-  async adminLogin(){effects.push('admin-login');},
+  async adminLogin({choose=false}={}){effects.push('admin-login');context.choose=choose;},
   async openSpaceEntry(){effects.push('verified-entry:'+context.route);return false;},
   async refresh(){effects.push('room-read');if(readError)throw Error('Scope denied');if(closed)throw Error('主播頁暫未開放');},
   roomClosed:error=>error?.message==='主播頁暫未開放',showClosedHome(){effects.push('closed-home');},
@@ -35,6 +35,11 @@ test('portal manager entry opens manager login even when a player is signed in',
 test('主頁沒開放的主播：管理登入照樣跳出來，玩家登入只看到「還沒開放」',async()=>{
  const boss=fixture({mode:'admin',entryPending:false,closed:true});await boss.run();assert.deepEqual(boss.effects,['room-read','closed-home','admin-login']);
  const player=fixture({mode:'player',entryPending:false,closed:true});await player.run();assert.deepEqual(player.effects,['room-read','closed-home']);
+});
+test('從大廳「管理登入」進來先不幫忙選名字；自己主頁的主播後台照樣選好自己',async()=>{
+ const run=async options=>{const f=fixture({mode:'admin',entryPending:false,...options});await f.run();return f.context.choose;};
+ assert.equal(await run({}),true);assert.equal(await run({extra:'&adminTab=queue'}),false);assert.equal(await run({streamerSlug:'bg'}),false);
+ assert.match(source,/if\(mode==='streamer'&&!slug\)throw Error\('請先選自己的名字'\)/);
 });
 test('portal player entry does not borrow a manager identity',async()=>{
  const f=fixture({admin:{role:'super_admin'}});await f.run();assert.deepEqual(f.effects,['entry-screen','player-login']);

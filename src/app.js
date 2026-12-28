@@ -1241,17 +1241,19 @@ async function loginRooms(){
  const listed=(state.streamers||[]).filter(r=>r.level!=='closed');if(demo||inNativeSpace())return listed;
  try{const {rooms}=await deviceTransport({op:'entryLegacyRooms'}),known=new Set(listed.map(r=>r.slug));return [...listed,...rooms.filter(r=>r.level!=='closed'&&!known.has(r.slug))];}catch{return listed;}
 }
-async function adminLogin(){
+// choose：從大廳「管理登入」進來，還不知道是誰，先不幫他選（免得拿自己的密碼去試怕怕的帳號）。
+async function adminLogin({choose=false}={}){
  if(entryPending&&!demo&&!legacyEntryRoomsLoaded){const response=await deviceTransport({op:'entryLegacyRooms'});state.streamers=response.rooms;legacyEntryRoomsLoaded=true;}
  const rooms=await loginRooms();
  modal('🔐 主播後台登入',nativeSelect('mode','登入身分',[['streamer','主播管理'],['super','PA Party總裁']],'streamer')+'<div data-login-room>'+nativeSelect('streamer','選擇主播',rooms.map(r=>[r.slug,r.display_name]),streamerSlug)+'</div>'+(demo?'<p>本機測試模式</p>':field('password','密碼','','password','required autocomplete="current-password"')),async f=>{
- const mode=f.get('mode'),slug=mode==='streamer'?f.get('streamer'):undefined;
+ const mode=f.get('mode'),slug=mode==='streamer'?f.get('streamer'):undefined;if(mode==='streamer'&&!slug)throw Error('請先選自己的名字');
  const auth=demo?{token:'demo',role:mode==='super'?'super_admin':'streamer_admin',streamerSlug:slug,expiresIn:43200,legacy:true}:await api({op:mode==='super'?'adminLogin':'streamerLogin',streamer:slug,password:f.get('password')});
  const identity={...auth,until:Date.now()+43200000,accessUntil:Date.now()+(auth.expiresIn-60)*1000};admin=deviceLogin?await deviceLogin.remember(identity,{streamer:slug||streamerSlug}):identity;draft=null;put('admin',admin);
  if(entryPending){route='admin';await openSpaceEntry();return;}
  if(admin.role==='streamer_admin'&&admin.streamerSlug!==streamerSlug){const u=new URL(roomDestination(admin.streamerSlug));u.hash='admin';location.href=u.href;return;}
  await go('admin');toast(nativeNoticesOff()?'已登入':'已登入，點「啟用通知音效」開始提醒');
  });
+ if(choose){const pick=$('#dialog [name=streamer]');pick.insertAdjacentHTML('afterbegin','<option value="">請選自己的名字</option>');pick.value='';}
  $('#modal-form [name=mode]').addEventListener('change',e=>{const superMode=e.target.value==='super';$('#dialog [data-login-room]').hidden=superMode;$('#dialog [name=streamer]').disabled=superMode;const password=$('#dialog [name=password]');if(password)password.value='';});
 }
 function changeManagerPassword(){
@@ -1505,7 +1507,7 @@ if(!demo&&['player','admin'].includes(portalMode)){
   // A selected room must load its scoped directory before opening login.
   // The global entry placeholder contains only the seeded papa descriptor.
   if(entryPending)showSpaceEntry();else {route='home';await refresh(true).catch(e=>{if(portalMode!=='admin'||!roomClosed(e))throw e;showClosedHome();});}
-  if(portalMode==='admin')await adminLogin();else await loginDialog();return;
+  if(portalMode==='admin')await adminLogin({choose:streamerSlug==='papa'&&!incoming.searchParams.has('adminTab')});else await loginDialog();return;
  }
 }
 if(managementPage()&&(admin||session)){render();return;}if(entryPending&&!await openSpaceEntry())return;seedSongsCache();await refresh(true);if((admin||session)&&!demo)void managementEntry.load();if(route==='common-book')await loadCommonBook(0);if(typeof publicRouteContext!=='undefined'&&publicRouteContext){if(requestedPage==='admin'&&!admin)await adminLogin();else if(requestedPage==='center'&&!session)await loginDialog();}if(pendingCommonRequest){if(session){const item=pendingCommonRequest;pendingCommonRequest=null;await requestSong(item.songId,item.kind);}else await loginDialog();}}catch(e){if(roomClosed(e)){if(admin?.role==='streamer_admin'&&admin.streamerSlug===streamerSlug&&!isAdmin()){tab='queue';await go('admin').catch(error=>toast(error.message));return;}showClosedHome();return;}header();$('#app').innerHTML=card('連線還沒準備好',`<p>${h(e.message)}</p><p class="muted">管理員完成 V2 部署設定後即可使用。現有正式資料沒有被改動。</p>${button('主播後台','admin')}`,true);}}

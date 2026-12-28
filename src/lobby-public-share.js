@@ -17,6 +17,11 @@ export function lobbyLoginLocation(href,kind){
  for(const key of [...url.searchParams.keys()])if(!['portalLogin','q','language','performerType','versionKind','roomQ','sort','page','roomPage'].includes(key))url.searchParams.delete(key);
  return url.href;
 }
+/** 12.29-OPEN.2 管理登入不用先在公開名單找人（還沒開通的主播不在上面）：直接開「主播後台登入」，選單裡每位主播都有。
+ *  這台登入過的主播，直接到自己的後台（過期了就停在登入，名字已經選好）。 */
+export function lobbyManagerSlug(saved){
+ try{const value=JSON.parse(saved||'null');return value?.role==='streamer_admin'&&/^[a-z0-9][a-z0-9-]{0,39}$/.test(value.streamerSlug||'')?value.streamerSlug:'papa';}catch{return 'papa';}
+}
 export function lobbyLoginPrompt(href,name='聲瑪'){
  const kind=lobbyLoginIntent(href);
  return kind?'請先選擇一位'+name+'主播，再進行'+(kind==='admin'?'管理登入':'玩家登入')+'。':'';

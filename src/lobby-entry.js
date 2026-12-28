@@ -2,15 +2,17 @@ import {installImeSubmitGuard} from './search-ime.js';
 import {appStartButton,updateAppStart} from './pwa-start-ui.js?v=10.20-PWA.1';
 import {createLobbyRoomRotation,installLobbyRoomRotation} from './lobby-room-rotation.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
-import {createPublicLobby,installPublicLobbyLifecycle,lobbyRoomsHtml,lobbySongsHtml,LOBBY_VERSIONS} from './public-lobby.js?v=10.20-WEB.1';
+import {createPublicLobby,installPublicLobbyLifecycle,lobbyRoomDestination,lobbyRoomsHtml,lobbySongsHtml,LOBBY_VERSIONS} from './public-lobby.js?v=10.20-WEB.1';
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkClient,readPublicRouteContext} from './public-links.js';
 import {installLobbyTheme} from './lobby-theme.js?v=10.31-THEME.1';
-import {lobbyPublicScope,lobbyLoginLocation,lobbyLoginIntent,lobbyLoginPrompt,openLobbyPublicShare} from './lobby-public-share.js';
+import {lobbyPublicScope,lobbyLoginLocation,lobbyLoginIntent,lobbyLoginPrompt,lobbyManagerSlug,openLobbyPublicShare} from './lobby-public-share.js?v=12.29-OPEN.2';
 const $=s=>document.querySelector(s),escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mountUrl=new URL('../',import.meta.url),context=readPublicRouteContext({document,href:location.href,mountUrl});
 const scope=lobbyPublicScope({context,href:location.href,mountUrl});
-if(scope.supported)startLobbyPage();
+const managerLogin=()=>{let saved=null;try{saved=localStorage.getItem('papa-v2-admin');}catch{}return lobbyRoomDestination(lobbyLoginLocation(location.href,'admin'),{slug:lobbyManagerSlug(saved)});};
+if(scope.supported&&lobbyLoginIntent(location.href)==='admin')location.replace(managerLogin());
+else if(scope.supported)startLobbyPage();
 else{
  document.title='PA Party｜大廳尚未開放';
  $('main').innerHTML='<section class="card"><h1>此廳目前尚未開放</h1><p class="muted">請回官網選擇已開放的大廳。</p></section>';
@@ -34,8 +36,8 @@ function showLoginPrompt(kind){
  dialog.showModal();
 }
 $('#lobby-player-login').href=lobbyLoginLocation(location.href,'player');
-$('#lobby-admin-login').href=lobbyLoginLocation(location.href,'admin');
-for(const kind of ['player','admin'])$('#lobby-'+kind+'-login').onclick=event=>{event.preventDefault();showLoginPrompt(kind);};
+$('#lobby-admin-login').href=managerLogin();$('#lobby-admin-login').onclick=event=>{event.currentTarget.href=managerLogin();};
+$('#lobby-player-login').onclick=event=>{event.preventDefault();showLoginPrompt('player');};
 const api=async body=>{
  const response=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)}),value=await response.json();
  if(!response.ok||value.error)throw Error(value.error||'連線暫時無法使用，請稍後重試');return value;

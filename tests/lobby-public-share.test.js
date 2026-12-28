@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {lobbyPublicScope,lobbyLoginIntent,lobbyLoginLocation,lobbyLoginPrompt,openLobbyPublicShare} from '../src/lobby-public-share.js';
+import {lobbyPublicScope,lobbyLoginIntent,lobbyLoginLocation,lobbyLoginPrompt,lobbyManagerSlug,openLobbyPublicShare} from '../src/lobby-public-share.js';
 import {createPublicLinkClient} from '../src/public-links.js';
 import {lobbyRoomDestination,lobbyLocation,lobbyQuery} from '../src/public-lobby.js';
 
@@ -50,4 +50,16 @@ test('lobby removes only redundant intro wordmark and provides all small header 
  assert.doesNotMatch(html,/<section class="lobby-intro"><small>/);assert.match(html,/class="brand-logo"/);
  for(const label of ['回官網','玩家登入','管理登入','分享'])assert.ok(html.includes('>'+label+'<'),label);
  assert.match(html,/<dialog id="dialog" aria-modal="true">/);assert.match(html,/src\/share-dialog\.css/);
+});
+test('hall 管理登入 opens the login form directly, so streamers missing from the public list can pick their own name',()=>{
+ const saved=value=>JSON.stringify({role:'streamer_admin',streamerSlug:'bg',device:true,...value});
+ assert.equal(lobbyManagerSlug(null),'papa');assert.equal(lobbyManagerSlug('壞掉'),'papa');assert.equal(lobbyManagerSlug(saved({role:'super_admin'})),'papa');
+ assert.equal(lobbyManagerSlug(saved()),'bg');assert.equal(lobbyManagerSlug(saved({streamerSlug:'../x'})),'papa');
+ for(const href of [mountUrl+'sm',mountUrl+'lobby.html',mountUrl+'sm?portalLogin=admin&roomQ=x']){
+  const url=new URL(lobbyRoomDestination(lobbyLoginLocation(href,'admin'),{slug:'papa'}));
+  assert.equal(url.pathname,'/v2.html');assert.equal(url.searchParams.get('streamer'),'papa');assert.equal(url.searchParams.get('portalLogin'),'admin');assert.equal(url.searchParams.has('roomQ'),false);
+ }
+ const entry=fs.readFileSync(new URL('../src/lobby-entry.js',import.meta.url),'utf8');
+ assert.match(entry,/scope\.supported&&lobbyLoginIntent\(location\.href\)==='admin'\)location\.replace\(managerLogin\(\)\)/);
+ assert.match(entry,/lobby-player-login'\)\.onclick=event=>\{event\.preventDefault\(\);showLoginPrompt\('player'\)/);
 });
