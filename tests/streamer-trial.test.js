@@ -90,20 +90,25 @@ function center(level='trial',handler=()=>null){
   send:async(type,fields,boxes=[])=>{c.bind(root);root.onsubmit({target:{dataset:{pmForm:type},fields,matches:()=>true,querySelectorAll:()=>boxes.map(name=>({name}))},preventDefault(){}});await tick();},
   card:name=>{const html=c.html(),i=html.indexOf('<b>'+name+'</b>');return html.slice(i,html.indexOf('</article>',i));},modal:()=>c.html().split('<template data-pm-dialog-content>')[1]||''};
 }
-test('總裁按「開通」：先問、只送一次、卡片馬上變已開通；怕怕自己沒有這個按鈕',async()=>{
- const {c,calls,asked,press,card,modal}=center();await c.load();
- assert.match(card('小葵'),/還沒開通/);assert.match(card('小葵'),/data-pm-action="level-open"[^>]*class="pm-primary">開通</);assert.doesNotMatch(card('小葵'),/查看專屬首頁/);assert.doesNotMatch(card('怕怕'),/level-/);
- await press('level-open','xk');assert.match(asked[0],/確定開通「小葵」/);
+test('總裁在主播名單上勾「開通」：先問、只送一次、勾勾馬上變；怕怕自己沒有這個勾',async()=>{
+ const {c,calls,asked,press,card}=center();await c.load();
+ assert.match(card('小葵'),/role="checkbox"[^>]*aria-checked="false" data-pm-action="level-open" data-pm-id="xk"[\s\S]*<b>開通<\/b><small>現在只開待播頁，玩家看不到</);assert.doesNotMatch(card('小葵'),/查看專屬首頁/);assert.doesNotMatch(card('怕怕'),/level-|role="checkbox"/);
+ await press('level-open','xk');assert.match(asked[0],/要開通「小葵」嗎/);
  const sent=calls.filter(b=>b.op==='platformStreamerLevel');assert.deepEqual(sent.map(({streamerId,level,management})=>[streamerId,level,management]),[['xk','open',true]]);
- assert.match(modal(),/「小葵」已經開通/);await press('close-editor');assert.match(card('小葵'),/已開通[\s\S]*改回還沒開通/);assert.match(card('小葵'),/查看專屬首頁/);
- await press('level-trial','xk');assert.match(asked[1],/改回還沒開通/);assert.match(modal(),/現在是還沒開通/);
+ assert.equal(c.state().editor,null);assert.match(card('小葵'),/aria-checked="true" data-pm-action="level-trial"[\s\S]*玩家看得到主頁，可以點歌/);assert.match(card('小葵'),/查看專屬首頁/);
+ await press('level-trial','xk');assert.match(asked[1],/改成只開待播頁嗎[\s\S]*歌本和紀錄都會留著/);assert.match(card('小葵'),/aria-checked="false"/);
+ const off=center('closed');await off.c.load();assert.match(off.card('小葵'),/現在停用，不能登入[\s\S]*data-pm-action="level-trial"[^>]*>只開待播頁</);
 });
-test('新增主播預設「還沒開通」；編輯只在狀態真的有換時才送；換狀態失敗會說清楚',async()=>{
- const a=center();await a.c.load();await a.press('add-hall-host','space-001');assert.match(a.modal(),/<option value="trial" selected>/);
- const base={spaceId:'space-001',display_name:'新人',slug:'new-one',home_title:'',subtitle:''};
- await a.send('streamer',{...base,level:'trial',password:'pass-1',passwordConfirm:'pass-1',loginEnabled:'on'},['loginEnabled']);
- const made=a.calls.find(b=>b.op==='platformProvisionStreamer');assert.equal(made.descriptor.active,false);assert.deepEqual(a.calls.filter(b=>b.op==='platformStreamerLevel').map(b=>[b.streamerId,b.level]),[['new','trial']]);assert.match(a.modal(),/「新人」已建立[\s\S]*還沒開通/);
- const b=center();await b.c.load();await b.press('edit-streamer','xk');await b.send('streamer',{...base,display_name:'小葵',slug:'xk',level:'trial'});
- assert.equal('active' in b.calls.find(x=>x.op==='platformProvisionStreamer').descriptor,false);assert.equal(b.calls.some(x=>x.op==='platformStreamerLevel'),false);
- const c=center('trial',body=>body.op==='platformStreamerLevel'?Error('連線中斷'):null);await c.c.load();await c.press('add-hall-host','space-001');await c.send('streamer',{...base,level:'trial'});assert.match(c.c.state().error,/主播資料已儲存，開通狀態還沒換好：連線中斷/);
+test('新增主播同一頁就能勾「開通」，沒勾是只開待播頁；編輯只在真的有改時才送；沒換成功會說清楚',async()=>{
+ const a=center();await a.c.load();await a.press('add-hall-host','space-001');assert.match(a.modal(),/<input type="checkbox" name="opened" ><b>開通<\/b>/);
+ const base={spaceId:'space-001',display_name:'新人',slug:'new-one',home_title:'',subtitle:''},login={password:'pass-1',passwordConfirm:'pass-1',loginEnabled:'on'},levels=x=>x.calls.filter(b=>b.op==='platformStreamerLevel').map(b=>[b.streamerId,b.level]),saved=x=>x.calls.find(b=>b.op==='platformProvisionStreamer').descriptor;
+ await a.send('streamer',{...base,...login},['loginEnabled','opened']);
+ assert.equal(saved(a).active,false);assert.deepEqual(levels(a),[['new','trial']]);assert.match(a.modal(),/「新人」已建立[\s\S]*只開待播頁/);
+ const now=center();await now.c.load();await now.press('add-hall-host','space-001');await now.send('streamer',{...base,...login,opened:'on'},['loginEnabled','opened']);
+ assert.equal(saved(now).active,true,'有勾就直接開通');assert.deepEqual(levels(now),[]);
+ const b=center();await b.c.load();await b.press('edit-streamer','xk');await b.send('streamer',{...base,display_name:'小葵',slug:'xk'},['opened']);
+ assert.equal('active' in saved(b),false);assert.deepEqual(levels(b),[]);
+ const up=center();await up.c.load();await up.press('edit-streamer','xk');await up.send('streamer',{...base,display_name:'小葵',slug:'xk',opened:'on'},['opened']);assert.deepEqual(levels(up),[['xk','open']]);
+ const shut=center('closed');await shut.c.load();await shut.press('edit-streamer','xk');await shut.send('streamer',{...base,display_name:'小葵',slug:'xk'},['opened']);assert.deepEqual(levels(shut),[],'停用的只改資料，不會被順便打開');
+ const c=center('trial',body=>body.op==='platformStreamerLevel'?Error('連線中斷'):null);await c.c.load();await c.press('add-hall-host','space-001');await c.send('streamer',base,['opened']);assert.match(c.c.state().error,/主播資料存好了，但待播頁還沒打開：連線中斷。[\s\S]*按「只開待播頁」/);
 });

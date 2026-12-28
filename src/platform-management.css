@@ -66,3 +66,14 @@
 .platform-management .pm-primary{background:#5f3a82;border-color:#c49be6;color:#fff}.platform-management .pm-primary:hover:not(:disabled){background:#6d4596}
 /* 全站的 header 會黏在最上面；廳的卡片標題不要跟著黏，才不會蓋住網站上方的標誌和選單。 */
 .pm-space-card>header{position:static;z-index:auto}
+/* 「開通」勾勾：有勾玩家看得到，沒勾只開待播頁。 */
+.pm-open{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.platform-management .pm-open-box{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:48px;padding:8px 14px 8px 10px;border:1px solid #6d5683;border-radius:12px;background:#221a2a;color:#eee5f5;text-align:left;font:inherit;white-space:normal;box-shadow:none}
+.platform-management .pm-open-box small{margin:1px 0 0;color:#c5b8d0}
+.pm-open-box>i{flex:none;display:grid;place-items:center;width:26px;height:26px;border:2px solid #a68cc0;border-radius:8px;box-sizing:border-box}
+.platform-management .pm-open-box[aria-checked=true]{border-color:#5fb894;background:#1a2e29}
+.pm-open-box[aria-checked=true]>i{border-color:#7fe0b4;background:#7fe0b4}
+.pm-open-box[aria-checked=true]>i::after{content:"";width:6px;height:12px;margin-top:-3px;border:solid #10251d;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.pm-open-box:focus-visible{outline:2px solid #e2c6fa;outline-offset:2px}
+.pm-open-box:disabled{opacity:.6}
+@media(max-width:767px){.pm-host-card>.pm-open{width:100%}.pm-host-card>.pm-open>*{width:100%}}
