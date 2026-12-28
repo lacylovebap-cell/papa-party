@@ -564,8 +564,9 @@ const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'pl
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 // 12.29-JOIN.1 登入畫面「找不到我，通知總裁」；總裁的申請卡片放在訊息泡泡最上面。
-const joins=createJoinRequests({document,api,toast:t=>toast(t),context:()=>({demo:demo||!!draft,super:!!admin&&isSuperAdmin(),loggedIn:!!(session||admin)}),onChange:()=>{try{messenger.refresh();}catch{}},onCreated:()=>refresh(true),login:id=>chooseLogin(id),openPlatform:()=>{try{messenger.close();}catch{}return openPlatformManagement();}});
-function joinEntry(kind){try{$('#dialog .dialog-body').insertAdjacentHTML('beforeend',joins.entryHtml(kind));}catch{}}
+const joins=createJoinRequests({document,api,toast:t=>toast(t),context:()=>({demo:demo||!!draft,super:!!admin&&isSuperAdmin(),loggedIn:!!(session||admin)}),onChange:()=>{try{messenger.refresh();}catch{}},onCreated:()=>refresh(true),login:id=>chooseLogin(id),openPlatform:()=>{try{messenger.close();}catch{}return openPlatformManagement();},
+ openPassword:async room=>{try{messenger.close();}catch{}await openPlatformManagement();await platformDirectory.openLogin({id:room.id,name:room.name,slug:room.slug,spaceId:room.spaceId});}});
+function joinEntry(kind,options){try{$('#dialog .dialog-body').insertAdjacentHTML('beforeend',joins.entryHtml(kind,options));}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)joins.check().catch(()=>{});});
 const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),loggedIn:!!session,login:()=>loginDialog(),identity:crossIdentity()+(isAdmin()?':m:'+(admin?.accountId||''):'')}),saveSelf:data=>dispatch('self',data),songSelection,revision:()=>state.revision,refresh:()=>refresh(true),liveFeeText});
 // 12.24-ABI.6 小阿碧回答「這小時還能點幾首」：跟首頁額度卡片同一份數字，馬上回答。
@@ -1079,7 +1080,7 @@ const adminTabs=[['queue','🎤 待播'],['songs','🎵 歌本'],['players','�
 
 function managementPage(){return route==='admin'&&tab==='platform'||route==='center'&&subtab==='platform';}
 const managementEntry=createManagementEntry({api:b=>api({...b,platformSession:true}),identity:()=>admin||session,changed:()=>{if(managementPage())render();else if(managementEntry.state().ready)header();}});
-const platformDirectory=createPlatformManagement({api:b=>api({...b,platformSession:true}),identity:()=>managementEntry.identity(),capabilities:()=>managementEntry.state().capabilities||{},escape:h,changed:()=>{if(managementPage())render();},openStreamerAdmin:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));target.searchParams.set('adminTab','queue');target.hash='admin';location.href=target.href;},streamerHome:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));for(const key of ['adminTab','tab'])target.searchParams.delete(key);target.hash='home';location.href=target.href;}});
+const platformDirectory=createPlatformManagement({api:async b=>{const r=await api({...b,platformSession:true});if(b.op==='platformStreamerLogin')joins.load(true).catch(()=>{});return r;},identity:()=>managementEntry.identity(),capabilities:()=>managementEntry.state().capabilities||{},escape:h,changed:()=>{if(managementPage())render();},openStreamerAdmin:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));target.searchParams.set('adminTab','queue');target.hash='admin';location.href=target.href;},streamerHome:row=>{if(!row?.slug)return;const target=new URL(roomDestination(row.slug));for(const key of ['adminTab','tab'])target.searchParams.delete(key);target.hash='home';location.href=target.href;}});
 function renderPlatformManagement(){
  if(!document.getElementById('platform-management-styles')){const css=document.createElement('link');css.id='platform-management-styles';css.rel='stylesheet';css.href=new URL('./platform-management.css?v=12.29-OPEN.1',import.meta.url).href;document.head.append(css);}
  const access=managementEntry.state();
@@ -1182,7 +1183,7 @@ function noticeLandingIdentity(){return JSON.stringify([admin?.accountId,admin?.
 function prepareNoticeLanding(){
  const target=pendingNoticeTarget;if(!target||entryPending||!state.currentStreamer||target.section==='admin'&&!admin||target.section==='center'&&!session)return null;
  pendingNoticeTarget=null;noticeLanding=null;
- if(String(target.entityId||'').startsWith('join:')){route='admin';const current=new URL(location.href);current.hash=route;history.replaceState(null,'',current.href);setTimeout(openJoinReview,300);return null;}
+ if(String(target.entityId||'').startsWith('join:')){route='admin';const current=new URL(location.href);current.hash=route;history.replaceState(null,'',current.href);setTimeout(()=>openJoinReview(target.entityId),300);return null;}
  if(!noticeTargetMatchesRoom(target,{spaceId:state.currentStreamer.spaceId||'space-001',roomId:state.currentStreamer.id,streamerSlug})){toast('這則通知的主播或空間與目前頁面不同，請從原通知重新開啟。');return null;}
  const management=target.section==='admin',kind=notificationTargetView(target),plan=planNotificationLanding(target,{kind,queue:state.queue,ledger:state.ledger,wishes:state.wishes,playerId:session?.playerId,management,roomId:state.currentStreamer.id,currentPool:venuePolicySettings(state.settings).current_space,ledgerPool:venuePolicyLedgerPool,timeValue,historyOrder:listSorts.queueHistory,currentOrder:listSorts.queueCurrent});
  route=management?'admin':'center';if(management){selectedPlayer=null;tab=kind==='credit'?'ledger':kind==='queue'||kind==='snow'?'queue':kind==='wish'?'wishes':tab;if(kind==='queue')queueHistory=plan.history;if(kind==='snow')queueHistory=false;if(kind==='credit')ledgerQuery='';}else subtab=target.entityType==='achievement'?'achievements':kind==='credit'?'ledger':kind==='queue'?'queue':kind==='wish'?'wishes':'overview';
@@ -1221,12 +1222,17 @@ async function openCommunicationNotice(landing){
  if(target.found===true){await controller.open(target);return;}
  toast('原內容目前無法查看，已開啟對應列表。');await controller.open();
 }
-function openJoinReview(){if(!admin||!isSuperAdmin())return;joins.load(true).catch(()=>{});messenger.sync();messenger.open();}
+// 忘記密碼的通知直接打開那位主播換密碼的地方；其他的打開訊息泡泡最上面的申請卡片。
+async function openJoinReview(entity){
+ if(!admin||!isSuperAdmin())return;
+ try{await joins.load(true);if(await joins.showPassword(String(entity||'').slice(5)))return;}catch(error){toast(error.message);}
+ messenger.sync();messenger.open();
+}
 async function navigateNotice(notice){
  if(notice?.entity_id==='zodiac:today'){await (isAdmin()?zodiac.openManager():zodiac.openPlayer());return;}
  if(String(notice?.entity_id||'').startsWith('snow:')){await openSnowRepair();return;}
  if(notice?.type==='announcement'&&String(notice.entity_id||'').startsWith('ann:')){await announcements.open(String(notice.entity_id).slice(4));return;}
- if(String(notice?.entity_id||'').startsWith('join:')){openJoinReview();return;}
+ if(String(notice?.entity_id||'').startsWith('join:')){await openJoinReview(notice.entity_id);return;}
  if(String(notice?.entity_id||'').startsWith('bc:')){if(isAdmin()){if(notice.recipient==='__super__'){await broadcasts.load(true);messenger.open();return;}await broadcasts.open();return;}if(notice.streamer_id===state.currentStreamer?.id){await chat.open();return;}}
  if($('#dialog').open)throw Error('請先關閉目前的編輯視窗，再查看通知。');
  const room=state.streamers?.find(row=>row.id===notice.streamer_id);if(!room)throw Error('目前無法查看這則通知的主播，請重新開啟通知。');
@@ -1262,7 +1268,7 @@ async function adminLogin({choose=false}={}){
  await go('admin');toast(nativeNoticesOff()?'已登入':'已登入，點「啟用通知音效」開始提醒');
  });
  if(choose){const pick=$('#dialog [name=streamer]');pick.insertAdjacentHTML('afterbegin','<option value="">請選自己的名字</option>');pick.value='';}
- joinEntry('streamer');
+ joinEntry('streamer',{forgot:true});
  $('#modal-form [name=mode]').addEventListener('change',e=>{const superMode=e.target.value==='super';$('#dialog .jr-entry')?.toggleAttribute('hidden',superMode);$('#dialog [data-login-room]').hidden=superMode;$('#dialog [name=streamer]').disabled=superMode;const password=$('#dialog [name=password]');if(password)password.value='';});
 }
 function changeManagerPassword(){

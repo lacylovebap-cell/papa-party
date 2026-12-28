@@ -76,6 +76,34 @@ test('主播只填名字、只通知；不會建檔也不會開帳號',async t=>
  assert.equal(await f.fingerprint(),before,'玩家、主播資料都沒動');
 });
 
+test('主播忘記密碼：只通知一次是哪一位；總裁換好密碼就自動變成處理好了',async t=>{
+ const f=await nativeFixture(t),boss=f.president.token,made=await f.provision({name:'仙女',slug:'fairy',password:'fairy-pass-1'});ok(await f.setSpaceStatus(made.spaceId,'restore'));
+ const forgot=target=>f.call({op:'joinCreate',streamer:'papa',kind:'password',target});
+ const sent=ok(await forgot('fairy'));assert.equal(sent.status,'pending');assert.equal(ok(await forgot('fairy')).id,sent.id,'連按只算一次');
+ const notices=await f.q("select body,recipient from papa_notifications where entity_id=$1",['join:'+sent.id]);
+ assert.deepEqual(notices,[{body:'🔑 主播「仙女」忘記密碼，等妳幫忙換一組',recipient:'__super__'}]);
+ // 沒有這位主播：回的話一模一樣，但不會吵到總裁。
+ const ghost=ok(await forgot('nobody-here'));assert.deepEqual(Object.keys(ghost),Object.keys(sent));assert.equal(ghost.status,'pending');
+ assert.equal((await f.q('select count(*)::int n from papa_join_requests'))[0].n,1);bad(await forgot(''),/選你的名字/);
+ const [row]=ok(await f.call({op:'joinPending'},boss)).rows;assert.equal(row.kind,'password');assert.equal(row.canCreate,false);
+ assert.deepEqual([row.room.name,row.room.slug,row.room.spaceId],['仙女','fairy',made.spaceId]);assert.doesNotMatch(JSON.stringify(row),/fairy-pass/);
+ for(const action of ['approve'])bad(await f.call({op:'joinDecide',id:sent.id,action},boss),/自己換/);
+ // 通知送出去，舊密碼照樣能用；總裁換好才變。
+ ok(await f.call({op:'streamerLogin',streamer:'fairy',password:'fairy-pass-1'}));
+ const {randomUUID}=await import('node:crypto');
+ ok(await f.call({op:'platformStreamerLogin',operationId:randomUUID(),spaceId:row.room.spaceId,streamerId:row.room.id,password:'',enabled:true},boss));
+ assert.equal(ok(await f.call({op:'joinStatus',id:sent.id})).status,'pending','只改開關、沒換密碼，不算處理好');
+ ok(await f.call({op:'platformStreamerLogin',operationId:randomUUID(),spaceId:row.room.spaceId,streamerId:row.room.id,password:'fairy-pass-2',enabled:true},boss));
+ assert.deepEqual(ok(await f.call({op:'joinStatus',id:sent.id})),{kind:'password',name:'仙女',status:'done',note:'',playerId:null});
+ assert.ok((await f.q("select read_at from papa_notifications where entity_id=$1",['join:'+sent.id]))[0].read_at);
+ ok(await f.call({op:'streamerLogin',streamer:'fairy',password:'fairy-pass-2'}));
+ // 又忘記一次：是新的一筆，會再通知；總裁也可以直接按「處理好了」。
+ const again=ok(await forgot('fairy'));assert.notEqual(again.id,sent.id);ok(await f.call({op:'joinDecide',id:again.id,action:'done'},boss));
+ // 首頁還沒公開的主播一樣找得到總裁。
+ await f.q("update papa_v2_entities set data=jsonb_set(data,'{streamers}',(select jsonb_agg(case when r->>'slug'='fairy' then r||'{\"active\":false}' else r end) from jsonb_array_elements(data->'streamers') r)) where kind='meta' and id='1'");
+ const closed=ok(await forgot('fairy'));assert.equal((await f.q("select status from papa_join_requests where id=$1",[closed.id]))[0]?.status,'pending');
+});
+
 test('只有總裁看得到、審得了',async t=>{
  const f=await nativeFixture(t);
  const sent=ok(await f.call(ask()));
@@ -89,7 +117,7 @@ test('只有總裁看得到、審得了',async t=>{
  for(const role of ['anon','authenticated']){
   await f.q('begin');await f.q('set local role '+role);
   await assert.rejects(f.q('select * from papa_join_requests'),/permission denied/);await f.q('rollback');
-  for(const call of ['papa_join_player_names()',"papa_join_request_decide(gen_random_uuid(),'approved','','x')","papa_join_request_add('player','x','x','01-01',null,'space-001','',null)"]){
+  for(const call of ['papa_join_player_names()',"papa_join_request_decide(gen_random_uuid(),'approved','','x')","papa_join_request_add('player','x','x','01-01',null,'space-001','',null)","papa_join_password_done('papa')"]){
    await f.q('begin');await f.q('set local role '+role);await assert.rejects(f.q('select '+call),/permission denied/);await f.q('rollback');}
  }
  // 別的空間（要登入代碼和密碼）送來的：只通知，不能一鍵建到聲瑪。

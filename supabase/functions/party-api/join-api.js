@@ -2,6 +2,7 @@
 // 沒登入也能送（joinCreate）、用自己那筆的編號看結果（joinStatus）；看名單和審核（joinPending、joinDecide）只有總裁。
 // 玩家：審核通過就建檔，玩家編號直接用申請編號，所以連按兩次、或做到一半斷線再按，都不會建出兩份。
 // 主播：只通知，總裁自己到平台開。
+// 忘記密碼（kind=password）：只通知是哪一位主播，總裁自己換；這裡不看、不存、不回任何密碼。
 import {toSimple} from '../../../src/han-simple.js';
 export const JOIN_OPS=new Set(['joinCreate','joinStatus','joinPending','joinDecide']);
 export const JOIN_MESSAGES={JOIN_TOO_MANY:'剛剛已經送過好幾次了，請晚一點再送',JOIN_BUSY:'現在送申請的人比較多，請晚一點再送',JOIN_INVALID:'申請資料不正確，請重新整理再試一次'};
@@ -29,7 +30,22 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
   }
   return found.sort((a,b)=>Number(b.sameId)-Number(a.sameId)||Number(b.same)-Number(a.same)).slice(0,5);
  }
+ async function notify(id,body){
+  await api('/rest/v1/papa_notifications',{streamer_id:'papa',streamer_name:'登入申請',recipient:'__super__',type:'system',level:2,entity_id:'join:'+id,body});
+  push();
+ }
+ /** 主播忘記密碼。名單裡沒有這位也回一樣的話，不讓人用這裡試出誰有帳號。 */
+ async function forgot(b,sender){
+  const slug=typeof b.target==='string'?b.target.slice(0,200):'';if(!slug)throw Error('請選你的名字');
+  const room=((await rooms())||[]).find(r=>r.slug===slug||r.id===slug);
+  if(!room)return {id:crypto.randomUUID(),status:'pending'};
+  const name=[...clean(room.display_name)].slice(0,30).join('')||'主播';
+  const added=await api('/rest/v1/rpc/papa_join_request_add',{p_kind:'password',p_name:name,p_name_key:String(room.id).slice(0,60),p_birthday:null,p_platform_id:null,p_space:room.spaceId||HOME,p_room_name:String(room.display_name||'').slice(0,80),p_sender:sender?await hash('join:'+sender):null,p_room_id:String(room.id)});
+  if(added?.created)await notify(added.id,'🔑 主播「'+name+'」忘記密碼，等妳幫忙換一組');
+  return {id:added.id,status:'pending'};
+ }
  async function create(b,sender){
+  if(b.kind==='password')return forgot(b,sender);
   const kind=b.kind;if(!['player','streamer'].includes(kind))throw Error(JOIN_MESSAGES.JOIN_INVALID);
   const name=clean(b.name);if(!name)throw Error('請填名字');if(size(name)>20)throw Error('名字最多 20 個字');
   const directory=(await rooms().catch(()=>[]))||[],room=typeof b.streamer==='string'&&b.streamer?directory.find(r=>r.slug===b.streamer||r.id===b.streamer):null;
@@ -43,11 +59,7 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
   }else similar=directory.filter(r=>r.active&&key(r.display_name)===key(name)).map(r=>({name:r.display_name,slug:r.slug,same:true})).slice(0,3);
   if(similar.length&&b.confirm!==true)return {similar:similar.map(({name,playerId,ids,slug})=>({name,playerId,ids,slug}))};
   const added=await api('/rest/v1/rpc/papa_join_request_add',{p_kind:kind,p_name:name,p_name_key:key(name).slice(0,60),p_birthday:birthday,p_platform_id:platformId,p_space:space,p_room_name:String(room?.display_name||'').slice(0,80),p_sender:sender?await hash('join:'+sender):null});
-  if(added?.created){
-   await api('/rest/v1/papa_notifications',{streamer_id:'papa',streamer_name:'登入申請',recipient:'__super__',type:'system',level:2,entity_id:'join:'+added.id,
-    body:kind==='player'?'🙋 玩家「'+name+'」找不到自己的名字，等妳審核建檔':'🙋 主播「'+name+'」找不到自己的名字，請到平台幫他開'});
-   push();
-  }
+  if(added?.created)await notify(added.id,kind==='player'?'🙋 玩家「'+name+'」找不到自己的名字，等妳審核建檔':'🙋 主播「'+name+'」找不到自己的名字，請到平台幫他開');
   return {id:added.id,status:'pending'};
  }
  async function status(b){
@@ -56,9 +68,10 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
   return row?{kind:row.kind,name:row.name,status:row.status,note:row.note||'',playerId:row.status==='approved'?row.player_id:null}:{status:'missing'};
  }
  async function pending(){
-  const rows=await api('/rest/v1/papa_join_requests?status=eq.pending&order=created_at.asc&limit=50&select=id,kind,name,birthday,platform_id,space_id,room_name,created_at');
+  const rows=await api('/rest/v1/papa_join_requests?status=eq.pending&order=created_at.asc&limit=50&select=id,kind,name,birthday,platform_id,space_id,room_name,room_id,created_at');
+  const directory=rows.some(r=>r.kind==='password')?(await rooms())||[]:[];
   const names=rows.some(r=>r.kind==='player'&&r.space_id===HOME)?await players():[];
-  return {rows:rows.map(r=>({id:r.id,kind:r.kind,name:r.name,birthday:r.birthday,platformId:r.platform_id,roomName:r.room_name,at:r.created_at,canCreate:r.kind==='player'&&r.space_id===HOME,
+  return {rows:rows.map(r=>({id:r.id,kind:r.kind,name:r.name,birthday:r.birthday,platformId:r.platform_id,roomName:r.room_name,at:r.created_at,...(r.kind==='password'?{room:{id:r.room_id,name:r.room_name||r.name,slug:directory.find(x=>x.id===r.room_id)?.slug||'',spaceId:r.space_id}}:{}),canCreate:r.kind==='player'&&r.space_id===HOME,
    similar:r.kind==='player'&&r.space_id===HOME?likely(names,{name:r.name,platformId:r.platform_id}):[]}))};
  }
  async function decide(b,who){
@@ -69,7 +82,7 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
   const note=clean(b.note);if(size(note)>100)throw Error('原因最多 100 個字');
   let playerId=null;
   if(b.action==='approve'){
-   if(row.kind!=='player'||row.space_id!==HOME)throw Error('這筆要到平台自己開，開好再按「處理好了」');
+   if(row.kind!=='player'||row.space_id!==HOME)throw Error(row.kind==='password'?'密碼要自己換，換好就會自動變成處理好了':'這筆要到平台自己開，開好再按「處理好了」');
    if(row.platform_id){const owner=likely(await players(),{name:row.name,platformId:row.platform_id}).find(p=>p.sameId&&p.playerId!==row.id);
     if(owner)throw Error('這個探探 ID 已經是「'+owner.name+'」的檔案，不能再建一份');}
    playerId=await createPlayer({id:row.id,name:row.name,ids:row.platform_id?[row.platform_id]:[],birthday:row.birthday},who);
@@ -85,5 +98,7 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
   if(!isSuper(who)||!who.accountId)throw Error('只有 PA Party總裁可以審核');
   return b.op==='joinPending'?pending():decide(b,who);
  }
- return {handle};
+ /** 總裁換好密碼以後叫：這裡出錯也不能讓「密碼已經換好」變成失敗。 */
+ const passwordChanged=async room=>{try{await api('/rest/v1/rpc/papa_join_password_done',{p_room:String(room)});}catch{}};
+ return {handle,passwordChanged};
 }

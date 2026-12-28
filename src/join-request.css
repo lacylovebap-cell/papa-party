@@ -1,5 +1,5 @@
 /* 12.29-JOIN.1 登入畫面「找不到我，通知總裁」＋總裁的申請卡片。顏色跟主播主題（--home-*），沒有主題的頁面用 PA Party 原本的深紫。 */
-.jr-entry{margin:0;padding:2px 12px max(12px,env(safe-area-inset-bottom));text-align:center}
+.jr-entry{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;margin:0;padding:2px 12px max(12px,env(safe-area-inset-bottom));text-align:center}
 html .jr-entry button{width:auto!important;min-height:36px!important;margin:0!important;padding:6px 14px!important;border:0!important;background:none!important;box-shadow:none!important;color:color-mix(in srgb,var(--home-accent,#c9a6f0) 34%,var(--home-text,#f2edf6))!important;font:inherit;font-size:13px!important;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .jr-entry[hidden]{display:none}
 dialog.jr-dialog{--jr-text:var(--home-text,#f2edf6);--jr-panel:var(--home-panel,#1b1526);--jr-acc:var(--home-accent,#9b6bd8);

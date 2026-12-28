@@ -781,7 +781,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(b.op==='platformAccounts')return respond(await managementProvision().accounts(b,who));
  if(b.op==='platformProvisionStreamer')return respond(await managementProvision().provision(b,who));
  if(b.op==='platformStreamerLevel')return respond(await saveStreamerLevel((path:string,body?:unknown)=>api(path,body),b,isSuper(who)?who.accountId:null));
- if(b.op==='platformStreamerLogin')return respond(await managementProvision().login(b,who));
+ if(b.op==='platformStreamerLogin'){const saved=await managementProvision().login(b,who);if(b.password)await joinApi().passwordChanged(b.streamerId);return respond(saved);}
  if(b.op==='platformStreamerLoginStatus')return respond(await managementProvision().loginStatus(b,who));
  if(b.op==='platformSpaceReadiness')return respond(await managementProvision().readiness(b,who));
  if(b.op==='platformSpacePricing')return respond(await spacePricing().read(b,who));
@@ -977,7 +977,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   // New Spaces keep login, Account and authorization together: only the management centre changes them.
   if((target.spaceId||'space-001')!=='space-001')throw Error('新空間的主播登入尚未開放在這裡設定，請到管理中心設定');
   if(b.password!=null&&typeof b.password!=='string')throw Error('密碼格式不正確');
-  const result=await api('/rest/v1/rpc/papa_manage_streamer_login',{room,password:b.password||null,active:b.enabled===true,auth_user:ADMIN||null});managerPasswordError(result,'streamer');return respond({ok:true});
+  const result=await api('/rest/v1/rpc/papa_manage_streamer_login',{room,password:b.password||null,active:b.enabled===true,auth_user:ADMIN||null});managerPasswordError(result,'streamer');if(b.password)await joinApi().passwordChanged(room);return respond({ok:true});
  }
  if(b.op==='adminLogin'){
   const token='admin:'+crypto.randomUUID()+crypto.randomUUID();
