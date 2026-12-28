@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
-import {cleanWork,packWork,stack,simplify,LIMIT,FIELD} from '../src/snow-work.js';
+import {cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold} from '../src/snow-work.js';
 import {snowGain,snowTheme,sameWork,unsaved,pickAuto} from '../src/snow.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -38,7 +38,8 @@ test('雪地不用清空：一個雪人最多 300 塊，整片雪地可以放 90
  assert.ok(LIMIT.pieces===300&&FIELD.pieces===900);
 });
 test('排行榜加多少：新堆的才算（一顆雪球也算），太小、幫我堆的、存過的不算',()=>{
- const o=(isNew,n,kg,fresh)=>({isNew,n,kg,fresh});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:2,kg:230},'一顆雪球 20 公斤以上也算一個');assert.deepEqual(snowGain([o(true,1,19,19)]),{made:0,kg:0},'太小的不算');assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);
+ const o=(isNew,n,kg,gain)=>({isNew,n,kg,gain});assert.deepEqual(snowGain([o(true,3,130,130),o(true,1,60,60),o(true,2,12,12),o(false,4,150,0),o(false,5,200,40)]),{made:2,kg:230},'一顆雪球 20 公斤以上也算一個');assert.deepEqual(snowGain([o(true,1,19,19)]),{made:0,kg:0},'太小的不算');assert.equal(snowGain(Array(20).fill(o(true,2,100,100))).made,12);
+ assert.deepEqual(snowGain([{...o(true,0,0,0),size:900,fresh:900},{...o(false,1,60,0),size:500,fresh:440}]),{made:0,kg:0},'壓的形狀、畫的雪再多也不算');
 });
 test('下雪到 1/31；按鈕顏色在每種主題都看得清楚',()=>{
  for(const [d,on] of [['2026-11-29',false],['2026-11-30',true],['2026-12-28',true],['2027-01-31',true],['2027-02-01',false]])assert.equal(snowSeason(new Date(d+'T12:00:00')),on,d);
@@ -54,12 +55,12 @@ test('接在網站上：三個地方才出現、名字不當 HTML 塞進去、�
 test('自動存檔：讀回來差一點點算一樣；沒展示過的存最大的，展示中的只更新同一個',()=>{
  const A={v:3,p:[['b',-1,0,-41,46],['a',0,3,-80,30,12,2,'beanie']]},moved={v:3,p:[['b',-1,1,-40,46],['a',0,5,-80,30,13,2,'beanie']]};
  assert.equal(sameWork(A,moved),true);assert.equal(sameWork(A,{...A,h:1}),false);assert.equal(sameWork(A,{v:3,p:A.p.slice(0,1)}),false);assert.equal(sameWork(A,{v:3,p:[A.p[0],['a',0,30,-80,30,12,2,'beanie']]}),false,'配件移動過要再存');assert.equal(sameWork(A,null),false);
- const o=(id,kg,fresh,w=A,was={},help=0)=>({id,kg,fresh,help,w,was});
+ const o=(id,size,fresh,w=A,was={},help=0)=>({id,size,fresh,help,w,was});
  assert.deepEqual([o('',9,9),o('auto',9,0),o('x',9,2),o('x',9,0,A,{},5),o('x',9,0)].map(unsaved),[true,true,true,true,false]);
  const big=o('',300,300),small=o('',50,50),kept=o('k',200,0,A,{k:200});
  assert.deepEqual(pickAuto([big,kept,small]),{o:big,more:[small]},'還沒展示過：存最大的，其他的問他');assert.equal(pickAuto([kept]).o,null,'存過的不會自己再放上去');
  assert.deepEqual(pickAuto([big,small],{tooBig:q=>q===big}),{o:small,more:[big]},'太大存不下的叫他自己處理');assert.deepEqual(pickAuto([o('bad',90,9)],{down:['bad']}),{o:null,more:[]},'被總裁拿掉的不自動放回去');
- const now={show:'k',now:A,nowKg:200};assert.deepEqual(pickAuto([big,kept],now),{o:null,more:[big]},'展示中的不會被新堆的換掉');
+ const now={show:'k',now:A,nowSize:200};assert.deepEqual(pickAuto([big,kept],now),{o:null,more:[big]},'展示中的不會被新堆的換掉');
  const more=o('k',260,60,{v:3,p:[...A.p,['b',0,0,-120,30]]},{k:200});assert.deepEqual(pickAuto([more],now),{o:more,more:[]},'展示中的加了雪就更新');
  const cut=o('k',90,0,{v:3,p:A.p.slice(0,1)},{k:90});assert.deepEqual(pickAuto([cut],now),{o:null,more:[cut]},'拆掉變小很多的先問他');
 });
@@ -78,4 +79,17 @@ test('雪人被砸的通知：只在掉雪時發、10 分鐘一則、別的主�
  const sql=fs.readFileSync('supabase/migrations/202612280016_snow_hit_notice.sql','utf8'),bodies=[...sql.matchAll(/'⛄[^;]*?！'/g)].join('');
  assert.ok(bodies.includes('趕快來補雪'));assert.doesNotMatch(bodies.replace(/p\.tell_\w+|\bwho\b|\bwhen\b|\bthen\b|\belse\b|\bp\b/g,''),/[a-z]{3}/i);
  assert.match(sql,/told_at\+interval '10 minutes'/);assert.match(sql,/'snow:'\|\|target/);assert.match(sql,/NEW\.streamer_id=''papa'' or coalesce\(NEW\.entity_id,''''\) not like ''snow:%''/);
+});
+test('公斤只算自己堆的雪球；下一次掉什麼寫清楚：先雪球、再壓的形狀，畫的雪砸不掉',()=>{
+ const mold=['s',0,0,-90,0,100,[['s',1,2,0,25,'cat']]],ink=['s',0,0,-60,0,100,[['p',2,2,0,0,'gghh']]],ball=['b',-1,0,-41,46],w=(...p)=>cleanWork({v:3,p});
+ assert.equal(kgOf(w(ball,mold,ink)),kgOf(w(ball)));assert.equal(kgOf(w(ball)),66);assert.equal(kgOf(w(mold,ink)),0);assert.deepEqual(w(ball,mold,ink).p.map(isMold),[false,true,false]);
+ const site=fs.readFileSync('src/snow.js','utf8'),from=site.indexOf(' const molds=w=>'),a=site.slice(from,site.indexOf('\n // 在還沒有雪人的主播頁堆',from)),at=site.indexOf(' const nextFall='),b=site.slice(at,site.indexOf('let waiting=0',at));
+ const say=(work,hits)=>vm.runInNewContext(a+b+';nextFall(p)',{isMold,n0:String,p:{w:work,hits}});
+ assert.equal(say(w(ball,['b',0,0,-110,30],mold),1441),'砸滿 500 下會掉一顆雪球，再 59 下');assert.match(say(w(ball,mold),0),/^只剩一顆雪球了，砸滿 500 下會變小/);
+ assert.equal(say(w(mold,ink),3500),'雪球都掉光了，砸滿 500 下會掉一個壓的形狀，再 500 下');assert.equal(say(w(ink),10),'只剩畫的雪，砸不掉');assert.match(say(cleanWork({v:3,h:1,p:[ball]}),0),/整個雪人不見，再 500 下/);
+});
+test('被砸先掉雪球、最後才掉壓的形狀：規則、通知的說法、還原檔都在',()=>{
+ const sql=fs.readFileSync('supabase/migrations/202612280017_snow_molds_last.sql','utf8'),back=fs.readFileSync('ops/snow-molds-last-rollback-20261228.sql','utf8'),bodies=[...sql.matchAll(/'⛄[^;]*?！'/g)].join('');
+ assert.match(bodies,/個壓的形狀，請趕快來補雪！/);assert.doesNotMatch(bodies.replace(/p\.tell_\w+|\b(?:who|when|then|else|case|end|balls|p)\b/g,''),/[a-z]{3}/i);
+ assert.doesNotMatch(sql,/update public\.papa_snow_people(?! p set hits)/,'不改已經存好的雪人和數字');for(const f of ['papa_snow_chip','papa_snow_tell','papa_snow_hit','papa_snow_tell_seen'])assert.ok(back.includes('FUNCTION public.'+f+'('),f);
 });

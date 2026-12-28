@@ -1,5 +1,5 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.28-SNOW.8';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.28-SNOW.10';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
@@ -69,9 +69,8 @@ export function covers(p,X,Y,m=0,D=2,dark=true){
  const im=image(p,D,dark);if(!im)return false;const s=D,px=Math.round((x-im.x*p.k)*s),py=Math.round((y-im.y*p.k)*s),r=Math.max(1,Math.round(m*s)),x0=Math.max(0,px-r),y0=Math.max(0,py-r),w=Math.min(im.cv.width,px+r+1)-x0,h=Math.min(im.cv.height,py+r+1)-y0;if(w<=0||h<=0)return false;
  const v=im.cv.getContext('2d').getImageData(x0,y0,w,h).data;for(let i=3;i<v.length;i+=4)if(v[i]>90)return true;return false;
 }
-// 多重：看得到的雪面積算出來的，配件不算。滾得越大、畫得越多就越重。
+// 看得到的雪有多大（配件不算）。滾得越大、畫得越多就越大。
 export function weigh(p,D=1){if(p.t==='b')return Math.PI*p.r*p.r/100;if(p.t==='a')return 0;const s=p.k*D,m=bake(p.items,s,true);if(!m)return 0;const v=m.cv.getContext('2d').getImageData(0,0,m.cv.width,m.cv.height).data;let n=0;for(let i=3;i<v.length;i+=4)if(v[i]>90)n++;return n/(D*D)/100;}
-export const bits=ps=>ps.reduce((n,p)=>n+(p.t==='b'?1:p.t==='s'?p.items.filter(i=>i.t!=='x').length:0),0);
 
 // 線條先化簡，再一點一點記「往右幾格、往下幾格」，一個點只要兩個字。
 export function simplify(p,e=1.1){if(p.length<3)return p.slice();const a=p[0],b=p.at(-1),L=Math.hypot(b[0]-a[0],b[1]-a[1]);let far=0,at=0;for(let i=1;i<p.length-1;i++){const d=L?Math.abs((b[0]-a[0])*(a[1]-p[i][1])-(a[0]-p[i][0])*(b[1]-a[1]))/L:Math.hypot(p[i][0]-a[0],p[i][1]-a[1]);if(d>far){far=d;at=i;}}return far>e?[...simplify(p.slice(0,at+1),e).slice(0,-1),...simplify(p.slice(at),e)]:[a,b];}
@@ -103,7 +102,9 @@ export function stack({b,d={},c=7}){
 }
 const boxed=new WeakMap();
 export function workBox(w){let r=boxed.get(w);if(!r){const b=around(w.p);r={x:b.x0,y:b.y0,w:b.x1-b.x0,h:Math.max(20,-b.y0)};boxed.set(w,r);}return r;}
-export const kgOf=w=>Math.round(w.p.reduce((s,p)=>s+weigh(p),0));
+// 12.28-SNOW.10 公斤只算自己堆的雪球；壓的形狀、畫的雪不算。sizeOf＝全部的雪有多大，只拿來比是不是同一個雪人，不給人看。
+export const ballKg=ps=>ps.reduce((s,p)=>s+(p.t==='b'?Math.PI*p.r*p.r/100:0),0);
+export const isMold=p=>p.t==='s'&&p.items.some(i=>i.t==='s'),kgOf=w=>Math.round(ballKg(w.p)),sizeOf=w=>Math.round(w.p.reduce((s,p)=>s+weigh(p),0));
 // hop：被打到的時候帽子跳一下。
 export function drawWork(g,w,{x,y,k=1,t=9,dark=true,D=2,hop=0}={}){const b=workBox(w);g.save();g.translate(x,y);g.scale(k,k);g.translate(-(b.x+b.w/2),0);for(const p of w.p){const up=hop&&p.t==='a'&&PART[p.id].slot==='hat';if(up)g.translate(0,-hop);paint(g,p,{t,dark,D:Math.min(3,Math.max(.5,k*D))});if(up)g.translate(0,hop);}g.restore();return b;}
 export const fitWork=(w,maxW,maxH)=>{const b=workBox(w);return Math.min(maxH/b.h,maxW/b.w);};

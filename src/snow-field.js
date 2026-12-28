@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.8';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,bits,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.8';
-import {createFight} from './snow-fight.js?v=12.28-SNOW.8';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.10';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.10';
+import {createFight} from './snow-fight.js?v=12.28-SNOW.10';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -242,7 +242,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  // ── 存檔用：雪黏在一起的算同一個；只有手或帽子碰到的不算
  function works(){
   const sets=list.filter(p=>!p.on).map(tree),body=s=>s.filter(p=>p.t!=='a');for(let i=0;i<sets.length;i++)for(let j=i+1;j<sets.length;j++)if(body(sets[i]).length&&body(sets[j]).length&&meet(body(sets[i]),body(sets[j]))>1){sets[i]=sets[i].concat(sets[j]);sets.splice(j,1);j=i;}
-  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),kg=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;const w=packWork(ps,(b.x0+b.x1)/2,y+2);if(ps.some(p=>p.bot))w.h=1;const help=was.auto||0;return {ps,w,kg:Math.round(kg),fresh:Math.round(fresh),help:Math.round(help),was,n:bits(ps),isNew:fresh>=kg*.5,id:Object.entries(was).filter(o=>o[1]>0).sort((a,b)=>(a[0]==='auto')-(b[0]==='auto')||b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.kg>=1).sort((a,b)=>b.kg-a.kg);
+  return sets.map(s=>{const ps=list.filter(p=>s.includes(p)),b=around(ps),y=Math.max(...ps.filter(p=>!p.on).map(p=>gy(p.gx??p.x))),size=ps.reduce((n,p)=>n+(p.kg=weigh(p)),0),fresh=ps.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);const was={};for(const p of ps)if(p.old)was[p.old]=(was[p.old]||0)+p.kg;const w=packWork(ps,(b.x0+b.x1)/2,y+2);if(ps.some(p=>p.bot))w.h=1;const help=was.auto||0,balls=ps.filter(p=>p.t==='b'),kg=ballKg(balls),gain=balls.reduce((n,p)=>n+(p.old?(p.k0!=null?Math.max(0,p.kg-p.k0):0):p.kg),0);return {ps,w,kg:Math.round(kg),gain:Math.round(gain),size:Math.round(size),fresh:Math.round(fresh),help:Math.round(help),was,n:balls.length,isNew:balls.length?gain>=kg*.5:fresh>=size*.5,id:Object.entries(was).filter(o=>o[1]>0).sort((a,b)=>(a[0]==='auto')-(b[0]==='auto')||b[1]-a[1])[0]?.[0]||''};}).filter(o=>o.size>=1).sort((a,b)=>b.size-a.size);
  }
  function load(raw,old='x',L){resize();const w=cleanWork(raw,L);if(!w)return;const y=gy(W/2)+2,base=list.length,ps=w.p.map(p=>add({...p,x:p.x+W/2,y:p.y+y,items:p.items?.map(i=>({...i})),ink:p.t==='s'&&p.items.some(i=>i.t==='p'),old,...(w.h?{bot:1}:{})}));w.p.forEach((p,i)=>{ps[i].on=p.on>=0?ps[p.on]:null;if(p.on<0)stand(ps[i],clamp(ps[i].x,0,W));});ax=W/2;focus=ps[0]||null;return base;}
  function auto(w){
@@ -277,7 +277,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   tool(v){if(v){tool=v;if(v!=='dress'&&sel?.t==='a'||v==='pen'||v==='erase')sel=null;}return tool;},ink(c,s,m){if(c!==undefined)color=c;if(s!==undefined)size=s;if(m)mold=m;return {color,size,mold};},
   hue(c){if(c!==undefined){hue=c;if(sel?.t==='a'){mark();sel.c=c;}}return hue;},
   undo(){if(!past.length)return false;restore(past.pop());return true;},canUndo:()=>past.length>0,
-  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,swap,mass:id=>list.reduce((n,p)=>n+(p.old===id&&p.t==='b'?p.k0??Math.PI*p.r*p.r/100:0),0),counted(w){for(const o of w)own(o.ps.map(p=>p.uid),o.id);},own,held:()=>!!(busy()||pan||twin),seat,
+  clear(){if(list.length)mark();list=[];sel=focus=null;puff(W/2,gy(W/2),14);on.change?.();},blizzard(){heavy=4.5;},auto,load,works,swap,molds:id=>list.filter(p=>p.old===id&&isMold(p)).length,mass:id=>list.reduce((n,p)=>n+(p.old===id&&p.t==='b'?p.k0??Math.PI*p.r*p.r/100:0),0),counted(w){for(const o of w)own(o.ps.map(p=>p.uid),o.id);},own,held:()=>!!(busy()||pan||twin),seat,
   // 整片雪地收成一小段文字：還沒存的先記在這台裝置，重新整理或換頁回來還在。
   dump(){resize();if(!W||!list.length)return null;quit();return {w:packWork(list,W/2,gy(W/2)),old:list.map(p=>p.old||0),k0:list.map(p=>p.k0??null),bot:list.map(p=>p.bot?1:0),u:list.map(p=>p.uid)};},
   undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;const k=d.k0?.[i];if(p.old&&Number.isFinite(k)&&k>0)p.k0=k;if(d.bot?.[i]===1)p.bot=1;if(typeof d.u?.[i]==='string'&&d.u.length===list.length)p.uid=d.u[i].slice(0,16);});return true;},
