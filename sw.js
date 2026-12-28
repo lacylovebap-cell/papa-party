@@ -45,9 +45,10 @@ async function hostPush(data,url,hn){
  // 12.28-HOST.29 同一個標籤的舊通知還留在通知中心時，新的會「悄悄換掉」不跳出來（以前同一位主播第二次點歌就看不到）。
  //   另一邊（看板推播）剛跳過這件事 → 不再跳；舊的（超過這件事的時間）先關掉，新的才會真的跳出來
  const old=(await self.registration.getNotifications({tag}).catch(()=>[]));
- if(!first&&old.some(n=>Date.now()-(n.timestamp||0)<(HOST_TTL[hn.kind]||45e3)))return;
- for(const n of old)n.close();
- const quiet=data.silent===true||!HOST_IOS&&(played||!first);
+ // 12.28-HOST.30 45 秒內同一位主播又有一則（或另一邊剛跳過同一件事）：不再跳第二次，但把內容換成最新的（靜音）
+ const fresh=!first&&old.some(n=>Date.now()-(n.timestamp||0)<(HOST_TTL[hn.kind]||45e3));
+ if(!fresh)for(const n of old)n.close();
+ const quiet=fresh||data.silent===true||!HOST_IOS&&(played||!first);
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
 }
 self.addEventListener('install',()=>self.skipWaiting());
