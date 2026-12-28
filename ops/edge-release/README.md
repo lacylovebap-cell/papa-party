@@ -139,3 +139,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.28-GAME.8 = SNOW.6 plus 小魚新規則：多一個 op `gameHint`（買提示，花罐子裡的 10 條小魚，由資料庫扣）。
 需要先套 `202612280012_game_fish_rules.sql`（答對一題 1 條、連中 5／10 題各 +1、一局最多 12 條、結算壓上限和最短時間、不設每天上限）。
 退回：先退前端，再重新部署 `party-api-12.28-SNOW.6.js`，資料庫跑 `ops/game-fish-rules-rollback-20261228.sql`（買提示扣掉的小魚會留著）。
+
+12.29-BOARD.1 = GAME.8 plus 小魚榜名字：多一個 op `gameName`（自己在榜上的名字要公開還是匿名，只能改自己的）。
+需要 `202612290003_game_board_names.sql`；沒套之前網站不會出現按鈕，也不會呼叫這個 op，所以伺服器、網站先上，資料庫最後套。
+退回：先退前端，再重新部署 `party-api-12.28-GAME.8.js`，資料庫跑 `ops/game-board-names-rollback-20261229.sql`（誰選過匿名的紀錄會留著）。
