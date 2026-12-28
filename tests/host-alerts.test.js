@@ -24,7 +24,7 @@ const fresh = () => { delete localStorage._['papa-host-ring']; }; // 每一步�
 const f = (id,at,verb,extra={}) => ({streamerId:id, at, verb, streamer:'怕怕', who:'小魚', songs:'《小幸運》', ...extra});
 fresh(); a.track([f('a','t1','live')]);  await settle(); ok(tones.length===0, '第一次讀到的不響');
 fresh(); a.track([f('a','t1','live'), f('a','t2','live')]); await settle(); ok(tones[0]===600, '新的現點響魔法棒');
-const box = body.children[0]; ok(!box.hidden && box.innerHTML.includes('剛剛的通知 1'), '浮窗多一則');
+const box = body.children[0]; ok(!box.hidden && box.innerHTML.includes('ha-toast') && !box.innerHTML.includes('button'), '正中間的小彈窗出來，沒有按鈕');
 fresh(); tones.length=0; a.track([f('a','t1','live'), f('a','t2','live'), f('a','t3','live',{by:'staff'})]); await settle(); ok(tones.length===0, '主播幫忙登記的不響');
 fresh(); a.track([f('a','t1','live'), f('a','t2','cancel',{cancelBy:'player'}), f('a','t3','live',{by:'staff'})]); await settle(); ok(tones[0]===700, '玩家取消響嘆氣');
 fresh(); tones.length=0; a.track([f('a','t1','cancel',{cancelBy:'staff'}), f('a','t2','cancel',{cancelBy:'player'}), f('a','t3','live',{by:'staff'})]); await settle(); ok(tones.length===0, '主播自己取消的不響');
@@ -38,8 +38,7 @@ docL.visibilitychange?.(); ok(/^（\d+）有人點歌！$/.test(document.title) 
 fresh(); push=false; tones.length=0; a.track([f('a','t1','cancel',{cancelBy:'staff'}), f('a','t2','cancel',{cancelBy:'player'}), f('a','t3','live',{by:'staff'}), f('b','t4','pull'), f('a','t5','pull'), f('a','t6','live')]);
 await settle(); ok(tones[0]===600, '放在後面但沒開推播：看板自己響');
 hidden=false; docL.visibilitychange?.(); ok(document.title==='主持看板', '點回來標題恢復');
-const n = box.innerHTML.match(/剛剛的通知 (\d+)/)[1]; ok(+n>=4, '浮窗累積 '+n+' 則，最多顯示 3 張：'+((box.innerHTML.match(/data-ha-id/g)||[]).length));
-box.l.click({stopPropagation(){}, target:{closest:s=>s==='[data-ha-all]'?{}:null}}); ok(box.hidden, '全部看過就收起來');
+const n = (box.innerHTML.match(/\+(\d+)/)||[])[1]; ok(+n>=3, '一次只顯示一則，其他排隊：+'+n);
 });
 test('推播到了：看板自己響、同一則系統提醒不重複', async () => {
   delete localStorage._['papa-host-ring'];

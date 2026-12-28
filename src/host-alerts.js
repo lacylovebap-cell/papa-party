@@ -7,6 +7,7 @@
 // 聲音用瀏覽器自己合成，不用下載音檔，不多花流量。
 const LS_KEY = 'papa-host-keysound';
 // 12.28-SHARE.100 主持音效音量加大約一倍（放背景時電腦上聽不太到）
+// 12.28-SHARE.101 通知彈窗改成螢幕正中間小小一則、半透明果凍感，不用點、沒有按鈕，看 5 秒自己消失
 // 12.28-SHARE.98 怕怕自己在試聽頁挑的（同一格式：[頻率, 開始秒, 長度, 波形, 滑到的頻率, 音量]；'n' 開頭是噪音敲擊 [n, 開始, 長度, 濾波頻率, 音量]）
 //   按鍵：點擊＝小泡泡、加＝木頭叩、減＝水滴、長按＝長長嗡
 //   主持：有人點歌提歌＝魔法棒、系統提醒＝電子嗶嗶、取消跨檔＝嘆氣
@@ -21,7 +22,6 @@ const SND = {
 };
 SND.key = SND.tap;
 const KEYS = ['tap', 'plus', 'minus', 'hold', 'key'];
-const MAX_CARDS = 3;
 
 // 12.28-SHARE.96「只響一次」：同一台裝置上，網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播，
 //   同一件事只響一種聲音、只跳一則通知。大家共用同一本「這件事響過了沒」（瀏覽器的 Cache，推播背景程式也看得到）。
@@ -154,25 +154,31 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   function key(kind = 'tap') { if (keyOn) tone(KEYS.includes(kind) ? kind : 'tap'); }
   function setKey(on) { keyOn = !!on; try { localStorage.setItem(LS_KEY, keyOn ? '1' : '0'); } catch {} paint(); if (keyOn) tone('tap'); }
 
-  // ---------- 浮窗：剛剛的通知，點一下就消失 ----------
-  let box = null;
-  function paint() {
-    if (!box) { box = document.createElement('aside'); box.className = 'ha-box'; box.setAttribute('aria-label', '剛剛的通知'); box.setAttribute('aria-live', 'polite'); document.body.append(box); box.addEventListener('click', onClick); }
-    if (!items.length) { box.hidden = true; box.innerHTML = ''; return; }
-    box.hidden = false;
-    const shown = items.slice(0, MAX_CARDS), more = items.length - shown.length;
-    box.innerHTML = '<div class="ha-hd"><b>剛剛的通知 ' + items.length + '</b><button type="button" class="ha-all" data-ha-all>全部看過</button></div>' +
-      shown.map(it => '<button type="button" class="ha-card ha-' + it.kind + '" data-ha-id="' + esc(it.id) + '"><i aria-hidden="true"></i><span><b>' + esc(it.title) + '</b>' +
-        (it.body ? '<span>' + esc(it.body) + '</span>' : '') + '<small>' + esc(it.t) + '・點一下就消失</small></span></button>').join('') +
-      (more > 0 ? '<p class="ha-more">還有 ' + more + ' 則，點掉上面的就會出現</p>' : '') +
-      '<button type="button" class="ha-key" data-ha-key aria-pressed="' + keyOn + '">按鍵聲：' + (keyOn ? '開' : '關') + '</button>';
+  // ---------- 浮窗：剛剛的通知 ----------
+  // 12.28-SHARE.101 怕怕：螢幕正中間一個小小的果凍感彈窗（半透明毛玻璃、輕輕彈出來），一次一則；
+  //   不用點、也沒有按鈕：畫面真的在看（分頁在前面、電腦視窗在用；氣泡要打開看得到）累積 5 秒就自己消失，切走就暫停，接著換下一則
+  let box = null, seenTimer = 0, shownId = '';
+  const SEEN_MS = 5000;
+  const viewing = () => {
+    if (document.hidden || !box || box.hidden) return false;
+    if (!embed && typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
+    const r = box.getBoundingClientRect?.(); return !r || (r.width > 0 && r.height > 0);
+  };
+  function tickSeen() {
+    if (!items.length) { clearInterval(seenTimer); seenTimer = 0; return; }
+    if (!viewing()) return;
+    const it = items[0]; it.seen = (it.seen || 0) + 250;
+    if (it.seen >= SEEN_MS) { items.shift(); paint(); flash(); }
   }
-  function onClick(e) {
-    e.stopPropagation();
-    if (e.target.closest('[data-ha-all]')) { items = []; paint(); flash(); return; }
-    if (e.target.closest('[data-ha-key]')) { setKey(!keyOn); return; }
-    const c = e.target.closest('[data-ha-id]'); if (!c) return;
-    items = items.filter(x => x.id !== c.dataset.haId); paint(); flash();
+  function watchSeen() { if (!seenTimer && items.length) seenTimer = setInterval(tickSeen, 250); }
+  function paint() {
+    if (!box) { box = document.createElement('aside'); box.className = 'ha-box'; box.setAttribute('aria-label', '剛剛的通知'); box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+    if (!items.length) { box.hidden = true; box.innerHTML = ''; shownId = ''; return; }
+    const it = items[0];
+    if (shownId === it.id && !box.hidden) { const c = box.querySelector?.('.ha-n'); if (c) c.textContent = items.length > 1 ? '+' + (items.length - 1) : ''; return; }
+    shownId = it.id; box.hidden = false;
+    box.innerHTML = '<div class="ha-toast ha-' + it.kind + '"><i aria-hidden="true"></i><span><b>' + esc(it.title) + '</b>' +
+      (it.body ? '<span>' + esc(it.body) + '</span>' : '') + '</span><em class="ha-n">' + (items.length > 1 ? '+' + (items.length - 1) : '') + '</em></div>';
   }
   const seenIds = new Set();
   function add(kind, title, body, id) {
@@ -181,7 +187,7 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
     const d = new Date();
     items.unshift({kind, title, body, id: id || kind + ':' + d.getTime() + ':' + Math.random().toString(36).slice(2, 6), t: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')});
     if (items.length > 30) items.length = 30;
-    paint(); flash();
+    paint(); flash(); watchSeen();
     return true;
   }
 
