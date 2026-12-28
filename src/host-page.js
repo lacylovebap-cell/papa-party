@@ -420,7 +420,8 @@ async function checkVer() {
       newVer = true;
     } catch { return; }
   }
-  if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3) return;
+  // 12.28-SHARE.106 正在打字（游標還在輸入框裡）也先不換，免得還沒存的字不見
+  if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
   try {
     if (padDirty) await savePad();
     if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
@@ -1350,24 +1351,13 @@ document.addEventListener('keydown', e => {
 addEventListener('pagehide', () => { if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
-function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); showNotice(); checkSwap(); paintGate(); soundHint(); }
+function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); checkSwap(); paintGate(); soundHint(); }
 
-// ---------- 提醒彈窗：只有按「知道了」才關（點旁邊或框內其他地方都不會關，免得還沒看到字就不見；沒人按就一直放著，也不會連線） ----------
-const noticeQ = [], noticed = new Set();
-function notice(icon, title, body, until = Infinity) { noticeQ.push({icon, title, body, until}); showNotice(); }
-function showNotice() {
-  while (noticeQ.length && Date.now() >= noticeQ[0].until) noticeQ.shift(); // 還沒輪到就過時的（放在後面時累積的）不跳了
-  if (!noticeQ.length || document.querySelector('.hc-modal') || picker) return;
-  const n = noticeQ.shift();
-  const m = document.createElement('div'); m.className = 'hc-modal hc-notice';
-  m.innerHTML = '<div class="box"><div class="big">' + n.icon + '</div><b>' + h(n.title) + '</b><p>' + n.body + '</p><button type="button" class="hc-b" data-notice-ok>知道了</button></div>';
-  m.addEventListener('click', e => {
-    e.stopPropagation();
-    if (!e.target.closest('[data-notice-ok]')) return;
-    m.remove(); lastAct = Date.now(); version = ''; nextAt = 0; load(true); showNotice();
-  });
-  document.body.append(m);
-  alerts.popup(n.icon + ' ' + n.title, String(n.body).replace(/<[^>]*>/g, ''));
+// ---------- 提醒：12.28-SHARE.106 怕怕：拿掉要按「知道了」的大彈窗，改成正中間的果凍小框（看 5 秒自己消失），聲音、推播、分頁閃爍照舊 ----------
+const noticed = new Set();
+function notice(icon, title, body, until = Infinity) {
+  if (Date.now() >= until) return; // 放在後面時過了時間的不補跳
+  alerts.popup(icon + ' ' + title, String(body).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ''));
 }
 // 營業中（18:50 開始）：每小時 05 分、55 分各提醒一次
 function timedNotice() {
