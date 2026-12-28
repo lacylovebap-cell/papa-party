@@ -245,13 +245,14 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 推播到了（12.28）：看板自己響這一種聲音、進浮窗，放在後面也響（系統通知就改成不出聲，見 sw.js）。回傳有沒有響
   let expect = 0, expectAt = 0, lastSongAt = 0;
   // 12.28-SHARE.96 推播帶來主播名（name）：同一件事整台只響一次。回傳 Promise<boolean>：這台已經響了（看板響的或別人響過）
-  async function fromPush(kind, title, body, id, name = '') {
+  // 12.28-SHARE.104 quiet：畫面在背景時不自己響（背景的聲音不一定出得來），交給系統推播帶聲音
+  async function fromPush(kind, title, body, id, name = '', quiet = false) {
     if (!SND[kind] || KEYS.includes(kind)) return false;
     if (kind === 'song' && Date.now() - lastSongAt < 20e3) return true; // 看板自己剛響過這首
     if (kind !== 'popup' && own(name)) return true; // 自己的歌：PA Party 響
     add(kind, title || '', body || '', kind === 'popup' ? popupId(title) : 'push:' + id);
     if (kind === 'song') { expect++; expectAt = Date.now(); }
-    if (!soundOn()) return false;
+    if (quiet || !soundOn()) return false;
     return (await ringKeys(kind, [{name}])) !== 'mute';
   }
   const notify = (kind, title, body, id, name) => fromPush(kind, title, body, id, name);

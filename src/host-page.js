@@ -36,7 +36,7 @@ import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.101';
+import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.104';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -1420,7 +1420,8 @@ try { navigator.serviceWorker?.addEventListener('message', e => {
   const reply = played => { try { e.ports?.[0]?.postMessage({played}); } catch {} }; // 跟推播說這台已經響了，系統通知就不出聲
   // 氣泡裡：外面的 PA Party 也收到同一則，由它響；這裡只更新畫面
   if (EMBED || bubblePaused) { if (!bubblePaused) refreshNow(true); reply(false); return; }
-  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '').then(reply, () => reply(false));
+  // 12.28-SHARE.104 看板在背景：不自己響、跟推播說沒響，系統推播就帶聲音（背景的聲音常常出不來）
+  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '', document.hidden).then(reply, () => reply(false));
   refreshNow(true);
 }); } catch {}
 // 12.28 按數字、按鈕：短短一聲，讓主持知道有按到（自己輸入的不跳通知）
