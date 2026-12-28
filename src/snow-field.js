@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.28-SNOW.10';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.28-SNOW.10';
-import {createFight} from './snow-fight.js?v=12.28-SNOW.10';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.29-SNOW.11';
+import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.11';
+import {createFight} from './snow-fight.js?v=12.29-SNOW.11';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -34,7 +34,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
  const heap=(x,a,w=5)=>{const c=col(x);for(let i=-w;i<=w;i++){const j=c+i;if(j>=0&&j<snow.length)snow[j]=Math.max(0,snow[j]+a*(1-Math.abs(i)/(w+1)));}};
  const dig=(x,r,a)=>{const n=Math.max(2,Math.round(r*.62/C));for(let i=-n;i<=n;i++){const j=Math.round(x/C)+i;if(j>=0&&j<snow.length&&snow[j]>14)snow[j]-=a*(1-Math.abs(i)/(n+1))*1.7;}};
  const puff=(x,y,n,p=1)=>{if(reduce)return;for(let i=0;i<n;i++){const a=-Math.PI*Math.random(),v=(30+Math.random()*90)*p;puffs.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1+Math.random()*2.6,l:.5+Math.random()*.4});}};
- const fight=createFight({size:()=>({W,H}),gy,dig,heap,puff,theme,reduce,sound:k=>on.sound?.(k),on:{hit:n=>on.hit?.(n)}});
+ const fight=createFight({size:()=>({W,H}),gy,dig,heap,puff,theme,reduce,sound:(k,v)=>on.sound?.(k,v),on:{hit:p=>on.hit?.(p)}});
 
  // ── 誰黏在誰身上：每一件最多黏一個「底」，拖底就整串一起走。
  const tree=p=>{const s=new Set([p]);for(let n=-1;n!==s.size;){n=s.size;for(const q of list)if(q.on&&s.has(q.on))s.add(q);}return list.filter(q=>s.has(q));},root=p=>{while(p.on)p=p.on;return p;};

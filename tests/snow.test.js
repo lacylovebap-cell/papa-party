@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold} from '../src/snow-work.js';
 import {snowGain,snowTheme,sameWork,unsaved,pickAuto} from '../src/snow.js';
+import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
 
 const account='11111111-1111-4111-8111-111111111111',save='22222222-2222-4222-8222-222222222222',calls=[];
@@ -92,4 +93,20 @@ test('被砸先掉雪球、最後才掉壓的形狀：規則、通知的說法�
  const sql=fs.readFileSync('supabase/migrations/202612280017_snow_molds_last.sql','utf8'),back=fs.readFileSync('ops/snow-molds-last-rollback-20261228.sql','utf8'),bodies=[...sql.matchAll(/'⛄[^;]*?！'/g)].join('');
  assert.match(bodies,/個壓的形狀，請趕快來補雪！/);assert.doesNotMatch(bodies.replace(/p\.tell_\w+|\b(?:who|when|then|else|case|end|balls|p)\b/g,''),/[a-z]{3}/i);
  assert.doesNotMatch(sql,/update public\.papa_snow_people(?! p set hits)/,'不改已經存好的雪人和數字');for(const f of ['papa_snow_chip','papa_snow_tell','papa_snow_hit','papa_snow_tell_seen'])assert.ok(back.includes('FUNCTION public.'+f+'('),f);
+});
+test('雪球越大顆越痛：現成的算 1 下，滾大了算 2、3、5 下，要滾一下才會變大',t=>{
+ assert.deepEqual([8,14,18,19.9,20,28,37.9,38,42].map(r=>power(r)[1]),[1,1,1,1,2,3,3,5,5]);assert.ok(POWER.every((q,i)=>!i||q[0]<POWER[i-1][0]&&q[1]<POWER[i-1][1]));
+ let r=14,s=0;while(r<38){r=roll(r,400,1/60);s+=1/60;}assert.ok(s>.95&&s<1.1,'手再快也要滾一秒');r=14;for(let go=0;go<891;go+=5)r=roll(r,5,1/60);assert.ok(r>37.5&&r<38.6);assert.equal(roll(42,999,1),42);
+ let now=0;t.mock.method(performance,'now',()=>now);const got=[],heard=[],w=cleanWork({v:3,p:[['b',-1,0,-54,60],['b',0,0,-140,44]]});
+ const f=createFight({size:()=>({W:390,H:700}),gy:()=>650,dig(){},heap(){},puff(){},theme:()=>({dark:true}),sound:(k,v)=>heard.push(k+(v||'')),reduce:false,on:{hit:p=>got.push(p)}});
+ const run=(n,each)=>{for(let i=0;i<n;i++){now+=1000/60;each?.(i);f.step(1/60);}},grab=()=>{const q=f.state().rest[0];f.down(q[0],640,1);},fling=()=>{const h=f.state().held;for(let i=1;i<=5;i++){now+=14;f.move(h.x+i*16,h.y-i*6,1);f.step(1/60);}f.up(1);run(70);};
+ f.set(w);run(60);grab();fling();assert.deepEqual(got,[1],'直接丟是小顆');
+ run(60);grab();run(110,i=>f.move(40+120*(i%12<6?i%6/5:1-i%6/5),660,1));assert.equal(f.state().held.lv,5);fling();assert.deepEqual(got,[1,5],'滾到最大顆算 5 下');assert.ok(heard.includes('grow5')&&heard.includes('smack3'));
+ run(60);assert.ok(f.state().rest[0][1]<15,'補回來的還是小顆，不會白白變大');
+});
+test('大顆的下數：網頁算好送出，伺服器有上限，已經被砸的下數不動',()=>{
+ const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290001_snow_big_ball.sql','utf8'),from=site.indexOf(' function struck('),code=site.slice(from,site.indexOf('\n function flush(',from));
+ const box={foe:{hits:470,mine:3},$:()=>({}),tally(){},plate(){},S:{kind:'player'},waiting:0,sendTimer:0,clearTimeout(){},setTimeout(){},sent:0,say(){},loginHint:false};vm.runInNewContext(code+';function flush(){sent=waiting;}struck();struck(5);struck(3)',box);assert.equal(box.waiting,9);assert.equal(box.foe.hits,479);assert.equal(box.foe.mine,12);
+ vm.runInNewContext(code+';function flush(){sent=waiting;}waiting=39;struck(5)',box);assert.equal(box.sent,44);assert.ok(39+POWER[0][1]<=60,'一批最多 60 下');
+ assert.match(sql,/least\(60,h0\.room\+6\*greatest\(0,extract\(epoch from/);assert.doesNotMatch(sql,/update public\./,'不改任何人已經被砸的下數');
 });

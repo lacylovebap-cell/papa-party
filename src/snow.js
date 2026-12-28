@@ -2,11 +2,12 @@
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 12.28-SNOW.8 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.28-SNOW.10';
-import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.28-SNOW.10';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.28-SNOW.10';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.28-SNOW.10';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.28-SNOW.10';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.11';
+import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.11';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.11';
+import {POWER} from './snow-fight.js?v=12.29-SNOW.11';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.11';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.11';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -22,7 +23,7 @@ const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" da
  +'<div class="foot" data-n="foot"><p data-n="about"></p><div class="btns" data-n="btns"></div><div class="pager" data-n="turn" hidden></div></div></dialog>'
  +'<dialog class="card" data-n="learn" aria-labelledby="snow-learn"><h2 id="snow-learn" data-n="learntitle"></h2><ol data-n="steps"></ol><button type="button" class="go" data-n="learned"></button></dialog>'
  +'<p class="toast" data-n="toast" role="status"></p></div>';
-const TIPS={hand:['左右拖，滾出雪球','再滾一顆，拖過去碰到就黏住，歪的也可以','想怎麼黏都行；點一下東西可以轉或拿掉'],pen:'直接畫，沒碰到東西的雪會掉下去',mold:'選形狀，點哪裡就掉在哪裡',erase:'塗掉畫的雪；點一下可以拿走一件',dress:'點一下自動戴好，也可以拖到想放的地方',fight:'抓一顆雪球，往雪人甩過去'};
+const TIPS={hand:['左右拖，滾出雪球','再滾一顆，拖過去碰到就黏住，歪的也可以','想怎麼黏都行；點一下東西可以轉或拿掉'],pen:'直接畫，沒碰到東西的雪會掉下去',mold:'選形狀，點哪裡就掉在哪裡',erase:'塗掉畫的雪；點一下可以拿走一件',dress:'點一下自動戴好，也可以拖到想放的地方',fight:'抓一顆雪球，在雪上滾大一點再甩，越大越痛'};
 const ICON={hand:'<circle cx="12" cy="15" r="6"/><circle cx="12" cy="6.500" r="3.500"/>',pen:'<path d="M4 20c3 0 4.500-1 4.500-3.200A2.600 2.600 0 0 0 5.900 14C4 14 4 16 4 20z"/><path d="M8.500 15.500L19.500 4.500M10.500 17.500L20.500 6"/>',mold:'<path d="M12 20S4 15 4 9.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.300C20 15 12 20 12 20z"/>',erase:'<path d="M9 19l-5-5a1.500 1.500 0 0 1 0-2l7.500-7.500a1.500 1.500 0 0 1 2 0l5.500 5.500a1.500 1.500 0 0 1 0 2L12 19zM8 8.500l7 7M9 19h11"/>',dress:'<path d="M5 15a7 7 0 0 1 14 0"/><path d="M4 15h16v4H4z"/><circle cx="12" cy="6" r="2"/>'};
 const TOOLS=[['hand','堆雪'],['pen','畫雪'],['mold','壓形狀'],['erase','擦掉'],['dress','配件']],TABS=[['all','大家的雪'],['made','堆最多'],['likes','最多讚']];
 const n0=v=>Math.round(Number(v)||0).toLocaleString('zh-TW'),short=s=>[...String(s||'').replace(/\s+/g,' ').trim()].slice(0,LIMIT.words).join('');
@@ -70,7 +71,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  let ac=null;const noise=(ms,lo,hi,v)=>{if(!sfx)return;try{ac||=new window.AudioContext();const n=Math.round(ac.sampleRate*ms/1000),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**1.6;const s=ac.createBufferSource(),h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;h.type='highpass';h.frequency.value=lo;l.type='lowpass';l.frequency.value=hi;g.gain.value=v;s.connect(h).connect(l).connect(g).connect(ac.destination);s.start();}catch{}};
  const tone=(a,b,ms,v)=>{if(!sfx)return;try{ac||=new window.AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+ms/1000);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(t+ms/1000);}catch{}};
  const wakeUp=()=>{if(!sfx)return;try{ac||=new window.AudioContext();if(ac.state!=='running')ac.resume?.();const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();}catch{}};
- const sound=k=>({roll:()=>noise(70,1500,5200,.16),drop:()=>noise(150,200,1400,.35),stick:()=>{noise(110,400,2600,.3);tone(420,640,130,.05);},pop:()=>tone(520,980,110,.07),throw:()=>noise(190,700,3200,.14),smack:()=>{noise(170,180,2300,.55);tone(260,90,150,.12);}})[k]?.();
+ const sound=(k,v=0)=>({roll:()=>noise(70,1500,5200,.16),drop:()=>noise(150,200,1400,.35),stick:()=>{noise(110,400,2600,.3);tone(420,640,130,.05);},pop:()=>tone(520,980,110,.07),throw:()=>noise(190,700,3200,.14),smack:()=>{noise(170+v*70,180-v*35,2300-v*350,.55+v*.08);tone(260-v*40,90-v*14,150+v*70,.12+v*.03);},grow:()=>tone(360+v*60,560+v*110,120,.06)})[k]?.();
 
  function mount(){
   if(host)return;const css=doc.createElement('style');css.textContent=PAGE_CSS;doc.head.append(css);
@@ -219,10 +220,10 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  // 下一次掉什麼：先掉自己堆的雪球，雪球都沒了才掉壓的形狀；畫的雪砸不掉。
  const nextFall=p=>{const w=p.w,some=(w?.p||[]).some(q=>q.t==='b')?oneBall(p)?'只剩一顆雪球了，砸滿 500 下會變小，太小就不見':'砸滿 500 下會掉一顆雪球':molds(w)?'雪球都掉光了，砸滿 500 下會掉一個壓的形狀':'';
   return !w?.h&&!some?'只剩畫的雪，砸不掉':(w?.h?'有「幫我堆一個」的雪，砸滿 500 下整個雪人不見':some)+'，再 '+n0(500-p.hits%500)+' 下';};
- // ── 打雪仗：手停下來才一起送出次數
+ // ── 打雪仗：手停下來才一起送出幾下（大顆的一次算好幾下，見 snow-fight.js 的 POWER）
  let waiting=0,sendTimer=0;
- function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 次'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 次':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');}
- function struck(){foe.hits++;foe.mine=(foe.mine||0)+1;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾次');}return;}waiting++;clearTimeout(sendTimer);waiting>=40?flush():sendTimer=setTimeout(flush,2500);}
+ function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 下'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 下':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');}
+ function struck(p=1){foe.hits+=p;foe.mine=(foe.mine||0)+p;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾下');}return;}waiting+=p;clearTimeout(sendTimer);waiting>=40?flush():sendTimer=setTimeout(flush,2500);}
  function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;call('snowHit',{id:p.id,times:n}).then(r=>{const more=foe===p?waiting:0;p.hits=r.hits+more;p.mine=r.mine+more;
    // 砸滿 500 次：雪人掉一顆雪球（公斤也扣掉），畫面換成掉了之後的樣子。
    if(r.lost_n!=null){p.lost_n=r.lost_n;p.lost_kg=r.lost_kg;}
@@ -273,7 +274,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   row.scrollLeft=mid[pick+1]-box.width/2;
  }
  function tell(p,e,quiet){
-  focusOn=p;$('about').replaceChildren(badge(p),el('small','','堆了 '+n0(p.made)+' 個，共 '+n0(p.kg)+' 公斤；被砸 '+n0(p.hits)+' 次'));
+  focusOn=p;$('about').replaceChildren(badge(p),el('small','','堆了 '+n0(p.made)+' 個，共 '+n0(p.kg)+' 公斤；被砸 '+n0(p.hits)+' 下'));
   const mine=p.id===S.me?.id,list=mine?[button('再堆一個',()=>open('build',true),true),button('誰砸我',()=>show('hits',p))]:[button('砸雪球',()=>fight(p),true),button('誰砸的',()=>show('hits',p))];
   if(!mine&&p.slug&&!(S.place==='home'&&p.id===S.host?.id))list.push(button('去主頁',()=>context().visit?.(p.slug)));if(S.boss&&!mine){const b=button('拿掉',async()=>{if(!b.dataset.sure){b.dataset.sure='1';b.textContent='確定拿掉？';return;}b.disabled=true;try{await call('snowTakeDown',{id:p.id});say('拿掉了，他可以再存新的');gallery({page:G.page});}catch(x){b.disabled=false;say(x.message);}});list.push(b);}
   $('btns').replaceChildren(...list);if(!quiet&&e){e.classList.remove('hop');void e.offsetWidth;e.classList.add('hop');tone(420,700,120,.05);}
@@ -288,8 +289,8 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  async function blame(p,page){
   const no=++ask,b=$('board'),own=p.id===S.me?.id;$('cap').textContent=own?'誰砸我':'誰砸了'+p.name;b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
   try{r=await call('snowHitters',{id:p.id,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='hits')return;p.hits=r.hits;
-  b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 次',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
-  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 次。每被砸 500 次會掉一塊：先掉雪球（只剩一顆就變小，太小會不見），最後才掉壓的形狀，要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
+  b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 下',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
+  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 下。雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+'算 '+q[1]+' 下').join('、')+'。每滿 500 下會掉一塊：先掉雪球（只剩一顆就變小，太小會不見），最後才掉壓的形狀，要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
  }
  async function chase(id){try{const p=G.rows.find(q=>q.id===id)||(await fetchAll({focus:id})).rows.find(q=>q.id===id);p?fight(p):say('他現在沒有放雪人');}catch(e){say(e.message);}}
 
