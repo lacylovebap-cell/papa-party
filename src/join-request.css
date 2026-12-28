@@ -25,6 +25,7 @@ html .jr-dialog :is(input,select,textarea){box-sizing:border-box;width:100%;min-
 .jr-dialog select option{background:var(--jr-panel);color:var(--jr-text)}
 .jr-dialog :is(input,textarea)::placeholder{color:color-mix(in srgb,var(--jr-text) 92%,transparent);-webkit-text-fill-color:color-mix(in srgb,var(--jr-text) 92%,transparent)}
 .jr-dialog :is(input,select,textarea,button):focus-visible{outline:2px solid var(--jr-acc);outline-offset:2px}
+.jr-dialog .jr-field:focus-within{outline:0}
 .jr-dialog .jr-err{margin:0;min-height:1.4em;font-size:13px;line-height:1.4;color:color-mix(in srgb,#ff4f7b 50%,var(--jr-text))}
 .jr-dialog .jr-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 html .jr-dialog :is(.jr-foot,.jr-row) button{width:auto!important;min-height:42px!important;margin:0!important;padding:0 16px!important;border:1px solid color-mix(in srgb,var(--jr-text) 24%,transparent)!important;border-radius:12px!important;background:color-mix(in srgb,var(--jr-text) 7%,transparent)!important;box-shadow:none!important;color:inherit!important;font:inherit;font-size:14px!important;font-weight:600;cursor:pointer}
