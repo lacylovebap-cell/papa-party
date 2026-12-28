@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped} from '../src/snow-work.js';
-import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike} from '../src/snow.js';
+import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -170,4 +170,8 @@ test('像不像同一個雪人：一半以上的雪球還在就算同一個',()=
 });
 test('換了沒的記號照樣過得了伺服器的檢查，不用重新部署',async()=>{
  calls.length=0;await api.handle(player,{op:'snowSave',saveId:save,work:{v:3,p:[['b',-1,0,-40,40,1,'same:'+save],['b',0,0,-90,20]]},words:'',made:1,kg:50});assert.deepEqual(calls[0][1].new_work.p[0],['b',-1,0,-40,40,1,'same:'+save]);
+});
+test('誰砸的：平常一句，詳情一行一件事；沒掉雪、沒扣公斤就不寫',()=>{
+ assert.equal(tollOf({hits:26,lost_n:1,lost_kg:0}).say,'一共被砸 26 下，掉了 1 塊雪。');assert.equal(tollOf({hits:1200}).say,'一共被砸 1,200 下。');assert.equal(tollOf({hits:900,lost_n:3},true).say,'一共被砸 900 下，整個砸光了。');
+ const m=tollOf({hits:26,lost_n:1,lost_kg:0}).more;assert.equal(m.length,4);assert.equal(m[0],'雪球越大越痛：小顆 1 下、中顆 2 下、大顆 3 下、超大顆 5 下');assert.ok(!m.join('').includes('公斤'));assert.equal(tollOf({hits:9,lost_n:2,lost_kg:5149}).more.at(-1),'一共扣了 5,149 公斤');
 });
