@@ -6,8 +6,11 @@
 // 12.28-GAME.8 小魚變難賺：答對一題 1 條、連中 5 題和 10 題各多 1 條；提示花罐子裡的 10 條（伺服器扣，gameHint）；不設每天上限。
 //  分數改成 100 分制（十題全對 100 分），只用來顯示和給稱號。
 // 12.29-BOARD.1 小魚榜名字直接顯示：預設公開，自己可以在榜下面換成匿名（gameName），玩家和主播都一樣。
+// 12.29-MUSEUM.1 多一個「歷史博物館」（museum.js）：下架的遊戲、玩雪的作品和紀錄；進去才載。
 import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
+import {createMuseum} from './museum.js?v=12.29-MUSEUM.1';
+import {snowSeason} from './fun-fx.js?v=12.28-SNOW.1';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const asset=path=>new URL('../assets/'+path,import.meta.url).href;
 const FACE=asset('abi/face.webp'),BLINK=asset('abi/face-blink.webp'),sticker=name=>asset('stickers/'+name+'.webp');
@@ -61,12 +64,13 @@ export function ensureDiceStyle(document){
  if(document.querySelector('link[href*="'+DICE_CSS+'"]')?.sheet)return false;
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./'+DICE_CSS,import.meta.url).href;document.head.append(css);return true;
 }
-export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
+export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{},snowOpen=()=>snowSeason()}){
  const win=document.defaultView||globalThis;
  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.29-BOARD.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
+ const rooms=document.createElement('link');rooms.rel='stylesheet';rooms.href=new URL('./museum.css?v=12.29-MUSEUM.1',import.meta.url).href;document.head.append(rooms);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
  dialog.innerHTML='<div class="gm-win"><header class="gm-head"><img class="gm-face" alt="阿碧"><h2 class="gm-title"></h2><span class="gm-wallet" title="小魚罐"></span><button type="button" class="gm-ic" data-gm="min" aria-label="縮小成泡泡">—</button><button type="button" class="gm-ic" data-gm="close" aria-label="關閉">✕</button></header><div class="gm-body"></div><div class="gm-layer"></div><div class="gm-toast" role="status"></div></div>';
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';
@@ -75,6 +79,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
  let S=blank(),session=0,roundId=0,noteTimer=0,armTimer=0,blinkTimer=0,intent='';
  const dice=createDiceGame({window:win});
+ const museum=createMuseum({document,sticker,face:FACE,snowOpen,kind:()=>S.kind,call:payload=>call(payload),note:(...a)=>note(...a),
+  games:()=>[...SHELVES.flatMap(([,ids])=>ids).map(id=>({id,icon:GAMES[id][0],name:GAMES[id][1],how:GAMES[id][3]||'看歌名，猜哪幾位主播的歌本裡有。'})),{id:'dice',icon:'🎲',name:'阿碧骰子',how:'選 1、3、5 顆一起骰，加總點數，骰到阿碧算 1 點。'}]});
 
  /* ── 身分：玩家用玩家登入、主播端用主播登入；換帳號就整個重來 ── */
  const identityOf=kind=>{const c=context();return kind+'|'+(kind==='manager'?c.managerIdentity:c.playerIdentity);};
@@ -111,7 +117,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(kind==='player'&&!c.player){toast('先登入玩家帳號，小魚才會幫你存起來');return c.login();}
   if(kind==='manager'&&!c.manager)return toast('請先登入主播帳號');
   const identity=identityOf(kind);
-  if(S.identity!==identity){session++;roundId++;S=blank(identity,kind);}
+  if(S.identity!==identity){session++;roundId++;S=blank(identity,kind);museum.reset();}
   await styled;
   show();
   if(!S.wallet&&!S.homeLoading&&S.screen!=='play')await loadHome();
@@ -349,10 +355,11 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   paintBubble();
   if(!dialog.open)return;
   const focus=markOf(document.activeElement),keep=body.scrollTop;
-  $('.gm-title').textContent=S.screen==='hub'?'阿碧遊戲屋':S.screen==='dice'?'阿碧骰子':GAMES[S.game][1];
+  $('.gm-title').textContent=S.screen==='hub'?'阿碧遊戲屋':S.screen==='dice'?'阿碧骰子':S.screen==='museum'?museum.title():GAMES[S.game][1];
   $('.gm-wallet').textContent='🐟 '+(shownWallet()??'…');$('.gm-wallet').hidden=S.identity==='demo';
   // 骰子頁自己畫自己的：正在滾的時候小魚數字更新，不會打斷動畫。
   if(S.screen==='dice'){if(!body.querySelector('.dg-tray')){dice.mount(body);body.scrollTop=0;}return;}
+  if(S.screen==='museum'){if(top||!museum.mounted){museum.mount(body);body.scrollTop=0;}return;}
   body.innerHTML=S.screen==='hub'?hubHtml():S.screen==='setup'?setupHtml():S.screen==='play'?playHtml():resultHtml();
   S.anim=false;S.shake=false;body.scrollTop=top?0:keep;
   if(focus&&!S.box)[...body.querySelectorAll('[data-gm]')].find(el=>markOf(el)===focus&&!el.disabled)?.focus({preventScroll:true});
@@ -375,7 +382,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';
   const tile=id=>'<button type="button" class="gm-b gm-tile" data-gm="game" data-v="'+id+'"><i aria-hidden="true">'+GAMES[id][0]+'</i><span>'+GAMES[id][1]+'<small>'+GAMES[id][2]+'</small></span></button>';
   return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天賺了 '+h(S.wallet.today)+' 🐟</p><p class="gm-fine gm-rule">答對一題 1 條，連中 5 題多 1 條；提示一次花 '+HINT_COST+' 條':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')
-   +'<h3 class="gm-sec">骰一骰</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>'+boardHtml();
+   +'<h3 class="gm-sec">骰一骰</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>'
+   +'<h3 class="gm-sec">逛一逛</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="museum"><i aria-hidden="true">🏛️</i><span>歷史博物館<small>下架的遊戲、大家的雪人都在這</small></span></button></div>'+boardHtml();
  }
  function setupHtml(){
   const back='<button type="button" class="gm-back" data-gm="hub">← 換遊戲</button>';
@@ -515,6 +523,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   close:()=>hide('close'),
   reload:()=>loadHome(),
   dice:()=>{S.screen='dice';S.error='';paint(true);},
+  museum:()=>{museum.reset();S.screen='museum';S.error='';paint(true);},
+  mu:data=>{const done=museum.act(data);$('.gm-title').textContent=museum.title();return done;},
   diceRoll:()=>dice.roll(),
   diceCount:({v})=>dice.setCount(Number(v)),
   diceSound:()=>dice.toggleSound(),
@@ -550,6 +560,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  });
  dialog.addEventListener('change',e=>{if(e.target.matches('[data-gm-pair]')&&S.box){S.box.pair=e.target.value;quoteBox(S.box);}});
  dialog.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-gm-note]')&&!e.isComposing){e.preventDefault();send();}});
+ dialog.addEventListener('submit',e=>{const form=e.target.closest('[data-mu=pager]');if(form){e.preventDefault();museum.submit(form);}});
  dialog.addEventListener('cancel',e=>{e.preventDefault();if(S.box)closeBox();else hide('min');});
  dialog.addEventListener('close',()=>{if(!intent&&!dialog.open)hide('min');intent='';});
  bubble.addEventListener('click',restore);
