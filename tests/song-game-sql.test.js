@@ -5,8 +5,8 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql',FISH='202612280012_game_fish_rules.sql';
-async function fixture(t,{fish=false}={}){
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql',FISH='202612280012_game_fish_rules.sql',SHOWN='202612290003_game_board_names.sql';
+async function fixture(t,{fish=false,names=false}={}){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
  const rpc=async(name,args=[])=>(await q('select '+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') result',args))[0].result;
@@ -26,7 +26,8 @@ async function fixture(t,{fish=false}={}){
  await db.exec("alter table papa_catalog_moods add column if not exists status text not null default 'ok'");// 正式站由 202612110003 加上
  await db.exec(migration(GAME));
  await db.exec(migration(MORE));await db.exec(migration(CLUES));await db.exec(migration(BOARD));await db.exec(migration(HARDER));
- if(fish)await db.exec(migration(FISH));
+ if(fish||names)await db.exec(migration(FISH));
+ if(names)await db.exec(migration(SHOWN));
  const account=async()=>(await q('insert into papa_accounts default values returning id'))[0].id;
  const p1=await account(),p2=await account(),p3=await account(),boss=await account(),stranger=await account();
  for(const [subject,id] of [[p1,'P1'],[p2,'P2'],[p3,'P3']]){
@@ -345,4 +346,48 @@ test('買提示：花罐子裡的 10 條，不夠不能買，同一題同一種�
  await assert.rejects(f.hint(me,r.round,2,'place'),/GAME_ROUND_DONE/);
  const week=(await f.home(me)).board.find(x=>x.me);assert.equal(week.fish,25+4,'榜上只算賺的');
  for(const role of ['anon','authenticated'])assert.equal((await f.q("select has_function_privilege($1,'public.papa_game_hint(text,jsonb,uuid,integer,text)','execute') ok",[role]))[0].ok,false,'瀏覽器不能直接扣小魚');
+});
+
+// 12.29-BOARD.1 小魚榜名字：預設公開、自己選匿名、還沒開通和歌本是空的主播也寫名字。
+test('小魚榜名字預設公開，自己按匿名才遮住；玩家主播同一張、小魚各算各的',async t=>{
+ const f=await fixture(t,{names:true});
+ await f.q("update papa_v2_entities set data=jsonb_set(data,'{streamers}',(data->'streamers')||$1::jsonb) where kind='meta' and id='1'",
+  [JSON.stringify([{id:'new',slug:'new',display_name:'新主播',active:false,trial:true}])]);
+ const account=async()=>(await f.q('insert into papa_accounts default values returning id'))[0].id;
+ const as=(id,streamer)=>({role:'streamer_admin',account_id:id,streamer_id:streamer});
+ const tiny=as(await account(),'tiny'),fresh=as(await account(),'new'),gone=as(await account(),'gone'),p1=f.player(),p2=f.player(f.p2,'P2'),p3=f.player(f.p3,'P3');
+ const fish=(kind,id,streamer,amount)=>f.q("insert into papa_game_fish(space_id,owner_kind,account_id,streamer_id,amount,reason) values('space-001',$1,$2,$3,$4,'round')",[kind,id,streamer,amount]);
+ await fish('player',f.p1,null,50);await fish('player',f.p2,null,40);await fish('player',f.p3,null,99);
+ await fish('streamer',f.manager.account_id,'michelle',45);await fish('streamer',tiny.account_id,'tiny',30);await fish('streamer',fresh.account_id,'new',20);await fish('streamer',gone.account_id,'gone',10);
+ // 同一個帳號也有主播身分：小魚和名字的選擇都分開。
+ const both=as(f.p1,'papa');await fish('streamer',f.p1,'papa',5);
+ const names=async who=>(await f.home(who)).board.map(r=>[r.place,r.kind,r.name,r.fish]);
+ const open=[[1,'player','怕怕粉',50],[2,'streamer','米雪',45],[3,'player','阿明',40],[4,'streamer','歌很少',30],[5,'streamer','新主播',20],[6,'streamer','主播',10],[7,'streamer','怕怕',5]];
+ for(const who of [p1,p2,f.manager,fresh,both])assert.deepEqual(await names(who),open,'每個人看到的都是同一張，測試玩家不上榜');
+ assert.deepEqual((await f.home(p1)).me,{hidden:false,name:'怕怕粉',mask:'怕○○'});
+ assert.deepEqual((await f.home(fresh)).me,{hidden:false,name:'新主播',mask:'匿名'});
+ assert.deepEqual((await f.home(p3)).me,{hidden:false,name:'',mask:''},'測試玩家沒有這個選擇');
+ assert.ok(!(await f.home(p1)).rooms.some(r=>r.id==='new'),'還沒開通的主播不會變成出題的歌本');
+ // 玩家按匿名：只有自己那一列變，名次和小魚不變。
+ let out=await f.rpc('papa_game_name_set',['space-001',p1,true]);
+ assert.deepEqual(out.me,{hidden:true,name:'怕怕粉',mask:'怕○○'});assert.equal(out.wallet.balance,50);
+ const masked=open.map(r=>r[2]==='怕怕粉'?[1,'player','怕○○',50]:r);
+ assert.deepEqual(await names(p2),masked,'同帳號的主播名字不受影響');assert.deepEqual(await names(p1),masked);
+ // 主播按匿名：不露第一個字。
+ await f.rpc('papa_game_name_set',['space-001',f.manager,true]);
+ assert.deepEqual((await names(p2))[1],[2,'streamer','匿名',45]);
+ assert.ok(!JSON.stringify((await f.home(p2)).board).includes('米雪'));
+ // 改回公開；重按不會多一筆。
+ await f.rpc('papa_game_name_set',['space-001',p1,false]);await f.rpc('papa_game_name_set',['space-001',p1,false]);await f.rpc('papa_game_name_set',['space-001',f.manager,false]);
+ assert.deepEqual(await names(p2),open);assert.equal((await f.q('select count(*)::int n from papa_game_names'))[0].n,2);
+ await assert.rejects(f.rpc('papa_game_name_set',['space-001',p1,null]),/GAME_INPUT_INVALID/);
+ await assert.rejects(f.rpc('papa_game_name_set',['space-001',{...p1,account_id:f.stranger},true]),/GAME_ACTOR_INVALID/);
+ for(const role of ['anon','authenticated']){
+  assert.equal((await f.q("select has_function_privilege($1,'public.papa_game_name_set(text,jsonb,boolean)','execute') ok",[role]))[0].ok,false);
+  assert.equal((await f.q("select has_table_privilege($1,'public.papa_game_names','select') ok",[role]))[0].ok,false);
+ }
+ // 退回：名字又只露第一個字，選過的紀錄留著。
+ await f.db.exec(fs.readFileSync('ops/game-board-names-rollback-20261229.sql','utf8'));
+ assert.deepEqual((await names(p2)).slice(0,2),[[1,'player','怕○○',50],[2,'streamer','米雪',45]]);
+ assert.equal((await f.q('select count(*)::int n from papa_game_names'))[0].n,2);
 });

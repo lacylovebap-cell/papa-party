@@ -5,6 +5,7 @@
 //  歌名接龍、歌名找東西看字就能答，拿掉（伺服器還會出，舊頁面玩到一半不會壞）。
 // 12.28-GAME.8 小魚變難賺：答對一題 1 條、連中 5 題和 10 題各多 1 條；提示花罐子裡的 10 條（伺服器扣，gameHint）；不設每天上限。
 //  分數改成 100 分制（十題全對 100 分），只用來顯示和給稱號。
+// 12.29-BOARD.1 小魚榜名字直接顯示：預設公開，自己可以在榜下面換成匿名（gameName），玩家和主播都一樣。
 import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,7 +63,7 @@ export function ensureDiceStyle(document){
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{}}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.28-GAME.8',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.29-BOARD.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
@@ -71,7 +72,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';
  document.body.append(dialog,bubble);
  const $=selector=>dialog.querySelector(selector),body=$('.gm-body'),layer=$('.gm-layer');
- const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
+ const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
  let S=blank(),session=0,roundId=0,noteTimer=0,armTimer=0,blinkTimer=0,intent='';
  const dice=createDiceGame({window:win});
 
@@ -123,7 +124,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  /* ── 讀資料、出題、結算 ── */
  async function loadHome(){
   const mine=session;S.homeLoading=true;S.error='';paint();
-  try{const r=await call({op:'gameHome'});if(mine!==session)return;S.wallet=r.wallet;S.rooms=r.rooms||[];S.board=r.board||[];}
+  try{const r=await call({op:'gameHome'});if(mine!==session)return;S.wallet=r.wallet;S.rooms=r.rooms||[];S.board=r.board||[];S.me=r.me||null;}
   catch(error){if(mine!==session)return;S.error=error.message||'讀取失敗';}
   S.homeLoading=false;paint();
  }
@@ -148,6 +149,14 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(!playing||!round||score<=0)return Promise.resolve();
   const mine=session;
   return call({op:'gameFinish',round:round.round,score}).then(r=>{if(mine===session&&r?.wallet){S.wallet=r.wallet;paint();}}).catch(()=>{if(mine===session)note('cat-wuwu','剛剛那局的小魚沒記到');});
+ }
+ // 榜上的名字換公開／匿名：伺服器記好才換，沒記到就維持原樣。
+ async function setName(hidden){
+  if(!S.me||S.naming||S.me.hidden===hidden)return;
+  const mine=session;S.naming=true;paint();
+  try{const r=await call({op:'gameName',hidden});if(mine!==session)return;if(!r?.me)throw Error('名字沒換成，再試一次');S.board=r.board||[];S.me=r.me;note('cat-shoudao',r.me.hidden?'換成匿名了，榜上寫「'+r.me.mask+'」':'名字公開了，大家看得到你');}
+  catch(error){if(mine!==session)return;note('cat-wuwu',error.message||'名字沒換成，再試一次');}
+  S.naming=false;paint();
  }
  const question=()=>S.round?.questions?.[S.i];
  // 這一局所有「誰會唱」（誰比較早一題有兩首，兩首都算）。
@@ -227,7 +236,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
    const r=await call({op:'gameFinish',round:round.round,score});if(mine!==roundId)return;
    S.wallet=r.wallet;S.save={state:'done',awarded:r.awarded};paint();
    const home=await call({op:'gameHome'}).catch(()=>null);if(mine!==roundId||!home)return;
-   S.wallet=home.wallet;S.board=home.board||[];
+   S.wallet=home.wallet;S.board=home.board||[];S.me=home.me||null;
   }catch(error){if(mine!==roundId)return;S.save={state:'error',message:error.message||'小魚還沒記到'};}
   paint();
  }
@@ -349,12 +358,18 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(focus&&!S.box)[...body.querySelectorAll('[data-gm]')].find(el=>markOf(el)===focus&&!el.disabled)?.focus({preventScroll:true});
  }
  const avatar=id=>{const at=Math.max(0,S.rooms.findIndex(r=>r.id===id));return '<span class="gm-av gm-av'+at%6+'" aria-hidden="true">'+h([...roomName(id)][0]||'♪')+'</span>';};
+ // 自己在榜上的名字：公開（預設）或匿名。伺服器還沒回 me（舊版）、或測試玩家（不上榜）就不出現。
+ function nameHtml(){
+  if(!S.me?.name)return '';
+  const one=(hidden,label)=>'<button type="button" class="gm-b gm-mini" data-gm="name" data-v="'+(hidden?1:0)+'" aria-pressed="'+(S.me.hidden===hidden)+'" aria-disabled="'+S.naming+'">'+label+'</button>';
+  return '<div class="gm-name"><span>我的名字<small>大家看到的是「'+h(S.me.hidden?S.me.mask:S.me.name)+'」</small></span><div role="group" aria-label="我在小魚榜上的名字">'+one(false,'公開')+one(true,'匿名')+'</div></div>';
+ }
  function boardHtml(){
   if(!S.wallet)return '';
   // 主播和玩家排在同一張；主播名字後面標「主播」，自己那一列寫「（你）」。
   const name=r=>(r.name?h(r.name):'')+(r.kind==='streamer'?'<small class="gm-tag">主播</small>':'')+(r.me?r.name?'（你）':'你':'');
   const rows=S.board.map(r=>'<li class="'+(r.me?'gm-me':'')+'"><span>'+(['🥇','🥈','🥉'][r.place-1]||h(r.place)+'.')+' '+name(r)+'</span><span>🐟 '+h(r.fish)+'</span></li>').join('');
-  return '<section class="gm-panel gm-board"><h3>本週小魚榜</h3>'+(rows?'<ol>'+rows+'</ol>':'<p class="gm-cap">這週還沒有人上榜，快來搶第一 🐾</p>')+'</section>';
+  return '<section class="gm-panel gm-board"><h3>本週小魚榜</h3>'+(rows?'<ol>'+rows+'</ol>':'<p class="gm-cap">這週還沒有人上榜，快來搶第一 🐾</p>')+nameHtml()+'</section>';
  }
  function hubHtml(){
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';
@@ -517,6 +532,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   wipe:()=>{S.fill=emptied();S.bad=false;paint();},
   giveup:()=>{S.gave=true;judge('');},
   more:()=>{S.more=!S.more;paint();},
+  name:({v})=>setName(v==='1'),
   next:()=>next(),
   resave:()=>finish(),
   fav:({r,v})=>favorite(r,v),
