@@ -1420,8 +1420,9 @@ try { navigator.serviceWorker?.addEventListener('message', e => {
   const reply = played => { try { e.ports?.[0]?.postMessage({played}); } catch {} }; // 跟推播說這台已經響了，系統通知就不出聲
   // 氣泡裡：外面的 PA Party 也收到同一則，由它響；這裡只更新畫面
   if (EMBED || bubblePaused) { if (!bubblePaused) refreshNow(true); reply(false); return; }
+  // 12.28-SHARE.105 沒在用（背景、或視窗沒在前面被點著）也算背景
   // 12.28-SHARE.104 看板在背景：不自己響、跟推播說沒響，系統推播就帶聲音（背景的聲音常常出不來）
-  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '', document.hidden).then(reply, () => reply(false));
+  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '', document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())).then(reply, () => reply(false));
   refreshNow(true);
 }); } catch {}
 // 12.28 按數字、按鈕：短短一聲，讓主持知道有按到（自己輸入的不跳通知）

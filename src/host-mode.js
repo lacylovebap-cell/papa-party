@@ -316,8 +316,8 @@ export function createHostMode({document, apikey, token, active, autoPush = null
   try { navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data; if (d?.type !== 'papa-host-push') return;
     const reply = played => { try { e.ports?.[0]?.postMessage({played}); } catch {} };
-    // 12.28-HOST.31 PA Party 在背景：不自己響，系統推播帶聲音
-    if (!active() || document.hidden) { reply(false); return; }
+    // 12.28-HOST.32 PA Party 在背景（或視窗沒在前面被點著）：不自己響，系統推播帶聲音
+    if (!active() || document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())) { reply(false); return; }
     hostRing(d.kind, [{name: d.name}]).then(r => reply(r !== 'mute'), () => reply(false));
   }); } catch {}
   // 每 30 秒報一次「PA Party 開在這台」
