@@ -46,7 +46,8 @@ async function hostPush(data,url,hn){
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:'papa-host:'+hn.key,renotify:!quiet,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
 }
 self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// 12.28-UPD.2 怕怕：更新要強制換新版。新的推播程式裝好時，放在背景的 PA Party 畫面直接換成新版（開在畫面上的由畫面自己等沒在打字時換）
+self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();try{for(const c of await self.clients.matchAll({type:'window'}))if(c.visibilityState==='hidden'&&!/[?&]embed=1/.test(c.url)&&c.url.startsWith(self.registration.scope)&&!c.url.includes('/sm/host'))c.navigate(c.url).catch(()=>{});}catch{}})()));
 self.addEventListener('push',event=>{event.waitUntil((async()=>{
  let data;try{data=event.data?.json();}catch{return;}
  if(typeof data?.id!=='string'||!data.id||data.id.length>128||typeof data.body!=='string'||!data.body||data.body.length>4096)return;
