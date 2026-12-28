@@ -106,6 +106,9 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .one{position:relative;flex:none;width:var(--w);height:100%;scroll-snap-align:center}
 .one canvas{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
 .one .man{left:50%;width:var(--m);margin-left:calc(var(--m) / -2);pointer-events:none}
+.one .over{z-index:1}
+.one .flat{display:flex;align-items:center}
+.past{pointer-events:auto;min-height:36px;padding:0 14px;border-radius:99px;background:var(--acc);color:var(--on);font-size:13.5px;font-weight:800;box-shadow:0 3px 12px rgba(10,16,44,.3);touch-action:manipulation}
 .one .hold{position:absolute;inset:0 0 66px;width:100%;border-radius:18px;outline-offset:-3px}
 .one .like{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-height:44px;padding:0 15px;font-size:15px;background:#fff;color:#22345c;border-color:#b9c9e6}
 .like .heart{width:18px;height:18px}
