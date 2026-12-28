@@ -2,7 +2,7 @@
 //   一般點擊＝小泡泡、加（點歌、新增、加入、往上移、愛心）＝木頭叩、減（取消、刪除、移除、往下移）＝水滴、長按（按住、開始拖曳）＝長長嗡。
 //   PA Party 原本的通知音效完全不動。關掉 PA Party 音效、或在選單按「按鍵聲：關」就不響；手機靜音時也不會響。
 //   主持看板（氣泡裡）是另一個畫面，有自己的按鍵聲，這裡不重複。
-import {createSound} from './host-alerts.js?v=12.28-SHARE.98';
+import {createSound} from './host-alerts.js?v=12.28-SHARE.100';
 const PREF = 'papa-party-keysound', NOTICE = 'pa-notice-device-preferences-v1';
 const PLUS_ACT = /^(request|crossRequest|commonRequest|favoritesRequest|requestCrown|favoriteSet|nativePlayerAdd|addLedger|newSong|newPractice)$|^add[A-Z]/;
 const MINUS_ACT = /(Cancel|Remove|Void|Clear|Delete)$|^(remove|delete|cancel|undo)/;

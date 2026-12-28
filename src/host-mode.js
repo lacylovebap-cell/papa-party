@@ -13,7 +13,7 @@
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
-import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.98';
+import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.100';
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const SEEN_KEY = 'papa-host-seen', POS_KEY = 'papa-host-fab-pos', HIDE_KEY = 'papa-host-fab-hide';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
