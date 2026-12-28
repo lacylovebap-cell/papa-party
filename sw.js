@@ -41,9 +41,14 @@ async function hostPush(data,url,hn){
  const isEmbed=c=>/[?&]embed=1/.test(c.url);for(const c of list)if(isEmbed(c)){try{c.postMessage(msg);}catch{}}
  const pages=list.filter(c=>!isEmbed(c)),acks=await Promise.all(pages.map(c=>hostAsk(c,msg))),played=acks.some(a=>a&&a.played);
  // 12.28-HOST.28 一定跳系統推播：電腦上最後點過的視窗一直算「看得到」，以前因此整則被吃掉。畫面響過了就改成靜音的推播（只響一次）
- const first=await hostClaim(hn.key,hn.kind);
+ const first=await hostClaim(hn.key,hn.kind),tag='papa-host:'+hn.key;
+ // 12.28-HOST.29 同一個標籤的舊通知還留在通知中心時，新的會「悄悄換掉」不跳出來（以前同一位主播第二次點歌就看不到）。
+ //   另一邊（看板推播）剛跳過這件事 → 不再跳；舊的（超過這件事的時間）先關掉，新的才會真的跳出來
+ const old=(await self.registration.getNotifications({tag}).catch(()=>[]));
+ if(!first&&old.some(n=>Date.now()-(n.timestamp||0)<(HOST_TTL[hn.kind]||45e3)))return;
+ for(const n of old)n.close();
  const quiet=data.silent===true||!HOST_IOS&&(played||!first);
- await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:'papa-host:'+hn.key,renotify:!quiet,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
+ await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
 }
 self.addEventListener('install',()=>self.skipWaiting());
 // 12.28-UPD.2 怕怕：更新要強制換新版。新的推播程式裝好時，放在背景的 PA Party 畫面直接換成新版（開在畫面上的由畫面自己等沒在打字時換）

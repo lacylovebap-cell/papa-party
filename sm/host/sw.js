@@ -43,10 +43,15 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const acks = await Promise.all(pages.map(c => ask(c, msg)));
   const played = acks.some(a => a && a.played);
   const first = await hostClaim(key, kind); // 畫面已經響了、或 PA Party 的推播先到了 → 不是第一個
+  // 12.28-HOST.29 同一個標籤的舊通知還在通知中心時，新的會悄悄換掉不跳出來：另一邊剛跳過就不跳，舊的先關掉
+  const tag = 'papa-host:' + key, TTL = kind === 'popup' ? 150e3 : 45e3;
+  const old = await self.registration.getNotifications({ tag }).catch(() => []);
+  if (!first && old.some(n => Date.now() - (n.timestamp || 0) < TTL)) return;
+  for (const n of old) n.close();
   // 12.28-HOST.28 一定跳系統推播（電腦上最後點過的視窗一直算「看得到」，以前會整則被吃掉）；畫面響過了就是靜音的推播
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
   await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
-    body: d.body.slice(0, 300), tag: 'papa-host:' + key, renotify: first && !played, silent: !IOS && (played || !first),
+    body: d.body.slice(0, 300), tag, silent: !IOS && (played || !first),
     icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope },
   });
 })()));
