@@ -5,7 +5,7 @@ const allowed=new Set([
  // 登入、換裝置、看自己的待播頁
  'read','roomSyncHead','login','logout','streamerLogin','adminLogin','refreshAdmin','changeManagerPassword','platformManagementSession',
  'deviceStart','deviceRegister','deviceRefresh','deviceLogout','deviceSwitchSpace','deviceSpacePreferences','spaces','spaceEntry','spaceResolve',
- 'entryLegacyRooms','portalDirectory','publicHallTheme','visitPing',
+ 'entryLegacyRooms','portalDirectory','publicHallTheme','visitPing','joinCreate','joinStatus',
  // 提醒跟推播
  'messageCenter','messageCenterCounts','messageCenterRead','messageCenterPreferences','notifications','noticeDelta','noticeRead','noticePreferences','noticeTest','noticeTarget',
  'pushKey','pushDiagnostic','pushSubscribe','pushUnsubscribe','nativePushRegister','nativePushDisable','annFeed','annRead',

@@ -9,11 +9,11 @@ import {createTutorialCenter} from './tutorial-center.js?v=11.30-UI.1';
 import {createMessenger} from './messenger.js?v=12.25-GAME.1';
 import {createHostMode} from './host-mode.js?v=12.29-OPEN.1';
 import {installKeySound} from './key-sound.js?v=12.28-KEY.3';
-import {installAutoUpdate} from './auto-update.js?v=12.28-UPD.1';
+import {installAutoUpdate} from './auto-update.js?v=12.29-CHECK.1';
 import {createWhoNow} from './who-now.js?v=12.15-WHO.3';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
-import {createJoinRequests} from './join-request.js?v=12.29-JOIN.1';
+import {createJoinRequests} from './join-request.js?v=12.29-CHECK.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {createZodiac} from './zodiac.js?v=12.28-DICE.4';
 import {createAbi,abiMuted} from './abi.js?v=12.28-ABI.7';
@@ -29,7 +29,7 @@ import {installMedalReplay,animateUnlockedMedals} from './medal-animation.js';
 installMedalReplay(document);
 
 import {installCompactMenu} from './application-menu.js?v=11.02-TUTORIAL.46';
-import {createPlatformManagement} from './platform-management.js?v=12.29-OPEN.1';
+import {createPlatformManagement} from './platform-management.js?v=12.29-CHECK.1';
 import {createManagementEntry} from './management-entry.js?v=10.21-WEB.4';
 import {installOverlayFeedback} from './overlay-feedback.js?v=10.21-WEB.4';
 import {streamerWriteData} from './streamer-write-data.js';
@@ -603,7 +603,7 @@ function snowContext(){
 }
 function syncSnow(){
  if(snowSite){snowSite.sync();return;}if(snowReady||!snowContext().on)return;
- snowReady=import('./snow.js?v=12.29-SNOW.12').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+ snowReady=import('./snow.js?v=12.29-CHECK.1').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
 }
 // 12.28-SNOW.9 點「雪人被砸掉」的通知：不在看得到雪地的頁面就先過去（主播＝待播頁，玩家＝玩家中心），直接打開堆雪。
 async function openSnowRepair(){

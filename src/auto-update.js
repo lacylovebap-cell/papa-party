@@ -13,9 +13,11 @@ export function installAutoUpdate({document, window}) {
   const tried = v => { try { const t = JSON.parse(sessionStorage.getItem('papa-upd-tried') || 'null'); return t && t.v === v && Date.now() - t.at < 15 * 60e3; } catch { return false; } };
   ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove'].forEach(k => window.addEventListener(k, () => { lastAct = Date.now(); }, {capture: true, passive: true}));
   const busy = () => {
-    const a = document.activeElement;
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; // 玩雪是另外包起來的一塊，要看到裡面
     if (a && (a.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable],[contenteditable=""],[contenteditable=true]'))) return true;
     if (document.querySelector('dialog[open],.modal.open,[aria-modal="true"]:not([hidden])')) return true;
+    if (document.getElementById?.('pa-snow')?.shadowRoot?.querySelector('dialog[open]')) return true; // 雪人存檔、看全部開著
     return Date.now() - lastAct < IDLE_MS;
   };
   async function check() {

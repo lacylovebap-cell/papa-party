@@ -13,7 +13,7 @@ export const joinBirthday=md=>/^\d\d-\d\d$/.test(md||'')?Number(md.slice(0,2))+'
 export const joinEntryHtml=(kind,{forgot=false}={})=>`<p class="jr-entry">${forgot?'<button type="button" data-jr="open" data-jr-kind="password">🔑 忘記密碼，找總裁</button>':''}<button type="button" data-jr="open" data-jr-kind="${kind==='streamer'?'streamer':'player'}">🙋 找不到我，通知總裁</button></p>`;
 
 export function createJoinRequests({document,api,storage=globalThis.localStorage,context=()=>({}),toast=()=>{},onChange=()=>{},onCreated=()=>{},login=null,openPlatform=null,openPassword=null,poll=20000}){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./join-request.css?v=12.29-JOIN.1',import.meta.url).href;document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./join-request.css?v=12.29-CHECK.1',import.meta.url).href;document.head.append(css);
  const dialog=document.createElement('dialog');dialog.className='jr-dialog';document.body.append(dialog);
  const ctx=()=>context()||{};
  let kind='player',list=[],draft={},timer=null,ticks=0,pending=[],pendingAt=0,rejecting=null;
@@ -103,7 +103,8 @@ export function createJoinRequests({document,api,storage=globalThis.localStorage
  const when=t=>{const d=new Date(Date.parse(t)+8*36e5);return Number.isFinite(d.getTime())?(d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'):'';};
  function itemHtml(r){
   const player=r.kind==='player',lost=r.kind==='password',same=(r.similar||[]).find(p=>p.sameId),names=(r.similar||[]).map(p=>'「'+h(p.name)+'」'+((p.ids||[]).length?'（ID '+h(p.ids[0])+'）':'')).join('、');
-  const warn=same?`這個探探 ID 已經是「${h(same.name)}」的檔案，不能再建一份`:names?'名單裡有很像的：'+names+'，先確認不是同一個人':'';
+  const twin=r.sameStreamer?`主播名單裡也有「${h(r.sameStreamer)}」，先問是不是主播本人`:'';
+  const warn=same?`這個探探 ID 已經是「${h(same.name)}」的檔案，不能再建一份`:[names?'名單裡有很像的：'+names+'，先確認不是同一個人':'',twin].filter(Boolean).join('。');
   return `<div class="jr-item"><div class="jr-who"><b>${h(r.name)}</b><span class="jr-tag">${player?'玩家':lost?'主播忘記密碼':'主播'}</span><small>${h(when(r.at))}</small></div>
    ${player?`<p class="jr-facts"><span>🎂 ${h(joinBirthday(r.birthday))}</span><span>探探 ID：${r.platformId?h(r.platformId):'沒填'}</span></p>`:`<p class="jr-facts"><span>${lost?'換好新密碼，再跟主播說':'想開主播帳號，請到平台開'}</span></p>`}
    ${player&&!r.canCreate?`<p class="jr-warn">從「${h(r.roomName)}」送的，那邊要設登入代碼，請到平台開</p>`:warn?`<p class="jr-warn">⚠️ ${warn}</p>`:''}

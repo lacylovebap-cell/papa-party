@@ -4,6 +4,7 @@
 // 主播：只通知，總裁自己到平台開。
 // 忘記密碼（kind=password）：只通知是哪一位主播，總裁自己換；這裡不看、不存、不回任何密碼。
 import {toSimple} from '../../../src/han-simple.js';
+import {roomLevel} from './streamer-level.js';
 export const JOIN_OPS=new Set(['joinCreate','joinStatus','joinPending','joinDecide']);
 export const JOIN_MESSAGES={JOIN_TOO_MANY:'剛剛已經送過好幾次了，請晚一點再送',JOIN_BUSY:'現在送申請的人比較多，請晚一點再送',JOIN_INVALID:'申請資料不正確，請重新整理再試一次'};
 const HOME='space-001',DAYS=[31,29,31,30,31,30,31,31,30,31,30,31];
@@ -56,7 +57,8 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
    if(space===HOME)similar=likely(await players(),{name,platformId});
    const owner=similar.find(p=>p.sameId);
    if(owner)return {similar:[{playerId:owner.playerId,name:owner.name,ids:owner.ids}],sameId:true};
-  }else similar=directory.filter(r=>r.active&&key(r.display_name)===key(name)).map(r=>({name:r.display_name,slug:r.slug,same:true})).slice(0,3);
+  // 還沒開通的主播也選得到自己（只有停用的不在登入名單上）。
+  }else similar=directory.filter(r=>roomLevel(r)!=='closed'&&key(r.display_name)===key(name)).map(r=>({name:r.display_name,slug:r.slug,same:true})).slice(0,3);
   if(similar.length&&b.confirm!==true)return {similar:similar.map(({name,playerId,ids,slug})=>({name,playerId,ids,slug}))};
   const added=await api('/rest/v1/rpc/papa_join_request_add',{p_kind:kind,p_name:name,p_name_key:key(name).slice(0,60),p_birthday:birthday,p_platform_id:platformId,p_space:space,p_room_name:String(room?.display_name||'').slice(0,80),p_sender:sender?await hash('join:'+sender):null});
   if(added?.created)await notify(added.id,kind==='player'?'🙋 玩家「'+name+'」找不到自己的名字，等妳審核建檔':'🙋 主播「'+name+'」找不到自己的名字，請到平台幫他開');
@@ -69,9 +71,11 @@ export function createJoinApi({api,hash,isSuper,createPlayer,push=()=>{}}){
  }
  async function pending(){
   const rows=await api('/rest/v1/papa_join_requests?status=eq.pending&order=created_at.asc&limit=50&select=id,kind,name,birthday,platform_id,space_id,room_name,room_id,created_at');
-  const directory=rows.some(r=>r.kind==='password')?(await rooms())||[]:[];
+  const directory=rows.some(r=>r.kind!=='streamer')?(await rooms())||[]:[];
   const names=rows.some(r=>r.kind==='player'&&r.space_id===HOME)?await players():[];
   return {rows:rows.map(r=>({id:r.id,kind:r.kind,name:r.name,birthday:r.birthday,platformId:r.platform_id,roomName:r.room_name,at:r.created_at,...(r.kind==='password'?{room:{id:r.room_id,name:r.room_name||r.name,slug:directory.find(x=>x.id===r.room_id)?.slug||'',spaceId:r.space_id}}:{}),canCreate:r.kind==='player'&&r.space_id===HOME,
+   // 主播用玩家的「找不到我」送出來，建了檔就會變成兩個人，先跟總裁說一聲。
+   sameStreamer:r.kind==='player'?directory.find(x=>roomLevel(x)!=='closed'&&(x.spaceId||HOME)===r.space_id&&key(x.display_name)===key(r.name))?.display_name||'':'',
    similar:r.kind==='player'&&r.space_id===HOME?likely(names,{name:r.name,platformId:r.platform_id}):[]}))};
  }
  async function decide(b,who){

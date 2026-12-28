@@ -11,8 +11,8 @@ import {createPlatformManagement} from '../src/platform-management.js';
 const read=f=>fs.readFileSync(f,'utf8'),account='00000000-0000-4000-8000-000000000001';
 
 test('還沒開通能用的：登入、待播頁、玩雪、小遊戲、星座、提醒；其他全部擋',()=>{
- for(const op of [...SNOW_OPS,...GAME_OPS,'zodiacDaily','read','roomSyncHead','deviceStart','deviceRefresh','logout','changeManagerPassword','notifications','pushSubscribe','messageCenter','annFeed'])assert.equal(trialAllows({op}),true,op);
- for(const op of ['mutate','publish','draftStart','import','songSearch','catalogSearch','catalogBatchAdd','chatSend','chatInbox','boardCreate','annCreate','annManage','bcCreate','abiChat','upload','uploadVideo','themeAccess','themeUpload','publicRouteSettings','publicRouteSave','playerManagementPage','achievementManagement','practiceSave','accountingSummary','events','listeningHistoryPage','platformStreamerLevel','setStreamerAccount','backup','gamedelete','snowy','game','新功能',undefined,null,5])assert.equal(trialAllows({op}),false,String(op));
+ for(const op of [...SNOW_OPS,...GAME_OPS,'zodiacDaily','read','roomSyncHead','deviceStart','deviceRefresh','logout','changeManagerPassword','notifications','pushSubscribe','messageCenter','annFeed','annRead','joinStatus','joinCreate'])assert.equal(trialAllows({op}),true,op);
+ for(const op of ['mutate','publish','draftStart','import','songSearch','catalogSearch','catalogBatchAdd','chatSend','chatInbox','boardCreate','annCreate','annManage','bcCreate','abiChat','upload','uploadVideo','themeAccess','themeUpload','publicRouteSettings','publicRouteSave','playerManagementPage','achievementManagement','practiceSave','accountingSummary','events','listeningHistoryPage','platformStreamerLevel','setStreamerAccount','joinPending','joinDecide','backup','gamedelete','snowy','game','新功能',undefined,null,5])assert.equal(trialAllows({op}),false,String(op));
  assert.equal(trialAllows(null),false);
 });
 
@@ -105,7 +105,7 @@ test('新增主播同一頁就能勾「開通」，沒勾是只開待播頁；�
  await a.send('streamer',{...base,...login},['loginEnabled','opened']);
  assert.equal(saved(a).active,false);assert.deepEqual(levels(a),[['new','trial']]);assert.match(a.modal(),/「新人」已建立[\s\S]*只開待播頁/);
  const now=center();await now.c.load();await now.press('add-hall-host','space-001');await now.send('streamer',{...base,...login,opened:'on'},['loginEnabled','opened']);
- assert.equal(saved(now).active,true,'有勾就直接開通');assert.deepEqual(levels(now),[]);
+ assert.equal(saved(now).active,false,'先建好再開通');assert.deepEqual(levels(now),[['new','open']],'直接開通也走同一條路，主持看板同名的手動那一筆才會一起換');assert.match(now.modal(),/「新人」已建立/);assert.doesNotMatch(now.modal(),/只開待播頁）/);
  const b=center();await b.c.load();await b.press('edit-streamer','xk');await b.send('streamer',{...base,display_name:'小葵',slug:'xk'},['opened']);
  assert.equal('active' in saved(b),false);assert.deepEqual(levels(b),[]);
  const up=center();await up.c.load();await up.press('edit-streamer','xk');await up.send('streamer',{...base,display_name:'小葵',slug:'xk',opened:'on'},['opened']);assert.deepEqual(levels(up),[['xk','open']]);

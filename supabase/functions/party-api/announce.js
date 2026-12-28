@@ -45,7 +45,9 @@ async function announceOperation(b,who,s){
  const room=scopeState(s,b.streamer||'papa').currentStreamer;
  if(who?.spaceId&&who.spaceId!==(room.spaceId||'space-001'))throw Error('找不到公告');
  const a=annActor(who,room);
- if(!room.active&&!a.super)throw Error('此主播暫未開放');
+ // 還沒開通的主播只能看總裁發的公告，自己不能發。
+ const reading=room.active===false&&room.trial===true&&a.kind==='manager'&&['annFeed','annRead'].includes(b.op);
+ if(!room.active&&!a.super&&!reading)throw Error('此主播暫未開放');
  const platform=b.platform===true;
  if(platform&&!a.super)throw Error('只有 PA Party總裁可以發平台公告');
  if(b.op==='annFeed'){

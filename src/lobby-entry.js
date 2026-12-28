@@ -6,7 +6,7 @@ import {createPublicLobby,installPublicLobbyLifecycle,lobbyRoomDestination,lobby
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkClient,readPublicRouteContext} from './public-links.js';
 import {installLobbyTheme} from './lobby-theme.js?v=10.31-THEME.1';
-import {mountPublicJoinRequests} from './join-request.js?v=12.29-JOIN.1';
+import {mountPublicJoinRequests} from './join-request.js?v=12.29-CHECK.1';
 import {lobbyPublicScope,lobbyLoginLocation,lobbyLoginIntent,lobbyLoginPrompt,lobbyManagerSlug,openLobbyPublicShare} from './lobby-public-share.js?v=12.29-OPEN.2';
 const $=s=>document.querySelector(s),escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mountUrl=new URL('../',import.meta.url),context=readPublicRouteContext({document,href:location.href,mountUrl});
