@@ -147,3 +147,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.29-OPEN.1 = BOARD.1 plus 主播「開通」：還沒開通的主播只放行待播頁用得到的 op（`streamer-level.js` 的名單，沒列到的一律擋），多一個 op `platformStreamerLevel`（只有總裁）。
 需要先套 `202612290002_streamer_trial.sql`；`host-board` 也要一起部署（自己是誰：先認已開通的主播，再認看板上手動的那一筆）。
 退回：先把還沒開通的主播勾回「開通」或改停用，再退前端、重新部署 `party-api-12.29-BOARD.1.js`，資料庫跑 `ops/streamer-trial-rollback-20261229.sql`。
+
+12.29-JOIN.2 = OPEN.1 plus 登入畫面的「找不到我，通知總裁」和「忘記密碼，找總裁」：多四個 op（`joinCreate`、`joinStatus` 沒登入也能用；`joinPending`、`joinDecide` 只有總裁）；`platformStreamerLogin`、`setStreamerAccount` 換好密碼後順手把那位主播的「忘記密碼」標成處理好了。
+需要先套 `202612290010_join_requests.sql`。
+退回：先退前端，再重新部署 `party-api-12.29-OPEN.1.js`，資料庫跑 `ops/join-requests-rollback-20261229.sql`（已經審核建好的玩家檔案會留著）。
