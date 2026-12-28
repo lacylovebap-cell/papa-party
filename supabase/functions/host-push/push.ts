@@ -41,16 +41,31 @@ export async function pushNew(db: any, id: number) {
   const verb = a.kind === "saved" ? "提了" : "點了";
   const full = String(me?.display_name || me?.slug || "主播"), name = full.slice(0, 12);
   // 12.28-SHARE.96 只響一次：主持自己的歌，PA Party 原本的推播已經會推（她的 PA Party 有開推播的話），看板不再重複推
-  if (full === hosts[0]) {
-    const { count } = await db.from("papa_push_subscriptions").select("id", { count: "exact", head: true }).eq("streamer_id", e.streamer_id).eq("recipient", "__admin__");
-    if ((count ?? 0) > 0) return { skipped: "own-party" };
-  }
+  //   12.28-HOST.28 只算最近 3 天還在用的登入（怕怕只剩 11 月的舊登記，以前自己的歌看板也不推，結果哪裡都沒響）
+  if (full === hosts[0] && await partyLive(db, e.streamer_id)) return { skipped: "own-party" };
   const keys = await vapidKeys(db);
   if (!keys) return { skipped: "vapid" };
   // kind：看板用來決定響哪一種聲音（song＝有人點歌提歌、popup＝系統提醒）
   // name：主播全名，同一台的 PA Party 推播、看板、氣泡用「song:主播名」認同一件事（只響一次）
   const payload = JSON.stringify({ id: "host-" + e.id, kind: "song", name: full, title: "🎤 " + name + " 有人" + (a.kind === "saved" ? "提歌" : "點歌"), body: who + " " + verb + " " + songs, url: "./", expiresAt: Date.now() + 30 * 60e3 });
   return { sent: await sendAll(db, subs as any[], payload, keys) };
+}
+
+// 12.28-HOST.28 PA Party 那邊的主持通知：
+//  - 類型用 system（舊版推播程式不認得 host，整則丟掉；用 system 舊版也會跳），entity_id「host:」開頭讓新版認得是主持的事
+//  - 怕怕的廳（papa）另外發給總裁登入：怕怕的電腦、手機平常是用總裁登入 PA Party
+async function partyNotice(db: any, streamer: string, name: string, body: string, entity: string) {
+  const row = { streamer_id: streamer, streamer_name: name, type: "system", level: 1, body, entity_id: entity };
+  const rows = [{ ...row, recipient: "__admin__" }, ...(streamer === "papa" ? [{ ...row, recipient: "__super__" }] : [])];
+  const { error } = await db.from("papa_notifications").insert(rows);
+  return !error;
+}
+async function partyLive(db: any, streamer: string) {
+  const { data: subs } = await db.from("papa_push_subscriptions").select("device_session_id").eq("streamer_id", streamer).eq("recipient", "__admin__");
+  const ids = ((subs ?? []) as any[]).map((x) => x.device_session_id).filter(Boolean);
+  if (!ids.length) return false;
+  const { count } = await db.from("papa_device_sessions").select("id", { count: "exact", head: true }).in("id", ids).is("revoked_at", null).gt("last_seen_at", new Date(Date.now() - 3 * 86400e3).toISOString());
+  return (count ?? 0) > 0;
 }
 
 async function sendAll(db: any, subs: any[], payload: string, keys: { publicKey: string; privateKey: string }) {
@@ -88,8 +103,7 @@ export async function testPush(db: any, kind: string, title: string, body: strin
     if (keys && web) sent = await sendAll(db, subs as any[], JSON.stringify({ id, kind, name, test: true, title: String(title).slice(0, 60), body: String(body).slice(0, 200), url: "./", expiresAt: Date.now() + 10 * 60e3 }), keys);
   }
   if (target !== "board") {
-    const { error } = await db.from("papa_notifications").insert({ streamer_id: "papa", streamer_name: name, recipient: "__admin__", type: "host", level: 1, body: "趴趴踢｜" + String(title).slice(0, 60) + "：" + String(body).slice(0, 200), entity_id: "host:" + id });
-    app = !error;
+    app = await partyNotice(db, "papa", name, "趴趴踢｜" + String(title).slice(0, 60) + "：" + String(body).slice(0, 200), "host:" + id);
   }
   return { target, web, sent, app };
 }
@@ -119,8 +133,7 @@ export async function remindNow(db: any, at: string) {
     for (const w of (webs ?? []) as any[]) {
       const me = ((dir ?? []) as any[]).find((x) => x.id === w.streamer_id);
       if (!me || String(me.display_name || "") !== p.host) continue;
-      const { error } = await db.from("papa_notifications").insert({ streamer_id: w.streamer_id, streamer_name: me.display_name, recipient: "__admin__", type: "host", level: 1, body: msg[0] + "：" + msg[1], entity_id: "host:" + id });
-      if (!error) app++;
+      if (await partyNotice(db, w.streamer_id, me.display_name, msg[0] + "：" + msg[1], "host:" + id)) app++;
     }
     out.push({ space: p.space_id, host: p.host, sent, app });
   }

@@ -40,8 +40,8 @@ async function hostPush(data,url,hn){
  const list=await self.clients.matchAll({type:'window',includeUncontrolled:true}),msg={type:'papa-host-push',kind:hn.kind,key:hn.key,name:hn.name,id:data.id,title:String(data.title||''),body:String(data.body||'')};
  const isEmbed=c=>/[?&]embed=1/.test(c.url);for(const c of list)if(isEmbed(c)){try{c.postMessage(msg);}catch{}}
  const pages=list.filter(c=>!isEmbed(c)),acks=await Promise.all(pages.map(c=>hostAsk(c,msg))),played=acks.some(a=>a&&a.played);
- const seen=pages.some((c,i)=>acks[i]?.played&&c.visibilityState==='visible'&&c.focused!==false),first=await hostClaim(hn.key,hn.kind);
- if(!HOST_IOS&&seen&&played)return;
+ // 12.28-HOST.28 一定跳系統推播：電腦上最後點過的視窗一直算「看得到」，以前因此整則被吃掉。畫面響過了就改成靜音的推播（只響一次）
+ const first=await hostClaim(hn.key,hn.kind);
  const quiet=data.silent===true||!HOST_IOS&&(played||!first);
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:'papa-host:'+hn.key,renotify:!quiet,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
 }

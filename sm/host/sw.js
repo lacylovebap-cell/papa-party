@@ -42,9 +42,8 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const pages = list.filter(c => !isEmbed(c));
   const acks = await Promise.all(pages.map(c => ask(c, msg)));
   const played = acks.some(a => a && a.played);
-  const seen = pages.some((c, i) => acks[i]?.played && c.visibilityState === 'visible' && c.focused !== false);
   const first = await hostClaim(key, kind); // 畫面已經響了、或 PA Party 的推播先到了 → 不是第一個
-  if (!IOS && seen && played) return; // 開著在畫面上，已經自己響、浮窗也有了
+  // 12.28-HOST.28 一定跳系統推播（電腦上最後點過的視窗一直算「看得到」，以前會整則被吃掉）；畫面響過了就是靜音的推播
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
   await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
     body: d.body.slice(0, 300), tag: 'papa-host:' + key, renotify: first && !played, silent: !IOS && (played || !first),
