@@ -2,12 +2,12 @@
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 12.28-SNOW.8 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.14';
-import {GHOST,drawGhost,PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.14';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.14';
-import {POWER} from './snow-fight.js?v=12.29-SNOW.14';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.14';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.14';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.15';
+import {GHOST,drawGhost,PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.15';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.15';
+import {POWER} from './snow-fight.js?v=12.29-SNOW.15';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.15';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.15';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
@@ -320,7 +320,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const pic=(o,k,title,note,ghost,about)=>{const f=el('figure'),c=el('canvas');c.width=w*d;c.height=h*d;c.style.cssText='width:'+w+'px;height:'+h+'px';const g=c.getContext('2d');g.scale(d,d);g.drawImage(scenery(290,348,1,colors),0,0,w,h);const y=stripGround(g,title==='現在'?w:0,w,h,colors,22)(w/2);if(o||ghost){g.save();g.beginPath();g.rect(0,0,w,y+3);g.clip();o?drawWork(g,o,{x:w/2,y:y+3,k,dark:colors.dark,D:d}):drawGhost(g,{x:w/2,y:y+2,k:Math.min(.8,fit(null)),dark:colors.dark});g.restore();}const t=el('figcaption');t.append(el('b','',title),note);f.append(c,t);if(ghost)f.append(el('strong','killer',killer(list.at(-1))));if(about)f.append(el('strong','killer soft','大概長這樣'));return f;};
   const count=o=>[balls(o)?n0(kgOf(o))+' 公斤':'',molds(o)?n0(molds(o))+' 個壓的形狀':''].filter(Boolean).join('、')||'只有畫的雪';
   const draw=v=>{
-   const o=got.get(v),x=list.find(q=>Number(q.v)===v),at=x&&new Date(x.at),k=Math.min(1,...[o,now].filter(Boolean).map(fit)),{late,about}=raw.get(v)||{};
+   const o=got.get(v),x=list.find(q=>Number(q.v)===v),at=x&&new Date(x.at),{late,about}=raw.get(v)||{},k=Math.min(1,...[o,now].filter(Boolean).map(fit),...(about&&o?[fitWork(o,w-16,h-60)]:[]));
    duo.replaceChildren(pic(o,k,'生前的樣貌',o?about?'憑印象還原':count(o):'沒有留下樣子',false,about),pic(now,k,'現在',now?count(now):'整個不見了',gone));for(const c of vers.children)c.setAttribute('aria-pressed',+c.dataset.v===v);
    $('about').textContent=(x?'第 '+n0(v)+' 版：'+day(at,' 月 ')+' 日 '+two(at.getHours())+':'+two(at.getMinutes())+' 被砸光，'+(x.by?'兇手是'+x.by:'兇手查不到')+(x.words?'，留言「'+x.words+'」':'')+'。':'')+(x&&!o?'那時候還沒有開始留樣子，看不到了。':about?'當時沒有存到，這是憑印象還原的，跟原本會有一點不一樣。':late?'12 月 29 日以前就掉的雪沒有留下樣子，這裡看不到。':'')+(x?'':own?'照著它補雪吧，要自己一顆一顆堆回來。':'只能看，要變回來得'+p.name+'自己補。');
   };
