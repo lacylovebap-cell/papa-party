@@ -133,6 +133,7 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .vers .chip[aria-pressed=true]{background:var(--acc);color:var(--on)}
 .duo{display:flex;justify-content:center;gap:12px}
 .duo .killer{position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:calc(100% - 12px);padding:4px 11px;border-radius:99px;background:#d8344f;color:#fff;font-size:13.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duo .killer.soft{background:var(--acc);color:var(--on)}
 .duo figure{position:relative;margin:0;text-align:center;font-size:14px;line-height:1.45}
 .duo canvas{display:block;border-radius:18px}
 .duo figcaption{padding-top:6px}

@@ -603,7 +603,7 @@ function snowContext(){
 }
 function syncSnow(){
  if(snowSite){snowSite.sync();return;}if(snowReady||!snowContext().on)return;
- snowReady=import('./snow.js?v=12.29-SNOW.13').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+ snowReady=import('./snow.js?v=12.29-SNOW.14').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
 }
 // 12.28-SNOW.9 點「雪人被砸掉」的通知：不在看得到雪地的頁面就先過去（主播＝待播頁，玩家＝玩家中心），直接打開堆雪。
 async function openSnowRepair(){
