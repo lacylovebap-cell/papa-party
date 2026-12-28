@@ -2215,3 +2215,5 @@ function favoritesIdentity(){return JSON.stringify([session?.accountId,session?.
  new MutationObserver(()=>{const d=document.querySelector('dialog#dialog[open]');if(d)tidy(d.parentNode||document);}).observe(document.documentElement,{childList:true,subtree:true});
  document.addEventListener('click',e=>{const t=e.target.closest?.('.lbl-tip');if(!t)return;e.preventDefault();e.stopPropagation();const next=t.nextElementSibling;if(next?.classList.contains('lbl-tip-text')){next.remove();return;}const box=document.createElement('small');box.className='lbl-tip-text';box.textContent=t.dataset.tip;t.after(box);},true);
 })();
+// 12.28-SNOW.7 推播「快來堆雪人」點進來（網址帶 snow=1）：直接捲到最下面的玩雪
+(()=>{try{const u=new URL(location.href);if(u.searchParams.get('snow')!=='1')return;u.searchParams.delete('snow');history.replaceState(history.state,'',u.href);let n=0;const t=setInterval(()=>{const el=document.getElementById('pa-snow');if(el&&el.offsetHeight>0){clearInterval(t);setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),300);}else if(++n>60)clearInterval(t);},500);}catch{}})();
