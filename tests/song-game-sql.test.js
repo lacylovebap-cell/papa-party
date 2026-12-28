@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 
 const migration=name=>fs.readFileSync('supabase/migrations/'+name,'utf8');
-const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql',FISH='202612280012_game_fish_rules.sql',SHOWN='202612290003_game_board_names.sql';
+const GAME='202612250003_song_game.sql',MORE='202612250004_song_game_more.sql',CLUES='202612250005_song_game_clue_words.sql',BOARD='202612260002_game_board_together.sql',HARDER='202612260008_game_harder.sql',FISH='202612280012_game_fish_rules.sql',SHOWN='202612290003_game_board_names.sql',MUSEUM='202612290013_game_museum.sql';
 async function fixture(t,{fish=false,names=false}={}){
  const db=new PGlite({extensions:{pg_trgm}});t.after(()=>db.close());
  const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
@@ -390,4 +390,30 @@ test('小魚榜名字預設公開，自己按匿名才遮住；玩家主播同�
  await f.db.exec(fs.readFileSync('ops/game-board-names-rollback-20261229.sql','utf8'));
  assert.deepEqual((await names(p2)).slice(0,2),[[1,'player','怕○○',50],[2,'streamer','米雪',45]]);
  assert.equal((await f.q('select count(*)::int n from papa_game_names'))[0].n,2);
+});
+
+test('歷史博物館：每款遊戲誰玩完過、幾場、最高分；名字照本人選的，測試玩家不列，紀錄不會變',async t=>{
+ const f=await fixture(t,{names:true});await f.db.exec(fs.readFileSync('supabase/migrations/'+MUSEUM,'utf8'));
+ const p1=f.player(),p2=f.player(f.p2,'P2'),p3=f.player(f.p3,'P3'),boss=f.manager.account_id;
+ const round=(kind,id,streamer,game,score,done=true)=>f.q("insert into papa_game_rounds(space_id,owner_kind,account_id,streamer_id,game,mode,questions,max_score,score,awarded,created_at,finished_at) values('space-001',$1,$2,$3,$4,'',10,140,$5,0,now(),case when $6 then now() end)",[kind,id,streamer,game,score,done]);
+ await round('player',f.p1,null,'chain',90);await round('player',f.p1,null,'chain',140);await round('player',f.p2,null,'chain',70);await round('player',f.p3,null,'chain',140);
+ await round('streamer',boss,'michelle','chain',100);await round('player',f.p2,null,'mask',null,false);await round('player',f.p2,null,'find',55);
+ const before=await f.q('select * from papa_game_rounds order by id');
+ const see=who=>f.rpc('papa_game_museum',['space-001',who]);
+ const row=(name,kind,rounds,best,me)=>({name,kind,rounds,best,me});
+ assert.deepEqual(await see(p1),{games:[
+  {game:'chain',total:3,people:[row('怕怕粉','player',2,140,true),row('米雪','streamer',1,100,false),row('阿明','player',1,70,false)]},
+  {game:'find',total:1,people:[row('阿明','player',1,55,false)]}]},'沒玩完的不算，測試玩家不列');
+ await f.rpc('papa_game_name_set',['space-001',p1,true]);await f.rpc('papa_game_name_set',['space-001',f.manager,true]);
+ assert.deepEqual((await see(p2)).games[0].people.map(p=>[p.name,p.me]),[['怕○○',false],['匿名',false],['阿明',true]],'選匿名的在這裡也遮住');
+ assert.equal((await see(p3)).games[0].people.some(p=>p.me),false,'測試玩家自己看也不會出現');
+ // 人多的時候：每款最多 20 位，自己排在後面也看得到，total 是全部。
+ for(let i=0;i<25;i++){const id=(await f.q('insert into papa_accounts default values returning id'))[0].id;for(let n=0;n<3;n++)await round('streamer',id,'tiny','year',100);}
+ await round('player',f.p2,null,'year',10);
+ const year=(await see(p2)).games.find(g=>g.game==='year');assert.equal(year.total,26);assert.equal(year.people.length,21);assert.equal(year.people.at(-1).me,true);
+ assert.equal((await see(p1)).games.find(g=>g.game==='year').people.length,20);
+ assert.deepEqual((await f.q('select * from papa_game_rounds order by id')).filter(r=>before.some(b=>b.id===r.id)),before,'只讀，原本的紀錄一筆都沒變');
+ await assert.rejects(see({role:'player',account_id:f.p1,player_id:'P2'}),/GAME_ACTOR_INVALID/);
+ await f.db.exec('set role anon');await assert.rejects(see(p1),/permission denied/);await f.db.exec('reset role');
+ await f.db.exec(fs.readFileSync('ops/game-museum-rollback-20261229.sql','utf8'));await assert.rejects(see(p1),/does not exist/);
 });

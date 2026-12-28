@@ -27,6 +27,9 @@ test('遊戲身分只用伺服器驗過的資料，請求內容不能冒充別�
  // 榜上的名字：只能改自己的，請求裡指名別人沒有用。
  await api.handle({role:'player',accountId:account,playerId:'P1'},{op:'gameName',hidden:true,account_id:'x',player_id:'P2'});
  assert.deepEqual(calls[4],['/rest/v1/rpc/papa_game_name_set',{requested_space:'space-001',actor:{role:'player',account_id:account,player_id:'P1'},want_hidden:true}]);
+ // 歷史博物館的名單：只讀，除了自己是誰什麼都不收。
+ await api.handle({role:'player',accountId:account,playerId:'P1'},{op:'gameMuseum',account_id:'x',limit:9999});
+ assert.deepEqual(calls[5],['/rest/v1/rpc/papa_game_museum',{requested_space:'space-001',actor:{role:'player',account_id:account,player_id:'P1'}}]);
 });
 
 test('沒登入、其他空間、亂填的內容都擋掉',async()=>{
@@ -51,7 +54,7 @@ test('每一種玩法都送得到資料庫',async()=>{
 });
 
 test('任何主播端帳號都能玩（不需要管理授權），其他管理操作照舊',()=>{
- for(const op of ['gameHome','gameStart','gameFinish','gameHint','gameName'])assert.equal(managerPermissionRequirement({op}),null);
+ for(const op of ['gameHome','gameStart','gameFinish','gameHint','gameName','gameMuseum'])assert.equal(managerPermissionRequirement({op}),null);
  assert.equal(managerPermissionRequirement({op:'gameDelete'}),'all');
 });
 
