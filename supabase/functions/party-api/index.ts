@@ -18,6 +18,7 @@ import {createZodiacApi} from './zodiac-api.js';
 import {createGameApi,GAME_OPS,GAME_MESSAGES} from './game-api.js';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from './snow-api.js';
 import {trialAllows,roomLevel,saveStreamerLevel,LOCKED_MESSAGE,LEVEL_MESSAGES} from './streamer-level.js';
+import {createJoinApi,JOIN_OPS,JOIN_MESSAGES} from './join-api.js';
 import {createAbiApi} from './abi-api.js';
 import {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES} from './practice-api.js';
 import {createSongAnalysisApi} from './song-analysis-api.js';
@@ -233,7 +234,7 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
   Object.assign(messages,{LISTENING_HISTORY_SCOPE_INVALID:'找不到主播的常聽歌單',LISTENING_HISTORY_ACTOR_INVALID:'無法查看其他玩家的常聽歌單',LISTENING_HISTORY_PLAYER_INVALID:'找不到此玩家',LISTENING_HISTORY_PAGE_INVALID:'常聽歌單分頁資料不正確',SONG_FAVORITES_SCOPE_INVALID:'找不到可收藏的主播空間',SONG_FAVORITES_ACTOR_INVALID:'登入已到期，請重新登入',SONG_FAVORITES_SONG_INVALID:'歌曲已隱藏或更新，請重新選擇',SONG_FAVORITES_INPUT_INVALID:'收藏資料不正確',SONG_FAVORITES_PAGE_INVALID:'收藏分頁資料不正確',PLAYER_FAV_LIMIT:'每位玩家最多記 20 首最愛',PLAYER_FAV_SONG_INVALID:'這首歌已經不在你的歌本',PLAYER_FAV_PLAYER_INVALID:'找不到這位玩家',PLAYER_FAV_INVALID:'最愛歌曲資料不正確',NEW_PRACTICE_SCOPE_INVALID:'找不到主播的新練歌曲',NEW_PRACTICE_PAGE_INVALID:'新練歌曲分頁資料不正確',STREAMER_REGISTRY_DUPLICATE:'主播網址已使用',STREAMER_REGISTRY_ACTOR_INVALID:'總裁登入已到期，請重新登入',
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
-  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
+  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof JOIN_MESSAGES==='object')Object.assign(messages,JOIN_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
   let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
   if(snapshotInvalid)throw Object.assign(Error('通知列表已更新，請重新讀取第一頁'),{code:'NOTICE_SNAPSHOT_INVALID',rpcRejected:true});
   if(conflict)throw Object.assign(revisionConflictError(),{rpcRejected:rejected});
@@ -627,6 +628,21 @@ let gameApiInstance:any=null;
 const gameApi=()=>gameApiInstance||=createGameApi({api:(path:string,body?:unknown)=>api(path,body)});
 let snowApiInstance:any=null;
 const snowApi=()=>snowApiInstance||=createSnowApi({api:(path:string,body?:unknown)=>api(path,body)});
+// 12.29-JOIN.1 登入畫面「找不到我，通知總裁」。建檔走總裁「新增玩家」同一條路，多帶生日；玩家編號＝申請編號，重按不會重複建。
+async function joinCreatePlayer(row:any,who:any){
+ for(let attempt=0;;attempt++){
+  const t=new Date().toISOString(),s=await load(false,'papa','space-001',[]);
+  if(s.players.some((p:any)=>p.playerId===row.id))return row.id;
+  const known=new Set(s.players.map((p:any)=>p.playerId)),next=mutate(s,{type:'player',streamer:'papa',data:{name:row.name,ids:row.ids}},coreActor(who),t),made=next.players.find((p:any)=>!known.has(p.playerId));
+  if(!made)throw Error('建檔沒有完成，請再按一次');
+  made.playerId=row.id;made.birthday=row.birthday;
+  try{await commit(s,next,{role:who.role,player_id:null,account_id:who.accountId||null,space_id:'space-001',player_bindings:[],actor_streamer_id:null,streamer_id:'papa',roomScoped:false,roomWriteScoped:true,receipt:null,action:'player'});return row.id;}
+  catch(error:any){if(attempt<3&&error?.code==='VERSION_CONFLICT')continue;throw error;}
+ }
+}
+let joinApiInstance:any=null;
+const joinApi=()=>joinApiInstance||=createJoinApi({api:(path:string,body?:unknown)=>api(path,body),hash,isSuper,createPlayer:joinCreatePlayer,push:()=>schedulePush('papa',['__super__'])});
+const joinSender=(req:any)=>String(req.headers.get('cf-connecting-ip')||String(req.headers.get('x-forwarded-for')||'').split(',')[0]||'').trim().slice(0,64);
 let songAnalysisInstance:any=null;
 const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048,timeoutMs:40000}),env:(k:string)=>Deno.env.get(k)});
 // 12.26-CAT.1 新歌核對：有新歌要查的時候，排程才會叫 catalogCheckWorker。
@@ -669,6 +685,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(typeof GAME_OPS!=='undefined'&&GAME_OPS.has(b.op))return respond(await gameApi().handle(who,b));
  // 12.28-SNOW.1 玩雪：跟小遊戲一樣整個空間共用、不看停在哪位主播的頁面；沒登入也能看，存檔、讚、砸要登入。
  if(typeof SNOW_OPS!=='undefined'&&SNOW_OPS.has(b.op))return respond(await snowApi().handle(who,b));
+ if(typeof JOIN_OPS!=='undefined'&&JOIN_OPS.has(b.op))return respond(await joinApi().handle(who,b,joinSender(req)));
  if(typeof PRACTICE_OPS!=='undefined'&&PRACTICE_OPS.has(b.op))return respond(await practiceApi().handle(who,b));
  if(b.op==='themeAccess')return respond(await themeApi.access(who,b));
  if(b.op==='themeUpload')return respond(await themeApi.upload(who,b));

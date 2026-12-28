@@ -40,7 +40,7 @@ function fixture(href='https://paparty.app/pa',{context=info(),room=rooms[0],adm
   nativeSelect:()=>'',select:()=>'',field:()=>'',toast:text=>calls.toast.push(text),hostName:()=>c.state.currentStreamer.display_name,
   $:selector=>{if(!nodes.has(selector))nodes.set(selector,{innerHTML:'',addEventListener(){}});return nodes.get(selector);},
   header:()=>calls.errors.push('unexpected-start-error'),card:(_title,body)=>body,h:String,button:()=>'',
-  signatures:{},filters:{},pages:{},roomSearch:{generation:0},clearTimeout(){},pendingCommonRequest:null
+  signatures:{},filters:{},pages:{},roomSearch:{generation:0},clearTimeout(){},pendingCommonRequest:null,joinEntry(){}
  });
  vm.runInContext(roomNavigation+'\n'+pageNavigation+'\n'+loginSource+'\n'+startup,c);
  return {c,calls,location,history,stack,run:code=>vm.runInContext(code,c),async back(){if(position>0){location.href=stack[--position];await vm.runInContext('restorePageLocation()',c);}},async forward(){if(position<stack.length-1){location.href=stack[++position];await vm.runInContext('restorePageLocation()',c);}},async submit(values){const callback=calls.modal.at(-1)?.submit;assert.equal(typeof callback,'function');await callback(new Map(Object.entries(values)));}};

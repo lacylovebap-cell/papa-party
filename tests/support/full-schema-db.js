@@ -19,7 +19,9 @@ create table storage.buckets(id text primary key,name text,public boolean,file_s
 create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,owner uuid,metadata jsonb);
 create table public.party_state(id int primary key,data jsonb);
 create schema net;create function net.http_post(url text,body jsonb default null,params jsonb default null,headers jsonb default null,timeout_milliseconds int default 5000) returns bigint language sql as 'select 1::bigint';
-create schema cron;create function cron.schedule(job text,schedule text,command text) returns bigint language sql as 'select 1::bigint';`;
+create schema cron;create function cron.schedule(job text,schedule text,command text) returns bigint language sql as 'select 1::bigint';
+create table cron.job(jobid bigint,jobname text,schedule text,command text);
+create function cron.unschedule(job text) returns boolean language sql as 'select true';create function cron.unschedule(job bigint) returns boolean language sql as 'select true';`;
 
 function prepare(name,sql){
  sql=sql.replace(/create extension[^;]*pg_net[^;]*;/gi,'').replace(/create extension[^;]*pg_cron[^;]*;/gi,'');

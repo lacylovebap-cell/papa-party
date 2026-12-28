@@ -53,7 +53,7 @@ export function mountPortalEntryPicker({document,href,navigate,loadDirectory=fet
  const refreshList=()=>{if(loading)return loading;loading=Promise.resolve().then(loadDirectory).then(spaces=>{destinations=portalDestinations(spaces);}).catch(()=>{}).finally(()=>{const value=destination.value;reset();if(portalChoices(category.value,destinations).some(row=>row.id===value)){destination.value=value;submit.disabled=false;}});return loading;};
  category.addEventListener('change',reset);
  destination.addEventListener('change',()=>{submit.disabled=!portalChoices(category.value,destinations).some(row=>row.id===destination.value);});
- const open=chosen=>{mode=chosen;category.value='';reset();dialog.querySelector('h2').textContent=mode==='admin'?'管理登入':'玩家登入';dialog.showModal();void refreshList();};
+ const open=chosen=>{mode=chosen;dialog.dataset.entryMode=mode;category.value='';reset();dialog.querySelector('h2').textContent=mode==='admin'?'管理登入':'玩家登入';dialog.showModal();void refreshList();};
  document.addEventListener('click',event=>{
   const link=event.target.closest('[data-portal-login]');if(!link||!['player','admin'].includes(link.dataset.portalLogin))return;
   if(event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;

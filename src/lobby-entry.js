@@ -6,6 +6,7 @@ import {createPublicLobby,installPublicLobbyLifecycle,lobbyRoomDestination,lobby
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkClient,readPublicRouteContext} from './public-links.js';
 import {installLobbyTheme} from './lobby-theme.js?v=10.31-THEME.1';
+import {mountPublicJoinRequests} from './join-request.js?v=12.29-JOIN.1';
 import {lobbyPublicScope,lobbyLoginLocation,lobbyLoginIntent,lobbyLoginPrompt,lobbyManagerSlug,openLobbyPublicShare} from './lobby-public-share.js?v=12.29-OPEN.2';
 const $=s=>document.querySelector(s),escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mountUrl=new URL('../',import.meta.url),context=readPublicRouteContext({document,href:location.href,mountUrl});
@@ -21,6 +22,7 @@ else{
 }
 function startLobbyPage(){
 const notify=message=>{$('#lobby-entry-status').textContent=message;};
+const joins=mountPublicJoinRequests({document,toast:notify});
 let loginMode=lobbyLoginIntent(location.href);
 function showLoginPrompt(kind){
  loginMode=kind;
@@ -29,7 +31,7 @@ function showLoginPrompt(kind){
  for(const link of document.querySelectorAll('#rooms-results a,#songs-results a')){const url=new URL(link.href);url.searchParams.set('portalLogin',kind);link.href=url.href;}
  const loginPrompt=lobbyLoginPrompt(target,scope.name);
  const dialog=$('#dialog');
- dialog.innerHTML='<div class="dialog-head"><h2 id="lobby-login-title">請先選擇主播</h2></div><div class="dialog-body"><p>'+escape(loginPrompt)+'</p><button type="button" data-login-confirm autofocus>確認</button></div>';
+ dialog.innerHTML='<div class="dialog-head"><h2 id="lobby-login-title">請先選擇主播</h2></div><div class="dialog-body"><p>'+escape(loginPrompt)+'</p><button type="button" data-login-confirm autofocus>確認</button></div>'+joins.entryHtml(kind==='admin'?'streamer':'player');
  dialog.setAttribute('aria-labelledby','lobby-login-title');
  dialog.querySelector('[data-login-confirm]').onclick=()=>{dialog.close();$('#lobby-room-q').focus();};
  dialog.addEventListener('close',()=>dialog.removeAttribute('aria-labelledby'),{once:true});

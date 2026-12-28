@@ -1,0 +1,58 @@
+/* 12.29-JOIN.1 登入畫面「找不到我，通知總裁」＋總裁的申請卡片。顏色跟主播主題（--home-*），沒有主題的頁面用 PA Party 原本的深紫。 */
+.jr-entry{margin:0;padding:2px 12px max(12px,env(safe-area-inset-bottom));text-align:center}
+html .jr-entry button{width:auto!important;min-height:36px!important;margin:0!important;padding:6px 14px!important;border:0!important;background:none!important;box-shadow:none!important;color:color-mix(in srgb,var(--home-accent,#c9a6f0) 34%,var(--home-text,#f2edf6))!important;font:inherit;font-size:13px!important;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.jr-entry[hidden]{display:none}
+dialog.jr-dialog{--jr-text:var(--home-text,#f2edf6);--jr-panel:var(--home-panel,#1b1526);--jr-acc:var(--home-accent,#9b6bd8);
+ box-sizing:border-box;width:min(400px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;overflow:hidden;flex-direction:column;border:1px solid color-mix(in srgb,var(--jr-text) 16%,transparent);border-radius:22px;background:var(--jr-panel);color:var(--jr-text);box-shadow:0 24px 60px -18px #000b}
+dialog.jr-dialog[open]{display:flex}
+dialog.jr-dialog::backdrop{background:#0009}
+.jr-dialog .jr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 10px 10px 18px;border-bottom:1px solid color-mix(in srgb,var(--jr-text) 12%,transparent)}
+.jr-dialog .jr-head h2{margin:0;min-width:0;font-size:17px;line-height:1.4;color:var(--jr-text)!important;overflow-wrap:anywhere}
+html .jr-dialog .jr-head button{flex:none;width:36px;height:36px;min-width:36px!important;min-height:36px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;box-shadow:none!important;color:inherit!important;font-size:15px!important;cursor:pointer}
+.jr-dialog .jr-body{overflow:auto;overscroll-behavior:contain;padding:14px 18px max(16px,env(safe-area-inset-bottom))}
+.jr-dialog form{display:grid;gap:12px;margin:0}
+.jr-dialog .jr-lead{margin:0 0 12px;font-size:13.5px;line-height:1.65;color:color-mix(in srgb,var(--jr-text) 94%,transparent)}
+.jr-dialog form .jr-lead{margin:0}
+.jr-dialog .jr-field{display:grid;gap:6px;margin:0;font-size:14px;font-weight:600;color:var(--jr-text)}
+.jr-dialog .jr-field>span{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.jr-dialog .jr-field small{font-size:12px;font-weight:400;opacity:.93}
+.jr-dialog .jr-field em,.jr-dialog .jr-field i{padding:1px 7px;border-radius:99px;font-size:11px;font-style:normal;font-weight:700;line-height:1.6}
+.jr-dialog .jr-field em{border:1px solid color-mix(in srgb,var(--jr-acc) 60%,transparent);background:color-mix(in srgb,var(--jr-acc) 16%,transparent);color:var(--jr-text)}
+.jr-dialog .jr-field i{border:1px solid color-mix(in srgb,var(--jr-text) 30%,transparent);font-weight:500}
+.jr-dialog .jr-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html .jr-dialog :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;padding:9px 12px;border:1px solid color-mix(in srgb,var(--jr-text) 26%,transparent)!important;border-radius:12px;background:color-mix(in srgb,var(--jr-text) 6%,var(--jr-panel))!important;color:var(--jr-text)!important;font:inherit;font-size:16px;font-weight:400}
+.jr-dialog textarea{resize:vertical;line-height:1.5}
+.jr-dialog select option{background:var(--jr-panel);color:var(--jr-text)}
+.jr-dialog :is(input,textarea)::placeholder{color:color-mix(in srgb,var(--jr-text) 92%,transparent);-webkit-text-fill-color:color-mix(in srgb,var(--jr-text) 92%,transparent)}
+.jr-dialog :is(input,select,textarea,button):focus-visible{outline:2px solid var(--jr-acc);outline-offset:2px}
+.jr-dialog .jr-err{margin:0;min-height:1.4em;font-size:13px;line-height:1.4;color:color-mix(in srgb,#ff4f7b 50%,var(--jr-text))}
+.jr-dialog .jr-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+html .jr-dialog :is(.jr-foot,.jr-row) button{width:auto!important;min-height:42px!important;margin:0!important;padding:0 16px!important;border:1px solid color-mix(in srgb,var(--jr-text) 24%,transparent)!important;border-radius:12px!important;background:color-mix(in srgb,var(--jr-text) 7%,transparent)!important;box-shadow:none!important;color:inherit!important;font:inherit;font-size:14px!important;font-weight:600;cursor:pointer}
+html .jr-dialog :is(.jr-foot,.jr-row) button.primary{border-color:color-mix(in srgb,var(--jr-acc) 55%,transparent)!important;background:var(--home-button,linear-gradient(135deg,#7a4fb8,#4f2f96))!important;color:var(--home-buttonText,#fff)!important}
+html .jr-dialog .jr-foot button.primary{flex:1 1 130px}
+html .jr-dialog button:disabled{opacity:.5;cursor:default}
+.jr-dialog .jr-rows{display:grid;gap:8px;margin:0 0 4px}
+.jr-dialog .jr-row,.jr-dialog .jr-state{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--jr-text) 14%,transparent);border-radius:14px;background:color-mix(in srgb,var(--jr-text) 5%,transparent)}
+.jr-dialog .jr-row>div{min-width:0;display:grid;gap:2px}
+.jr-dialog .jr-row b,.jr-dialog .jr-state b{font-size:15px;overflow-wrap:anywhere}
+.jr-dialog .jr-row small{font-size:12px;opacity:.93;overflow-wrap:anywhere}
+html .jr-dialog .jr-row button{flex:none;min-height:38px!important}
+.jr-dialog .jr-state{margin:0 0 12px}
+.jr-dialog .jr-state span{flex:none;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.jr-dialog .jr-wait{background:color-mix(in srgb,var(--jr-acc) 15%,transparent)}
+.jr-dialog .jr-ok{background:#1f7a4d;color:#fff}
+.jr-dialog .jr-note{margin:0 0 12px;padding:10px 12px;border-left:3px solid var(--jr-acc);border-radius:0 12px 12px 0;background:color-mix(in srgb,var(--jr-text) 6%,transparent);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+/* 總裁：訊息泡泡最上面的申請卡片 */
+.jr-review .jr-item{display:grid;gap:6px;margin-top:9px;padding-top:9px;border-top:1px solid color-mix(in srgb,var(--home-text,#fff) 14%,transparent);font-size:13px}
+.jr-review .jr-who{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.jr-review .jr-who b{font-size:15px;overflow-wrap:anywhere}
+.jr-review .jr-who small{margin-left:auto;font-size:12px;opacity:.93}
+.jr-review .jr-tag{padding:1px 8px;border:1px solid color-mix(in srgb,var(--home-text,#fff) 34%,transparent);border-radius:99px;font-size:11px;font-weight:700}
+html .ann-card.jr-review p{display:block;margin:0;font-size:13px;line-height:1.55;opacity:1;white-space:normal;overflow:visible}
+html .ann-card.jr-review p.jr-facts{display:flex;flex-wrap:wrap;gap:2px 14px;overflow-wrap:anywhere}
+.jr-review .jr-warn{padding:7px 10px;border-radius:10px;background:color-mix(in srgb,#e8a33a 22%,transparent)}
+.jr-review .jr-acts{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;margin-top:2px}
+html .jr-review .jr-acts button{min-height:38px!important;margin:0!important;padding:0 10px!important;border:1px solid color-mix(in srgb,var(--home-text,#fff) 26%,transparent)!important;border-radius:99px!important;background:color-mix(in srgb,var(--home-text,#fff) 7%,transparent)!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;font-weight:700}
+html .jr-review .jr-acts button.jr-main{border-color:color-mix(in srgb,var(--home-accent,#9b6bd8) 55%,transparent)!important;background:var(--home-button,linear-gradient(135deg,#7a4fb8,#4f2f96))!important;color:var(--home-buttonText,#fff)!important}
+html .jr-review .jr-acts button.jr-main:only-child{grid-column:1/-1}
+html .jr-review .jr-acts button:disabled{opacity:.45}

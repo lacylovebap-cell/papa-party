@@ -45,7 +45,7 @@ test('only the official homepage mounts category selection; existing login dialo
 function fixture(){
  const element=()=>({value:'',disabled:false,textContent:'',innerHTML:'',events:{},addEventListener(type,handler){this.events[type]=handler;}});
  const fields=Object.fromEntries(['form','[name=entryCategory]','[name=entryDestination]','[data-entry-hint]','[type=submit]','[data-entry-name-label]','h2','[data-entry-close]'].map(k=>[k,element()]));
- const dialog={open:false,querySelector:s=>fields[s],showModal(){this.open=true;},close(){this.open=false;}},events={},urls=[];
+ const dialog={open:false,dataset:{},querySelector:s=>fields[s],showModal(){this.open=true;},close(){this.open=false;}},events={},urls=[];
  const document={querySelector:()=>dialog,addEventListener:(name,handler)=>events[name]=handler};
  const picker=mountPortalEntryPicker({document,href:'https://paparty.app/',navigate:url=>urls.push(url),loadDirectory:async()=>[{id:'space-001',name:'聲瑪',kind:'hall',streamers:[{slug:'papa',name:'怕怕'}]},{id:'space-479',name:'仙女',kind:'independent',streamers:[{slug:'fairy',name:'仙女'}]}]});
  const click=mode=>events.click({target:{closest:()=>({dataset:{portalLogin:mode}})},preventDefault(){}});

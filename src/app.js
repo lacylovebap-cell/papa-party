@@ -13,6 +13,7 @@ import {installAutoUpdate} from './auto-update.js?v=12.28-UPD.1';
 import {createWhoNow} from './who-now.js?v=12.15-WHO.3';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
+import {createJoinRequests} from './join-request.js?v=12.29-JOIN.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {createZodiac} from './zodiac.js?v=12.28-DICE.4';
 import {createAbi,abiMuted} from './abi.js?v=12.28-ABI.7';
@@ -562,6 +563,10 @@ const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'pl
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.28-DICE.4',import.meta.url).href;document.head.append(css);}
 const announcements=createAnnouncements({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),playerId:isAdmin()?'':session?.playerId||'',streamer:streamerSlug,hostName:hostName(),players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),super:isAdmin()&&isSuperAdmin(),streamer:streamerSlug,players:isAdmin()?(state.players||[]).map(p=>({id:p.playerId||p.id,name:p.name})).filter(p=>p.id):[],requested:isAdmin()?requestedPlayers():[]}),onChange:()=>{try{messenger.refresh();}catch{}}});
+// 12.29-JOIN.1 登入畫面「找不到我，通知總裁」；總裁的申請卡片放在訊息泡泡最上面。
+const joins=createJoinRequests({document,api,toast:t=>toast(t),context:()=>({demo:demo||!!draft,super:!!admin&&isSuperAdmin(),loggedIn:!!(session||admin)}),onChange:()=>{try{messenger.refresh();}catch{}},onCreated:()=>refresh(true),login:id=>chooseLogin(id),openPlatform:()=>{try{messenger.close();}catch{}return openPlatformManagement();}});
+function joinEntry(kind){try{$('#dialog .dialog-body').insertAdjacentHTML('beforeend',joins.entryHtml(kind));}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)joins.check().catch(()=>{});});
 const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:demo||entryPending||!!draft,manager:isAdmin(),loggedIn:!!session,login:()=>loginDialog(),identity:crossIdentity()+(isAdmin()?':m:'+(admin?.accountId||''):'')}),saveSelf:data=>dispatch('self',data),songSelection,revision:()=>state.revision,refresh:()=>refresh(true),liveFeeText});
 // 12.24-ABI.6 小阿碧回答「這小時還能點幾首」：跟首頁額度卡片同一份數字，馬上回答。
 function abiLocal(kind){if(kind!=='quota'||!state.currentStreamer)return null;const n=hourNumbers(),name=hostName()||'主播';
@@ -629,7 +634,7 @@ const edgeDock=createEdgeDock({document,active:()=>!!admin&&isAdmin()&&!demo});
 const keySound=installKeySound({document});installAutoUpdate({document,window});/* 12.28-UPD.1 有新版自動換，不用大家重新整理 *//* 12.28-HOST.25 推播強制開：從來沒問過通知的裝置，在畫面上第一次點的時候就問（瀏覽器規定一定要點過才能問），玩家、主播都一樣 */{let askedPush=false;document.addEventListener('pointerdown',()=>{try{if(askedPush||!('Notification'in window)||Notification.permission!=='default'||demo||!(admin||session))return;askedPush=true;notifications.enablePush().catch(()=>{});}catch{}},{capture:true,passive:true});}/* 12.28-KEY.1 按鍵聲：點擊、加、減、長按，怕怕挑的 */
 const hostMode=createHostMode({document,apikey:PUBLISHABLE_KEY,toast:t=>toast(t),autoPush:()=>notifications.enablePush(),active:()=>!!admin&&isAdmin()&&!demo,token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
 const whoNow=createWhoNow({document,apikey:PUBLISHABLE_KEY,active:()=>isSuperAdmin()&&!demo&&!draft,playerName:id=>playerName(id),roomName:id=>state.streamers.find(r=>r.id===id)?.display_name||'主播',token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
-const messenger=createMessenger({document,context:()=>({demo:demo&&!window.__pmPreview,manager:!!admin,playerId:session?.playerId||'',streamerName:hostName(),games:!inNativeSpace()}),notifications,openChat:()=>chat.open().catch(e=>toast(e.message)),openBoard:()=>board.open().catch(e=>toast(e.message)),openCenter:()=>go('center'),birthdays:()=>{try{return birthdayListHtml(upcomingBirthdays(state.players));}catch{return '';}},pinned:()=>broadcasts.pendingHtml()+announcements.pinnedHtml(),dmRooms:()=>dmRoomsHtml(),openZodiac:()=>admin?zodiac.openManager():zodiac.openPlayer(),openGames:()=>openGames(isAdmin()?'manager':'auto'),onOpen:()=>{announcements.load().catch(()=>{});broadcasts.load().catch(()=>{});loadDmRooms().catch(()=>{});},toast:t=>toast(t)});
+const messenger=createMessenger({document,context:()=>({demo:demo&&!window.__pmPreview,manager:!!admin,playerId:session?.playerId||'',streamerName:hostName(),games:!inNativeSpace()}),notifications,openChat:()=>chat.open().catch(e=>toast(e.message)),openBoard:()=>board.open().catch(e=>toast(e.message)),openCenter:()=>go('center'),birthdays:()=>{try{return birthdayListHtml(upcomingBirthdays(state.players));}catch{return '';}},pinned:()=>joins.pendingHtml()+broadcasts.pendingHtml()+announcements.pinnedHtml(),dmRooms:()=>dmRoomsHtml(),openZodiac:()=>admin?zodiac.openManager():zodiac.openPlayer(),openGames:()=>openGames(isAdmin()?'manager':'auto'),onOpen:()=>{joins.load().catch(()=>{});announcements.load().catch(()=>{});broadcasts.load().catch(()=>{});loadDmRooms().catch(()=>{});},toast:t=>toast(t)});
 createTutorialHints({document,tutorials,getAudience:()=>isAdmin()?'streamer':'player'});
 // 12.29-OPEN.1 還沒開通的主播：只有待播頁能用，其他點了跳「請找總裁開通」（後端也擋）。總裁一開通，下一次同步就整個打開。
 const trial=createStreamerTrial({document,window,active:()=>isAdmin()&&admin?.role==='streamer_admin'&&!demo&&isTrialRoom(state.currentStreamer),show:trialLocked});
@@ -1177,6 +1182,7 @@ function noticeLandingIdentity(){return JSON.stringify([admin?.accountId,admin?.
 function prepareNoticeLanding(){
  const target=pendingNoticeTarget;if(!target||entryPending||!state.currentStreamer||target.section==='admin'&&!admin||target.section==='center'&&!session)return null;
  pendingNoticeTarget=null;noticeLanding=null;
+ if(String(target.entityId||'').startsWith('join:')){route='admin';const current=new URL(location.href);current.hash=route;history.replaceState(null,'',current.href);setTimeout(openJoinReview,300);return null;}
  if(!noticeTargetMatchesRoom(target,{spaceId:state.currentStreamer.spaceId||'space-001',roomId:state.currentStreamer.id,streamerSlug})){toast('這則通知的主播或空間與目前頁面不同，請從原通知重新開啟。');return null;}
  const management=target.section==='admin',kind=notificationTargetView(target),plan=planNotificationLanding(target,{kind,queue:state.queue,ledger:state.ledger,wishes:state.wishes,playerId:session?.playerId,management,roomId:state.currentStreamer.id,currentPool:venuePolicySettings(state.settings).current_space,ledgerPool:venuePolicyLedgerPool,timeValue,historyOrder:listSorts.queueHistory,currentOrder:listSorts.queueCurrent});
  route=management?'admin':'center';if(management){selectedPlayer=null;tab=kind==='credit'?'ledger':kind==='queue'||kind==='snow'?'queue':kind==='wish'?'wishes':tab;if(kind==='queue')queueHistory=plan.history;if(kind==='snow')queueHistory=false;if(kind==='credit')ledgerQuery='';}else subtab=target.entityType==='achievement'?'achievements':kind==='credit'?'ledger':kind==='queue'?'queue':kind==='wish'?'wishes':'overview';
@@ -1215,10 +1221,12 @@ async function openCommunicationNotice(landing){
  if(target.found===true){await controller.open(target);return;}
  toast('原內容目前無法查看，已開啟對應列表。');await controller.open();
 }
+function openJoinReview(){if(!admin||!isSuperAdmin())return;joins.load(true).catch(()=>{});messenger.sync();messenger.open();}
 async function navigateNotice(notice){
  if(notice?.entity_id==='zodiac:today'){await (isAdmin()?zodiac.openManager():zodiac.openPlayer());return;}
  if(String(notice?.entity_id||'').startsWith('snow:')){await openSnowRepair();return;}
  if(notice?.type==='announcement'&&String(notice.entity_id||'').startsWith('ann:')){await announcements.open(String(notice.entity_id).slice(4));return;}
+ if(String(notice?.entity_id||'').startsWith('join:')){openJoinReview();return;}
  if(String(notice?.entity_id||'').startsWith('bc:')){if(isAdmin()){if(notice.recipient==='__super__'){await broadcasts.load(true);messenger.open();return;}await broadcasts.open();return;}if(notice.streamer_id===state.currentStreamer?.id){await chat.open();return;}}
  if($('#dialog').open)throw Error('請先關閉目前的編輯視窗，再查看通知。');
  const room=state.streamers?.find(row=>row.id===notice.streamer_id);if(!room)throw Error('目前無法查看這則通知的主播，請重新開啟通知。');
@@ -1227,14 +1235,14 @@ async function navigateNotice(notice){
  const current=new URL(location.href),params=new URL(notificationTargetPath(target),spaceMount).searchParams;for(const key of ['streamer','streamerId','spaceId','entityType','entityId','notificationId'])current.searchParams.delete(key);for(const [key,value]of params)current.searchParams.set(key,value);current.hash=target.section;history.replaceState(null,'',current.href);pendingNoticeTarget=target;render();
 }
 
-async function loginDialog(){if(inNativeSpace()&&!demo)return spaceLoginDialog();modal('👤 玩家登入','<label>名稱、ID 或曾用名<input id="login-query" placeholder="找找自己"></label><div id="login-results"></div>');}
+async function loginDialog(){if(inNativeSpace()&&!demo)return spaceLoginDialog();modal('👤 玩家登入','<label>名稱、ID 或曾用名<input id="login-query" placeholder="找找自己"></label><div id="login-results"></div>'+joins.entryHtml('player'));}
 async function chooseLogin(id){const result=demo?full.players.find(p=>p.playerId===id):(await api({op:'search',query:id})).players.find(p=>p.playerId===id);if(!result)return;modal('登入 '+result.name,`${select('loginId','本次使用的 ID',result.ids.length?result.ids.map(x=>[x,x]):[['','沒有平台 ID']],result.ids[0])}${result.hasPassword||result.password?field('password','玩家密碼','','password','autocomplete="current-password"'):''}`,async f=>{let token='demo';if(!demo)token=(await api({op:'login',playerId:id,loginId:f.get('loginId'),password:f.get('password')||''})).token;else if(String(result.password||'')!==String(f.get('password')||''))throw new Error('玩家密碼不正確');const identity={playerId:id,loginId:f.get('loginId')||'',role:'player',token};session=deviceLogin?await deviceLogin.remember(identity,{streamer:streamerSlug}):identity;put('player',session);if(entryPending){route='home';await openSpaceEntry();return;}const destination=typeof publicRouteContext!=='undefined'&&publicRouteContext?publicApplicationPage(location.href,publicRouteContext,spaceMount).route:'home';await go(['home','book','common-book','center','gallery'].includes(destination)?destination:'home');});}
 // Players of a new Space sign in with the login code their streamer gave them.
 function spaceLoginDialog(){modal('👤 玩家登入',`<p class="muted">請輸入${h(hostName())}給你的玩家登入代碼與密碼。</p>${field('loginCode','玩家登入代碼','','text','required maxlength="40" autocapitalize="none" autocomplete="username" spellcheck="false"')}${field('password','密碼','','password','required autocomplete="current-password"')}`,async f=>{
  const result=await api({op:'spacePlayerLogin',loginCode:String(f.get('loginCode')||'').trim(),password:String(f.get('password')||'')});
  const identity={playerId:result.playerId,loginId:result.loginId||'',role:'player',token:result.token,spaceId:result.spaceId,accountId:result.accountId};
  session=deviceLogin?await deviceLogin.remember(identity,{streamer:streamerSlug}):identity;put('player',session);await go('home');toast('已登入，可以開始點歌嚕 ♡');
-});const submit=$('#modal-form [type=submit]');if(submit)submit.textContent='登入';}
+});const submit=$('#modal-form [type=submit]');if(submit)submit.textContent='登入';joinEntry('player');}
 async function openStreamerAdmin(){tab='queue';selectedPlayer=null;queueHistory=false;if(admin)await go('admin');else await adminLogin();}
 // 登入名單：已開通的加上還沒開通的（停用的不列）。讀不到就用畫面上原本的名單。
 async function loginRooms(){
@@ -1254,7 +1262,8 @@ async function adminLogin({choose=false}={}){
  await go('admin');toast(nativeNoticesOff()?'已登入':'已登入，點「啟用通知音效」開始提醒');
  });
  if(choose){const pick=$('#dialog [name=streamer]');pick.insertAdjacentHTML('afterbegin','<option value="">請選自己的名字</option>');pick.value='';}
- $('#modal-form [name=mode]').addEventListener('change',e=>{const superMode=e.target.value==='super';$('#dialog [data-login-room]').hidden=superMode;$('#dialog [name=streamer]').disabled=superMode;const password=$('#dialog [name=password]');if(password)password.value='';});
+ joinEntry('streamer');
+ $('#modal-form [name=mode]').addEventListener('change',e=>{const superMode=e.target.value==='super';$('#dialog .jr-entry')?.toggleAttribute('hidden',superMode);$('#dialog [data-login-room]').hidden=superMode;$('#dialog [name=streamer]').disabled=superMode;const password=$('#dialog [name=password]');if(password)password.value='';});
 }
 function changeManagerPassword(){
  const min=isSuperAdmin()?8:4;
@@ -1608,7 +1617,7 @@ const queueAdd=createQueueAdd({document,h,button,modal,toast:t=>toast(t),select,
 function onBehalf(presetSong=''){queueAdd.open({songId:presetSong});}
 async function openProxyNewSong(){const draft=queueAdd.draft();if(!draft)return;proxyDraft={...draft,created:false};await editSong();$('#dialog').addEventListener('close',()=>{if(proxyDraft&&!proxyDraft.created)proxyDraft=null;},{once:true});}
 
-start();
+start().then(()=>joins.check()).catch(()=>{});
 
 function jumpPage(input){if(!input)return;const n=Number(input.value),max=Number(input.max);if(!Number.isInteger(n)||n<1||n>max){toast('請輸入 1～'+max+' 的頁碼');return;}pages[input.dataset.pageKey]=n;render();}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-page-key]')){e.preventDefault();jumpPage(e.target);}});
