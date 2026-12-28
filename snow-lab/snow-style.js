@@ -82,9 +82,12 @@ b{color:var(--title)}
 .ring{padding:8px 8px 8px 14px}
 .ring p{flex:1;margin:0;line-height:1.4;font-size:14px}
 .ring b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ring small.rule{display:block;font-size:12.5px;line-height:1.4;color:var(--text)}
+/* 名字下面只有一句；放不下就只留後半「再幾下掉一顆」 */
+.ring .left{display:flex;flex-wrap:wrap;align-content:flex-end;height:1.5em;overflow:hidden;font-size:14.5px;line-height:1.5;font-weight:700}
+.left span{white-space:nowrap}
 .drop{padding:2px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--title);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap}
 .ring .opts{padding-top:8px}
+@media(max-width:480px){.ring .opts{gap:4px}.ring .opts .chip{flex:1 0 auto;justify-content:center;padding:0 5px;font-size:13px}}
 @media(max-width:700px){.tools{position:fixed;inset:auto 0 0;height:var(--nav);padding:4px 6px calc(4px + var(--safe));background:var(--panel);border-top:1px solid var(--line)}}
 @media(min-width:701px){.tools{padding-bottom:4px}.tools button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14.5px}.tools svg{margin:0}}
 .hint{display:none;position:absolute;left:50%;top:var(--deck,150px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0;padding:5px 15px;border-radius:99px;background:rgba(18,22,48,.86);color:#fff;font-size:14.5px;text-align:center}
