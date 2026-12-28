@@ -1,3 +1,4 @@
+// 12.28-SHARE.99 氣泡裡的看板幫外面舊版的 PA Party 換新版（不用重開）
 // 12.28-SHARE.98 換成怕怕在試聽頁挑的聲音：點擊小泡泡、加木頭叩、減水滴、長按長長嗡；點歌魔法棒、提醒電子嗶嗶、取消跨檔嘆氣
 // 12.28-SHARE.96 只響一次：網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播全開，同一件事整台只響一種聲音、只跳一則；主持自己的歌交給 PA Party 原本的音效
 // 12.28-SHARE.95 PA Party 主持氣泡裡的聲音改由 PA Party 響（氣泡裡的看板沒被點過不准出聲）；推播標題加「主持看板｜」；還沒點過看板時上方提醒點一下才會出聲
@@ -428,6 +429,27 @@ async function checkVer() {
   location.reload();
 }
 setInterval(checkVer, 120e3);
+// 12.28-SHARE.99 怕怕：舊版的 PA Party 開著不會自己換新版。氣泡裡的看板（本身會自己換新版）幫忙看外面的 PA Party：
+//   外面還是舊版（沒有自動換新版的功能）就幫它重新整理。放在背景直接換；開在畫面上等沒在打字、沒開視窗才換。15 分鐘內只試一次，不會一直重新整理
+async function partyCheck() {
+  if (!EMBED) return;
+  try {
+    const pw = parent, pd = pw.document;
+    if (pw === window || pw.__papaAutoUpdate) return; // 新版 PA Party 自己會換
+    const mineP = ((pd.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').match(/app\.js\?v=([^&"']+)/) || [])[1];
+    if (!mineP) return;
+    const t = await (await fetch(pw.location.pathname + '?ver=' + Date.now(), {cache: 'no-store'})).text();
+    const v = (t.match(/app\.js\?v=([^&"']+)/) || [])[1];
+    if (!v || v === mineP) return;
+    const key = 'papa-upd-tried', was = JSON.parse(pw.sessionStorage.getItem(key) || 'null');
+    if (was && was.v === v && Date.now() - was.at < 15 * 60e3) return;
+    const a = pd.activeElement, typing = a && a.matches?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]');
+    if (!pd.hidden && (typing || pd.querySelector('dialog[open]'))) return;
+    pw.sessionStorage.setItem(key, JSON.stringify({v, at: Date.now()}));
+    pw.location.reload();
+  } catch {}
+}
+setTimeout(partyCheck, 15e3); setInterval(partyCheck, 120e3);
 setInterval(() => { if (newVer) checkVer(); }, 5e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
 // 換新版後回到剛剛看的位置

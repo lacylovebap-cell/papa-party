@@ -5,6 +5,7 @@
 const CHECK_MS = 3 * 60e3, IDLE_MS = 60e3;
 export function installAutoUpdate({document, window}) {
   if (!document || !window) return;
+  window.__papaAutoUpdate = true; // 氣泡裡的看板看到這個就不幫忙換（新版自己會換）
   const mine = (document.querySelector('script[src*="app.js"]')?.getAttribute('src')?.match(/app\.js\?v=([^&"']+)/) || [])[1] || '';
   if (!mine) return;
   let fresh = '', lastAct = Date.now();
