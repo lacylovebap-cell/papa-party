@@ -1403,6 +1403,11 @@ else {
   load(true);
   // 12.28 一打開就準備好收推播的小幫手（不用等按 🔔），推播到了才能叫看板響、浮窗列出來
   if (!EMBED && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sm/host/sw.js', {scope: '/sm/host/'}).catch(() => {});
+  // 12.28-SHARE.103 看板的推播程式也要自己換新版：每 3 分鐘、切回來時問一次（以前要等重新打開才換，舊版會悄悄不跳）
+  if (!EMBED && 'serviceWorker' in navigator) {
+    const swUp = () => navigator.serviceWorker.getRegistration('/sm/host/').then(r => r?.update()).catch(() => {});
+    setInterval(swUp, 180e3); document.addEventListener('visibilitychange', swUp);
+  }
   // 營業中每 15 秒（放在後面 3 分鐘，切回來馬上抓）；休息中完全不連線（開門時才醒來）；選主播時暫停
   setInterval(beat, 5000);
   document.addEventListener('visibilitychange', wake); document.addEventListener('resume', wake);
