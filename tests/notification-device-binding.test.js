@@ -99,3 +99,17 @@ test('legacy authorized subscription rebinds without inventing a device identity
  assert.equal(h.bindings().length,2);
  assert.equal(h.bindings()[1].context.recipient,'P2');
 });
+
+// 12.28-SNOW.9 雪人被砸掉的通知：收得到推播的裝置由推播出聲、畫面只跳字；收不到推播的才由畫面出聲。其他通知照舊。
+for(const [pushed,entity,plays] of [[true,'snow:4',0],[false,'snow:4',1],[true,'q1',1]])test('雪人通知只響一次：'+(pushed?'有':'沒有')+'推播、'+entity,async t=>{
+ const names=['document','window','Audio','localStorage','navigator','setInterval','Notification'],saved=new Map(names.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+ const put=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});t.after(()=>{for(const [name,d] of saved)if(d)Object.defineProperty(globalThis,name,d);else delete globalThis[name];});
+ const on={},toasts=[];let played=0,rows=[];const settle=()=>new Promise(setImmediate);
+ put('document',{hidden:false,body:{append(){}},createElement:()=>({close(){},addEventListener(){}}),querySelectorAll:()=>[],addEventListener(type,fn){(on[type]||=[]).push(fn);}});
+ put('window',{addEventListener(){}});put('Audio',class{constructor(url){this.src=String(url);}pause(){}async play(){if(!this.muted)played++;}});put('localStorage',{getItem:()=>null,setItem(){}});put('setInterval',()=>0);put('Notification',{permission:pushed?'granted':'default'});
+ put('navigator',{serviceWorker:{getRegistration:async()=>({pushManager:{getSubscription:async()=>({toJSON:()=>({endpoint:'https://push.example/device',keys:{}})})}})}});
+ const notices=createNotifications({api:async()=>({rows,unread:{},preferences:{pushEnabled:true}}),context:()=>({role:'player',recipient:'P1',streamer:'papa',deviceSessionId:'device-one'}),toast:x=>toasts.push(x)});
+ await notices.refresh();await settle();for(const fn of on.pointerdown||[])fn({});await settle();played=0;
+ rows=[{id:'n1',type:'system',entity_id:entity,body:'⛄ 小白把你的雪人砸掉 1 塊雪球、50 公斤，請趕快來補雪！',streamer_id:'papa',streamer_name:'玩雪',created_at:new Date().toISOString(),read_at:null}];await notices.refresh();await settle();
+ assert.equal(toasts.length,1);assert.equal(played,plays);
+});

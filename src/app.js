@@ -41,7 +41,7 @@ import {refreshView,rememberView} from './view-refresh.js?v=10.20-WEB.1';
 import {createWebSyncRecovery} from './web-sync-recovery.js?v=10.20-WEB.1';
 import {webApiFailure} from './web-api-errors.js?v=10.20-WEB.1';
 import {canonicalNoticeLink} from './notification-rules.js?v=12.06-NOTIFY.1';
-import {validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView} from './notification-target.js?v=12.28-HOST.25';
+import {validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView} from './notification-target.js?v=12.28-SNOW.9';
 import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-landing.js?v=10.20-WEB.1';
 import {canonicalLanguage,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=12.26-CAT.1';
 import {fateCategories,drawSong} from './fate.js?v=12.11-DICE.4';
@@ -56,7 +56,7 @@ import {publicPageDestination} from './public-route-location.js?v=12.25-ADD.2';
 import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,createPublicLinkClient} from './public-links.js?v=12.25-ADD.2';
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
-import {createNotifications} from './notifications.js?v=12.28-HOST.28';
+import {createNotifications} from './notifications.js?v=12.28-SNOW.9';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=12.26-GOLD.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
 import {createPlayerManager} from './player-manager.js?v=10.20-WEB.1';
@@ -539,7 +539,7 @@ async function restorePageLocation(){const next=publicApplicationPage(location.h
 async function go(next){if(entryPending){if(next==='admin'&&!admin){await adminLogin();return;}await openSpaceEntry();return;}if(next==='admin'&&admin?.role==='streamer_admin'&&admin.streamerSlug!==streamerSlug){const u=new URL(roomDestination(admin.streamerSlug));u.hash='admin';location.href=u.href;return;}signatures=signatures.songs?{songs:signatures.songs}:{};route=next;syncPageLocation(true);filters={q:'',tags:[],language:''};pages={};roomSearch.generation++;clearTimeout(roomSearch.timer);if(next==='admin'&&!admin){route='home';await adminLogin();return;}if(next==='center'&&!session){route='home';await loginDialog();return;}await refresh(true);if(next==='common-book')await loadCommonBook(0);if(pendingCommonRequest&&session){const item=pendingCommonRequest;pendingCommonRequest=null;await requestSong(item.songId,item.kind);}}
 // Searchable dropdowns everywhere (loaded on its own so a failure never blocks the page).
 import('./select-search.js?v=11.30-UI.1').then(m=>m.installSelectSearch(document)).catch(()=>{});
-const notifications=createNotifications({messageCenterV2:true,companion:()=>admin&&session&&!demo&&!entryPending&&!inNativeSpace()&&!nativeNoticesOff()&&!(session.spaceId&&session.spaceId!=='space-001')?{role:'player',recipient:session.playerId,streamer:streamerSlug,spaceId:session.spaceId||'space-001',deviceSessionId:session.sessionId,accountId:session.accountId}:null,companionApi:b=>api({...b,playerSession:true}),api:b=>api({...b,management:!!admin,streamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug}),apiUrl:API,apiKey:PUBLISHABLE_KEY,context:()=>({accountId:(admin||session)?.accountId,streamerId:state.currentStreamer?.id,selectedStreamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug,selectedStreamerName:state.currentStreamer?.display_name,spaceStreamers:(state.streamers||[]).filter(r=>r.active!==false&&(r.spaceId||'space-001')===(session?.spaceId||state.currentStreamer?.spaceId||'space-001')).map(r=>({slug:r.slug,id:r.id,name:r.display_name})),spaceId:admin?.spaceId||session?.spaceId||state.currentStreamer?.spaceId||'space-001',deviceSessionId:(admin||session)?.sessionId,demo:demo||entryPending||!!(draft&&isAdmin()),role:admin?(admin.role||'super_admin'):'player',recipient:nativeNoticesOff()?null:admin?(isSuperAdmin()?'__super__':'__admin__'):session?.playerId,streamer:admin?(isSuperAdmin()?'__global__':admin.streamerSlug):streamerSlug,streamerName:admin&&isSuperAdmin()?'全部主播':state.currentStreamer?.display_name}),toast,onOpenCategory:category=>category==='message'?chat.open():board.open(),onNavigate:navigateNotice,onUpdate:notices=>{if(notices.some(notice=>notice.type==='achievement'))achievementPanel.load(true).catch(()=>{});if(notices.some(notice=>notice.type==='message'))chat.refresh().catch(()=>{});if(notices.some(notice=>['live','saved','cancel','ready','accepted','completed','credit','status','wish'].includes(notice.type)))syncRecovery.invalidate('notification');}});
+const notifications=createNotifications({messageCenterV2:true,companion:()=>admin&&session&&!demo&&!entryPending&&!inNativeSpace()&&!nativeNoticesOff()&&!(session.spaceId&&session.spaceId!=='space-001')?{role:'player',recipient:session.playerId,streamer:streamerSlug,spaceId:session.spaceId||'space-001',deviceSessionId:session.sessionId,accountId:session.accountId}:null,companionApi:b=>api({...b,playerSession:true}),api:b=>api({...b,management:!!admin,streamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug}),apiUrl:API,apiKey:PUBLISHABLE_KEY,context:()=>({accountId:(admin||session)?.accountId,streamerId:state.currentStreamer?.id,selectedStreamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug,selectedStreamerName:state.currentStreamer?.display_name,spaceStreamers:(state.streamers||[]).filter(r=>r.active!==false&&(r.spaceId||'space-001')===(session?.spaceId||state.currentStreamer?.spaceId||'space-001')).map(r=>({slug:r.slug,id:r.id,name:r.display_name})),spaceId:admin?.spaceId||session?.spaceId||state.currentStreamer?.spaceId||'space-001',deviceSessionId:(admin||session)?.sessionId,demo:demo||entryPending||!!(draft&&isAdmin()),role:admin?(admin.role||'super_admin'):'player',recipient:nativeNoticesOff()?null:admin?(isSuperAdmin()?'__super__':'__admin__'):session?.playerId,streamer:admin?(isSuperAdmin()?'__global__':admin.streamerSlug):streamerSlug,streamerName:admin&&isSuperAdmin()?'全部主播':state.currentStreamer?.display_name}),toast,onOpenCategory:category=>category==='message'?chat.open():board.open(),onNavigate:navigateNotice,onUpdate:notices=>{if(notices.some(notice=>String(notice.entity_id||'').startsWith('snow:')))snowSite?.renew();if(notices.some(notice=>notice.type==='achievement'))achievementPanel.load(true).catch(()=>{});if(notices.some(notice=>notice.type==='message'))chat.refresh().catch(()=>{});if(notices.some(notice=>['live','saved','cancel','ready','accepted','completed','credit','status','wish'].includes(notice.type)))syncRecovery.invalidate('notification');}});
 // 12.05-CHAT.5 私訊列表點別的主播：不換首頁，直接用那位主播的身分開聊天；關掉聊天視窗就還原。
 let chatRoom=null;
 const chat=createChat({broadcasts:true,onBack:()=>{setTimeout(()=>{try{messenger.open();}catch{}},0);},onCasts:()=>broadcasts.openHistory().catch(e=>toast(e.message)),api:b=>api(chatRoom?{...b,streamer:chatRoom.slug}:b),pushHint:()=>{try{return notifications.pushHint();}catch{return '';}},context:()=>({spaceId:admin?.spaceId||session?.spaceId||state.currentStreamer?.spaceId||'space-001',manager:!!admin,role:admin?.role||'player',accountId:(admin||session)?.accountId,deviceSessionId:(admin||session)?.sessionId,playerId:session?.playerId,streamer:chatRoom?chatRoom.slug:streamerSlug,streamerId:chatRoom?chatRoom.id:state.currentStreamer?.id,streamerName:chatRoom?chatRoom.name:hostName(),demo:demo||entryPending||!!draft}),toast,onRead:()=>notifications.refresh().catch(()=>{}),realtimeAvailable:()=>notifications.realtimeAvailable()});
@@ -596,7 +596,13 @@ function snowContext(){
 }
 function syncSnow(){
  if(snowSite){snowSite.sync();return;}if(snowReady||!snowContext().on)return;
- snowReady=import('./snow.js?v=12.28-SNOW.8').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+ snowReady=import('./snow.js?v=12.28-SNOW.9').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+}
+// 12.28-SNOW.9 點「雪人被砸掉」的通知：不在看得到雪地的頁面就先過去（主播＝待播頁，玩家＝玩家中心），直接打開堆雪。
+async function openSnowRepair(){
+ if(!snowSeason())return;
+ if(!snowContext().on){if(isAdmin()){tab='queue';queueHistory=false;selectedPlayer=null;render();}else await go('center');}
+ syncSnow();if(snowReady)await snowReady;await snowSite?.repair();
 }
 // 點過我歌的玩家：這個主播台待播／歷史裡出現過的玩家（不含測試單），附目前剩幾首存歌。
 function requestedPlayers(){const names=new Map((state.players||[]).map(p=>[p.playerId||p.id,p.name]));const seen=new Set();for(const q of state.queue||[])if(q.playerId&&!q.test)seen.add(q.playerId);return [...seen].filter(id=>names.has(id)).map(id=>({id,name:names.get(id),left:creditText(balanceMaps().get(id)?.at(-1)?.after||0)}));}
@@ -1164,7 +1170,7 @@ function prepareNoticeLanding(){
  pendingNoticeTarget=null;noticeLanding=null;
  if(!noticeTargetMatchesRoom(target,{spaceId:state.currentStreamer.spaceId||'space-001',roomId:state.currentStreamer.id,streamerSlug})){toast('這則通知的主播或空間與目前頁面不同，請從原通知重新開啟。');return null;}
  const management=target.section==='admin',kind=notificationTargetView(target),plan=planNotificationLanding(target,{kind,queue:state.queue,ledger:state.ledger,wishes:state.wishes,playerId:session?.playerId,management,roomId:state.currentStreamer.id,currentPool:venuePolicySettings(state.settings).current_space,ledgerPool:venuePolicyLedgerPool,timeValue,historyOrder:listSorts.queueHistory,currentOrder:listSorts.queueCurrent});
- route=management?'admin':'center';if(management){selectedPlayer=null;tab=kind==='credit'?'ledger':kind==='queue'?'queue':kind==='wish'?'wishes':tab;if(kind==='queue')queueHistory=plan.history;if(kind==='credit')ledgerQuery='';}else subtab=target.entityType==='achievement'?'achievements':kind==='credit'?'ledger':kind==='queue'?'queue':kind==='wish'?'wishes':'overview';
+ route=management?'admin':'center';if(management){selectedPlayer=null;tab=kind==='credit'?'ledger':kind==='queue'||kind==='snow'?'queue':kind==='wish'?'wishes':tab;if(kind==='queue')queueHistory=plan.history;if(kind==='snow')queueHistory=false;if(kind==='credit')ledgerQuery='';}else subtab=target.entityType==='achievement'?'achievements':kind==='credit'?'ledger':kind==='queue'?'queue':kind==='wish'?'wishes':'overview';
  if(!management&&kind==='queue'){
   historyView='all';
   if(plan.history){
@@ -1181,6 +1187,7 @@ function renderNoticeLanding(landing){
  const waiting=pendingNoticeTarget&&(!admin&&pendingNoticeTarget.section==='admin'||!session&&pendingNoticeTarget.section==='center');
  if(waiting){$('#app').insertAdjacentHTML('afterbegin','<div class="notice notice-target-banner">請先登入，查看這則通知的紀錄。 '+button('登入查看','noticeTargetLogin','','tiny')+'</div>');return;}
  const current=noticeLanding;if(!current||current.route!==route||current.tab!==(route==='admin'?tab:subtab)||current.account!==noticeLandingIdentity()||current.found&&!current.detail&&current.pageKey&&pages[current.pageKey]!==current.page)return;
+ if(current.kind==='snow'){if(landing){noticeLanding=null;openSnowRepair().catch(()=>{});}return;}
  const text=current.found?'已定位到這則通知的'+(current.kind==='credit'?'存歌紀錄':current.kind==='wish'?'許願紀錄':'點歌紀錄')+'。':current.kind==='queue'||current.kind==='credit'?'這筆紀錄已移除或目前無法查看，已開啟對應列表。':current.kind==='chat'?'已開啟私訊；較早的訊息請在對話中查看。':current.kind==='board'?'已開啟留言板；原留言或回覆請在列表中查看。':'已開啟通知對應的頁面。';
  $('#app').insertAdjacentHTML('afterbegin','<div class="notice notice-target-banner" role="status">'+h(text)+' '+button('收起','noticeTargetDismiss','','tiny')+'</div>');
  const selector=current.kind==='credit'?'[data-ledger-id]':current.kind==='wish'?'[data-wish-id]':'[data-queue-id]',row=[...document.querySelectorAll(selector)].find(el=>(el.dataset.ledgerId||el.dataset.queueId||el.dataset.wishId)===current.id);if(row){row.classList.add('notification-target');row.tabIndex=-1;}
@@ -1201,6 +1208,7 @@ async function openCommunicationNotice(landing){
 }
 async function navigateNotice(notice){
  if(notice?.entity_id==='zodiac:today'){await (isAdmin()?zodiac.openManager():zodiac.openPlayer());return;}
+ if(String(notice?.entity_id||'').startsWith('snow:')){await openSnowRepair();return;}
  if(notice?.type==='announcement'&&String(notice.entity_id||'').startsWith('ann:')){await announcements.open(String(notice.entity_id).slice(4));return;}
  if(String(notice?.entity_id||'').startsWith('bc:')){if(isAdmin()){if(notice.recipient==='__super__'){await broadcasts.load(true);messenger.open();return;}await broadcasts.open();return;}if(notice.streamer_id===state.currentStreamer?.id){await chat.open();return;}}
  if($('#dialog').open)throw Error('請先關閉目前的編輯視窗，再查看通知。');

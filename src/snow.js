@@ -355,5 +355,15 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   // 電腦上關分頁：沒辦法自動存的（沒登入、還要他自己選）才擋一下。放著沒動超過 55 秒就不擋，自動換新版不受影響。
   window.addEventListener('beforeunload',e=>{if(!shown||mode!=='build'||doc.hidden||Date.now()-changed>55000||sheetOpen()||deny&&deny===S.who||doc.querySelector('dialog[open]')||!snow.any())return;if(S.who?S.known&&choose(snow).more.length:snow.draft()){e.preventDefault();e.returnValue='';}});
  }
- return {sync,hide,test:{S,G,job:()=>job,rescue:()=>rescue(),leave:()=>leave(),load:f=>load(f),tidy:()=>tidy(),open:(...a)=>open(...a),fight:p=>fight(p),show:(...a)=>show(...a),rest:()=>rest(),snow:()=>snow,random,mode:()=>mode}};
+ // 12.28-SNOW.9 點「雪人被砸掉」的通知進來：先拿伺服器上最新的樣子，再打開堆雪，整個雪人都看得到，馬上可以補。
+ async function repair(){
+  const until=Date.now()+15000,nap=()=>new Promise(r=>setTimeout(r,150)),ready=()=>shown&&S.who&&!S.loading;
+  while(!ready()&&Date.now()<until)await nap();if(!shown||!S.who)return false;
+  await load(true);if(!shown||!S.who)return false;
+  if(mode!=='build'){if(mode)stop(false);open('build');}else{shut();mend();}
+  await nap();if(mode==='build'&&snow.any()&&snow.view().home)snow.whole();camLabel();return true;
+ }
+ // 畫面開著時收到這種通知：把站著的、正在堆的都換成現在的樣子；手上正拿著東西就等他放下。
+ let later=0;function renew(){clearTimeout(later);if(!shown||!S.who)return;if(mode==='build'&&snow.held()||S.loading){later=setTimeout(renew,1500);return;}load(true);}
+ return {sync,hide,repair,renew,test:{S,G,job:()=>job,rescue:()=>rescue(),leave:()=>leave(),load:f=>load(f),tidy:()=>tidy(),open:(...a)=>open(...a),fight:p=>fight(p),show:(...a)=>show(...a),rest:()=>rest(),snow:()=>snow,random,mode:()=>mode}};
 }

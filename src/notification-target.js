@@ -16,6 +16,8 @@ export function validateNotificationTarget(value){
 }
 export function notificationTargetView(value){
  const target=validateNotificationTarget(value);if(!target)return null;
+ // 12.28-SNOW.9 雪人被砸掉的通知：打開堆雪
+ if(String(target.entityId||'').startsWith('snow:'))return 'snow';
  if(['live','saved','cancel','ready','call','accepted','completed','status'].includes(target.entityType))return 'queue';
  if(target.entityType==='credit')return 'credit';
  if(target.entityType==='wish')return 'wish';

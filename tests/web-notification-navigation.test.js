@@ -138,3 +138,15 @@ test('cross-room navigation uses canonical mount URL and retains preview isolati
  const h=harness({demo:true});await h.navigate(notice({streamer_id:'mi',space_id:'space-002'}));
  const url=new URL(h.context.location.href);assert.equal(url.origin,'https://paparty.app');assert.equal(url.searchParams.get('streamer'),'michelle');assert.equal(url.searchParams.get('spaceId'),'space-002');assert.equal(url.searchParams.get('demo'),'1');assert.equal(url.searchParams.get('entityId'),'q15');assert.equal(h.effects.views.length,0);assert.equal(h.context.pendingNoticeTarget,null);
 });
+
+// 12.28-SNOW.9 雪人被砸掉的通知
+test('雪人通知：玩家到玩家中心、主播到待播頁，直接打開堆雪一次，不跳橫幅',()=>{
+ for(const [section,extra,route] of [['center',{},'center'],['admin',{admin:{role:'super_admin',accountId:'boss',sessionId:'d'},tab:'songs',queueHistory:true},'admin']]){
+  let opened=0;const h=harness({pendingNoticeTarget:target({section,entityType:'system',entityId:'snow:4'}),openSnowRepair:async()=>{opened++;},...extra});h.render();h.flush();
+  assert.equal(h.context.route,route);assert.equal(route==='admin'?h.context.tab:h.context.subtab,route==='admin'?'queue':'overview');if(route==='admin')assert.equal(h.context.queueHistory,false);
+  assert.equal(opened,1);assert.equal(h.effects.banners.length,0);h.render();h.flush();assert.equal(opened,1,'重畫不會再打開一次');
+ }
+});
+test('雪人通知：在訊息中心按查看，不用換到別的主播頁也不擋編輯視窗',async()=>{
+ let opened=0;const h=harness({openSnowRepair:async()=>{opened++;}}),before=h.context.location.href;h.dialog.open=true;await h.navigate(notice({type:'system',entity_id:'snow:4',streamer_id:'mi'}));assert.equal(opened,1);assert.equal(h.context.location.href,before);
+});

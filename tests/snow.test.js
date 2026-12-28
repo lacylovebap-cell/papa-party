@@ -67,3 +67,15 @@ test('存檔送到一半被關掉也送完；只有自己的身分才自動存',
  const app=fs.readFileSync('src/app.js','utf8'),site=fs.readFileSync('src/snow.js','utf8');assert.match(app,/body\.op==='snowSave'&&new TextEncoder\(\)\.encode\(text\)\.length<60000\?await post\(\{keepalive:true\}\)\.catch\(\(\)=>post\(\)\)/);assert.match(app,/ids:\{player:session\?\.playerId/);
  assert.match(site,/context\(\)\.ids\?\.\[S\.kind\]===S\.who/);assert.match(site,/visibilitychange[^\n]*away\(\)/);assert.match(site,/addEventListener\('pagehide',away\)/);
 });
+
+test('雪人被砸的通知：不在雪地頁面就先過去，再打開堆雪；過了下雪的日子不動',async()=>{
+ const app=fs.readFileSync('src/app.js','utf8'),from=app.indexOf('async function openSnowRepair(){'),code=app.slice(from,app.indexOf('// 點過我歌的玩家：這個主播台',from));
+ const run=async o=>{const log=[],box={snowSeason:()=>o.season!==false,snowContext:()=>({on:!!o.on}),isAdmin:()=>!!o.admin,render:()=>log.push('render'),go:async r=>log.push('go '+r),syncSnow:()=>log.push('sync'),snowReady:null,snowSite:{repair:async()=>log.push('repair')},tab:'songs',queueHistory:true,selectedPlayer:'x'};await vm.runInNewContext(code+';openSnowRepair()',box);return {log,tab:box.tab};};
+ assert.deepEqual((await run({on:true})).log,['sync','repair']);assert.deepEqual((await run({})).log,['go center','sync','repair']);
+ const a=await run({admin:true});assert.deepEqual(a.log,['render','sync','repair']);assert.equal(a.tab,'queue');assert.deepEqual((await run({season:false})).log,[]);
+});
+test('雪人被砸的通知：只在掉雪時發、10 分鐘一則、別的主播的不給總裁、沒有英文',()=>{
+ const sql=fs.readFileSync('supabase/migrations/202612280016_snow_hit_notice.sql','utf8'),bodies=[...sql.matchAll(/'⛄[^;]*?！'/g)].join('');
+ assert.ok(bodies.includes('趕快來補雪'));assert.doesNotMatch(bodies.replace(/p\.tell_\w+|\bwho\b|\bwhen\b|\bthen\b|\belse\b|\bp\b/g,''),/[a-z]{3}/i);
+ assert.match(sql,/told_at\+interval '10 minutes'/);assert.match(sql,/'snow:'\|\|target/);assert.match(sql,/NEW\.streamer_id=''papa'' or coalesce\(NEW\.entity_id,''''\) not like ''snow:%''/);
+});
