@@ -99,12 +99,16 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs button{min-height:42px;padding:0 14px;border-radius:99px;color:var(--title);font-weight:700}
 .tabs button[aria-selected=true]{background:var(--acc);color:var(--on)}
+@media(max-width:430px){.bar{padding-left:8px;gap:4px}.tabs{gap:2px}.tabs button{padding:0 9px;font-size:14.5px}}
 .all{position:relative;flex:1;min-height:0}
 .all>canvas{position:absolute;inset:0;width:100%;height:100%}
 .row{position:absolute;inset:0;display:flex;align-items:flex-end;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;outline-offset:-3px}
 .one{position:relative;flex:none;width:var(--w);height:100%;scroll-snap-align:center}
 .one canvas{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
 .one .man{left:50%;width:var(--m);margin-left:calc(var(--m) / -2);pointer-events:none}
+.one .over{z-index:1}
+.one .flat{display:flex;align-items:center}
+.past{pointer-events:auto;min-height:36px;padding:0 14px;border-radius:99px;background:var(--acc);color:var(--on);font-size:13.5px;font-weight:800;box-shadow:0 3px 12px rgba(10,16,44,.3);touch-action:manipulation}
 .one .hold{position:absolute;inset:0 0 66px;width:100%;border-radius:18px;outline-offset:-3px}
 .one .like{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-height:44px;padding:0 15px;font-size:15px;background:#fff;color:#22345c;border-color:#b9c9e6}
 .like .heart{width:18px;height:18px}
@@ -124,8 +128,12 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .btns>button{flex:1;min-height:46px;padding:0 10px;border-radius:99px;border:1px solid var(--line);color:var(--title);font-weight:700}
 .btns>button.go{border:0;color:var(--on)}
 .board{flex:1;min-height:0;overflow-y:auto;padding:0 14px 6px}
+.vers{display:flex;gap:6px;overflow-x:auto;padding:0 6px 10px;scrollbar-width:thin}
+.vers .chip{flex:none}
+.vers .chip[aria-pressed=true]{background:var(--acc);color:var(--on)}
 .duo{display:flex;justify-content:center;gap:12px}
-.duo figure{margin:0;text-align:center;font-size:14px;line-height:1.45}
+.duo .killer{position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:calc(100% - 12px);padding:4px 11px;border-radius:99px;background:#d8344f;color:#fff;font-size:13.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duo figure{position:relative;margin:0;text-align:center;font-size:14px;line-height:1.45}
 .duo canvas{display:block;border-radius:18px}
 .duo figcaption{padding-top:6px}
 .duo b{display:block;color:var(--title);font-size:16px}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
-import {cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold} from '../src/snow-work.js';
+import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold} from '../src/snow-work.js';
 import {snowGain,snowTheme,sameWork,unsaved,pickAuto} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
@@ -120,10 +120,28 @@ test('砸的下數：大顆一次算好幾下、夠掉一塊就馬上送；雪�
 });
 test('被砸之前的樣子：掉雪那一刻才留、只能看、按了才拿，存檔規則沒動',()=>{
  const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290001_snow_soft_molds.sql','utf8');
- assert.match(sql,/whole=case when fell>0 then coalesce\(p\.whole,old/);assert.doesNotMatch(sql,/function public\.papa_snow_save/,'存檔的規則不動');assert.match(sql,/set work=null,whole=null,words=''/);assert.match(site,/page:100000/);
+ assert.match(sql,/whole=case when fell>0 then coalesce\(p\.whole,old/);assert.doesNotMatch(sql,/function public\.papa_snow_save/,'存檔的規則不動');assert.match(sql,/set work=null,whole=null,words=''/);assert.match(site,/page:v\?90000\+v:100000/);
  const i=site.indexOf(' async function before(p){'),body=site.slice(i,site.indexOf('\n }',i));assert.doesNotMatch(body,/recall|snow\.load|put\('album/,'看而已，不會放回雪地');assert.doesNotMatch(body,/innerHTML/);
 });
 test('掉了一塊只換雪人：手上滾到一半的大雪球不會不見',t=>{
  let now=0;t.mock.method(performance,'now',()=>now);const W=(...p)=>cleanWork({v:3,p}),f=createFight({size:()=>({W:390,H:700}),gy:()=>650,dig(){},heap(){},puff(){},theme:()=>({dark:true}),sound(){},reduce:false,on:{}});
  f.set(W(['b',-1,0,-54,60],['b',0,0,-140,44]));for(let i=0;i<60;i++){now+=17;f.step(1/60);}f.down(f.state().rest[0][0],640,1);for(let i=0;i<60;i++){now+=17;f.move(40+(i%12)*12,660,1);f.step(1/60);}const r=f.state().held.r;assert.ok(r>20);f.swap(W(['b',-1,0,-54,60]),'掉了 1 個形狀！');assert.equal(f.state().held.r,r);assert.equal(f.target().p.length,1);
+});
+test('被砸光的人留著：位子空著、留言還在，每一版生前的樣貌都收好、不會自動清掉',()=>{
+ const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290012_snow_past.sql','utf8'),back=fs.readFileSync('ops/snow-past-rollback-20261229.sql','utf8');
+ for(const k of ['work jsonb','words text','saved_at timestamptz','gone_at timestamptz','by_id bigint','hits integer'])assert.ok(sql.includes(' '+k),k);
+ assert.match(sql,/before update of whole on public\.papa_snow_people for each row\s+when \(new\.work is null and new\.whole is not null\)/);assert.doesNotMatch(sql,/delete from|function public\.papa_snow_save|function public\.papa_snow_hit\(/,'不刪、存檔和砸的規則不動');
+ assert.match(sql,/enable row level security/);assert.match(sql,/revoke all on public\.papa_snow_past from public,anon,authenticated/);assert.equal(sql.match(/p\.work is not null or p\.gone_at is not null/g).length,5);
+ for(const n of ['papa_snow_card(','papa_snow_home(','papa_snow_all(','papa_snow_rank(','papa_snow_hitters(','papa_snow_take_down('])assert.ok(back.includes('function public.'+n),n);
+ assert.match(site,/filter\(p=>p\.w\|\|p\.gone\)/);assert.match(site,/snow\.guest\(q\?\.w\|\|null,hollow\(q\)\)/);assert.match(site,/生前的樣貌/);assert.doesNotMatch(site,/'被砸之前'|>原本的樣子</);assert.match(site,/'兇手：'\+\(x\?\.by\|\|'查不到'\)/);assert.match(sql,/order by h\.last_at desc limit 1\),new\.saved_at/,'兇手＝最後動手的人');
+});
+test('攻擊最多：走原本那一支、只算有紀錄的；空的雪人不能砸、換下一個人會跳過',()=>{
+ const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290012_snow_past.sql','utf8');
+ assert.match(site,/\['top','攻擊最多'\]/);assert.match(site,/top\?\{board:'made',page:50000\+page\}/);assert.match(sql,/board='made' and requested_page>50000 then return papa_snow_rank_hits\(requested_space,viewer,requested_page-50000\)/);
+ assert.match(sql,/revoke all on function public\.papa_snow_keep_past\(\),public\.papa_snow_rank_hits\(text,bigint,integer\) from public,anon,authenticated/);
+ assert.match(site,/find\(p=>p\.w&&p\.id!==S\.me\?\.id\)/);assert.match(site,/p\?\.w\?fight\(p\):say/);
+});
+test('空的雪人畫得出來：虛線加問號，大小算得到',()=>{
+ assert.ok(fitWork(null,250,230)>1);assert.equal(fitWork(null,46,900),.5);const did=[];const g=new Proxy({},{get:(o,k)=>k in o?o[k]:(...a)=>{did.push([k,...a]);},set:(o,k,v)=>{o[k]=v;return true;}});
+ drawGhost(g,{x:10,y:20,k:1,dark:false});assert.ok(did.some(q=>q[0]==='setLineDash'&&q[1].length===2));assert.ok(did.some(q=>q[0]==='fillText'&&q[1]==='？'));assert.equal(did.filter(q=>q[0]==='save').length,did.filter(q=>q[0]==='restore').length);
 });

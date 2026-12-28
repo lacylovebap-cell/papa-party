@@ -1,5 +1,5 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.12';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.13';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
@@ -107,4 +107,13 @@ export const ballKg=ps=>ps.reduce((s,p)=>s+(p.t==='b'?Math.PI*p.r*p.r/100:0),0);
 export const isMold=p=>p.t==='s'&&p.items.some(i=>i.t==='s'),kgOf=w=>Math.round(ballKg(w.p)),sizeOf=w=>Math.round(w.p.reduce((s,p)=>s+weigh(p),0));
 // hop：被打到的時候帽子跳一下。
 export function drawWork(g,w,{x,y,k=1,t=9,dark=true,D=2,hop=0}={}){const b=workBox(w);g.save();g.translate(x,y);g.scale(k,k);g.translate(-(b.x+b.w/2),0);for(const p of w.p){const up=hop&&p.t==='a'&&PART[p.id].slot==='hat';if(up)g.translate(0,-hop);paint(g,p,{t,dark,D:Math.min(3,Math.max(.5,k*D))});if(up)g.translate(0,hop);}g.restore();return b;}
-export const fitWork=(w,maxW,maxH)=>{const b=workBox(w);return Math.min(maxH/b.h,maxW/b.w);};
+export const fitWork=(w,maxW,maxH)=>{const b=w?workBox(w):GHOST;return Math.min(maxH/b.h,maxW/b.w);};
+// 被砸光的雪人：虛線的輪廓加一個問號，腳邊剩一點碎雪。
+export const GHOST={x:-46,y:-146,w:92,h:146};
+export function drawGhost(g,{x,y,k=1,dark=true}={}){
+ const c=dark?'rgba(236,243,255,.92)':'#4f70ad',up=-Math.PI/2;g.save();g.translate(x,y);g.scale(k,k);g.beginPath();g.arc(0,-46,46,up+.504,up-.504+TAU);g.arc(0,-112,34,Math.PI/2+.713,Math.PI/2-.713+TAU);g.closePath();
+ g.fillStyle=dark?'rgba(255,255,255,.12)':'rgba(255,255,255,.62)';g.fill();g.setLineDash([8,7]);g.lineCap='round';g.lineJoin='round';g.lineWidth=3;g.strokeStyle=c;g.stroke();g.setLineDash([]);
+ g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';g.font='800 56px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';g.fillText('？',0,-45);
+ for(const [a,b,r] of [[-58,-3,6],[-47,-2,4],[55,-3,7],[66,-1,4]]){g.beginPath();g.arc(a,b,r,0,TAU);g.fillStyle='#f4f8ff';g.fill();g.lineWidth=1;g.strokeStyle='rgba(120,146,196,.6)';g.stroke();}
+ g.restore();
+}

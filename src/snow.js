@@ -2,19 +2,19 @@
 // 堆、畫、丟都在自己的裝置上算；只有打開頁面、存檔、按讚、砸完停手、看全部和排行榜才跟伺服器拿資料。
 // 12.28-SNOW.8 怕怕：堆了要強制存檔。離開堆雪、切走 App、換頁都自動存好放到主頁；以前堆了沒存的，下次打開自動存好；要自己選或沒登入的，離開前叫他存。
 // 畫面放在 shadow root 裡，樣式跟網站其他地方互不影響；名字和留言一律用 textContent。
-import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.12';
-import {PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.12';
-import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.12';
-import {POWER} from './snow-fight.js?v=12.29-SNOW.12';
-import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.12';
-import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.12';
+import {PARTS,drawIcon,mix} from './snow-man.js?v=12.29-SNOW.13';
+import {GHOST,drawGhost,PAL,PALNAME,SHAPES,LIMIT,drawShape,cleanWork,stack,drawWork,workBox,fitWork,kgOf,sizeOf,isMold} from './snow-work.js?v=12.29-SNOW.13';
+import {createSnow,stripGround,scenery} from './snow-field.js?v=12.29-SNOW.13';
+import {POWER} from './snow-fight.js?v=12.29-SNOW.13';
+import {GUIDE,playGuide} from './snow-guide.js?v=12.29-SNOW.13';
+import {SNOW_CSS,PAGE_CSS} from './snow-style.js?v=12.29-SNOW.13';
 
 const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',HEART='<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11.200-8.500 11.200z"/></svg>';
 const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" data-n="stage"><canvas class="sky" data-n="sky" aria-hidden="true"></canvas><canvas class="snow" data-n="snow" aria-label="雪地：左右拖動可以滾雪球"></canvas>'
- +'<div class="stand" data-n="stand" hidden><div class="over"><span class="say" data-n="words"></span><div class="plate"><span class="tag" data-n="owner"></span><button type="button" class="tag" data-n="like"></button><button type="button" class="tag" data-n="hits"></button><button type="button" class="tag" data-n="was" hidden>原本的樣子</button></div><small class="drop" data-n="drop" hidden></small></div><button type="button" class="body" data-n="body"></button></div>'
+ +'<div class="stand" data-n="stand" hidden><div class="over"><span class="say" data-n="words"></span><div class="plate"><span class="tag" data-n="owner"></span><button type="button" class="tag" data-n="like"></button><button type="button" class="tag" data-n="hits"></button><button type="button" class="tag" data-n="was" hidden>生前的樣貌</button></div><small class="drop" data-n="drop" hidden></small></div><button type="button" class="body" data-n="body"></button></div>'
  +'<div class="band" data-n="band"></div><div class="cam" data-n="cam" role="toolbar" aria-label="看雪地"><button type="button" class="round" data-z="in" aria-label="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="round" data-z="out" aria-label="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" class="chip" data-z="all">看全身</button></div><p class="tip" data-n="tip" hidden></p>'
  +'<div class="deck tools-deck" data-n="deck" role="toolbar" aria-label="堆雪工具"><div class="tools" data-n="tools"></div><div class="acts"><button type="button" class="chip" data-n="undo">上一步</button><button type="button" class="chip" data-go="all">看全部</button><button type="button" class="round" data-sound></button><span class="gap"></span><button type="button" class="go" data-n="save">存檔</button><button type="button" class="round" data-go="rest" aria-label="收起來">'+X+'</button></div><div class="opts row1" data-n="row1"></div><div class="opts row2" data-n="row2" hidden></div></div>'
- +'<div class="deck ring" data-n="ring" role="toolbar" aria-label="打雪仗"><div class="acts"><p><b data-n="foe"></b><span data-n="tally"></span><small class="rule" data-n="rule">砸滿 500 下會掉一顆雪球</small><small class="rule" data-n="soft" hidden>壓的形狀很脆，雪球掉光後 10 下就掉一個</small></p><button type="button" class="chip" data-n="cheer"></button><button type="button" class="round" data-sound></button><button type="button" class="round" data-go="rest" aria-label="收起來">'+X+'</button></div><div class="opts"><button type="button" class="chip" data-go="next">換下一個人</button><button type="button" class="chip" data-go="was" data-n="foewas" hidden>原本的樣子</button><button type="button" class="chip" data-go="hits">誰砸的</button><button type="button" class="chip" data-go="all">看全部</button><button type="button" class="chip" data-go="build">堆我的</button></div></div>'
+ +'<div class="deck ring" data-n="ring" role="toolbar" aria-label="打雪仗"><div class="acts"><p><b data-n="foe"></b><span data-n="tally"></span><small class="rule" data-n="rule">砸滿 500 下會掉一顆雪球</small><small class="rule" data-n="soft" hidden>壓的形狀很脆，雪球掉光後 10 下就掉一個</small></p><button type="button" class="chip" data-n="cheer"></button><button type="button" class="round" data-sound></button><button type="button" class="round" data-go="rest" aria-label="收起來">'+X+'</button></div><div class="opts"><button type="button" class="chip" data-go="next">換下一個人</button><button type="button" class="chip" data-go="was" data-n="foewas" hidden>生前的樣貌</button><button type="button" class="chip" data-go="hits">誰砸的</button><button type="button" class="chip" data-go="all">看全部</button><button type="button" class="chip" data-go="build">堆我的</button></div></div>'
  +'<p class="hint" data-n="hint" aria-live="polite"></p></div>'
  +'<dialog class="sheet" data-n="sheet"><div class="bar"><div class="tabs" data-n="tabs" role="tablist"></div><h2 data-n="cap" hidden></h2><button type="button" class="round" data-go="shut" aria-label="關閉">'+X+'</button></div>'
  +'<div class="all" data-n="all"><canvas data-n="far" aria-hidden="true"></canvas><div class="row" data-n="row" tabindex="0" aria-label="大家堆的雪"></div><p class="none" data-n="none" hidden></p><button type="button" class="round arrow l" data-n="left" aria-label="往左看"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="round arrow r" data-n="right" aria-label="往右看"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>'
@@ -25,7 +25,7 @@ const HTML='<div class="root" data-n="root" lang="zh-Hant"><div class="stage" da
  +'<p class="toast" data-n="toast" role="status"></p></div>';
 const TIPS={hand:['左右拖，滾出雪球','再滾一顆，拖過去碰到就黏住，歪的也可以','想怎麼黏都行；點一下東西可以轉或拿掉'],pen:'直接畫，沒碰到東西的雪會掉下去',mold:'點哪裡就掉在哪裡。壓的不算公斤，雪球掉光後砸 10 下就掉',erase:'塗掉畫的雪；點一下可以拿走一件',dress:'點一下自動戴好，也可以拖到想放的地方',fight:'抓一顆雪球，在雪上滾大一點再甩，越大越痛'};
 const ICON={hand:'<circle cx="12" cy="15" r="6"/><circle cx="12" cy="6.500" r="3.500"/>',pen:'<path d="M4 20c3 0 4.500-1 4.500-3.200A2.600 2.600 0 0 0 5.900 14C4 14 4 16 4 20z"/><path d="M8.500 15.500L19.500 4.500M10.500 17.500L20.500 6"/>',mold:'<path d="M12 20S4 15 4 9.300A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.300C20 15 12 20 12 20z"/>',erase:'<path d="M9 19l-5-5a1.500 1.500 0 0 1 0-2l7.500-7.500a1.500 1.500 0 0 1 2 0l5.500 5.500a1.500 1.500 0 0 1 0 2L12 19zM8 8.500l7 7M9 19h11"/>',dress:'<path d="M5 15a7 7 0 0 1 14 0"/><path d="M4 15h16v4H4z"/><circle cx="12" cy="6" r="2"/>'};
-const TOOLS=[['hand','堆雪'],['pen','畫雪'],['mold','壓形狀'],['erase','擦掉'],['dress','配件']],TABS=[['all','大家的雪'],['made','堆最多'],['likes','最多讚']];
+const TOOLS=[['hand','堆雪'],['pen','畫雪'],['mold','壓形狀'],['erase','擦掉'],['dress','配件']],TABS=[['all','大家的雪'],['made','堆最多'],['likes','最多讚'],['top','攻擊最多']];
 const n0=v=>Math.round(Number(v)||0).toLocaleString('zh-TW'),short=s=>[...String(s||'').replace(/\s+/g,' ').trim()].slice(0,LIMIT.words).join('');
 const lum=h=>{const n=parseInt(h.slice(1),16);return [n>>16,n>>8&255,n&255].map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);},ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 // 主播主題 → 這裡用的顏色。按鈕底色跟卡片太接近（例如深色主題配純藍）就調亮或調暗一點，字才看得清楚。
@@ -62,8 +62,10 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  const get=k=>{try{return JSON.parse(window.localStorage.getItem('pa-snow-'+k)||'null');}catch{return null;}},put=(k,v)=>{try{v==null?window.localStorage.removeItem('pa-snow-'+k):window.localStorage.setItem('pa-snow-'+k,JSON.stringify(v));}catch{}};
  const seen=k=>!!get('seen')?.[k],see=k=>put('seen',{...get('seen'),[k]:1});
  const call=(op,data={})=>api({op,...data,...(S.kind==='streamer'?{management:true}:S.kind==='player'?{playerSession:true}:{})});
- const card=c=>c&&{...c,id:Number(c.id),raw:c.w,w:c.w?cleanWork(c.w):null,name:String(c.name||'玩家'),words:short(c.words)};
+ const card=c=>c&&{...c,id:Number(c.id),raw:c.w,w:c.w?cleanWork(c.w):null,gone:!!c.gone&&!c.w,past:Number(c.past)||0,name:String(c.name||'玩家'),words:short(c.words)};
  const say=(()=>{let k;return x=>{const t=$?.('toast');if(!t||host.hidden)return toast(x);t.textContent=x;try{if(t.hidePopover){t.setAttribute('popover','manual');if(t.matches(':popover-open'))t.hidePopover();t.showPopover();}}catch{}clearTimeout(k);k=setTimeout(()=>{t.textContent='';try{t.hidePopover?.();}catch{}},2400);};})();
+ // 被砸光了還沒重新堆；looks＝看得到生前的樣貌（這一個被砸過，或以前有被砸光的）；built＝堆過幾個。
+ const hollow=p=>!!p?.gone&&!p.w,looks=p=>!!(p?.was||p?.past>0),built=p=>Math.max(Number(p.made)||0,(p.past||0)+(p.w?1:0));
  const theme=()=>colors,subject=()=>S.mine?S.me:S.host,needLogin=text=>{if(S.kind)return false;say(text);context().login?.();return true;};
 
  // ── 聲音：沙沙的踩雪聲直接用程式做，不用下載。預設開，自己按掉才關，會記住。
@@ -106,19 +108,19 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
 
  // ── 站在底下的那個雪人和名字
  function showStand(){
-  const own=S.mine||!S.host?.w,draft=own&&snow.draft()&&snow.any();snow.guest(draft?null:subject()?.w||null);plate(draft);
+  const own=S.mine||!S.host?.w&&!hollow(S.host),draft=own&&snow.draft()&&snow.any(),q=draft?null:subject();snow.guest(q?.w||null,hollow(q));plate(draft);
   const k=S.mine||!S.host?.w?'build':'fight';$('tip').hidden=seen(k);$('tip').textContent=k==='build'?'左右拖拖看，雪可以直接堆':'左右拖雪，滾一顆砸它';place(true);
  }
  const likeHtml=p=>HEART+n0(p.likes),likeLabel=p=>p.name+'有 '+p.likes+' 個讚';
  // 被砸掉的雪：雪球 500 下一塊、公斤一起扣；壓的形狀 10 下一個。
- const dropLine=p=>p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪，扣了 '+n0(p.lost_kg)+' 公斤':'';
+ const dropLine=p=>hollow(p)?'雪人被砸光了'+(p.lost_kg?'，一共扣了 '+n0(p.lost_kg)+' 公斤':''):p?.lost_n?'被砸掉 '+n0(p.lost_n)+' 塊雪，扣了 '+n0(p.lost_kg)+' 公斤':'';
  const molds=w=>(w?.p||[]).filter(isMold).length;
  const oneBall=p=>(p?.w?.p||[]).filter(q=>q.t==='b').length===1;
  // 在還沒有雪人的主播頁堆：底下站的是自己剛堆好的，名字、讚也要是自己的。
  const standing=()=>subject()||(snow?.any()&&!snow.draft()?S.me:null);
  function plate(draft=false){
-  const p=mode==='fight'?foe:standing();$('owner').textContent=draft||!p?(S.kind?'還沒存檔':'還沒存檔，登入就會存'):p.name+'堆的';$('words').textContent=p?.words||'';$('words').hidden=draft||!p?.words;for(const k of ['like','hits','was'])$(k).hidden=draft||!p;if(!p)return;
-  $('like').innerHTML=likeHtml(p);$('like').setAttribute('aria-pressed',!!p.liked);$('like').setAttribute('aria-label',likeLabel(p));$('hits').textContent='被砸 '+n0(p.hits);$('hits').hidden=draft||!p.hits;$('drop').textContent=dropLine(p);$('drop').hidden=draft||!p.lost_n;$('was').hidden=draft||!p.was;$('body').setAttribute('aria-label',S.mine||draft||p===S.me?'繼續堆':'拿雪球砸'+p.name+'的雪人');
+  const p=mode==='fight'?foe:standing();$('owner').textContent=draft||!p?(S.kind?'還沒存檔':'還沒存檔，登入就會存'):p.name+(hollow(p)?'的雪人':'堆的');$('words').textContent=p?.words||'';$('words').hidden=draft||!p?.words;for(const k of ['like','hits','was'])$(k).hidden=draft||!p;if(!p)return;
+  $('like').innerHTML=likeHtml(p);$('like').setAttribute('aria-pressed',!!p.liked);$('like').setAttribute('aria-label',likeLabel(p));$('hits').textContent='被砸 '+n0(p.hits);$('hits').hidden=draft||!p.hits;$('drop').textContent=dropLine(p);$('drop').hidden=draft||!p.lost_n;$('was').hidden=draft||!looks(p);if(hollow(p))$('like').hidden=true;$('body').setAttribute('aria-label',S.mine||draft||p===S.me?hollow(p)?'重新堆一個':'繼續堆':hollow(p)?'看'+p.name+'的雪人生前的樣貌':'拿雪球砸'+p.name+'的雪人');
  }
  function place(force){const b=$('stand'),s=snow?.stand();if(!s){if(!b.hidden){b.hidden=true;seat='';}return;}const k=[s.x,s.w,s.h,(s.sink||0)>.5?1:0].map(Math.round).join();if(k===seat&&!force)return;seat=k;b.hidden=false;const w=Math.max(60,s.w);Object.assign(b.style,{left:s.x-w/2+'px',width:w+'px',height:Math.max(40,(s.h-44)*((s.sink||0)>.5?.32:1))+'px'});b.classList.toggle('sunk',(s.sink||0)>.5);}
  // 往下捲時雪人先縮進雪裡，不擋內容；待播頁一直只露出頭，不擋歌單。
@@ -205,7 +207,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  const dots=on=>PAL.map((c,i)=>'<button type="button" class="dot" data-c="'+i+'" style="--c:'+c+'" aria-label="'+PALNAME[i]+'" aria-pressed="'+(i===on)+'"></button>').join(''),pens=on=>['細','中','粗'].map((n,i)=>'<button type="button" class="pen" data-s="'+i+'" style="--d:'+[7,13,21][i]+'px" aria-label="'+n+'" aria-pressed="'+(i===on)+'"></button>').join('');
  function options(){
   const k=snow.tool(),{color,size,mold}=snow.ink(),a=$('row1'),b=$('row2'),keep=b.dataset.k===k?b.scrollLeft:0;b.hidden=k!=='mold'&&k!=='dress';b.dataset.k=k;
-  if(k==='hand')a.innerHTML='<button type="button" class="chip" data-do="auto">幫我堆一個</button><button type="button" class="chip" data-do="storm">下大雪</button>'+(S.me?.raw&&S.me.w?'<button type="button" class="chip" data-do="recall">叫回存好的</button>':'')+(S.me?.was?'<button type="button" class="chip" data-do="was">看原本的樣子</button>':'')+'<button type="button" class="chip" data-do="clear">清空</button>';
+  if(k==='hand')a.innerHTML='<button type="button" class="chip" data-do="auto">幫我堆一個</button><button type="button" class="chip" data-do="storm">下大雪</button>'+(S.me?.raw&&S.me.w?'<button type="button" class="chip" data-do="recall">叫回存好的</button>':'')+(looks(S.me)?'<button type="button" class="chip" data-do="was">看生前的樣貌</button>':'')+'<button type="button" class="chip" data-do="clear">清空</button>';
   if(k==='pen')a.innerHTML=pens(size)+'<hr>'+dots(color);if(k==='erase')a.innerHTML=pens(size)+'<hr><button type="button" class="chip" data-do="clear">清空</button>';
   if(k==='mold'){a.innerHTML=pens(size)+'<hr>'+dots(color);b.innerHTML=SHAPES.map(([id,n])=>'<button type="button" class="part" data-m="'+id+'" aria-pressed="'+(id===mold)+'"><canvas width="80" height="80"></canvas>'+n+'</button>').join('');for(const x of b.children){const g=x.firstChild.getContext('2d');g.translate(40,68);drawShape(g,x.dataset.m,28,PAL[color],false);}}
   if(k==='dress'){const c=snow.hue();a.innerHTML=dots(c);b.innerHTML=PARTS.map(p=>'<button type="button" class="part" data-p="'+p.id+'"><canvas width="80" height="80"></canvas>'+p.name+'</button>').join('');for(const x of b.children)drawIcon(x.firstChild.getContext('2d'),x.dataset.p,80,PAL[c]);}
@@ -224,17 +226,17 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   return !n?'只剩畫的雪，砸不掉':(w?.h?'有「幫我堆一個」的雪，砸滿 500 下整個雪人不見':some)+'，再 '+n0(n-toward(p)%n)+' 下';};
  // ── 打雪仗：手停下來才一起送出幾下（大顆的一次算好幾下，見 snow-fight.js 的 POWER）
  let waiting=0,sendTimer=0;
- function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 下'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 下':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');$('soft').hidden=!molds(foe.w)||need(foe.w)===10||!!foe.w?.h;$('foewas').hidden=!foe.was;}
+ function tally(){$('foe').textContent=foe.name+'堆的';$('cheer').innerHTML=likeHtml(foe);$('cheer').setAttribute('aria-pressed',!!foe.liked);$('cheer').setAttribute('aria-label',likeLabel(foe));$('tally').textContent='被砸 '+n0(foe.hits)+' 下'+(foe.mine?'，你砸了 '+n0(foe.mine)+' 下':'');$('rule').textContent=nextFall(foe)+(foe.lost_n?'・已經被砸掉 '+n0(foe.lost_n)+' 塊、扣 '+n0(foe.lost_kg)+' 公斤':'');$('soft').hidden=!molds(foe.w)||need(foe.w)===10||!!foe.w?.h;$('foewas').hidden=!looks(foe);}
  function struck(p=1){const n=need(foe.w),t=n?toward(foe)+p:0;foe.toward=n?t%n:0;foe.hits+=p;foe.mine=(foe.mine||0)+p;$('hint').textContent='';tally();plate();if(!S.kind){if(!loginHint){loginHint=true;say('登入後才會記下你砸了幾下');}return;}waiting+=p;clearTimeout(sendTimer);waiting>=40||n&&t>=n?flush():sendTimer=setTimeout(flush,2500);}
  function flush(){clearTimeout(sendTimer);if(!waiting||!foe)return;const n=Math.min(60,waiting),p=foe;waiting=0;p.out=(p.out||0)+n;call('snowHit',{id:p.id,times:n}).finally(()=>{p.out-=n;}).then(r=>{if(r.hits<(p.top||0))return;p.top=r.hits;const more=(foe===p?waiting:0)+p.out;p.hits=r.hits+more;p.mine=r.mine+more;
    // 掉了雪：雪球 500 下一塊（公斤也扣掉）、壓的形狀 10 下一個，畫面換成掉了之後的樣子。晚到的舊回答不用。
    if(r.lost_n!=null){p.lost_n=r.lost_n;p.lost_kg=r.lost_kg;}if(r.lost>0)p.was=true;
-   if(r.gone){p.raw=null;p.w=null;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));say(p.name+'的雪人被砸到不見了！');if(mode==='fight'&&foe===p){rest();return;}}
+   if(r.gone){p.raw=null;p.w=null;p.gone=true;p.was=false;p.past=(p.past||0)+1;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));say(p.name+'的雪人被砸到不見了！');if(mode==='fight'&&foe===p){rest();return;}}
    else if(r.lost>0&&r.w){const w=cleanWork(r.w);if(w){p.raw=r.w;p.w=w;p.kg=Math.max(0,(p.kg||0)-(r.kg_lost||0));const m=r.molds||0,b=r.lost-m;if(mode==='fight'&&foe===p)snow.refoe(w,m?'掉了 '+m+' 個形狀！':'');if(b)say('砸掉'+(b>1?' '+b+' 塊':'一塊')+'雪了！'+p.name+'要自己補回來');}}
    {const n=need(p.w),t=Number.isFinite(r.toward)?r.toward+more:r.hits%500+more;p.toward=n?Math.min(t,n-1):0;}
-   if(mode==='fight'&&foe===p){tally();if(r.lost>0)plate();}}).catch(e=>{if(mode==='fight')say(e.message||'剛剛那幾下沒記到');});}
+   if(mode==='fight'&&foe===p){tally();if(r.lost>0)plate();}}).catch(e=>{const x=e?.message||'';if(mode==='fight')say(x||'剛剛那幾下沒記到');if(/不在了/.test(x)){if(mode==='fight'&&foe===p)rest();load(true);}});}
  async function nextFoe(){flush();let list=G.rows,i=list.findIndex(p=>p.id===foe.id);if(i<0){await fetchAll({focus:foe.id});list=G.rows;i=list.findIndex(p=>p.id===foe.id);}
-  for(let k=0;k<2;k++){const next=list.slice(i+1).find(p=>p.id!==S.me?.id);if(next)return fight(next);if(k)break;await fetchAll({page:G.page<G.pages?G.page+1:1});list=G.rows;i=-1;}say('目前只有這一個可以砸');}
+  for(let k=0;k<2;k++){const next=list.slice(i+1).find(p=>p.w&&p.id!==S.me?.id);if(next)return fight(next);if(k)break;await fetchAll({page:G.page<G.pages?G.page+1:1});list=G.rows;i=-1;}say('目前只有這一個可以砸');}
 
  // ── 按讚：一個人對同一個作品按一次，再按一次收回；自己的不能按
  async function like(p,b){
@@ -246,11 +248,11 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
 
  // ── 大視窗：大家的雪／堆最多／最多讚／存檔／誰砸的
  let view='',focusOn=null,ask=0;const G={rows:[],page:1,pages:1,total:0},sheetOpen=()=>!!$?.('sheet')?.open,shut=()=>{view='';if(sheetOpen())$('sheet').close();};
- async function fetchAll(o){const r=await call('snowAll',o);Object.assign(G,{rows:(r.rows||[]).map(card).filter(p=>p.w).map(p=>p.id===S.me?.id&&S.me.w?S.me:p.id===S.host?.id?Object.assign(S.host,p):p.id===foe?.id?Object.assign(foe,p):p),page:r.page,pages:r.pages,total:r.total});return G;}
+ async function fetchAll(o){const r=await call('snowAll',o);Object.assign(G,{rows:(r.rows||[]).map(card).filter(p=>p.w||p.gone).map(p=>p.id===S.me?.id&&S.me.w?S.me:p.id===S.host?.id?Object.assign(S.host,p):p.id===foe?.id?Object.assign(foe,p):p),page:r.page,pages:r.pages,total:r.total});return G;}
  function show(v,arg){
-  const tab=TABS.some(t=>t[0]===v);view=v;flush();$('sheet').classList.toggle('small',v==='save'||v==='hits'||v==='was');$('tabs').hidden=!tab;$('cap').hidden=tab;$('all').hidden=v!=='all';$('board').hidden=!['made','likes','hits','was'].includes(v);$('keep').hidden=v!=='save';$('foot').hidden=v==='save';$('turn').hidden=true;
-  $('tabs').innerHTML=TABS.map(([k,n])=>'<button type="button" role="tab" data-v="'+k+'" aria-selected="'+(k===v)+'">'+n+'</button>').join('');$('sheet').setAttribute('aria-label',tab?TABS.find(t=>t[0]===v)[1]:v==='save'?'存檔':v==='was'?'原本的樣子':'誰砸的');if(!sheetOpen())$('sheet').showModal();
-  if(v==='all')gallery(arg||{});if(v==='made'||v==='likes')board(1);if(v==='hits')blame(arg,1);if(v==='was')before(arg);if(v==='save')keep();
+  const tab=TABS.some(t=>t[0]===v);view=v;flush();$('sheet').classList.toggle('small',v==='save'||v==='hits'||v==='was');$('tabs').hidden=!tab;$('cap').hidden=tab;$('all').hidden=v!=='all';$('board').hidden=!['made','likes','top','hits','was'].includes(v);$('keep').hidden=v!=='save';$('foot').hidden=v==='save';$('turn').hidden=true;
+  $('tabs').innerHTML=TABS.map(([k,n])=>'<button type="button" role="tab" data-v="'+k+'" aria-selected="'+(k===v)+'">'+n+'</button>').join('');$('sheet').setAttribute('aria-label',tab?TABS.find(t=>t[0]===v)[1]:v==='save'?'存檔':v==='was'?'生前的樣貌':'誰砸的');if(!sheetOpen())$('sheet').showModal();
+  if(v==='all')gallery(arg||{});if(v==='made'||v==='likes'||v==='top')board(1);if(v==='hits')blame(arg,1);if(v==='was')before(arg);if(v==='save')keep();
  }
  const badge=p=>{const b=el('b','who-is',p.name),t=p.me||p.id===S.me?.id?'我':p.kind==='streamer'?'主播':'';if(t)b.append(el('em','',t));return b;};
  // 頁碼可以直接打字跳過去（按 Enter 也可以）。
@@ -265,51 +267,68 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
  }
  function paintFar(){const box=$('all').getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),far=$('far');if(!box.width||!box.height)return box;far.width=box.width*d;far.height=Math.round(box.height)*d;far.getContext('2d').drawImage(scenery(Math.round(box.width),Math.round(box.height),d,colors),0,0);return box;}
  function rowOf(pick){
-  const list=G.rows,row=$('row'),box=paintFar(),h=Math.round(box.height),d=Math.min(2,window.devicePixelRatio||1),deep=Math.max(84,Math.round(h*.22)),tall=Math.min(230,h-deep-104);if(!h)return;
+  const list=G.rows,row=$('row'),box=paintFar(),h=Math.round(box.height),d=Math.min(2,window.devicePixelRatio||1),deep=Math.max(84,Math.round(h*.22)),low=h<330;if(!h)return;
+  // 頭上要放得下：看生前的樣貌、留言、名字、被砸光了；畫面很矮（手機橫放）就排成一排。
+  const tall=q=>Math.max(44,Math.min(230,h-deep-(low&&looks(q)?56:104+(looks(q)?44:0)+(q.w?0:30))));
   const pen=doc.createElement('canvas').getContext('2d');pen.font='700 14.5px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-  const size=list.map(q=>{const k=Math.min(1.35,fitWork(q.w,250,tall)),b=workBox(q.w);return {k,b,w:Math.max(124,Math.round(pen.measureText(q.words||'').width+42),Math.round(pen.measureText(q.name).width+84),Math.round(b.w*k+22))};}),sum=size.reduce((s,q)=>s+q.w,0),side=Math.max(46,Math.ceil((box.width-sum)/2));let x0=0;const mid=[];
+  const size=list.map(q=>{const k=Math.min(q.w?1.35:1,fitWork(q.w,250,tall(q))),b=q.w?workBox(q.w):GHOST;const say=pen.measureText(q.words||'').width+42,tag=pen.measureText(q.name).width+84;return {k,b,w:Math.max(132,Math.round(low&&looks(q)?say+tag+(q.w?140:230):Math.max(say,tag)),Math.round(b.w*k+22))};}),sum=size.reduce((s,q)=>s+q.w,0),side=Math.max(46,Math.ceil((box.width-sum)/2));let x0=0;const mid=[];
   row.replaceChildren(...[null,...list,null].map((q,i)=>{const s=size[i-1],w=q?s.w:side,e=el('div','one');e.style.setProperty('--w',w+'px');const c=el('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);const y=stripGround(g,x0,w,h,colors,deep)(w/2)+4;mid.push(x0+w/2);x0+=w;e.append(c);if(!q)return e;
-   const m=el('canvas','man'),mw=Math.ceil(s.b.w*s.k+70);e.style.setProperty('--m',mw+'px');m.width=mw*d;m.height=h*d;const z=m.getContext('2d');z.scale(d,d);drawWork(z,q.w,{x:mw/2,y,k:s.k,t:9+i,dark:colors.dark,D:d});
+   const m=el('canvas','man'),mw=Math.ceil(s.b.w*s.k+70);e.style.setProperty('--m',mw+'px');m.width=mw*d;m.height=h*d;const z=m.getContext('2d');z.scale(d,d);q.w?drawWork(z,q.w,{x:mw/2,y,k:s.k,t:9+i,dark:colors.dark,D:d}):drawGhost(z,{x:mw/2,y,k:s.k,dark:colors.dark});
    // 腳邊補一點雪，看起來站在雪裡。
    z.beginPath();z.ellipse(mw/2,y+3,s.b.w*s.k*.46,7,0,0,Math.PI*2);z.fillStyle='#fbfdff';z.fill();
-   const over=el('div','over'),tag=el('span','tag',q.name),t=q.id===S.me?.id?'我':q.kind==='streamer'?'主播':'';if(t)tag.append(el('i','',t));if(q.words)over.append(el('span','say',q.words));over.append(tag);over.style.bottom=h-y+s.b.h*s.k+7+'px';
-   const hold=button('',()=>tell(q,e));hold.className='hold';hold.setAttribute('aria-label',q.name+'堆的雪');const l=button('',()=>like(q,l));l.className='tag like';l.innerHTML=likeHtml(q);l.setAttribute('aria-pressed',!!q.liked);l.setAttribute('aria-label',likeLabel(q)+'，按一下給讚');e.append(m,over,hold,l);return e;}));
+   const over=el('div','over'+(low&&looks(q)?' flat':'')),tag=el('span','tag',q.name),t=q.id===S.me?.id?'我':q.kind==='streamer'?'主播':'';if(t)tag.append(el('i','',t));if(looks(q)){const o=button('看生前的樣貌',()=>show('was',q));o.className='past';over.append(o);}if(q.words)over.append(el('span','say',q.words));over.append(tag);if(!q.w)over.append(el('small','drop','被砸光了'));over.style.bottom=h-y+s.b.h*s.k+7+'px';
+   const hold=button('',()=>tell(q,e));hold.className='hold';hold.setAttribute('aria-label',q.name+(q.w?'堆的雪':'的雪人，被砸光了'));if(!q.w){e.append(m,over,hold);return e;}const l=button('',()=>like(q,l));l.className='tag like';l.innerHTML=likeHtml(q);l.setAttribute('aria-pressed',!!q.liked);l.setAttribute('aria-label',likeLabel(q)+'，按一下給讚');e.append(m,over,hold,l);return e;}));
   row.scrollLeft=mid[pick+1]-box.width/2;
  }
  function tell(p,e,quiet){
-  focusOn=p;$('about').replaceChildren(badge(p),el('small','','堆了 '+n0(p.made)+' 個，共 '+n0(p.kg)+' 公斤；被砸 '+n0(p.hits)+' 下'));if(p.was){const b=button('看原本的樣子',()=>show('was',p));b.className='chip';$('about').append(b);}
-  const mine=p.id===S.me?.id,list=mine?[button('再堆一個',()=>open('build',true),true),button('誰砸我',()=>show('hits',p))]:[button('砸雪球',()=>fight(p),true),button('誰砸的',()=>show('hits',p))];
+  focusOn=p;$('about').replaceChildren(badge(p),el('small','','堆過 '+n0(built(p))+' 個，共 '+n0(p.kg)+' 公斤；被砸 '+n0(p.hits)+' 下'+(p.past?'，被砸光 '+n0(p.past)+' 次':'')));
+  const mine=p.id===S.me?.id,list=!p.w?[...(mine?[button('重新堆一個',()=>open('build'),true)]:[]),button(mine?'誰砸我':'誰砸的',()=>show('hits',p))]:mine?[button('再堆一個',()=>open('build',true),true),button('誰砸我',()=>show('hits',p))]:[button('砸雪球',()=>fight(p),true),button('誰砸的',()=>show('hits',p))];
   if(!mine&&p.slug&&!(S.place==='home'&&p.id===S.host?.id))list.push(button('去主頁',()=>context().visit?.(p.slug)));if(S.boss&&!mine){const b=button('拿掉',async()=>{if(!b.dataset.sure){b.dataset.sure='1';b.textContent='確定拿掉？';return;}b.disabled=true;try{await call('snowTakeDown',{id:p.id});say('拿掉了，他可以再存新的');gallery({page:G.page});}catch(x){b.disabled=false;say(x.message);}});list.push(b);}
   $('btns').replaceChildren(...list);if(!quiet&&e){e.classList.remove('hop');void e.offsetWidth;e.classList.add('hop');tone(420,700,120,.05);}
  }
  const line=(place,p,small,end)=>{const r=el(end.nodeType===1&&end.tagName==='STRONG'?'button':'div','rk'+(p.me?' me':'')),no=el('i','no'+(place<4?' n'+place:''),place),mid=el('span');if(r.tagName==='BUTTON')r.type='button';mid.append(badge(p),el('small','',small));r.append(no,mid,end);return r;};
+ // 攻擊最多：把誰砸到不見（算砸最後一下的人），最近的在前，最多寫三個名字。
+ const killed=list=>{const g=Array.isArray(list)?list:[];return g.length?'把'+g.slice(0,3).map(q=>q.name+(q.n>1?'（'+n0(q.n)+' 次）':'')).join('、')+(g.length>3?'等 '+n0(g.length)+' 人':'')+'砸到不見':'還沒把誰砸到不見';};
+ const RULE={made:'堆一個 100 分，再加重量，1 公斤 1 分。只算自己堆的雪球，壓的形狀和畫的雪不算。',likes:'每個人對一個作品可以按一個讚，換新的可以再按。',top:'一共砸了別人幾下，越大顆算越多下。「砸到不見」算砸最後一下的人。'},UNIT={made:' 分',likes:' 讚',top:' 下'};
  async function board(page){
-  const kind=view,no=++ask,b=$('board'),likes=kind==='likes';b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
-  try{r=await call('snowRank',{board:kind,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!==kind)return;
-  b.replaceChildren(el('p','rule',likes?'每個人對一個作品可以按一個讚，換新的可以再按。':'堆一個 100 分，再加重量，1 公斤 1 分。只算自己堆的雪球，壓的形狀和畫的雪不算。'),...r.rows.map(p=>{const x=line(p.place,p,likes?p.words||'':'堆了 '+n0(p.made)+' 個，共 '+n0(p.kg)+' 公斤',el('strong','',n0(p.score)+(likes?' 讚':' 分')));x.addEventListener('click',()=>p.show?show('all',{focus:Number(p.id)}):lost(p));return x;}));if(!r.rows.length)b.append(el('p','rule',likes?'還沒有人收到讚。':'還沒有人上榜，當第一個吧！'));b.scrollTop=0;pager(r.page,r.pages,board);
-  const m=r.mine,a=$('about');if(!m)a.textContent=likes?S.me?'你還沒收到讚。':'堆一個放上去，就能收讚。':'你還沒上榜，堆一個存起來就會上榜。';else a.replaceChildren(el('b','','你是第 '+n0(m.place)+' 名'),el('small','',m.above?'再 '+n0(m.above.score-m.score+1)+(likes?' 個讚':' 分')+'就超過'+m.above.name:'現在最高的就是你'));
+  const kind=view,no=++ask,b=$('board'),likes=kind==='likes',top=kind==='top';b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
+  // 攻擊最多走同一支：第 50001 頁起就是它的第 1 頁起（資料庫 papa_snow_rank）。
+  try{r=await call('snowRank',top?{board:'made',page:50000+page}:{board:kind,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!==kind)return;
+  const small=p=>top?killed(p.gone):likes?p.words||'':'堆了 '+n0(p.made)+' 個，共 '+n0(p.kg)+' 公斤'+(p.gone?'，現在被砸光了':'');
+  b.replaceChildren(el('p','rule',RULE[kind]),...r.rows.map(p=>{const x=line(p.place,p,small(p),el('strong','',n0(p.score)+UNIT[kind]));x.addEventListener('click',()=>p.show?show('all',{focus:Number(p.id)}):lost(p));return x;}));if(!r.rows.length)b.append(el('p','rule',likes?'還沒有人收到讚。':top?'還沒有人砸過別人。':'還沒有人上榜，當第一個吧！'));b.scrollTop=0;pager(r.page,r.pages,board);
+  const m=r.mine,a=$('about');if(!m)a.textContent=likes?S.me?'你還沒收到讚。':'堆一個放上去，就能收讚。':top?'你還沒砸過別人，去砸一個就會上榜。':'你還沒上榜，堆一個存起來就會上榜。';else a.replaceChildren(el('b','','你是第 '+n0(m.place)+' 名'),el('small','',m.above?'再 '+n0(m.above.score-m.score+1)+(likes?' 個讚':UNIT[kind])+'就超過'+m.above.name:'現在最高的就是你'));
  }
  async function blame(p,page){
   const no=++ask,b=$('board'),own=p.id===S.me?.id;$('cap').textContent=own?'誰砸我':'誰砸了'+p.name;b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r;
   try{r=await call('snowHitters',{id:p.id,page});}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='hits')return;p.hits=r.hits;
   b.replaceChildren(...r.rows.map(q=>{const h=q.me||!q.show?el('span'):button(own?'砸回去':'砸他',()=>chase(Number(q.id)));if(!q.me&&q.show)h.className='hit';return line(q.place,q,'砸了 '+n0(q.n)+' 下',h);}));if(!r.rows.length)b.append(el('p','rule',own?'還沒有人砸你。':'還沒有人砸過，要當第一個嗎？'));b.scrollTop=0;pager(r.page,r.pages,n=>blame(p,n));
-  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 下。雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+'算 '+q[1]+' 下').join('、')+'。雪球每滿 500 下掉一塊（只剩一顆就變小，太小會不見）；雪球掉光後換壓的形狀，10 下就掉一個。要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(p.was?[button('原本的樣子',()=>show('was',p))]:[]),...(own?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
+  $('about').textContent=r.hits?'一共被砸 '+n0(r.hits)+' 下。雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+'算 '+q[1]+' 下').join('、')+'。雪球每滿 500 下掉一塊（只剩一顆就變小，太小會不見）；雪球掉光後換壓的形狀，10 下就掉一個。要自己補回來。'+(p.lost_n?dropLine(p)+'。':''):'';$('btns').replaceChildren(...(looks(p)?[button('生前的樣貌',()=>show('was',p))]:[]),...(own||hollow(p)?[]:[button('我也要砸',()=>fight(p.w?p:S.host),true)]));
  }
- // 被砸之前完整的樣子，跟現在的排在一起看（同一個比例）。內容按了才跟伺服器拿；只能看，不能拿來補。
- const peek=p=>call('snowHitters',{id:Number(p.id),page:100000});
- async function lost(p){try{const r=await peek(p);r.was?show('was',{...p,id:Number(p.id),got:r}):say('他現在沒有放雪人');}catch(e){say(e.message||'讀不到，再試一次');}}
+ // 生前的樣貌，跟現在的排在一起看（同一個比例）。兇手＝砸最後一下的人，跟「攻擊最多」同一個算法；沒記到的寫查不到。
+ //每被砸光一次就是一版，用日期選；內容按了才跟伺服器拿，一次一版。只能看，不能拿來補。
+ const peek=(p,v=0)=>call('snowHitters',{id:Number(p.id),page:v?90000+v:100000}),two=n=>String(n).padStart(2,'0');
+ async function lost(p){try{const r=await peek(p);r.was||r.list?.length?show('was',{...p,id:Number(p.id),got:r}):say('他現在沒有放雪人');}catch(e){say(e.message||'讀不到，再試一次');}}
  async function before(p){
-  const no=++ask,b=$('board'),own=p.id===S.me?.id,q=G.rows.find(x=>x.id===p.id)||[S.host,S.me,foe].find(x=>x?.id===p.id)||p;$('cap').textContent=own?'我的雪人':p.name+'的雪人';b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r=p.got;
-  try{r||=await peek(p);}catch(e){if(no===ask)b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(no!==ask||view!=='was')return;
-  const old=r.was&&cleanWork(r.was),now=r.w&&cleanWork(r.w);if(!old){b.replaceChildren(el('p','rule','他已經補好了，現在就是完整的樣子。'));return;}
-  const d=Math.min(2,window.devicePixelRatio||1),w=Math.max(120,Math.min(250,Math.floor((b.clientWidth-40)/2))),h=Math.round(w*1.2),k=Math.min(1,fitWork(old,w-16,h-34)),duo=el('div','duo');
-  const pic=(o,title,note)=>{const f=el('figure'),c=el('canvas');c.width=w*d;c.height=h*d;c.style.cssText='width:'+w+'px;height:'+h+'px';const g=c.getContext('2d');g.scale(d,d);g.drawImage(scenery(290,348,1,colors),0,0,w,h);const y=stripGround(g,title==='現在'?w:0,w,h,colors,22)(w/2);if(o){g.save();g.beginPath();g.rect(0,0,w,y+3);g.clip();drawWork(g,o,{x:w/2,y:y+3,k,dark:colors.dark,D:d});g.restore();}const t=el('figcaption');t.append(el('b','',title),note);f.append(c,t);return f;};
+  const no=++ask,b=$('board'),own=p.id===S.me?.id,q=G.rows.find(x=>x.id===p.id)||[S.host,S.me,foe].find(x=>x?.id===p.id)||p,live=()=>no===ask&&view==='was';$('cap').textContent=own?'我的雪人':p.name+'的雪人';b.replaceChildren(el('p','rule','讀取中…'));$('about').textContent='';$('btns').replaceChildren();let r=p.got;
+  try{r||=await peek(p);}catch(e){if(live())b.replaceChildren(el('p','rule',e.message||'讀不到，再試一次'));return;}if(!live())return;
+  const list=Array.isArray(r.list)?r.list:[],cur=r.was&&cleanWork(r.was),now=r.w&&cleanWork(r.w),gone=!now&&!!list.length;if(!cur&&!list.length){b.replaceChildren(el('p','rule','他已經補好了，現在就是完整的樣子。'));return;}
+  // got：看過的就不用再拿一次。0＝現在這一個被砸之前。
+  const got=new Map([[0,cur]]);if(r.look)got.set(Number(r.look.v),r.look.w?cleanWork(r.look.w):null);
+  const d=Math.min(2,window.devicePixelRatio||1),w=Math.max(120,Math.min(250,Math.floor((b.clientWidth-40)/2))),h=Math.round(w*1.2),duo=el('div','duo'),vers=el('div','vers'),fit=o=>fitWork(o,w-16,h-34),day=(x,s)=>x.getMonth()+1+s+x.getDate();
+  const killer=x=>'兇手：'+(x?.by||'查不到');
+  const pic=(o,k,title,note,ghost)=>{const f=el('figure'),c=el('canvas');c.width=w*d;c.height=h*d;c.style.cssText='width:'+w+'px;height:'+h+'px';const g=c.getContext('2d');g.scale(d,d);g.drawImage(scenery(290,348,1,colors),0,0,w,h);const y=stripGround(g,title==='現在'?w:0,w,h,colors,22)(w/2);if(o||ghost){g.save();g.beginPath();g.rect(0,0,w,y+3);g.clip();o?drawWork(g,o,{x:w/2,y:y+3,k,dark:colors.dark,D:d}):drawGhost(g,{x:w/2,y:y+2,k:Math.min(.8,fit(null)),dark:colors.dark});g.restore();}const t=el('figcaption');t.append(el('b','',title),note);f.append(c,t);if(ghost)f.append(el('strong','killer',killer(list.at(-1))));return f;};
   const count=o=>[balls(o)?n0(kgOf(o))+' 公斤':'',molds(o)?n0(molds(o))+' 個壓的形狀':''].filter(Boolean).join('、')||'只有畫的雪';
-  duo.append(pic(old,'被砸之前',count(old)),pic(now,'現在',now?count(now):'整個不見了'));b.replaceChildren(duo);b.scrollTop=0;
-  $('about').textContent=(r.was.late?'12 月 29 日以前就掉的雪沒有留下樣子，這裡看不到。':'')+(own?'照著它補雪吧，要自己一顆一顆堆回來。':'只能看，要變回來得'+p.name+'自己補。');
-  $('btns').replaceChildren(...(own?[button('去補雪',()=>open('build'),true)]:q.w?[button('砸雪球',()=>fight(q),true)]:[]));
+  const draw=v=>{
+   const o=got.get(v),x=list.find(q=>Number(q.v)===v),at=x&&new Date(x.at),k=Math.min(1,...[o,now].filter(Boolean).map(fit)),late=(v?o:r.was)&&(v?r.look?.v===v?r.look.w?.late:got.get('late'+v):r.was.late);
+   duo.replaceChildren(pic(o,k,'生前的樣貌',o?count(o):'沒有留下樣子'),pic(now,k,'現在',now?count(now):'整個不見了',gone));for(const c of vers.children)c.setAttribute('aria-pressed',+c.dataset.v===v);
+   $('about').textContent=(x?'第 '+n0(v)+' 版：'+day(at,' 月 ')+' 日 '+two(at.getHours())+':'+two(at.getMinutes())+' 被砸光，'+(x.by?'兇手是'+x.by:'兇手查不到')+(x.words?'，留言「'+x.words+'」':'')+'。':'')+(x&&!o?'那時候還沒有開始留樣子，看不到了。':late?'12 月 29 日以前就掉的雪沒有留下樣子，這裡看不到。':'')+(x?'':own?'照著它補雪吧，要自己一顆一顆堆回來。':'只能看，要變回來得'+p.name+'自己補。');
+  };
+  let want=-1;const pick=async v=>{want=v;if(!got.has(v)){try{const l=(await peek(p,v)).look;got.set(v,l?.w?cleanWork(l.w):null);if(l?.w?.late)got.set('late'+v,1);}catch(e){if(live())say(e.message||'讀不到，再試一次');return;}if(!live()||want!==v)return;}draw(v);};
+  const chip=(v,text)=>{const c=button(text,()=>pick(v));c.className='chip';c.dataset.v=v;return c;};if(cur)vers.append(chip(0,'現在這個'));for(const x of [...list].reverse())vers.append(chip(Number(x.v),'第 '+n0(x.v)+' 版 '+day(new Date(x.at),'/')));vers.hidden=vers.children.length<2;
+  b.replaceChildren(el('p','rule','堆過 '+n0(built({made:r.made,past:list.length,w:now}))+' 個雪人，被砸光 '+n0(list.length)+' 次'+(vers.hidden?'':'。選一版來看：')),vers,duo);b.scrollTop=0;draw(cur?0:Number(list.at(-1).v));
+  $('btns').replaceChildren(...(own?[button(gone?'重新堆一個':cur?'去補雪':'去堆雪',()=>open('build'),true)]:[...(q.w?[button('砸雪球',()=>fight(q),true)]:[button('誰砸的',()=>show('hits',q))]),button('看大家的雪',()=>show('all',{focus:Number(p.id)}))]));
  }
- async function chase(id){try{const p=G.rows.find(q=>q.id===id)||(await fetchAll({focus:id})).rows.find(q=>q.id===id);p?fight(p):say('他現在沒有放雪人');}catch(e){say(e.message);}}
+ async function chase(id){try{const p=G.rows.find(q=>q.id===id)||(await fetchAll({focus:id})).rows.find(q=>q.id===id);p?.w?fight(p):say(p?'他的雪人被砸光了，還沒重新堆':'他現在沒有放雪人');}catch(e){say(e.message);}}
 
  // ── 存檔：堆了好幾個就選一個放主頁，可以留一句話。以前堆的記在這台裝置，最多 12 個。
  let picks=[],picked=0,now=[],saveId='',typing=false;
@@ -348,7 +367,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   {// 收著的時候：左右拖＝開始玩；上下滑＝照樣捲頁面；點一下＝打開。
    let s=null;const b=$('band'),begin=()=>{const p=S.mine?null:S.host;p?.w?fight(p):open('build');};b.addEventListener('pointerdown',e=>{if(e.button>0||mode)return;s={x:e.clientX,y:e.clientY,id:e.pointerId,go:false};});
    b.addEventListener('pointermove',e=>{if(!s||s.id!==e.pointerId)return;if(!s.go&&Math.abs(e.clientX-s.x)>7&&Math.abs(e.clientX-s.x)>Math.abs(e.clientY-s.y)){s.go=true;dragging=true;snow.tool('hand');begin();dragging=false;try{$('snow').setPointerCapture(e.pointerId);}catch{}const r=$('stage').getBoundingClientRect();snow.down(s.x-r.left,Math.max(s.y-r.top,r.height-snow.height(s.x-r.left)-14),e.pointerId);}if(s.go)snow.move(...spot(e),e.pointerId);});
-   const end=e=>{if(!s||s.id!==e.pointerId)return;const q=s;s=null;if(q.go)lift(e);else if(e.type==='pointerup')begin();};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);$('body').addEventListener('click',begin);}
+   const end=e=>{if(!s||s.id!==e.pointerId)return;const q=s;s=null;if(q.go)lift(e);else if(e.type==='pointerup')begin();};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);$('body').addEventListener('click',()=>{const p=S.mine?null:S.host;hollow(p)?show(looks(p)?'was':'hits',p):begin();});}
   {const c=$('snow');c.addEventListener('pointerdown',e=>{if(e.button>0||!mode)return;try{c.setPointerCapture(e.pointerId);}catch{}snow.down(...spot(e),e.pointerId);e.preventDefault();});c.addEventListener('pointermove',e=>{const l=e.getCoalescedEvents?.()||[];for(const q of l.length?l:[e])snow.move(...spot(q),e.pointerId);});for(const n of ['pointerup','pointercancel'])c.addEventListener(n,lift);}
   $('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snow.tool(b.dataset.t);bar();options();hint();});
   // 配件和形狀可以直接從清單拖出來放；順著清單滑還是在翻清單。

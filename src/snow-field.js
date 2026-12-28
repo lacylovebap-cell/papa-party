@@ -1,8 +1,8 @@
 // 主頁底下的雪地：平常慢慢積雪；手指碰到雪就能玩。自己的頁面是堆雪，別人的頁面是打雪仗。
 // 全部在自己的裝置上算，不用網路。
-import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.29-SNOW.12';
-import {PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.12';
-import {createFight} from './snow-fight.js?v=12.29-SNOW.12';
+import {TAU,clamp,lerp,mix,seeded,ball,PART,wear,tipOf} from './snow-man.js?v=12.29-SNOW.13';
+import {GHOST,drawGhost,PAL,PEN,MOLD,LIMIT,FIELD,paint,touch,bounds,around,local,covers,weigh,ballKg,isMold,simplify,drawShape,drawStrokes,packWork,cleanWork,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.13';
+import {createFight} from './snow-fight.js?v=12.29-SNOW.13';
 const C=3,Q=3,TALL=3,ZOOM=2.5;               // TALL：堆雪時雪人可以疊到雪地的幾倍高；ZOOM：最多放大幾倍
 // 每 3px 一欄記雪有多高；碰撞也用 1/3 的小圖算，省力
 const wave=(x,s)=>Math.sin(x*.011+s)*9+Math.sin(x*.027+s*2.3)*5+Math.sin(x*.061+s*.7)*2;
@@ -171,7 +171,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   const th=theme(),mine=play==='build'||!play&&!guest;g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,VW,H);if(play==='build')g.setTransform(D*cam.s,0,0,D*cam.s,D*cam.x,D*cam.y);const flake=q=>{g.beginPath();g.arc(q.x,q.y,q.r,0,TAU);g.fillStyle=th.dark?'rgba(255,255,255,.85)':'#ffffff';if(!th.dark&&!play){g.lineWidth=1.2;g.strokeStyle='rgba(70,96,150,.4)';g.stroke();}g.fill();};
   for(const q of flakes)if(q.r<2)flake(q);
   if(cat&&cat0.up>.02&&cat.complete&&cat.naturalWidth){const s=play?60:46,y=gy(cat0.x)+14-cat0.up*(s*1.08)-Math.sin(cat0.hop*Math.PI)*26;g.save();g.translate(cat0.x,y+s/2);g.rotate(Math.sin(t*2.2)*.05);g.drawImage(cat,-s/2,-s/2,s,s*1.055);for(const [x,v,r] of [[-.1,-.265,.085],[.02,-.29,.1],[.13,-.262,.08]]){g.beginPath();g.ellipse(x*s,v*s,r*s*1.25,r*s*.72,0,0,TAU);g.fillStyle='#ffffff';g.fill();}g.restore();}
-  if(guest&&ga>.02){g.globalAlpha=ga;drawWork(g,guest.w,{x:W/2,y:gy(W/2)+4+sink*workBox(guest.w).h*guest.k*.7,k:guest.k,t,dark:th.dark,D});g.globalAlpha=1;}
+  if(guest&&ga>.02){g.globalAlpha=ga;const at={x:W/2,y:gy(W/2)+4+sink*guest.b.h*guest.k*.7,k:guest.k,t,dark:th.dark,D};guest.w?drawWork(g,guest.w,at):drawGhost(g,at);g.globalAlpha=1;}
   const lift=new Set(held&&held.far>5?held.ps:turn?turn.ps.map(o=>o.q):[]);
   if(mine&&list.length){g.save();if(z<.995){const y=gy(ax);g.translate(ax,y+(play?0:sink*105));g.scale(z,z);g.translate(-ax,-y);}for(const p of list)if(!lift.has(p))pic(p);g.restore();}
   if(play==='fight')fight.back(g,t,D);paintGround(g,snow,W,H,th);
@@ -273,7 +273,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   wake(mode='build'){if(play===mode)return;quit();sel=null;if(!play&&mode==='build'&&list.length){const b=around(list);ax=W/2;if(b.x0<0||b.x1>W){const d=clamp((W-(b.x0+b.x1))/2,-W,W);shift(list,d,0);for(const p of list)if(!p.on)p.gx+=d;}}play=mode;resize();if(mode==='build')cam=home();swell=1.6;cat0.next=Math.min(cat0.next,7);run();on.change?.();on.view?.();},
   rest(){if(!play)return;quit();flakes.length=0;if(list.length){const b=around(list),d=W/2-(b.x0+b.x1)/2;shift(list,d,0);for(const p of list)if(!p.on)p.gx=(p.gx??p.x)+d;}sel=null;play='';cam={s:1,x:0,y:0};goal2=null;swell=2.4;heavy=0;puffs.length=0;run();on.view?.();},
   playing:()=>play,fresh(){past.length=0;on.change?.();},height:x=>snow[col(x)]||0,calm(v){if(calm===!!v)return;calm=!!v;if(!play&&timer)run();},top(v,side=0){top=v;edge=side;},low(v){low=v;},
-  guest(w){resize();const b=w&&workBox(w);guest=w?{w,k:Math.min(1,150/b.h,Math.min(210,W*.56)/b.w)}:null;ga=0;},fight(w){resize();fight.set(w);},refoe(w,t){resize();fight.swap(w,t);},
+  guest(w,gone=false){resize();const b=w?workBox(w):gone?GHOST:null;guest=b?{w,b,k:Math.min(1,(w?150:124)/b.h,Math.min(210,W*.56)/b.w)}:null;ga=0;},fight(w){resize();fight.set(w);},refoe(w,t){resize();fight.swap(w,t);},
   tool(v){if(v){tool=v;if(v!=='dress'&&sel?.t==='a'||v==='pen'||v==='erase')sel=null;}return tool;},ink(c,s,m){if(c!==undefined)color=c;if(s!==undefined)size=s;if(m)mold=m;return {color,size,mold};},
   hue(c){if(c!==undefined){hue=c;if(sel?.t==='a'){mark();sel.c=c;}}return hue;},
   undo(){if(!past.length)return false;restore(past.pop());return true;},canUndo:()=>past.length>0,
@@ -283,7 +283,7 @@ export function createSnow({canvas,theme,reduce=false,cat,on={},start=12}){
   undump(d){const w=cleanWork(d?.w,FIELD);if(!w||list.length||w.p.length!==d.w.p.length)return false;load(d.w,null,FIELD);list.forEach((p,i)=>{p.old=typeof d.old?.[i]==='string'?d.old[i].slice(0,40):null;const k=d.k0?.[i];if(p.old&&Number.isFinite(k)&&k>0)p.k0=k;if(d.bot?.[i]===1)p.bot=1;if(typeof d.u?.[i]==='string'&&d.u.length===list.length)p.uid=d.u[i].slice(0,16);});return true;},
   draft:()=>list.some(p=>!p.old||p.old==='auto'),any:()=>list.some(p=>p.t!=='a'),redraw(){for(const p of list)p.im=null;},
   // 站在底下的那個在畫面哪裡（放名字用）
-  stand(){if(!W)return null;if(play==='fight')return fight.spot()&&{...fight.spot(),h:H-fight.spot().top};if(play)return null;if(guest){const b=workBox(guest.w);return {x:W/2,w:b.w*guest.k,h:b.h*guest.k+snow[col(W/2)],sink};}if(!list.length)return null;const b=around(list),k=idle();return {x:ax,w:(b.x1-b.x0)*k,h:(gy(ax)-b.y0)*k+snow[col(ax)],sink};},
+  stand(){if(!W)return null;if(play==='fight')return fight.spot()&&{...fight.spot(),h:H-fight.spot().top};if(play)return null;if(guest){const b=guest.b;return {x:W/2,w:b.w*guest.k,h:b.h*guest.k+snow[col(W/2)],sink};}if(!list.length)return null;const b=around(list),k=idle();return {x:ax,w:(b.x1-b.x0)*k,h:(gy(ax)-b.y0)*k+snow[col(ax)],sink};},
   grow(){swell=3;for(let i=0;i<snow.length;i++)snow[i]=Math.max(snow[i],goal(i));},peek(){cat0.next=0;cat0.want=0;},pick(p){sel=p;},
   state:()=>({W,H,VW,cam:{...cam},z,play,sel:sel&&{...knobs(sel),t:sel.t,id:sel.id},list:list.map(p=>({t:p.t,id:p.id,x:p.x,y:p.y,r:p.r,a:p.a,k:p.k,up:p.up,on:p.on?list.indexOf(p.on):-1,n:p.items?.length})),cat:{...cat0},fight:fight.state(),depth:Array.from(snow)})
  };
