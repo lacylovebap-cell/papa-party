@@ -21,6 +21,8 @@ test('歷史博物館：把誰砸到不見寫成一句；每一版照順序，�
  const list=versionsOf(p,seen);assert.deepEqual(list.map(x=>[x.v,x.no,!!x.gone,x.words]),[[1,1,true,'舊的'],[0,2,false,'新的']]);
  // 被砸光還沒重堆：沒有「現在」這一版。
  assert.deepEqual(versionsOf({...p,w:null,gone:true},seen).map(x=>x.v),[1]);
+ // 自己換掉的：照樣是一版，但不算被砸光。
+ assert.deepEqual(versionsOf(p,{...seen,list:[...seen.list,{v:2,at:'2026-12-29T03:00:00Z',by:null,words:'換掉',has:true,swap:true}]}).map(x=>[x.v,x.gone,!!x.swap,x.by]),[[1,true,false,'乙'],[2,false,true,''],[0,false,false,undefined]]);
 });
 
 test('歷史博物館：只讀不改，畫雪人用玩雪同一份程式，名字和留言不當網頁塞進去',()=>{

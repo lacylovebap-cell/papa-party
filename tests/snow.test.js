@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold} from '../src/snow-work.js';
-import {snowGain,snowTheme,sameWork,unsaved,pickAuto} from '../src/snow.js';
+import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -144,4 +144,20 @@ test('攻擊最多：走原本那一支、只算有紀錄的；空的雪人不�
 test('空的雪人畫得出來：虛線加問號，大小算得到',()=>{
  assert.ok(fitWork(null,250,230)>1);assert.equal(fitWork(null,46,900),.5);const did=[];const g=new Proxy({},{get:(o,k)=>k in o?o[k]:(...a)=>{did.push([k,...a]);},set:(o,k,v)=>{o[k]=v;return true;}});
  drawGhost(g,{x:10,y:20,k:1,dark:false});assert.ok(did.some(q=>q[0]==='setLineDash'&&q[1].length===2));assert.ok(did.some(q=>q[0]==='fillText'&&q[1]==='？'));assert.equal(did.filter(q=>q[0]==='save').length,did.filter(q=>q[0]==='restore').length);
+});
+test('自己換一個雪人：舊的樣子和留言收一版，不算被砸光、沒有兇手；同一個雪人改了再存不會多一版',()=>{
+ const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290014_snow_swap.sql','utf8'),back=fs.readFileSync('ops/snow-swap-rollback-20261229.sql','utf8');
+ assert.match(sql,/swapped boolean not null default false/);assert.match(sql,/insert into papa_snow_past\(person_id,work,words,gone_at,saved_at,hits,swapped,stood\) values\(person\.id,look,person\.words/,'沒有寫兇手');assert.doesNotMatch(sql,/delete from/);
+ assert.match(sql,/filter \(where not x\.swapped\) fell/,'被砸光次數不算自己換掉的');assert.match(sql,/new_work=new_work#-'\{p,0,-1\}'/,'多帶的那一格不會存進去');assert.match(sql,/revoke all on function public\.papa_snow_keep_swap\(public\.papa_snow_people\) from public,anon,authenticated/);
+ for(const n of ['papa_snow_save(','papa_snow_card(','papa_snow_hitters('])assert.ok(back.includes('function public.'+n),n);assert.match(back,/set hidden=true where swapped/);assert.doesNotMatch(back,/delete from|drop table|drop column/);
+ // 只有存檔視窗選了別的雪人才會說「換了」；自動存檔一定是同一個。
+ assert.match(site,/work:parcel\(o,swapped\(o,a\)\)/);assert.match(site,/work:parcel\(\{raw,now:o\}\)/);assert.equal(site.match(/snowSave'/g).length,2);
+ assert.match(site,/被砸光 '\+n0\(fell\.length\)/);assert.match(site,/自己換掉/);
+});
+test('像不像同一個雪人：一半以上的雪球還在就算同一個',()=>{
+ const W=(...p)=>({v:3,p}),b=(r,on=-1)=>['b',on,0,-50,r];
+ assert.equal(alike(W(b(40),b(30,0)),W(b(40),b(30,0),b(20,1))),true);assert.equal(alike(W(b(40),b(30,0)),W(b(40),b(33,0))),true);assert.equal(alike(W(b(40),b(30,0)),W(b(60))),false);assert.equal(alike(W(['a',-1,0,0,1,0,2,'cat']),W(b(9))),false);
+});
+test('換了沒的記號照樣過得了伺服器的檢查，不用重新部署',async()=>{
+ calls.length=0;await api.handle(player,{op:'snowSave',saveId:save,work:{v:3,p:[['b',-1,0,-40,40,1,'same:'+save],['b',0,0,-90,20]]},words:'',made:1,kg:50});assert.deepEqual(calls[0][1].new_work.p[0],['b',-1,0,-40,40,1,'same:'+save]);
 });
