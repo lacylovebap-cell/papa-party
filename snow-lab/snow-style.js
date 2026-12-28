@@ -139,6 +139,11 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .duo figcaption{padding-top:6px}
 .duo b{display:block;color:var(--title);font-size:16px}
 .foot p .chip{margin-top:6px}
+.toll{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--title);font-weight:700}
+.foot p .toll .chip{flex:none;margin:0;min-height:42px}
+.more{display:grid;gap:5px;margin-top:8px;font-size:14.5px;line-height:1.45}
+.more>span{padding-left:15px;position:relative}
+.more>span::before{content:"";position:absolute;left:3px;top:.58em;width:5px;height:5px;border-radius:50%;background:var(--acc)}
 .rule{margin:2px 6px 8px;font-size:14px}
 .who-is{display:flex;align-items:center;gap:6px;font-size:16.5px;line-height:1.4}
 .rk{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:58px;padding:7px 12px 7px 8px;text-align:left;white-space:normal}
