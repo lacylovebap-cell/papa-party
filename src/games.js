@@ -9,7 +9,7 @@
 // 12.29-MUSEUM.1 多一個「歷史博物館」（museum.js）：下架的遊戲、玩雪的作品和紀錄；進去才載。
 import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
-import {createMuseum} from './museum.js?v=12.29-MUSEUM.6';
+import {createMuseum} from './museum.js?v=12.31-MUSEUM.7';
 import {snowSeason} from './fun-fx.js?v=12.28-SNOW.1';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const asset=path=>new URL('../assets/'+path,import.meta.url).href;
@@ -70,7 +70,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
- const rooms=document.createElement('link');rooms.rel='stylesheet';rooms.href=new URL('./museum.css?v=12.29-MUSEUM.6',import.meta.url).href;document.head.append(rooms);
+ const rooms=document.createElement('link');rooms.rel='stylesheet';rooms.href=new URL('./museum.css?v=12.31-MUSEUM.7',import.meta.url).href;document.head.append(rooms);
  const dialog=document.createElement('dialog');dialog.className='gm-dialog';dialog.id='gm-dialog';dialog.setAttribute('aria-label','阿碧遊戲屋');
  dialog.innerHTML='<div class="gm-win"><header class="gm-head"><img class="gm-face" alt="阿碧"><h2 class="gm-title"></h2><span class="gm-wallet" title="小魚罐"></span><button type="button" class="gm-ic" data-gm="min" aria-label="縮小成泡泡">—</button><button type="button" class="gm-ic" data-gm="close" aria-label="關閉">✕</button></header><div class="gm-body"></div><div class="gm-layer"></div><div class="gm-toast" role="status"></div></div>';
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';

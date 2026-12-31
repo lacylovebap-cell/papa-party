@@ -136,9 +136,12 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .btns>button{flex:1;min-height:46px;padding:0 10px;border-radius:99px;border:1px solid var(--line);color:var(--title);font-weight:700}
 .btns>button.go{border:0;color:var(--on)}
 .board{flex:1;min-height:0;overflow-y:auto;padding:0 14px 6px}
-.vers{display:flex;gap:6px;overflow-x:auto;padding:0 6px 10px;scrollbar-width:thin}
-.vers .chip{flex:none}
-.vers .chip[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.lives{display:grid;gap:6px;padding:0 4px 8px}
+.duo+.lives,.duo+.rule{margin-top:12px}
+.life{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--title) 9%,transparent);font-size:14.5px;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.life b{color:var(--title)}
+.life[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.life[aria-pressed=true] b{color:inherit}
 .duo{display:flex;justify-content:center;gap:12px}
 .duo .killer{position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:calc(100% - 12px);padding:4px 11px;border-radius:99px;background:#d8344f;color:#fff;font-size:13.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duo .killer.soft{background:var(--acc);color:var(--on)}

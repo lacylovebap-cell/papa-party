@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
-import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped,usage,roomOf,overOf,tooBig,LIMIT as TOP,DRAFT} from '../src/snow-work.js';
+import {lifeOf,drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped,usage,roomOf,overOf,tooBig,LIMIT as TOP,DRAFT} from '../src/snow-work.js';
 import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf,nextFall} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
@@ -142,6 +142,13 @@ test('攻擊最多：走原本那一支、只算有紀錄的；空的雪人不�
  assert.match(site,/\['top','攻擊最多'\]/);assert.match(site,/top\?\{board:'made',page:50000\+page\}/);assert.match(sql,/board='made' and requested_page>50000 then return papa_snow_rank_hits\(requested_space,viewer,requested_page-50000\)/);
  assert.match(sql,/revoke all on function public\.papa_snow_keep_past\(\),public\.papa_snow_rank_hits\(text,bigint,integer\) from public,anon,authenticated/);
  assert.match(site,/find\(p=>p\.w&&p\.id!==S\.me\?\.id\)/);assert.match(site,/p\?\.w\?fight\(p\):say/);
+});
+test('生前的樣貌照時間寫：幾點堆好、幾點被誰砸光、幾點又重新堆好；不寫第幾版，不知道的照實寫',()=>{
+ const T=(m,d,h,n)=>new Date(2026,m-1,d,h,n).toISOString(),one={v:1,built:T(12,29,20,35),at:T(12,29,20,48),by:'小白'},two={v:2,built:T(12,29,22,38),at:T(12,30,21,20),swap:true},now={v:0,built:T(12,30,21,20)};
+ assert.deepEqual(lifeOf(one),['12/29 20:35 堆好','20:48 被小白砸光'],'同一天只寫一次日期');assert.deepEqual(lifeOf(two,one),['12/29 22:38 重新堆好','12/30 21:20 自己換掉']);assert.deepEqual(lifeOf(now,two),['12/30 21:20 堆好','現在站著']);
+ assert.deepEqual(lifeOf({v:3,built:null,at:null,by:null}),['不知道幾點堆好','不知道幾點被砸光，不知道是誰']);assert.equal(lifeOf(now,one,'站到了最後')[1],'站到了最後');assert.equal(lifeOf({...one,at:'壞掉'})[1],'不知道幾點被小白砸光');
+ const site=fs.readFileSync('src/snow.js','utf8'),hall=fs.readFileSync('src/museum.js','utf8'),sql=fs.readFileSync('supabase/migrations/202701010001_snow_times.sql','utf8');
+ for(const f of [site,hall]){assert.doesNotMatch(f,/'第 '|' 版/);assert.match(f,/lifeOf\(x,/);}assert.match(sql,/'built',o\.saved_at,'at',o\.gone_at/);assert.match(sql,/'made',p\.made,'built',p\.saved_at/);assert.doesNotMatch(sql,/delete from|update public|update papa|drop /,'樣子一張都不動');
 });
 test('空的雪人畫得出來：虛線加問號，大小算得到',()=>{
  assert.ok(fitWork(null,250,230)>1);assert.equal(fitWork(null,46,900),.5);const did=[];const g=new Proxy({},{get:(o,k)=>k in o?o[k]:(...a)=>{did.push([k,...a]);},set:(o,k,v)=>{o[k]=v;return true;}});
