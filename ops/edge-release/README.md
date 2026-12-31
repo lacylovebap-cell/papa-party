@@ -151,3 +151,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 12.29-JOIN.2 = OPEN.1 plus 登入畫面的「找不到我，通知總裁」和「忘記密碼，找總裁」：多四個 op（`joinCreate`、`joinStatus` 沒登入也能用；`joinPending`、`joinDecide` 只有總裁）；`platformStreamerLogin`、`setStreamerAccount` 換好密碼後順手把那位主播的「忘記密碼」標成處理好了。
 需要先套 `202612290010_join_requests.sql`。
 退回：先退前端，再重新部署 `party-api-12.29-OPEN.1.js`，資料庫跑 `ops/join-requests-rollback-20261229.sql`（已經審核建好的玩家檔案會留著）。
+
+01.01-GAME.11 = SPEED.1 plus 小遊戲「答案怪怪的」回報：多一個 op `gameReport`（玩家、主播回報自己三天內玩過的題；不通知任何人）。
+需要先套 `202701010011_game_report.sql`（同時讓還在查的題先不出）。
+退回：先退前端，再重新部署 `party-api-01.01-SPEED.1.js`（commit `8ea8ca6`），資料庫跑 `ops/game-report-rollback-20270101.sql`（回報紀錄會留著，停出的題全部回來）。
