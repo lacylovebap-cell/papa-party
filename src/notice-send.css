@@ -6,7 +6,8 @@ html .ntx.ntx::backdrop{background:#0009}
 html .ntx.ntx *{box-sizing:border-box}
 /* 全站的按鈕、欄位樣式（圓角、最小寬、置中、陰影）在這裡先歸零，下面才是這個視窗自己的 */
 html .ntx button,html.skin-a .ntx button,html .ntx :is(input,select,textarea){margin:0;min-width:0;width:auto;box-shadow:none;font:inherit;color:inherit;letter-spacing:normal;text-transform:none;transform:none;filter:none}
-html .ntx button,html.skin-a .ntx button{display:block;text-align:center;white-space:normal;cursor:pointer}
+html .ntx button,html.skin-a .ntx button{display:block;align-items:normal;justify-content:normal;gap:0;text-align:center;white-space:normal;cursor:pointer}
+html .ntx label,html .ntx small,html .ntx :is(header,footer,summary,details){margin:0;color:inherit;font-size:inherit;background:none;box-shadow:none;position:static;max-width:none}
 html .ntx.ntx :focus-visible{outline:2px solid var(--ntx-hit);outline-offset:2px}
 html .ntx.ntx .ntx-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 html .ntx.ntx .ntx-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--ntx-line)}

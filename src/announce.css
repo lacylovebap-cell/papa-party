@@ -145,3 +145,8 @@ html #app .wish-chips button.wish-chip.on{color:#e8a33a!important;border:1.5px s
 .ann-dialog .ann-body h3{font-size:18px;line-height:1.5;overflow-wrap:anywhere}
 .ann-dialog .ann-text{overflow-wrap:anywhere}
 .ann-dialog .ann-time,.ann-dialog .ann-muted{font-size:13px;opacity:.9}
+/* 「訊息」第一排：公告（跟下面「玩家中心」同一種框） */
+.pm-panel .pm-open[data-ann="list"]{margin:8px 12px 4px;width:calc(100% - 24px);border:1px solid color-mix(in srgb,var(--home-text,#fff) 12%,transparent)!important;border-radius:16px!important;background:color-mix(in srgb,var(--home-text,#fff) 5%,transparent)!important;padding:10px 14px!important}
+.pm-panel .pm-open[data-ann="list"].unread{border-color:color-mix(in srgb,var(--home-accent,#9b6bd8) 60%,transparent)!important}
+.pm-panel .pm-open[data-ann="list"] .pm-ico{flex-basis:34px;width:34px;height:34px;font-size:16px}
+.pm-panel .pm-open[data-ann="list"] small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}

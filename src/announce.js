@@ -18,6 +18,8 @@ export function createAnnouncements({document,window=globalThis,api,context,toas
  const canFeed=()=>{const c=ctx();return !!(!c.demo&&(c.playerId||c.manager)&&c.streamer);};
  const read=(s,k)=>{try{return JSON.parse(s.getItem(k)||'[]');}catch{return [];}};
  const keep=(s,k,list)=>{try{s.setItem(k,JSON.stringify(list.slice(-80)));}catch{}};
+ // 點推播進來的那一則會直接打開，阿碧不用再講一次。
+ {const id=new URLSearchParams(window.location?.search||'').get('openAnn');if(id&&!read(localStorage,SAID).includes(id))keep(localStorage,SAID,[...read(localStorage,SAID),id]);}
  const due=a=>!a.read_at||a.requireAck&&!a.acked_at;
  // ===== 阿碧講一次；阿碧不在才放上面那一條 =====
  function mountBanner(){if(banner.isConnected)return;const header=document.getElementById('header');if(header)header.after(banner);else document.body.prepend(banner);}

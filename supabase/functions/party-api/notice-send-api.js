@@ -72,11 +72,13 @@ export function createNoticeSendApi({api,isSuper,requireRoom,room:findRoom,push=
    return await result(sent.id,room,boss);
   }
   if(b.op==='ntList'){
-   const [ann,dm]=await Promise.all([api('/rest/v1/papa_announcements?'+(boss?'or=(scope.eq.platform,streamer_id.eq.'+enc(room.id)+')':'scope=eq.room&streamer_id=eq.'+enc(room.id))+'&order=created_at.desc&limit=40&select=id,scope,author_name,title,reach,people,keep,status,send_at,sent_at,removed_at,expires_at'),
-    api('/rest/v1/papa_broadcasts?streamer_id=eq.'+enc(room.id)+'&order=created_at.desc&limit=40&select=id,body,audience,recipients,status,send_at,sent_at,decided_note')]);
-   const rows=[...ann.map(r=>({id:r.id,at:r.sent_at||r.send_at,text:r.title,to:LABEL[r.reach]||'挑的 '+(r.people||[]).length+' 人',keep:r.keep?'ann':'none',status:r.removed_at||r.status==='sent'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'removed':r.status,...(boss&&r.scope==='room'?{by:r.author_name}:{})})),
-    ...dm.map(r=>({id:r.id,at:r.sent_at||r.send_at,text:String(r.body).split('\n')[0],to:r.audience==='all'?(boss?'玩家':'我的玩家'):LABEL[r.audience]||'挑的 '+r.recipients.length+' 人',keep:'dm',status:r.status==='scheduled'?'later':r.status==='rejected'?'back':r.status,...(r.decided_note?{note:r.decided_note}:{})}))];
-   return {rows:rows.sort((x,y)=>Date.parse(y.at)-Date.parse(x.at)).slice(0,40)};
+   const [ann,dm]=await Promise.all([api('/rest/v1/papa_announcements?'+(boss?'or=(scope.eq.platform,streamer_id.eq.'+enc(room.id)+')':'scope=eq.room&streamer_id=eq.'+enc(room.id))+'&order=created_at.desc&limit=40&select=id,scope,author_name,title,reach,people,keep,status,send_at,sent_at,created_at,removed_at,expires_at'),
+    api('/rest/v1/papa_broadcasts?streamer_id=eq.'+enc(room.id)+'&order=created_at.desc&limit=40&select=id,body,audience,recipients,status,send_at,sent_at,created_at,decided_note')]);
+   const rows=[...ann.map(r=>({made:r.created_at,id:r.id,at:r.sent_at||r.send_at,text:r.title,to:LABEL[r.reach]||'挑的 '+(r.people||[]).length+' 人',keep:r.keep?'ann':'none',status:r.removed_at||r.status==='sent'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'removed':r.status,...(boss&&r.scope==='room'?{by:r.author_name}:{})})),
+    ...dm.map(r=>({made:r.created_at,id:r.id,at:r.sent_at||r.send_at,text:String(r.body).split('\n')[0],to:r.audience==='all'?(boss?'玩家':'我的玩家'):LABEL[r.audience]||'挑的 '+r.recipients.length+' 人',keep:'dm',status:r.status==='scheduled'?'later':r.status==='rejected'?'back':r.status,...(r.decided_note?{note:r.decided_note}:{})}))];
+   // 還沒發出去的（定時、等總裁看）放最上面，其他照發的先後，剛發的在前。
+   const wait=r=>Number(['later','review'].includes(r.status));
+   return {rows:rows.sort((x,y)=>wait(y)-wait(x)||Date.parse(y.made)-Date.parse(x.made)).slice(0,40).map(({made,...r})=>r)};
   }
   const r=await result(b.id,room,boss);
   if(b.op==='ntResult')return r;

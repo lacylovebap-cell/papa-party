@@ -77,6 +77,7 @@ export function createNoticeSend({document, api, context, toast = () => {}, icon
     if (draft.go === 'url' && !/^https:\/\/\S+\.\S+/.test(draft.url.trim())) return '網址要用 https:// 開頭';
     if (draft.later && !(Date.parse(draft.at) > Date.now())) return '定時要選之後的時間';
     const left = quota(); if (left && left.used >= left.max) return `今天${left.name}已經發 ${left.max} 則了，明天再發`;
+    if (count && !count.error && !count.people) return '現在沒有人收得到';
     return '';
   }
   function quota() { const q = info?.limits?.[draft.keep]; return q ? {name: draft.keep === 'dm' ? '私訊' : '公告', used: q[0], max: q[1]} : null; }
@@ -109,7 +110,7 @@ export function createNoticeSend({document, api, context, toast = () => {}, icon
         <label class="ntx-row"><span>自動下架</span><select id="ntx-days" data-ntx-f="days">${DAYS.map(([v, t]) => `<option value="${v}" ${draft.days === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
         ${draft.keep === 'dm' ? `<label class="ntx-row"><span>標上「📢 系統群發」</span><input type="checkbox" role="switch" id="ntx-tag" data-ntx-f="tag" ${draft.tag ? 'checked' : ''}></label>` : ''}
       </details>`,
-      `<p class="ntx-count" data-ntx-count>${countText()}</p>${q ? `<p class="ntx-dim">今天${q.name}發了 ${q.used} 則，最多 ${q.max} 則</p>` : ''}<button type="button" class="ntx-go" data-ntx="check" ${why() ? 'disabled' : ''}>先看樣子</button>`,
+      `<p class="ntx-count" data-ntx-count>${countText()}</p>${q ? `<p class="ntx-dim ntx-mid">${q.used >= q.max ? `今天${q.name}已經發 ${q.max} 則了，明天再發` : `今天${q.name}發了 ${q.used} 則，最多 ${q.max} 則`}</p>` : ''}<button type="button" class="ntx-go" data-ntx="check" ${why() ? 'disabled' : ''}>先看樣子</button>`,
       '<button type="button" class="ntx-link" data-ntx="log">紀錄</button>');
   }
   function pickHtml() {
