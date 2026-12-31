@@ -378,7 +378,7 @@ const outSeen = () => { const o = store.get('out-no', null); return o && o.hr ==
 function outNow() {
   if (!canEdit() || !board?.mine || (board.hourStart && Date.parse(board.hourStart) !== curH())) return []; // 剛跨整點、新的還沒抓到：先不問
   const has = new Set([...lineup(), ...(board.mine.unassigned || []), hostId()]), no = outSeen();
-  return (board.streamers || []).filter(s => !has.has(s.id) && Number(s.live) - preOpen(s.id, 'live').length > (no[s.id] || 0)); // 主持自己先記、還沒登記的不算收到歌
+  return (board.streamers || []).filter(s => !has.has(s.id) && (preAsks(s.id).length || Number(s.live) - preOpen(s.id, 'live').length > (no[s.id] || 0))); // 主持自己先記、還沒登記的不算收到歌
 }
 function outHtml() {
   return outNow().map(s => {
