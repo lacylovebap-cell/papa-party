@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped,usage,roomOf,overOf,tooBig,LIMIT as TOP,DRAFT} from '../src/snow-work.js';
-import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf} from '../src/snow.js';
+import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf,nextFall} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -85,11 +85,11 @@ test('雪人被砸的通知：只在掉雪時發、一小時一則、別的主�
 test('公斤只算自己堆的雪球；下一次掉什麼寫清楚：先幫忙堆的、再雪球、再壓的形狀，畫的雪砸不掉',()=>{
  const mold=['s',0,0,-90,0,100,[['s',1,2,0,25,'cat']]],ink=['s',0,0,-60,0,100,[['p',2,2,0,0,'gghh']]],ball=['b',-1,0,-41,46],w=(...p)=>cleanWork({v:3,p});
  assert.equal(kgOf(w(ball,mold,ink)),kgOf(w(ball)));assert.equal(kgOf(w(ball)),66);assert.equal(kgOf(w(mold,ink)),0);assert.deepEqual(w(ball,mold,ink).p.map(isMold),[false,true,false]);
- const site=fs.readFileSync('src/snow.js','utf8'),from=site.indexOf(' const molds=w=>'),a=site.slice(from,site.indexOf('\n // 在還沒有雪人的主播頁堆',from)),at=site.indexOf(' const need='),b=site.slice(at,site.indexOf('let waiting=0',at));
- const say=(work,hits)=>vm.runInNewContext(a+b+';nextFall(p)',{isMold,helped,n0:String,p:{w:work,hits}});
- assert.equal(say(w(ball,['b',0,0,-110,30],mold),1441),'砸滿 500 下會掉一顆雪球，再 59 下');assert.match(say(w(ball,mold),0),/^只剩一顆雪球了，砸滿 500 下會變小/);
- assert.equal(say(w(mold,ink),3500),'只剩壓的形狀了，每 10 下掉一個，再 10 下');assert.equal(say(w(ink),10),'只剩畫的雪，砸不掉');assert.match(say(cleanWork({v:3,h:1,p:[ball]}),0),/^只剩一顆雪球了.*再 500 下/,'以前整個雪人的記號不算了');
- assert.equal(say(w(ball,['b',0,0,-110,30,1],['b',1,0,-150,20,1],mold),13),'幫忙堆的先掉，每 5 下一顆（剩 2 顆），再 2 下');
+ // 打雪仗上面只有這一句，要短。
+ const say=(work,hits,toward)=>nextFall({w:work,hits,toward}),two=w(ball,['b',0,0,-110,30],mold);
+ assert.equal(say(two,1441),'再 59 下掉一顆');assert.equal(say(two,0,499),'再 1 下掉一顆');assert.equal(say(two,9,0),'再 500 下掉一顆');assert.equal(say(w(ball,mold),0),'再 500 下變小','剩最後一顆會先變小');
+ assert.equal(say(w(mold,ink),3500),'再 10 下掉一個');assert.equal(say(w(ink),10),'只剩畫的雪，砸不掉');assert.equal(say(null,3),'只剩畫的雪，砸不掉');assert.equal(say(cleanWork({v:3,h:1,p:[ball]}),0),'再 500 下變小','以前整個雪人的記號不算了');
+ assert.equal(say(w(ball,['b',0,0,-110,30,1],['b',1,0,-150,20,1],mold),13,3),'再 2 下掉一顆','幫忙堆的 5 下一顆');
 });
 test('被砸先掉雪球、最後才掉壓的形狀：規則、通知的說法、還原檔都在',()=>{
  const sql=fs.readFileSync('supabase/migrations/202612280017_snow_molds_last.sql','utf8'),back=fs.readFileSync('ops/snow-molds-last-rollback-20261228.sql','utf8'),bodies=[...sql.matchAll(/'⛄[^;]*?！'/g)].join('');
@@ -108,7 +108,7 @@ test('雪球越大顆越痛：現成的算 1 下，滾大了算 2、3、5 下，
 });
 test('砸的下數：大顆一次算好幾下、夠掉一塊就馬上送；雪球 500、壓的形狀 10；伺服器有上限',async()=>{
  const site=fs.readFileSync('src/snow.js','utf8'),sql=fs.readFileSync('supabase/migrations/202612290001_snow_soft_molds.sql','utf8'),cut=(a,b)=>{const i=site.indexOf(a);return site.slice(i,site.indexOf(b,i));};
- const ball=['b',-1,0,-41,46],mold=['s',-1,0,-90,0,100,[['s',1,2,0,25,'cat']]],W=(...p)=>({v:3,p}),code=cut(' const molds=w=>','\n // 在還沒有雪人的主播頁堆')+cut(' const need=','\n const nextFall=')+cut(' function struck(',' async function nextFoe(');
+ const ball=['b',-1,0,-41,46],mold=['s',-1,0,-90,0,100,[['s',1,2,0,25,'cat']]],W=(...p)=>({v:3,p}),code=cut('const molds=w=>','\n// 打雪仗上面只寫這一句')+cut(' function struck(',' async function nextFoe(');
  const sent=[],said=[],drew=[];let answer=()=>({}),el={};
  const box={foe:null,mode:'fight',$:()=>el,tally(){},plate(){},rest(){box.mode='';},S:{kind:'player'},waiting:0,sendTimer:0,clearTimeout(){},setTimeout(){return 1;},say:x=>said.push(x),loginHint:false,isMold,helped,n0:String,cleanWork,snow:{refoe:(w,t)=>drew.push([w.p.length,t])},call:(op,b)=>{sent.push(b.times);return Promise.resolve(answer(b));}};
  vm.createContext(box);vm.runInContext(code,box);const go=(foe,list)=>{box.foe=foe;sent.length=0;vm.runInContext(list.map(n=>'struck('+n+')').join(';'),box);return foe;};
@@ -173,7 +173,7 @@ test('換了沒的記號照樣過得了伺服器的檢查，不用重新部署',
 });
 test('誰砸的：平常一句，詳情一行一件事；沒掉雪、沒扣公斤就不寫',()=>{
  assert.equal(tollOf({hits:26,lost_n:1,lost_kg:0}).say,'一共被砸 26 下，掉了 1 塊雪。');assert.equal(tollOf({hits:1200}).say,'一共被砸 1,200 下。');assert.equal(tollOf({hits:900,lost_n:3},true).say,'一共被砸 900 下，整個砸光了。');
- const m=tollOf({hits:26,lost_n:1,lost_kg:0}).more;assert.equal(m.length,4);assert.equal(m[0],'雪球越大越痛：小顆 1 下、中顆 2 下、大顆 3 下、超大顆 5 下');assert.ok(!m.join('').includes('公斤'));assert.equal(tollOf({hits:9,lost_n:2,lost_kg:5149}).more.at(-1),'一共扣了 5,149 公斤');
+ const m=tollOf({hits:26,lost_n:1,lost_kg:0}).more;assert.equal(m.length,4);assert.match(m[2],/500 下一塊，剩最後一顆會先變小/);assert.equal(m[0],'雪球越大越痛：小顆 1 下、中顆 2 下、大顆 3 下、超大顆 5 下');assert.ok(!m.join('').includes('公斤'));assert.equal(tollOf({hits:9,lost_n:2,lost_kg:5149}).more.at(-1),'一共扣了 5,149 公斤');
 });
 test('還能放幾塊：上限沒變，八成才出現，塊數和線條寫先滿的那個，超過要說多少、怎麼辦',()=>{
  assert.deepEqual([TOP.pieces,TOP.items,TOP.points,TOP.size],[300,600,6000,38000]);
