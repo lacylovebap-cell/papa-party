@@ -48,7 +48,7 @@ test('還沒開通的主播：查得到自己送的申請；不能發公告、�
 test('公告：還沒開通的主播看得到總裁發的；停用的看不到；玩家在還沒開通的主播頁也看不到',async()=>{
  const id='11111111-1111-4111-8111-111111111111',row={id,scope:'platform',streamer_id:'__global__',author_name:'總裁',title:'t',body:'b',audience:'all',targets:[],pinned:true,require_ack:true,push:false,created_at:new Date().toISOString(),expires_at:null,removed_at:null},marks=[];
  const op=(room,b,who)=>{const ctx={console,Date,Map,Set,JSON,Number,String,Array,Error,encodeURIComponent,isSuper:()=>false,requireRoom:()=>{},scopeState:()=>({currentStreamer:{id:'bk',display_name:'貝殼',spaceId:'space-001',...room}}),schedulePush:()=>{},loadCommunicationState:async()=>({streamers:[]}),
-  api:async(path,body)=>{if(path.startsWith('/rest/v1/papa_announcements?'))return [row];if(path.startsWith('/rest/v1/papa_announcement_reads'))return [];marks.push([path,body]);return {read_at:'x'};}};
+  api:async(path,body)=>{if(path.startsWith('/rest/v1/papa_announcements?'))return [row];if(path.startsWith('/rest/v1/papa_announcement_reads')||path.startsWith('/rest/v1/papa_notifications?'))return [];marks.push([path,body]);return {read_at:'x'};}};
   vm.createContext(ctx);vm.runInContext(read('supabase/functions/party-api/announce.js')+';globalThis.op=announceOperation;',ctx);return ctx.op(b,who,{});};
  const me={role:'streamer_admin',streamer_id:'bk'},player={role:'player',playerId:'P1',spaceId:'space-001'},trial={active:false,trial:true};
  assert.deepEqual((await op(trial,{op:'annFeed'},me)).rows.map(r=>r.id),[id]);await op(trial,{op:'annRead',id},me);assert.equal(marks.length,1);
