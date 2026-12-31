@@ -1,7 +1,7 @@
-// 12.31-MUSEUM.8 阿碧遊戲屋「歷史博物館」：下架的遊戲收在這裡，大家的雪人、留言、被砸的紀錄都看得到。
+// 12.31-MUSEUM.8c 阿碧遊戲屋「歷史博物館」：下架的遊戲收在這裡，大家的雪人、留言、被砸的紀錄都看得到。
 // 不另外存一份：玩雪沿用它自己的三支（snowAll、snowHitters、snowRank），遊戲紀錄用 gameMuseum。
 // 流量：進哪一間才讀哪一間；以前的版本點到才拿，看過的留在這次打開的記憶裡，不重複拿。
-const V='12.31-MUSEUM.8';
+const V='12.31-MUSEUM.8c';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n0=v=>Math.round(Number(v)||0).toLocaleString('zh-TW');
 const day=s=>{const [,m,d]=s.split('-').map(Number);return m+'\u00a0月\u00a0'+d+'\u00a0日';},short=s=>{const [,m,d]=s.split('-').map(Number);return m+'/'+d;};
@@ -36,7 +36,7 @@ export function createMuseum({document,call,sticker,face,games,kind,snowOpen,not
  const records=()=>once('games',()=>call({op:'gameMuseum'}));
 
  /* ── 畫雪人：畫圖的程式跟玩雪同一套，進展區才載 ── */
- const tools=()=>snow?Promise.resolve(snow):Promise.all([import('./snow-work.js?v=12.31-SNOW.22'),import('./snow-field.js?v=12.31-SNOW.22')]).then(([w,f])=>snow={...w,...f});
+ const tools=()=>snow?Promise.resolve(snow):Promise.all([import('./snow-work.js?v=12.31-SNOW.22c'),import('./snow-field.js?v=12.31-SNOW.22c')]).then(([w,f])=>snow={...w,...f});
  function palette(){
   const css=win.getComputedStyle(root),pen=document.createElement('canvas').getContext('2d');
   const hex=(name,back)=>{const v=css.getPropertyValue(name).trim();pen.fillStyle='#010203';if(v)pen.fillStyle=v;const c=pen.fillStyle;if(/^#[0-9a-f]{6}$/i.test(c))return c==='#010203'?back:c;const m=c.match(/[\d.]+/g);return m?.length>=3?'#'+m.slice(0,3).map(x=>Math.round(+x).toString(16).padStart(2,'0')).join(''):back;};
