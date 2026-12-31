@@ -578,7 +578,7 @@ const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
 // 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
-function loadGames(){return gamesReady||=import('./games.js?v=12.29-MUSEUM.5').then(m=>m.createGames({document,api,toast:t=>toast(t),
+function loadGames(){return gamesReady||=import('./games.js?v=12.29-MUSEUM.6').then(m=>m.createGames({document,api,toast:t=>toast(t),
  context:()=>({demo:demo||entryPending||!!draft,player:!!session,manager:!!admin,login:()=>loginDialog(),playerIdentity:crossIdentity(),managerIdentity:String(admin?.accountId||'')}),
  revision:()=>state.revision,refresh:()=>refresh(true),songSelection,liveFeeText,
  onRequested:()=>reloadOwnBar().catch(()=>{}),
@@ -604,7 +604,7 @@ function snowContext(){
 }
 function syncSnow(){
  if(snowSite){snowSite.sync();return;}if(snowReady||!snowContext().on)return;
- snowReady=import('./snow.js?v=12.29-SNOW.19').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
+ snowReady=import('./snow.js?v=12.29-SNOW.20').then(m=>{snowSite=m.createSnowSite({document,api,toast:t=>toast(t),context:snowContext});snowSite.sync();}).catch(()=>{snowReady=null;});
 }
 // 12.28-SNOW.9 點「雪人被砸掉」的通知：不在看得到雪地的頁面就先過去（主播＝待播頁，玩家＝玩家中心），直接打開堆雪。
 async function openSnowRepair(){
