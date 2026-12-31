@@ -1,3 +1,5 @@
+// 1.01-SHARE.107 現點自己打數字改得動了（以前後台一次只收加 1 或減 1，打 13→3 只會變 12 又跳回來）；「手殘誤按」直接帶出改數字的小框；
+//   連按時畫面不會跳回舊數字；全麥連按不會少算；一口氣改了 2 首以上，下面 6 秒內可以按「復原」
 // 12.28-SHARE.99 氣泡裡的看板幫外面舊版的 PA Party 換新版（不用重開）
 // 12.28-SHARE.98 換成怕怕在試聽頁挑的聲音：點擊小泡泡、加木頭叩、減水滴、長按長長嗡；點歌魔法棒、提醒電子嗶嗶、取消跨檔嘆氣
 // 12.28-SHARE.96 只響一次：網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播全開，同一件事整台只響一種聲音、只跳一則；主持自己的歌交給 PA Party 原本的音效
@@ -188,10 +190,12 @@ function refreshNow(force) { if (busyReq && Date.now() - reqAt > 4e3) dropReq();
 async function load(force) {
   if (demo) { render(); return; }
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
-  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo;
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, was = sent;
   try {
     const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
     if (me !== reqNo) return;
+    // 抓的途中又按了數字：這份是按之前的，用了畫面會跳回舊數字；按完會自己再抓一次（見 send）
+    if (!d.closed && (pend || was !== sent) && Date.now() - sentAt < 8e3) { nextAt = Date.now() + 15e3; return; }
     gotAt = reqAt; fails = 0; fp = d.fp || ''; // 用「送出的時間」算新舊：被凍住前送出、回來才收到的不算剛更新
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
@@ -943,7 +947,7 @@ function checkSwap() {
 }
 
 // ---------- 金牌詢問（同一小時現點滿 10、20…首時問一次） ----------
-// 金牌詢問按「取消」（按錯了）：這次不算，現點數字再變動、還是滿 10 首時會再問
+// 金牌詢問按「手殘誤按」：這次不算、直接帶出改數字的小框；現點數字再變動、還是滿 10 首時會再問
 const goldSkip = {};
 function checkGold() {
   if (!board || document.querySelector('.hc-modal')) return;
@@ -953,7 +957,7 @@ function checkGold() {
     if (liveOf(id) >= level * 10 && !askedGold.has(key) && goldSkip[key] !== liveOf(id)) {
       askedGold.add(key);
       return modal('<div class="big">🥇</div><b>' + h(nameOf(id)) + ' 這小時現點滿 ' + level * 10 + ' 首</b><p>是同一個人給的金牌嗎？</p>' +
-        '<div class="row2"><button type="button" class="hc-b g" data-gold-cancel="' + h(key) + '" data-id="' + h(id) + '">手殘誤按，取消</button><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
+        '<div class="row2"><button type="button" class="hc-b g" data-gold-cancel="' + h(key) + '" data-id="' + h(id) + '">' + (isAuto(id) ? '先不回答' : '手殘誤按，改數字') + '</button><button type="button" class="hc-b g" data-gold-ans="0" data-id="' + h(id) + '" data-level="' + level + '">不是</button><button type="button" class="hc-b" data-gold-ans="1" data-id="' + h(id) + '" data-level="' + level + '">是，算金牌</button></div>');
     }
   }
 }
@@ -1040,20 +1044,44 @@ function modal(html) {
   document.body.append(m); m.querySelector('input')?.focus();
 }
 // 按了立刻改畫面，後台慢慢送；連按時最後才同步一次
-let pend = 0, syncT = 0;
-function quick(kind, id, d) {
+let pend = 0, syncT = 0, sent = 0, sentAt = 0, gate = Promise.resolve(); const flying = new Set();
+// set＝直接改成幾（打數字、全麥）：等前面按的都到了才送，後面再按的也等它，先後才不會亂；＋1／－1 彼此照舊一起送。最多等 5 秒，斷線也不會卡住。
+// 記在「按的那一刻」的那一小時、那位主持名下，跨整點才不會記到下一檔
+function send(body, set) {
+  const b = {host: view(), at: new Date(curH()).toISOString(), ...body}, most = p => Promise.race([p, new Promise(r => setTimeout(r, 5e3))]);
+  const p = (set ? most(Promise.all([gate, ...flying])) : gate).then(() => act(b, false));
+  flying.add(p); if (set) gate = most(p); pend++; sent++; sentAt = Date.now();
+  return p.finally(() => { flying.delete(p); pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
+}
+// kind＝live／gold；給 v 就是「現點直接改成 v」
+function quick(kind, id, d, v) {
   const hr = board.hourly || (board.hourly = {}); const m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0});
-  if (kind === 'live') m.live = Math.max(0, (m.live || 0) + d);
+  const old = m.live || 0;
+  if (v != null) { m.live = v; m.gold_asked = Math.min(m.gold_asked || 0, Math.max(m.gold || 0, Math.floor(v / 10))); }
+  else if (kind === 'live') m.live = Math.max(0, old + d);
   else { m.gold = Math.max(0, (m.gold || 0) + d); m.live = Math.max(0, (m.live || 0) + 10 * d); }
-  render(); pend++;
-  return act({act:kind, subject:id, delta:d}, false).finally(() => { pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
+  if (kind === 'live') undoNote(id, m.live - old, v != null);
+  render();
+  return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null);
+}
+// 一口氣改了 2 首以上（或打數字）：下面出現「復原」6 秒。只扣回自己剛剛加的，不會動到別人同時加的
+let undo = null, undoT = 0;
+function undoHide() { undo = null; clearTimeout(undoT); document.querySelector('.hc-undo')?.remove(); }
+function undoNote(id, d, typed) {
+  if (!d) return;
+  if (typed || !undo || undo.typed || undo.id !== id || undo.hr !== curH()) undo = {id, hr: curH(), n: 0, typed}; // 打數字自己算一次，連按的加在一起
+  undo.n += d; clearTimeout(undoT);
+  if (!undo.n || (Math.abs(undo.n) < 2 && !undo.typed)) { document.querySelector('.hc-undo')?.remove(); undoT = setTimeout(undoHide, 6e3); return; }
+  let el = document.querySelector('.hc-undo'); if (!el) { el = document.createElement('div'); el.className = 'hc-undo'; document.body.append(el); }
+  el.innerHTML = '<span>' + h(nameOf(id)) + ' 現點 ' + (undo.n > 0 ? '+' : '−') + Math.abs(undo.n) + '</span><button type="button" data-live-undo>↶ 復原</button>';
+  undoT = setTimeout(undoHide, 6e3);
 }
 function numModal(kind, id) {
   const cur = kind === 'full' ? fullNow() : kind === 'task' ? Number((board.mine?.tasks || {})[id]) || 0 : liveOf(id);
   modal('<b>' + (kind === 'full' ? hh(curH()) + ':00 這小時全麥' : kind === 'task' ? id : nameOf(id) + ' 現點') + ' 幾個？</b><p><input id="hc-num" type="number" inputmode="numeric" min="0" max="999" value="' + cur + '" style="width:110px;font-size:22px;text-align:center"></p>' +
-    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-num-ok="' + kind + '" data-id="' + h(id) + '">確定</button></div>');
+    '<div class="row2"><button type="button" class="hc-b g" data-close>取消</button><button type="button" class="hc-b" data-num-ok="' + kind + '" data-id="' + h(id) + '" data-hr="' + curH() + '">確定</button></div>');
   document.querySelector('.hc-modal').classList.add('top');
-  const i = $('hc-num'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-num-ok]').click(); });
+  const i = $('hc-num'); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) document.querySelector('[data-num-ok]').click(); });
 }
 // 全麥歌單：只記「這小時」的播數（每個新的小時從 0 開始），打卡表再把這次主持的每小時加起來
 function fullNow() { return Number(board?.mine?.fullMic) || 0; }
@@ -1061,12 +1089,12 @@ function setFull(v) {
   v = Math.max(0, Math.min(999, Math.round(Number(v) || 0)));
   const m = board.mine; m.fullMic = v;
   const r = (m.shift || []).find(x => Date.parse(x.hour) === curH()); if (r) r.full_mic = v;
-  render(); return act({act:'fullMic', value:v}, false);
+  render(); return send({act:'fullMic', value:v}, true);
 }
 function setNum(kind, id, v) {
   if (kind === 'full') return setFull(v);
   if (kind === 'task') { const tasks = {...(board.mine?.tasks || {})}; tasks[id] = String(v); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
-  const d = v - liveOf(id); return d ? quick('live', id, d) : undefined;
+  return quick('live', id, 0, v);
 }
 function toast(t) { const el = document.createElement('div'); el.className = 'hc-toast'; el.textContent = t; document.body.append(el); setTimeout(() => el.remove(), 2600); }
 async function copy(text) {
@@ -1123,8 +1151,14 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-un-fold]'))) { unFold = !unFold; return render(); }
   if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; quick('live', el.dataset.tap, 1); return setTimeout(checkGold, 0); }
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
-  if ((el = q('[data-num-ok]'))) { const v = Math.max(0, Math.min(999, Math.round(Number($('hc-num').value) || 0))); document.querySelector('.hc-modal')?.remove(); return setNum(el.dataset.numOk, el.dataset.id, v); }
-  if ((el = q('[data-gold-cancel]'))) { const k = el.dataset.goldCancel; askedGold.delete(k); goldSkip[k] = liveOf(el.dataset.id); document.querySelector('.hc-modal')?.remove(); return; }
+  if ((el = q('[data-num-ok]'))) {
+    const raw = $('hc-num').value.trim(); if (!raw) { toast('先打數字喔'); return $('hc-num').focus(); } // 空白不當成 0，才不會不小心清掉
+    const v = Math.max(0, Math.min(999, Math.round(Number(raw) || 0))); document.querySelector('.hc-modal')?.remove();
+    if (el.dataset.hr !== String(curH())) return toast('剛換到新的一小時，數字沒有改，請再看一次'); // 框開著的時候跨過整點：不要改到新的這小時
+    return setNum(el.dataset.numOk, el.dataset.id, v);
+  }
+  if (q('[data-live-undo]')) { const u = undo; undoHide(); if (!u || u.hr !== curH()) return; quick('live', u.id, 0, Math.max(0, liveOf(u.id) - u.n)); undoHide(); return toast('已復原'); }
+  if ((el = q('[data-gold-cancel]'))) { const k = el.dataset.goldCancel; askedGold.delete(k); goldSkip[k] = liveOf(el.dataset.id); document.querySelector('.hc-modal')?.remove(); return isAuto(el.dataset.id) ? undefined : numModal('live', el.dataset.id); }
   if ((el = q('[data-gold-ans]'))) { document.querySelector('.hc-modal')?.remove(); return act({act:'goldAnswer', subject:el.dataset.id, level:Number(el.dataset.level), yes:el.dataset.goldAns === '1'}); }
   if ((el = q('[data-rm-ask]'))) {
     const key = el.dataset.rmAsk, hr = curH();
