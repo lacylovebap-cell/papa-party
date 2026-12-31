@@ -19,6 +19,7 @@ import {createGameApi,GAME_OPS,GAME_MESSAGES} from './game-api.js';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from './snow-api.js';
 import {trialAllows,roomLevel,saveStreamerLevel,LOCKED_MESSAGE,LEVEL_MESSAGES} from './streamer-level.js';
 import {createJoinApi,JOIN_OPS,JOIN_MESSAGES} from './join-api.js';
+import {createNoticeSendApi,NOTICE_SEND_OPS,NOTICE_SEND_MESSAGES} from './notice-send-api.js';
 import {createAbiApi} from './abi-api.js';
 import {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES} from './practice-api.js';
 import {createSongAnalysisApi} from './song-analysis-api.js';
@@ -94,8 +95,27 @@ async function notificationOperation(b:any,who:any,s:any){
  }
  throw Error('未知通知操作');
 }
+// 發通知用：一次最多領 20 台，領到沒有為止（最多 10 輪；還有剩的鬧鐘下一分鐘會接著送）。
+async function drainPush(){for(let i=0;i<10;i++){if(!await deliverPush())return;}}
+// 主持只在主持看板開過通知的，用看板那一份送（看板的推播程式認得的格式）。
+async function deliverBoard(){
+ let jobs:any;try{jobs=await api('/rest/v1/rpc/papa_notice_board_claim',{});}catch{return 0;}if(!Array.isArray(jobs)||!jobs.length)return 0;
+ const keys=await noticeKeys();
+ await Promise.allSettled(jobs.map(async(job:any)=>{
+  const done=(row:any)=>api('/rest/v1/papa_notice_board_jobs?id=eq.'+job.id+'&lease=eq.'+job.lease,row,'PATCH');
+  try{
+   const expiresAt=Date.parse(job.created_at)+86400e3,ttl=Math.floor((expiresAt-Date.now())/1000);if(ttl<=0){await done({status:'failed',last_error:'push_expired_inbox_retained'});return;}
+   const details=webpush.generateRequestDetails(job.subscription,JSON.stringify({id:'ann:'+job.announcement_id,kind:'other',name:'PA Party',title:'PA Party',body:job.body,expiresAt}),{vapidDetails:{subject:'https://paparty.app/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:ttl,urgency:'high'});
+   const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
+   if(response.status===404||response.status===410){await done({status:'failed',last_error:'subscription_expired_'+response.status});return;}
+   if(!response.ok)throw Error('HTTP '+response.status);
+   await done({status:'sent',last_error:null});
+  }catch{await done({status:job.attempts>=5?'failed':'pending',available_at:new Date(Date.now()+Math.min(3600,30*2**job.attempts)*1000).toISOString(),last_error:'推播服務暫時無法送達'});}
+ }));
+ return jobs.length;
+}
 async function deliverPush(){
- const jobs=await api('/rest/v1/rpc/papa_claim_push',{});if(!jobs.length)return;
+ const board=await deliverBoard();const jobs=await api('/rest/v1/rpc/papa_claim_push',{});if(!jobs.length)return board;
  const keys=await noticeKeys();
  const streamers=await api('/rest/v1/rpc/papa_streamer_directory',{});
  const slugByRoom=new Map((Array.isArray(streamers)?streamers:[]).map((room:any)=>[room.id,room.slug]));
@@ -114,8 +134,10 @@ async function deliverPush(){
    const link=canonicalNoticeLink(n,slug);
    let calm=false;if(n.type==='message'&&cleanNoticePrefs(effectivePrefs).dmCalm){const since=new Date(Date.parse(n.created_at)-300e3).toISOString();const prior=await api('/rest/v1/papa_notifications?type=eq.message&recipient=eq.'+encodeURIComponent(n.recipient)+'&streamer_id=eq.'+encodeURIComponent(n.streamer_id)+'&created_at=gte.'+encodeURIComponent(since)+'&created_at=lt.'+encodeURIComponent(n.created_at)+'&select=streamer_id,body&limit=20');calm=prior.some((x:any)=>messageSender(x)===messageSender(n));}
    const feature=String(n.entity_id||'').startsWith('zodiac:');
-   const payload=JSON.stringify({id:n.id,title:n.type==='feature'?'PAPARTY':'PA • PARTY · '+n.streamer_name,silent:!channels.sound||calm,
-    body:n.body,url:feature?'./?streamer='+encodeURIComponent(slug)+'&openZodiac=1':webNoticePath(link),link:feature?null:link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
+   // 1.01 發通知：上面寫誰發的、下面就是那一句，點了打開那一則；群發私訊也只顯示那一句，點了照舊打開私訊。公告不再靜悄悄，關掉音效的人照舊不響。
+   const ann=/^ann:([a-f0-9-]{36})$/i.exec(String(n.entity_id||''))?.[1]||'',cast=String(n.entity_id||'').startsWith('bc:')&&n.type==='message',muted=cleanNoticePrefs(effectivePrefs);
+   const payload=JSON.stringify({id:n.id,title:ann||cast?n.streamer_name:n.type==='feature'?'PAPARTY':'PA • PARTY · '+n.streamer_name,silent:ann?muted.muteSound||muted.muteAll:!channels.sound||calm,
+    body:cast?String(n.body).replace(/^📢 [^：]{1,80}：/,''):n.body,url:ann?'./?streamer='+encodeURIComponent(slug)+'&openAnn='+ann+(n.recipient.startsWith('__')?'#admin':'#home'):feature?'./?streamer='+encodeURIComponent(slug)+'&openZodiac=1':webNoticePath(link),link:feature||ann?null:link,recipient:n.recipient,deliveryId:String(job.id),expiresAt:pushWindow.expiresAt});
    const details=webpush.generateRequestDetails(sub.subscription,payload,{vapidDetails:{subject:'https://lacylovebap-cell.github.io/papa-party/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:pushWindow.ttl,urgency:'high'});
    const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
    if(response.status===404||response.status===410){await api('/rest/v1/papa_push_jobs?'+jobFilter,{status:'failed',last_error:'subscription_expired_'+response.status},'PATCH');return;}
@@ -127,6 +149,7 @@ async function deliverPush(){
    if(failed){const [n]=await api('/rest/v1/papa_notifications?id=eq.'+job.notice_id);if(n&&n.type!=='delivery')await api('/rest/v1/papa_notifications',{streamer_id:n.streamer_id,streamer_name:n.streamer_name,recipient:'__admin__',type:'delivery',level:1,body:n.streamer_name+'｜有一則推播重試後仍無法送達；通知中心紀錄保留',entity_id:n.id});}
   }
  }));
+ return jobs.length+Number(board||0);
 }
 async function signalNotices(room:string,recipients:string[]){
  const prefs=await api('/rest/v1/papa_notice_preferences?or=(streamer_id.eq.'+encodeURIComponent(room)+',streamer_id.eq.__global__)&select=recipient,topic');if(recipients.includes('__admin__'))recipients=[...recipients,'__super__'];
@@ -234,7 +257,7 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
   Object.assign(messages,{LISTENING_HISTORY_SCOPE_INVALID:'找不到主播的常聽歌單',LISTENING_HISTORY_ACTOR_INVALID:'無法查看其他玩家的常聽歌單',LISTENING_HISTORY_PLAYER_INVALID:'找不到此玩家',LISTENING_HISTORY_PAGE_INVALID:'常聽歌單分頁資料不正確',SONG_FAVORITES_SCOPE_INVALID:'找不到可收藏的主播空間',SONG_FAVORITES_ACTOR_INVALID:'登入已到期，請重新登入',SONG_FAVORITES_SONG_INVALID:'歌曲已隱藏或更新，請重新選擇',SONG_FAVORITES_INPUT_INVALID:'收藏資料不正確',SONG_FAVORITES_PAGE_INVALID:'收藏分頁資料不正確',PLAYER_FAV_LIMIT:'每位玩家最多記 20 首最愛',PLAYER_FAV_SONG_INVALID:'這首歌已經不在你的歌本',PLAYER_FAV_PLAYER_INVALID:'找不到這位玩家',PLAYER_FAV_INVALID:'最愛歌曲資料不正確',NEW_PRACTICE_SCOPE_INVALID:'找不到主播的新練歌曲',NEW_PRACTICE_PAGE_INVALID:'新練歌曲分頁資料不正確',STREAMER_REGISTRY_DUPLICATE:'主播網址已使用',STREAMER_REGISTRY_ACTOR_INVALID:'總裁登入已到期，請重新登入',
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
-  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof JOIN_MESSAGES==='object')Object.assign(messages,JOIN_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
+  Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof JOIN_MESSAGES==='object')Object.assign(messages,JOIN_MESSAGES);if(typeof NOTICE_SEND_MESSAGES==='object')Object.assign(messages,NOTICE_SEND_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
   let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
   if(snapshotInvalid)throw Object.assign(Error('通知列表已更新，請重新讀取第一頁'),{code:'NOTICE_SNAPSHOT_INVALID',rpcRejected:true});
   if(conflict)throw Object.assign(revisionConflictError(),{rpcRejected:rejected});
@@ -642,6 +665,9 @@ async function joinCreatePlayer(row:any,who:any){
 }
 let joinApiInstance:any=null;
 const joinApi=()=>joinApiInstance||=createJoinApi({api:(path:string,body?:unknown)=>api(path,body),hash,isSuper,createPlayer:joinCreatePlayer,push:()=>schedulePush('papa',['__super__'])});
+// 1.01 發通知：公告、群發私訊、推播同一個入口（notice-send-api.js）。
+let noticeSendInstance:any=null;
+const noticeSendApi=()=>noticeSendInstance||=createNoticeSendApi({api:(path:string,body?:unknown,method?:string)=>api(path,body,method),isSuper,requireRoom,room:async(who:any,slug:string)=>scopeState(await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',slug),slug).currentStreamer,push:()=>{const job=drainPush();EdgeRuntime.waitUntil(job);return job;}});
 const joinSender=(req:any)=>String(req.headers.get('cf-connecting-ip')||String(req.headers.get('x-forwarded-for')||'').split(',')[0]||'').trim().slice(0,64);
 let songAnalysisInstance:any=null;
 const songAnalysisApi=()=>songAnalysisInstance||=createSongAnalysisApi({api:(path:string,body?:unknown)=>api(path,body),ask:(prompt:string)=>zodiacApi.ask(prompt,{temperature:.4,maxOutputTokens:2048,timeoutMs:40000}),env:(k:string)=>Deno.env.get(k)});
@@ -1225,6 +1251,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   EdgeRuntime.waitUntil(songCheckApi().run().catch((error:any)=>console.warn('song check',String(error?.message||error).slice(0,120))));return respond({ok:true,started:true});}
  if(b.op==='pushWorker'){const [config]=await api('/rest/v1/papa_notice_config?id=eq.worker');if(!b.secret||await hash(b.secret)!==await hash(config?.value?.secret||''))throw Error('驗證失敗');await deliverPush();return respond({ok:true});}
  if(CATALOG_OPS.has(b.op))return respond(await catalogOperation(b,who));
+ if(typeof NOTICE_SEND_OPS!=='undefined'&&NOTICE_SEND_OPS.has(b.op))return respond(await noticeSendApi().handle(who,b));
  if(typeof CAST_OPS!=='undefined'&&CAST_OPS.includes(b.op))return respond(await broadcastOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
  if(typeof ANN_OPS!=='undefined'&&ANN_OPS.includes(b.op))return respond(await announceOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
  if(['boardRooms','boardDirectory','boardBlocks','boardUnblock','boardBlock','boardList','boardCreate','boardChange'].includes(b.op))return respond(await boardOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
