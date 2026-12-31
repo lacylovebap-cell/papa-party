@@ -1,4 +1,4 @@
--- 退回「發通知」（202701010010_notice_send.sql）。先把 party-api 退回上一版，再跑這支。
+-- 退回「發通知」（202701010020_notice_send.sql）。先把 party-api 退回上一版，再跑這支。
 -- 已經發過的公告、私訊、已讀都留著；新加的欄位也留著（拿掉會丟資料），只把程式改回去。
 -- 還沒到時間的定時公告會變成取消，不會突然發出去。
 update public.papa_announcements set status='cancelled' where status='later';

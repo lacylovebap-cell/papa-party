@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {createHash,randomUUID} from 'node:crypto';
 import {createFullSchemaDb} from './support/full-schema-db.js';
 import {loadEdge} from './support/edge-harness.js';
-const sha=s=>createHash('sha256').update(s).digest('hex'),MIGRATION=fs.readFileSync(new URL('../supabase/migrations/202701010010_notice_send.sql',import.meta.url),'utf8');
+const sha=s=>createHash('sha256').update(s).digest('hex'),MIGRATION=fs.readFileSync(new URL('../supabase/migrations/202701010020_notice_send.sql',import.meta.url),'utf8');
 const ALL_ON={pushEnabled:true};
 
 // 主播：怕怕、米米（開通）、阿開（還沒開通）、停停（停用）。主持：怕怕、阿開、老 L（沒有帳號）。

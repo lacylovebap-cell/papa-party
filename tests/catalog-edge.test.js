@@ -44,6 +44,7 @@ function edge(allowRead=false){
   if(path.includes('papa_notice_inbox'))return {rows:[],unread:{},preferences:{},topic:null};
   if(path.includes('papa_notice_sound_version'))return 'v1';
   if(path.includes('papa_notice_config?id=eq.player_sound'))return [{value:{data:'data:audio/mp4;base64,YQ=='}}];
+  if(path.endsWith('/papa_room_read'))throw Object.assign(Error('missing'),{roomReadUnavailable:true});
   throw Error('unexpected database path: '+path);
  };
  context.edgeRoute=edgeRoute;vm.runInContext('actor=async()=>testActor;api=async(path,body)=>{[path,body]=edgeRoute(path,body);return mockApi(path,body);};'+(allowRead?'':'load=async()=>{throw Error("full snapshot was loaded")};'),context);

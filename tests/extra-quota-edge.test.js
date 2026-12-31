@@ -103,6 +103,7 @@ function edge(source=fixture(),{grantError}={}){
    return ++server.revision;
   }
   if(path.endsWith('/papa_record_failed_request')){const key=JSON.stringify(body);if(failed.has(key))return false;failed.add(key);return true;}
+  if(path.endsWith('/papa_room_read'))throw Object.assign(Error('missing'),{roomReadUnavailable:true});
   throw Error('unexpected database path: '+path);
  });
  context.recordPush=(room,recipients)=>pushes.push({room,recipients:plain(recipients)});

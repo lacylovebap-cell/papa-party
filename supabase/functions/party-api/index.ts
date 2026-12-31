@@ -160,14 +160,14 @@ function schedulePush(room?:string,recipients:string[]=[]){EdgeRuntime.waitUntil
 
 import {deriveNotices} from '../../../src/notification-rules.js';
 // Authentication is checked here for every operation; no browser service key.
-import {DEFAULTS,empty,TABLES,mutate,publicView,migrateLegacy,previewImport,applyImport,playerSearch,upgradePlatform,scopeState,searchAcrossStreamers,balance,reservedCredits,usedHour,reservedHour,quoteSong,hourKey,canRequestSaved,ownQueueReplacementQuote} from '../../../src/core.js';
+import {DEFAULTS,empty,TABLES,mutate,publicView,migrateLegacy,previewImport,applyImport,playerSearch,upgradePlatform,scopeState,searchAcrossStreamers,balance,reservedCredits,usedHour,reservedHour,quoteSong,hourKey,canRequestSaved,ownQueueReplacementQuote,timeValue} from '../../../src/core.js';
 import {venuePolicySavedSnapshot} from '../../../src/venue-policy.js';
 import {buildNativePlayerBindings} from '../../../src/native-player-bindings.js';
 import {chatAccess} from '../../../src/chat-policy.js';
 import {boardActor,boardThreadVisible,boardUuid} from '../../../src/board-policy.js';
 const SB_URL=Deno.env.get('SUPABASE_URL')!,KEY=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,ADMIN=Deno.env.get('PAPA_ADMIN_USER_ID');
 const headers={apikey:KEY,Authorization:`Bearer ${KEY}`,'Content-Type':'application/json'};
-const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization,apikey','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type,authorization,apikey','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Max-Age':'7200'};
 const hash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const revisionConflictMessage='資料剛更新了，請重新整理後再試一次';
 const revisionConflictCommits=new Set(['papa_management_business_commit','papa_management_guarded_rpc','papa_v2_commit','papa_release_b_commit','papa_room_operational_commit','papa_room_operational_commit_receipted','papa_room_admin_commit','papa_room_admin_commit_with_player_bindings','papa_streamer_registry_commit','papa_manage_player_extra_quota','papa_player_archive','papa_players_archive']);
@@ -249,6 +249,10 @@ function missingConditionalCatalogMetadata(path:string,status:number,detail:any)
  return path==='/rest/v1/rpc/papa_catalog_song_metadata_conditional'&&status===404&&detail?.code==='PGRST202'
   &&typeof detail.message==='string'&&/^Could not find the function public\.papa_catalog_song_metadata_conditional(?:\(|\s|$)/.test(detail.message);
 }
+function missingRoomRead(path:string,status:number,detail:any){
+ return path==='/rest/v1/rpc/papa_room_read'&&status===404&&detail?.code==='PGRST202'
+  &&typeof detail.message==='string'&&/^Could not find the function public\.papa_room_read(?:\(|\s|$)/.test(detail.message);
+}
 async function api(path:string,body?:unknown,method?:string,verifiedContext?:any){
  ({path,body}=managementRpcRequest(path,body,verifiedContext));
  let r:any,text:string;try{r=await fetch(SB_URL+path,{method:method||(body?'POST':'GET'),headers,body:body?JSON.stringify(body):undefined});text=await r.text();}catch(error){throw unknownOperationOutcome(error);}
@@ -258,16 +262,39 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
   Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof JOIN_MESSAGES==='object')Object.assign(messages,JOIN_MESSAGES);if(typeof NOTICE_SEND_MESSAGES==='object')Object.assign(messages,NOTICE_SEND_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
-  let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
+  let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,roomReadMissing=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);roomReadMissing=missingRoomRead(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
   if(snapshotInvalid)throw Object.assign(Error('通知列表已更新，請重新讀取第一頁'),{code:'NOTICE_SNAPSHOT_INVALID',rpcRejected:true});
   if(conflict)throw Object.assign(revisionConflictError(),{rpcRejected:rejected});
-  throw Object.assign(Error(Object.entries(messages).find(([code])=>text.includes(code))?.[1]||'資料庫操作失敗'),{rpcRejected:rejected,roomSyncHeadUnavailable:headUnavailable,catalogMetadataConditionalUnavailable:catalogUnavailable});
+  throw Object.assign(Error(Object.entries(messages).find(([code])=>text.includes(code))?.[1]||'資料庫操作失敗'),{rpcRejected:rejected,roomSyncHeadUnavailable:headUnavailable,catalogMetadataConditionalUnavailable:catalogUnavailable,roomReadUnavailable:roomReadMissing});
  }
  return text?JSON.parse(text):null;
 }
 function snapshotState(snap:any){const s=empty();s.revision=snap.revision;s.extraQuotas=snap.extraQuotas||[];s.extraQuotaRights=snap.extraQuotaRights||{};for(const r of snap.rows){if(r.kind==='settings')s.settings=r.data;else if(r.kind==='meta')Object.assign(s,r.data);else if(TABLES.includes(r.kind))s[r.kind].push(r.data);}for(const k of TABLES)s[k].sort((a:any,b:any)=>(a._order||0)-(b._order||0));return upgradePlatform(s);}
 // The room's hall pricing (one tiny policy read) is fetched alongside the snapshot.
 async function load(lean=false,requestedRoom='papa',allowedSpace='space-001',writeSongs:string[]|null=null,quotaPlayer:string|null=null){const [snap,pricing]=await Promise.all([api('/rest/v1/rpc/'+(writeSongs?(quotaPlayer?'papa_v2_room_write_snapshot_with_quota':'papa_v2_room_write_snapshot_in_space'):lean?(quotaPlayer?'papa_v2_scoped_read_snapshot_with_quota':'papa_v2_scoped_read_snapshot_in_space'):'papa_v2_snapshot'),writeSongs?{requested_room:requestedRoom,selected_song_ids:writeSongs,allowed_space:allowedSpace,...(quotaPlayer?{quota_player:quotaPlayer}:{})}:lean?{requested_room:requestedRoom,allowed_space:allowedSpace,...(quotaPlayer?{quota_player:quotaPlayer}:{})}:{}),spacePricing().forSpace(allowedSpace)]);const s=snapshotState(snap),room=s.streamers.find((r:any)=>r.id===requestedRoom||r.slug===requestedRoom),space=room?.spaceId||'space-001';s.hallPricing=space===allowedSpace?pricing:await spacePricing().forSpace(space);return s;}
+// 12.31-SPEED.1 整頁讀取：主播房資料、歌本資料、今日帳由資料庫一次給齊；內容跟這台上次拿到的一樣，就只回「沒變」，不再整包傳。
+// 「一樣」由資料庫對全部來源算指紋；會跟著時間變的（整點額度、準備倒數、冠歌到期）另外用有效時間管，過了就重抓。
+// 指紋跟身分、房間、程式版本綁在一起，放在 signatures._src，舊版網頁會原樣帶回來，不用改網頁。
+let roomReadUnavailableUntil=0;
+async function readRoomSource(b:any,who:any,space:string,quotaPlayer:string|null,t:string){
+ const now=Date.parse(t);if(now<roomReadUnavailableUntil)return null;
+ const room=b.streamer||'papa',manager=coreActor(who)?.role==='admin',viewer=manager?null:who?.playerId||null;
+ const tag=(await hash(JSON.stringify([Deno.env.get('DENO_DEPLOYMENT_ID')||'',space,room,quotaPlayer,manager,who?.role||null,who?.accountId||null,who?.playerId||null,who?.streamer_id||null]))).slice(0,16);
+ const known=/^(\d{13})\.([a-f0-9]{16})\.([a-f0-9]{64})$/.exec(typeof b.signatures?._src==='string'?b.signatures._src:'');
+ const knownSource=known&&known[2]===tag&&Number(known[1])>now&&Number(known[1])-now<=3600000?known[3]:null;
+ let result:any,pricing:any;
+ try{[result,pricing]=await Promise.all([api('/rest/v1/rpc/papa_room_read',{requested_room:room,allowed_space:space,quota_player:quotaPlayer,viewer_player:viewer,trim_history:!manager,known_source:knownSource}),spacePricing().forSpace(space)]);}
+ catch(error:any){if(error?.roomReadUnavailable!==true)throw error;roomReadUnavailableUntil=now+300000;return null;}
+ if(result?.version!==1||!Number.isSafeInteger(result.revision)||typeof result.source!=='string'||!/^[a-f0-9]{64}$/.test(result.source)||typeof result.unchanged!=='boolean')throw Error('資料讀取失敗');
+ if(result.unchanged){if(!knownSource||result.source!==knownSource)throw Error('資料讀取失敗');return {unchanged:true,revision:result.revision};}
+ if(!Array.isArray(result.snapshot?.rows)||!Array.isArray(result.metadata))throw Error('資料讀取失敗');
+ const state=snapshotState({...result.snapshot.extra,revision:result.revision,rows:result.snapshot.rows});state.hallPricing=pricing;
+ const current=scopeState(state,room);
+ let until=(Math.floor(now/3600000)+1)*3600000;
+ for(const crown of current.crowns)for(const value of [crown.activatedAt,crown.expiresAt]){const at=timeValue(value);if(at>now&&at<until)until=at;}
+ const counting=!manager&&current.queue.some((q:any)=>q.status==='waiting'&&q.preparationEndsAt&&timeValue(q.preparationEndsAt)>now);
+ return {unchanged:false,state,rows:result.metadata,summary:await accountingSummary(current.currentStreamer,null,result.summary||{}),token:counting?null:until+'.'+tag+'.'+result.source};
+}
 // Use verified display metadata only during a song-selection operation. The
 // original song rows are restored before diff/commit, so no source is overwritten.
 function catalogSelectionIds(source:any,room:string,actions:any[]){
@@ -337,8 +364,8 @@ async function loadCommunicationState(allowedSpace:string|null='space-001',reque
  }
  return {...empty(),schemaVersion:3,streamers,streamerSettings:{}};
 }
-async function accountingSummary(room:any,day:string|null){
- const summary=await api('/rest/v1/rpc/papa_accounting_summary',{requested_space:room.spaceId||'space-001',requested_room:room.id,requested_day:day});
+async function accountingSummary(room:any,day:string|null,loaded:any=null){
+ const summary=loaded||await api('/rest/v1/rpc/papa_accounting_summary',{requested_space:room.spaceId||'space-001',requested_room:room.id,requested_day:day});
  if(!summary||summary.scope?.spaceId!==(room.spaceId||'space-001')||summary.scope?.roomId!==room.id||day!==null&&summary.day!==day||!/^\d{4}-\d{2}-\d{2}$/.test(summary.day)||!Number.isInteger(summary.rolloverHour)||summary.rolloverHour<0||summary.rolloverHour>23||summary.timezone!=='Asia/Taipei'
   ||['received','sung','saved','stored','reserved','available'].some(key=>typeof summary[key]!=='number'||!Number.isFinite(summary[key]))
   ||!Number.isSafeInteger(summary.revision)||summary.received<0||summary.stored<0||summary.sung<0||summary.reserved<0
@@ -1311,11 +1338,13 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  const selectedWriteSongs=roomWriteScoped&&b.action?.type==='song'&&typeof b.action?.data?.songId==='string'&&!b.action.data.remove?[b.action.data.songId]:[];
  const actionPlayer=b.op==='mutate'&&(b.action?.data?.player_id??b.action?.data?.playerId);
  const quotaPlayer=who?.role==='player'?who.playerId:isManager(who)?typeof actionPlayer==='string'?actionPlayer:typeof b.profilePlayerId==='string'?b.profilePlayerId:null:null;
- const s=await load(['read','failedRequest','search','login'].includes(b.op)||roomScoped||draftOperation,draftScope?.id||b.streamer||'papa',businessSpace,roomWriteScoped&&!draftOperation?selectedWriteSongs:null,quotaPlayer);
+ const roomSource:any=b.op==='read'?await readRoomSource(b,who,businessSpace,quotaPlayer,t):null;
+ if(roomSource?.unchanged)return respond({state:b.signatures?.revision===await hash(JSON.stringify(roomSource.revision))?{}:{revision:roomSource.revision},now:t,ready:true,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})});
+ const s=roomSource?.state||await load(['read','failedRequest','search','login'].includes(b.op)||roomScoped||draftOperation,draftScope?.id||b.streamer||'papa',businessSpace,roomWriteScoped&&!draftOperation?selectedWriteSongs:null,quotaPlayer);
  if(b.op==='draftStart')return respond({draft:{state:s,journal:createRoomDraft(s,draftScope.id),baseRevision:s.revision},now:t});
  if(b.op==='failedRequest'){if(who?.role!=='player')throw new Error('請先登入玩家');const room=scopeState(s,b.streamer||'papa'),p=room.players.find((p:any)=>p.playerId===who.playerId);if(!room.currentStreamer.active||!p)throw new Error('找不到玩家');if(p.archived)return respond({counted:false});const selection=await catalogSelectionContext(s,room.currentStreamer.id,[{type:'failedRequest',data:b}]);const quote=quoteSong(scopeState(selection.state,room.currentStreamer.id),b.songId,b,who.playerId,t),full=!canRequestSaved(room,t,quote.creditCost,who.playerId);if(!full)return respond({counted:false});try{venuePolicySavedSnapshot(room,who.playerId,quote.creditCost);}catch{return respond({counted:false});}const counted=await api('/rest/v1/rpc/papa_record_failed_request',{room_id:room.currentStreamer.id,player_id:who.playerId,song_id:b.songId,bucket:hourKey(t)});schedulePush(room.currentStreamer.id,['__admin__',who.playerId]);return respond({counted});}if(b.op==='login'){if(who?.playerId)throw new Error('請先登出再登入');const p=s.players.find((p:any)=>p.playerId===b.playerId);if(!p||String(p.password||'')!==String(b.password||''))throw new Error('玩家密碼不正確');const token='player:'+crypto.randomUUID()+crypto.randomUUID(),sessionHash=await hash(token);await api('/rest/v1/papa_v2_sessions',{token_hash:sessionHash,player_id:p.playerId,login_id:p.ids.includes(b.loginId)?b.loginId:'',expires_at:new Date(Date.now()+30*86400000).toISOString()});const identity=await api('/rest/v1/rpc/papa_bind_verified_legacy_session',{session_hash:sessionHash});if(identity?.role!=='player'||identity?.spaceId!=='space-001')throw new Error('玩家登入身分尚未完成設定');return respond({token});}
  if(b.op==='search'){return respond({players:b.query?.trim()?playerSearch(s,b.query,true).slice(0,20).map((p:any)=>({playerId:p.playerId,name:p.name,ids:p.ids,hasPassword:!!p.password})):[]});}
- const project=async(value:any)=>{try{const base=leanSongView(managementView(publicView(value,coreActor(who),t,b.streamer||'papa'),who)),[rows,summary]=await Promise.all([b.op==='read'?readCatalogMetadata(base.currentStreamer,!Number.isSafeInteger(b.revision)||b.revision<0):api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:base.currentStreamer.id}),accountingSummary(base.currentStreamer,null)]),view={...catalogMetadataView(base,rows,isManager(who)),summary},entries=Object.entries(view),hashes=await Promise.all(entries.map(([,v])=>hash(JSON.stringify(v)))),signatures:any={},delta:any={};entries.forEach(([key,v],i)=>{signatures[key]=hashes[i];if(b.signatures?.[key]!==signatures[key])delta[key]=v;});return {state:delta,signatures,now:t,ready:value.schemaVersion>=3,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})};}catch(error){throw unknownOperationOutcome(error);}};
+ const project=async(value:any,source:any=null)=>{try{const base=leanSongView(managementView(publicView(value,coreActor(who),t,b.streamer||'papa'),who)),[rows,summary]=source?[source.rows,source.summary]:await Promise.all([b.op==='read'?readCatalogMetadata(base.currentStreamer,!Number.isSafeInteger(b.revision)||b.revision<0):api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:base.currentStreamer.id}),accountingSummary(base.currentStreamer,null)]),view={...catalogMetadataView(base,rows,isManager(who)),summary},entries=Object.entries(view),hashes=await Promise.all(entries.map(([,v])=>hash(JSON.stringify(v)))),signatures:any={},delta:any={};entries.forEach(([key,v],i)=>{signatures[key]=hashes[i];if(b.signatures?.[key]!==signatures[key])delta[key]=v;});if(source?.token)signatures._src=source.token;return {state:delta,signatures,now:t,ready:value.schemaVersion>=3,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})};}catch(error){throw unknownOperationOutcome(error);}};
  const receipt=roomScoped&&b.operationId?await operationProof(b,who,scopeState(s,b.streamer||'papa').currentStreamer,{op:'mutate',action:b.action}):null;
  if(receipt){receipt.attempt=operationAttempt;receipt.quota_player=quotaPlayer;if(b.revision!==s.revision){const existing=await lookupOperation(receipt,scopeState(s,b.streamer||'papa').currentStreamer);if(existing.committed)return respond(await project(s));}}
  if(b.op==='mutate'&&b.action?.type==='extraQuota'){
@@ -1331,7 +1360,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
    requested_extra:Number(p.extra_quota),requested_enabled:p.enabled,...quotaProof});
   return respond(await project(next));
  }
- if(b.op==='read'){if(b.token&&!who)throw new Error('登入已到期，請重新登入');return respond(await project(s));}
+ if(b.op==='read'){if(b.token&&!who)throw new Error('登入已到期，請重新登入');return respond(await project(s,roomSource));}
  if(!isManager(who)&&(b.op!=='mutate'||!['request','wish','self','cancelOwn'].includes(b.action?.type)))throw new Error('請先登入管理');
  if(isManager(who))authorizeManagerOperation(who,b,scopeState(s,b.streamer||'papa').currentStreamer.id);
  if(b.op==='mutate'&&b.action?.type==='settings'&&isManager(who)){const room=scopeState(s,b.streamer||'papa');await themeApi.authorizeStreamerSettings(who,room.currentStreamer,room.settings,b.action.data);}
