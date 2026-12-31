@@ -1,5 +1,5 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.31-SNOW.21';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.31-SNOW.22';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
@@ -108,7 +108,7 @@ export function roomOf(u){
  return u.lines>1?{lv:3,text:'畫的線太多，存不下'}:u.lines>=.93?{lv:2,text:'畫的線快滿了，剩 '+pct+'%'}:{lv:1,text:'畫的線還剩 '+pct+'%'};
 }
 // 存不下的時候：超過多少、要拿掉多少。
-export function overOf(raw){const u=usage(raw),n=u.n-LIMIT.pieces;return n>0?'超過 '+n+' 塊，存不下。用「擦掉」點掉 '+n+' 塊，或拖開分成兩個。':u.lines>1?'畫的線多了 '+Math.max(1,Math.ceil((u.lines-1)*100-1e-6))+'%，存不下。用「擦掉」點掉幾塊畫的，或拖開分成兩個。':'';}
+export function overOf(raw){const u=usage(raw),n=u.n-LIMIT.pieces,how='，或拖開分成兩個。';return n>0?'多了 '+n+' 塊。用「擦掉」拿掉'+how:u.lines>1?'畫的線多了 '+Math.max(1,Math.ceil((u.lines-1)*100-1e-6))+'%。用「擦掉」拿掉幾塊'+how:'';}
 
 // 一般的雪人：幾顆球＋配件 → 一件一件的東西。「幫我堆一個」和以前存的都用這個。
 export function stack({b,d={},c=7}){

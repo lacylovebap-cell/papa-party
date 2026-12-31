@@ -151,7 +151,8 @@ dialog::backdrop{background:rgba(5,7,18,.55)}
 .duo b{display:block;color:var(--title);font-size:16px}
 .foot p .chip{margin-top:6px}
 .toll{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--title);font-weight:700}
-.foot p .toll .chip{flex:none;margin:0;min-height:42px}
+.toll>span{word-break:keep-all;overflow-wrap:anywhere}
+.toll .chip,.foot p .toll .chip{flex:none;margin:0;min-height:42px}
 .more{display:grid;gap:5px;margin-top:8px;font-size:14.5px;line-height:1.45}
 .more>span{padding-left:15px;position:relative}
 .more>span::before{content:"";position:absolute;left:3px;top:.58em;width:5px;height:5px;border-radius:50%;background:var(--acc)}

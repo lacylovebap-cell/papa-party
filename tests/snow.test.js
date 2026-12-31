@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createSnowApi,SNOW_OPS,SNOW_MESSAGES} from '../supabase/functions/party-api/snow-api.js';
 import {lifeOf,drawGhost,fitWork,cleanWork,packWork,stack,simplify,LIMIT,FIELD,kgOf,isMold,helped,usage,roomOf,overOf,tooBig,LIMIT as TOP,DRAFT} from '../src/snow-work.js';
-import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,tollOf,nextFall} from '../src/snow.js';
+import {snowGain,snowTheme,sameWork,unsaved,pickAuto,alike,saveNote,tollOf,nextFall} from '../src/snow.js';
 import {createFight,POWER,power,roll} from '../src/snow-fight.js';
 import {snowSeason} from '../src/fun-fx.js';
 
@@ -143,6 +143,13 @@ test('攻擊最多：走原本那一支、只算有紀錄的；空的雪人不�
  assert.match(sql,/revoke all on function public\.papa_snow_keep_past\(\),public\.papa_snow_rank_hits\(text,bigint,integer\) from public,anon,authenticated/);
  assert.match(site,/find\(p=>p\.w&&p\.id!==S\.me\?\.id\)/);assert.match(site,/p\?\.w\?fight\(p\):say/);
 });
+test('存檔下面只留一句，其他收進「看詳情」；沒有要說的就不出現',()=>{
+ assert.deepEqual(saveNote({member:true,made:2,kg:1149}),{say:'排行榜加 2 個、1,149 公斤。',more:[]});assert.deepEqual(saveNote({member:true}),{say:'',more:[]});
+ assert.equal(saveNote({member:true,asking:true,kg:20}).say,'排行榜加 20 公斤，沒選到的收進「以前堆的」。');assert.equal(saveNote({member:true,asking:true}).say,'沒選到的收進「以前堆的」。');
+ const auto=saveNote({member:true,auto:true,help:true,molds:true});assert.equal(auto.say,'這次沒有加到排行榜。');assert.equal(auto.more.length,3);
+ const guest=saveNote({member:false,asking:true,made:1,kg:154});assert.equal(guest.say,'登入才會放到主頁給大家看。');assert.deepEqual(guest.more,['現在關掉的話，只記在這台裝置。','登入後排行榜加 1 個、154 公斤。']);
+ assert.match(fs.readFileSync('src/snow.js','utf8'),/fold\(\$\('sum'\),saveNote\(/);
+});
 test('生前的樣貌照時間寫：幾點堆好、幾點被誰砸光、幾點又重新堆好；不寫第幾版，不知道的照實寫',()=>{
  const T=(m,d,h,n)=>new Date(2026,m-1,d,h,n).toISOString(),one={v:1,built:T(12,29,20,35),at:T(12,29,20,48),by:'小白'},two={v:2,built:T(12,29,22,38),at:T(12,30,21,20),swap:true},now={v:0,built:T(12,30,21,20)};
  assert.deepEqual(lifeOf(one),['12/29 20:35 堆好','20:48 被小白砸光'],'同一天只寫一次日期');assert.deepEqual(lifeOf(two,one),['12/29 22:38 重新堆好','12/30 21:20 自己換掉']);assert.deepEqual(lifeOf(now,two),['12/30 21:20 堆好','現在站著']);
@@ -186,7 +193,7 @@ test('還能放幾塊：上限沒變，八成才出現，塊數和線條寫先�
  assert.deepEqual([TOP.pieces,TOP.items,TOP.points,TOP.size],[300,600,6000,38000]);
  const balls=n=>({v:3,p:Array.from({length:n},(_,i)=>['b',i-1,i,-20,17])}),ink=(k,n=30)=>({v:3,p:[['s',-1,0,-60,0,100,Array.from({length:k},()=>['p',1,0,0,0,'jj'.repeat(n-1)])]]}),say=w=>roomOf(usage(w))?.text||'';
  assert.equal(say(balls(200)),'');assert.equal(say(balls(260)),'還能放 40 塊');assert.equal(say(balls(290)),'快滿了，還能放 10 塊');assert.equal(say(balls(300)),'放滿了，再放就存不下');assert.equal(say(balls(312)),'超過 12 塊，存不下');
- assert.equal(tooBig(balls(300)),false);assert.equal(tooBig(balls(301)),true);assert.match(overOf(balls(312)),/超過 12 塊.*點掉 12 塊.*分成兩個/);assert.equal(overOf(balls(300)),'');
+ assert.equal(tooBig(balls(300)),false);assert.equal(tooBig(balls(301)),true);assert.match(overOf(balls(312)),/多了 12 塊.*「擦掉」.*分成兩個/);assert.equal(overOf(balls(300)),'');
  assert.equal(say(ink(100)),'');assert.equal(say(ink(170)),'畫的線還剩 15%');assert.equal(say(ink(192)),'畫的線快滿了，剩 4%');assert.equal(say(ink(210)),'畫的線太多，存不下');assert.equal(tooBig(ink(200)),false);assert.equal(tooBig(ink(601,1)),true);assert.match(overOf(ink(210)),/多了 5%/);
  // 沒超過的存進去、讀出來一塊都不少；讀草稿放很寬，超過的也不切掉
  assert.equal(cleanWork(balls(300)).p.length,300);assert.equal(cleanWork(ink(200)).p[0].items.length,200);assert.equal(cleanWork(balls(312),DRAFT).p.length,312);assert.equal(cleanWork(ink(2500,2),DRAFT).p[0].items.length,2500);
