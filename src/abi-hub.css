@@ -56,3 +56,4 @@ html.one-abi .abi-fab.ah-peek{animation:ah-wob .6s ease-in-out 2}
 .wn-log{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:12px}
 .wn-log div{padding:4px 0;border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 10%,transparent)}
 .wn-log small{opacity:.65}
+.ah-back .ah-lbl{opacity:.78}.ah-back .ah-ic{background:transparent!important;box-shadow:none!important}

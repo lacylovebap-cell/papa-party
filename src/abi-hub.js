@@ -7,6 +7,8 @@
 //     幾秒後收回。不多響聲音、不多推播，關掉的通知、勿擾時間照原本的規則（本來就不會跳的，阿碧也不講）。
 //   - 主持看板開著時，主持的事看板自己會跳小框，阿碧不再講一次。
 //   - 打字、開著小遊戲或其他視窗時，阿碧的話縮小放在阿碧上面，不蓋住重要的地方。
+// 12.31-HUB.2 第二批：選單多「更多」（小遊戲、玩雪、星座運勢、通知，照角色）；跟阿碧說「我要玩小遊戲」「打開通知」，
+//   用現成字詞判斷直接帶過去，不叫 AI、不扣次數。說要聽歌、點歌的照舊問阿碧。原本的按鈕入口都還在。
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SAY_MS = 4500, GAP_MS = 450;
 // 種類：圖示＋顏色（白字在上面，深淺色都看得清楚）
@@ -27,13 +29,30 @@ const ICON = {
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   game: '<rect x="3" y="8" width="18" height="10" rx="4"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="13" r="1"/>',
-  spark: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/>'
+  spark: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/>',
+  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
 const svg = (k, size = 18) => '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + '</svg>';
 // 通知內文開頭是「主播名｜」就去掉
 const strip = n => { const b = String(n?.body || ''), name = String(n?.streamer_name || ''); const m = b.match(/^(.+?)\s*[|｜]\s*/); return m && (!name || m[1].trim() === name) ? b.slice(m[0].length) : b; };
 
-export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null}) {
+// 跟阿碧說要去哪：說到這些字、又不是要聽歌點歌，就直接帶過去（k 對到下面選單和「更多」的項目）
+const WORDS = [
+  ['game', /小遊戲|遊戲屋|玩遊戲|玩小遊|骰子遊戲/],
+  ['snow', /玩雪|堆雪|雪人|雪地|砸雪|雪球/],
+  ['zodiac', /星座|運勢/],
+  ['notice', /通知/],
+  ['msg', /訊息|私訊|聊天室/],
+  ['host', /主持|麥序/],
+  ['who', /誰在看/]
+];
+const SONG = /聽|唱|點歌|點一首|推薦|歌單|哪首|什麼歌|的歌/;
+const GO = /打開|開啟|開一下|帶我|我要|我想|去|進|玩|看|在哪|怎麼開|叫出/;
+
+export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null, places = () => []}) {
   let mounted = false, menu = null, bubble = null, mic = null, badge = null, cur = null, queue = [], log = [], timer = 0, down = null;
   const fab = () => document.querySelector('.abi-fab');
   const later = fn => setTimeout(() => { try { fn(); } catch {} }, 0);
@@ -46,7 +65,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
 
   function mount() {
     if (mounted) return; mounted = true;
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=12.31-HUB.1', import.meta.url).href; document.head.append(css);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=12.31-HUB.2', import.meta.url).href; document.head.append(css);
     // 按阿碧：冒出小選單（取代原本直接打開聊天）；拖曳照舊
     document.addEventListener('pointerdown', e => { const f = fab(); if (f && e.composedPath().includes(f)) down = {x: e.clientX, y: e.clientY}; }, true);
     document.addEventListener('click', e => {
@@ -106,36 +125,65 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   }
   function hideMic() { if (mic) mic.hidden = true; }
 
-  function items() {
+  function extra() { try { return (places() || []).filter(x => x && x.k && typeof x.run === 'function'); } catch { return []; } }
+  function lists() {
     const ro = r(), list = [];
     if (gameMin()) list.push(['game', '回到小遊戲', 'game']);
     if (hosting()) list.push(['host', '主持', 'mic', Number(hostMode?.unread) || 0]);
     list.push(['msg', '訊息', 'msg', Number(notifications?.badges?.()?.total) || 0]);
     list.push(['abi', '問阿碧', 'spark']);
     if (ro === 'boss' && whoNow) list.push(['who', '誰在看' + (whoNow.count?.() ? ' ' + whoNow.count() : ''), 'eye']);
-    return list.slice(0, 5);
+    // 「更多」：小遊戲、玩雪、星座運勢、通知；選單最多 5 個，放不下的也收進「更多」
+    let more = extra().filter(x => !(x.k === 'game' && gameMin())).map(x => [x.k, x.label, x.ic]);
+    const room = more.length ? 4 : 5;
+    if (list.length > room) more = [...list.splice(room).filter(x => x[0] !== 'game'), ...more];
+    if (more.length) list.push(['more', '更多', 'more']);
+    return {main: list, more};
+  }
+  function act(k, rc) {
+    if (k === 'msg') return messenger?.open?.();
+    if (k === 'abi') return abi?.open?.();
+    if (k === 'host') return hostMode?.open?.();
+    if (k === 'who') return whoNow?.open?.(rc);
+    if (k === 'game' && gameMin()) return gameBubble().click();
+    const x = extra().find(y => y.k === k); if (x) return x.run();
+    if (k === 'game') return openGame?.();
+  }
+  function paintMenu(sub) {
+    const {main, more} = lists(), rows = sub ? more : main;
+    const heard = !sub && log.length ? '<div class="ah-log"><b>阿碧剛剛講過</b>' + log.map((x, i) => '<button type="button" role="menuitem" data-ah-log="' + i + '"><i style="background:' + x.color + '"></i><span>' + h(x.text) + '</span></button>').join('') + '</div>' : '';
+    menu.innerHTML = '<div class="ah-items">' + (sub ? '<button type="button" role="menuitem" class="ah-item ah-back" data-ah="back"><span class="ah-lbl">返回</span><span class="ah-ic">' + svg('back', 20) + '</span></button>' : '') + rows.map(([k, label, ic, n]) => '<button type="button" role="menuitem" class="ah-item" data-ah="' + k + '"><span class="ah-lbl">' + h(label) + '</span><span class="ah-ic">' + svg(ic, 20) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</span></button>').join('') + '</div>' + heard;
+    placeMenu();
+    menu.querySelector(sub ? '[data-ah]:not([data-ah="back"])' : 'button')?.focus?.({preventScroll: true});
   }
   function openMenu() {
     closeMenu(); hideBubble();
     menu = document.createElement('div'); menu.className = 'ah-menu'; menu.setAttribute('role', 'menu');
-    const heard = log.length ? '<div class="ah-log"><b>阿碧剛剛講過</b>' + log.map((x, i) => '<button type="button" role="menuitem" data-ah-log="' + i + '"><i style="background:' + x.color + '"></i><span>' + h(x.text) + '</span></button>').join('') + '</div>' : '';
-    menu.innerHTML = '<div class="ah-items">' + items().map(([k, label, ic, n]) => '<button type="button" role="menuitem" class="ah-item" data-ah="' + k + '"><span class="ah-lbl">' + h(label) + '</span><span class="ah-ic">' + svg(ic, 20) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</span></button>').join('') + '</div>' + heard;
     menu.addEventListener('click', e => {
       const b = e.target.closest('[data-ah],[data-ah-log]'); if (!b) return;
       if (b.dataset.ahLog != null) { const x = log[Number(b.dataset.ahLog)]; closeMenu(); return later(() => go(x)); }
-      const k = b.dataset.ah, rc = fab()?.getBoundingClientRect(); closeMenu();
+      const k = b.dataset.ah;
+      if (k === 'more' || k === 'back') { e.stopPropagation(); return paintMenu(k === 'more'); }
+      const rc = fab()?.getBoundingClientRect(); closeMenu();
       // 等這次點擊結束才打開（不然原本視窗「點外面就收起」會馬上把它關掉）
-      later(() => {
-        if (k === 'msg') return messenger?.open?.();
-        if (k === 'abi') return abi?.open?.();
-        if (k === 'host') return hostMode?.open?.();
-        if (k === 'who') return whoNow?.open?.(rc);
-        if (k === 'game') { const g = gameBubble(); if (g) g.click(); else openGame?.(); }
-      });
+      later(() => act(k, rc));
     });
-    document.body.append(menu); placeMenu();
+    document.body.append(menu); paintMenu(false);
     whoNow?.peek?.().then(() => { if (menu) { const w = menu.querySelector('[data-ah="who"] .ah-lbl'); if (w) w.textContent = '誰在看' + (whoNow.count() ? ' ' + whoNow.count() : ''); } }).catch(() => {});
-    menu.querySelector('button')?.focus?.({preventScroll: true});
+  }
+  // 跟阿碧說要去哪：回 {reply, run}；不是要去哪就回 null（照原本問阿碧）
+  function route(text) {
+    if (!on()) return null;
+    const t = String(text || '').replace(/[\s，。！？!?,.~～喵呢啦吧啊嗎]/g, '');
+    if (!t || t.length > 24 || SONG.test(t)) return null;
+    const hit = WORDS.find(([, re]) => re.test(t)); if (!hit) return null;
+    if (t.length > 8 && !GO.test(t)) return null;
+    const k = hit[0], {main, more} = lists(), all = [...main, ...more];
+    if (k === 'host' && !hosting()) return r() === 'player' ? null : {reply: '要先在待播頁勾選「主持」，我才打得開主持看板喵', run: () => {}};
+    const row = all.find(x => x[0] === k) || (k === 'game' && gameMin() ? ['game', '小遊戲'] : null);
+    if (!row) return null;
+    const name = k === 'host' ? '主持看板' : String(row[1]).replace(/^回到/, '').replace(/ \d+$/, '');
+    return {reply: '好喵，帶' + you() + '去' + name, run: () => { abi?.close?.(); later(() => act(k, fab()?.getBoundingClientRect())); }};
   }
   function closeMenu() { menu?.remove(); menu = null; }
   function placeMenu() {
@@ -223,5 +271,5 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     queue.push({kind: 'host', ic: 'mic', color: '#b8690f', text: pick[1], timed: true, count: 1}); if (!cur) next();
   }
 
-  return {sync: tick, on};
+  return {sync: tick, on, route};
 }

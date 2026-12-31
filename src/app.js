@@ -11,13 +11,13 @@ import {createHostMode} from './host-mode.js?v=12.31-HUB.1';
 import {installKeySound} from './key-sound.js?v=12.28-KEY.3';
 import {installAutoUpdate} from './auto-update.js?v=12.29-CHECK.1';
 import {createWhoNow} from './who-now.js?v=12.31-WHO.4';
-import {createAbiHub} from './abi-hub.js?v=12.31-HUB.1';
+import {createAbiHub} from './abi-hub.js?v=12.31-HUB.2';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=12.04-CAST.1';
 import {createJoinRequests} from './join-request.js?v=12.29-CHECK.1';
 import {createBroadcasts} from './broadcast.js?v=12.05-TAGS.6';
 import {createZodiac} from './zodiac.js?v=12.28-DICE.4';
-import {createAbi,abiMuted} from './abi.js?v=12.28-ABI.7';
+import {createAbi,abiMuted} from './abi.js?v=12.31-HUB.2';
 import {installFunFx,snowSeason} from './fun-fx.js?v=12.28-SNOW.1';
 import {diceHtml,createDiceSound,ROLL_MS} from './dice-cat.js?v=12.28-DICE.4';
 import {startDraw,runDraw,drawCardClass,drawCardInner,noteChips} from './draw-card.js?v=12.28-DICE.4';
@@ -574,7 +574,7 @@ const zodiac=createZodiac({document,api,toast:t=>toast(t),context:()=>({demo:dem
 function abiLocal(kind){if(kind!=='quota'||!state.currentStreamer)return null;const n=hourNumbers(),name=hostName()||'主播';
  if(!n.limit)return name+'這裡目前沒有開放每小時提歌喵。';
  return n.available?'這小時'+name+'這裡還可以提 '+n.available+' 首喵（'+n.occupied+' / '+n.limit+'），'+n.remaining+' 分鐘後重置～':'這小時'+name+'這裡已經提滿了喵（'+n.occupied+' / '+n.limit+'），'+n.remaining+' 分鐘後重置再來～';}
-const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>toast(t),song:id=>{const x=song(id);return x&&!x.hidden&&!x.deleted&&!x.disabled&&x.active!==false&&x.available!==false?x:null;},addToQueue:id=>onBehalf(id),local:kind=>abiLocal(kind),context:()=>({hidden:!!draft||entryPending||managementPage()||inNativeSpace()||!state.currentStreamer,demo,manager:isAdmin(),owner:isAdmin()&&isSuperAdmin(),loggedIn:!!session,login:()=>loginDialog(),hostName:hostName(),slug:state.currentStreamer?.slug||streamerSlug,identity:[crossIdentity(),isAdmin()?'m:'+(admin?.accountId||'')+':'+(state.currentStreamer?.id||''):'p'].join('|')})});
+const abi=createAbi({document,api:b=>api({...b,streamer:streamerSlug}),toast:t=>toast(t),song:id=>{const x=song(id);return x&&!x.hidden&&!x.deleted&&!x.disabled&&x.active!==false&&x.available!==false?x:null;},addToQueue:id=>onBehalf(id),local:kind=>abiLocal(kind),goTo:t=>abiHub.route(t),context:()=>({hidden:!!draft||entryPending||managementPage()||inNativeSpace()||!state.currentStreamer,demo,manager:isAdmin(),owner:isAdmin()&&isSuperAdmin(),loggedIn:!!session,login:()=>loginDialog(),hostName:hostName(),slug:state.currentStreamer?.slug||streamerSlug,identity:[crossIdentity(),isAdmin()?'m:'+(admin?.accountId||'')+':'+(state.currentStreamer?.id||''):'p'].join('|')})});
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./zodiac.css?v=12.25-GAME.1',import.meta.url).href;document.head.append(css);}
 // 12.25-GAME.3 阿碧遊戲屋：第一次點「小遊戲」才下載遊戲檔案，平常不多抓。
 let gamesReady=null;
@@ -638,7 +638,11 @@ const hostMode=createHostMode({document,apikey:PUBLISHABLE_KEY,toast:t=>toast(t)
 const whoNow=createWhoNow({document,apikey:PUBLISHABLE_KEY,active:()=>isSuperAdmin()&&!demo&&!draft,playerName:id=>playerName(id),roomName:id=>state.streamers.find(r=>r.id===id)?.display_name||'主播',token:async()=>{const id=admin;if(!id)return null;if(id.device){try{return await deviceLogin.access(id);}catch{return null;}}return id.token;}});
 const messenger=createMessenger({document,context:()=>({demo:demo&&!window.__pmPreview,manager:!!admin,playerId:session?.playerId||'',streamerName:hostName(),games:!inNativeSpace()}),notifications,openChat:()=>chat.open().catch(e=>toast(e.message)),openBoard:()=>board.open().catch(e=>toast(e.message)),openCenter:()=>go('center'),birthdays:()=>{try{return birthdayListHtml(upcomingBirthdays(state.players));}catch{return '';}},pinned:()=>joins.pendingHtml()+broadcasts.pendingHtml()+announcements.pinnedHtml(),dmRooms:()=>dmRoomsHtml(),openZodiac:()=>admin?zodiac.openManager():zodiac.openPlayer(),openGames:()=>openGames(isAdmin()?'manager':'auto'),onOpen:()=>{joins.load().catch(()=>{});announcements.load().catch(()=>{});broadcasts.load().catch(()=>{});loadDmRooms().catch(()=>{});},toast:t=>toast(t)});
 // 12.31-HUB.1 三顆氣泡變一顆阿碧（玩家、主播、總裁）：選單、主持小麥克風、阿碧播報都在 abi-hub.js；原本的氣泡和視窗照舊只是藏起來
-const abiHub=createAbiHub({document,role:()=>demo||draft||entryPending||managementPage()||inNativeSpace()?'':admin?(isSuperAdmin()?'boss':'streamer'):session?.playerId?'player':'',abi,messenger,hostMode,notifications,whoNow:{open:rc=>whoNow.open(rc),count:()=>whoNow.count(),peek:()=>isSuperAdmin()?whoNow.peek():Promise.resolve()},openGame:()=>openGames(isAdmin()?'manager':'auto')});
+const abiHub=createAbiHub({document,role:()=>demo||draft||entryPending||managementPage()||inNativeSpace()?'':admin?(isSuperAdmin()?'boss':'streamer'):session?.playerId?'player':'',abi,messenger,hostMode,notifications,whoNow:{open:rc=>whoNow.open(rc),count:()=>whoNow.count(),peek:()=>isSuperAdmin()?whoNow.peek():Promise.resolve()},openGame:()=>openGames(isAdmin()?'manager':'auto'),places:abiPlaces});
+// 12.31-HUB.2 阿碧選單「更多」：照角色；聲瑪以外的空間沒有小遊戲、玩雪（跟原本的按鈕一樣）；還沒開通的主播也能玩這幾個
+function abiPlaces(){const out=[];if(!inNativeSpace())out.push({k:'game',label:'小遊戲',ic:'game',run:()=>openGames(isAdmin()?'manager':'auto')});if(snowSeason()&&!inNativeSpace()&&state.currentStreamer)out.push({k:'snow',label:'玩雪',ic:'snow',run:()=>openSnowPlace().catch(()=>{})});out.push({k:'zodiac',label:'星座運勢',ic:'moon',run:()=>(isAdmin()?zodiac.openManager():zodiac.openPlayer())});if(!nativeNoticesOff())out.push({k:'notice',label:'通知',ic:'bell',run:()=>notifications.openCenter().catch?.(()=>{})});return out;}
+// 去雪地：不在看得到雪地的頁面就先過去（主播＝待播頁，玩家＝玩家中心，沒登入＝主播首頁），再捲到雪地
+async function openSnowPlace(){if(!snowSeason())return;if(!snowContext().on){if(isAdmin()){tab='queue';queueHistory=false;selectedPlayer=null;render();}else await go(session?.playerId?'center':'home');}syncSnow();if(snowReady)await snowReady;for(let i=0;i<20;i++){const g=document.querySelector('.snow-ground');if(g){g.scrollIntoView({block:'center',behavior:'smooth'});return;}await new Promise(r=>setTimeout(r,150));}}
 // 12.31-WHO.4 主播「正在看」：主播畫面開著時每 2 分鐘順便報到一次（很小，切到背景就不報），總裁的「誰在看」才看得到主播
 let hereAt=0;async function hereBeat(){if(!admin||demo||draft||document.hidden||Date.now()-hereAt<115e3)return;hereAt=Date.now();try{const id=admin;const t=id.device?await deviceLogin.access(id).catch(()=>null):id.token;if(!t)return;await fetch('https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board',{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:JSON.stringify({op:'here',token:t,page:route==='admin'?(tab||'queue'):'home'}),keepalive:true});}catch{}}
 setInterval(hereBeat,30e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)hereBeat();});

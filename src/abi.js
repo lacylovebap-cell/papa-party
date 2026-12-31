@@ -10,7 +10,7 @@ const SLOW=5000,WAIT=25000;
 // 有沒有把小阿碧關靜音（沒動過不算）：首頁骰子的喵聲跟著這個開關。
 export const abiMuted=(window,manager)=>{try{return window.localStorage.getItem(SOUND+(manager?'-m':''))==='0';}catch{return false;}};
 const h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{},local=()=>null}){
+export function createAbi({document,window=globalThis,api,toast=()=>{},context,song,addToQueue=()=>{},local=()=>null,goTo=()=>null}){
  const mini=catHtml({part:'head',cls:'still'});
  let tipTimer=0,fab,panel,log=[],busy=false,who='',drag=null,moved=false,turn=0,cat=null,left=null,moodTimer=0,lastMeow=0,slow=false,lastAsk=null;const voices={};
  const ctx=()=>context()||{};
@@ -115,6 +115,9 @@ export function createAbi({document,window=globalThis,api,toast=()=>{},context,s
   if(busy)return;const history=log.slice(-4).map(m=>({me:!!m.me,text:m.text}));
   const i=panel.querySelector('[data-abi-input]');if(i)i.value='';
   log.push({me:true,text});
+  // 12.31-HUB.2 跟阿碧說要去哪（小遊戲、玩雪、星座、通知…）：用字詞判斷直接帶過去，不叫 AI、不扣次數
+  let g=null;try{g=goTo(text);}catch{}
+  if(g&&g.reply){turn++;log.push({text:g.reply});feel('happy',1800);log=log.slice(-40);keep();paint();setTimeout(()=>{try{g.run();}catch{}},650);return;}
   // 12.24-ABI.6「這小時還能點幾首」：用這一頁上的數字馬上回答（跟額度卡片一樣），不用等伺服器。
   const kind=askedLocal(text);let quick=null;if(kind){try{quick=local(kind,text);}catch{}}
   if(typeof quick==='string'&&quick){turn++;log.push({text:quick});feel('talk',2600);log=log.slice(-40);keep();paint();return;}
