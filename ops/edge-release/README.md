@@ -156,6 +156,6 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 需要先套 `202701010011_game_report.sql`（同時讓還在查的題先不出）。
 退回：先退前端，再重新部署 `party-api-01.01-SPEED.1.js`（commit `8ea8ca6`），資料庫跑 `ops/game-report-rollback-20270101.sql`（回報紀錄會留著，停出的題全部回來）。
 
-01.01-NOTICE.1 = GAME.11 plus 「發通知」：公告、群發私訊、推播同一個入口（op `ntOpen／ntCount／ntTwin／ntSend／ntList／ntResult／ntCancel／ntRemove`），玩家讀得到平台公告，公告推播點了直接打開那一則。
+01.01-NOTICE.1（已上線 2027-01-01 05:24，party-api v169，提交 e221e86）= GAME.11 plus 「發通知」：公告、群發私訊、推播同一個入口（op `ntOpen／ntCount／ntTwin／ntSend／ntList／ntResult／ntCancel／ntRemove`），玩家讀得到平台公告，公告推播點了直接打開那一則。
 需要先套 `202701010020_notice_send.sql`（加欄位和函式，舊的公告、群發照樣讀得到）。
 退回：先退前端，再重新部署 `party-api-01.01-GAME.11.js`，資料庫跑 `ops/notice-send-rollback-20270101.sql`（發過的留著，還沒到時間的會取消）。
