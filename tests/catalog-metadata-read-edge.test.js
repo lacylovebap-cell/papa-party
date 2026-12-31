@@ -36,6 +36,8 @@ function fixture(options={}){
    return Response.json({...core.stats(core.scopeState(state),new Date().toISOString()),
     day:accountingDay(new Date().toISOString(),19),rolloverHour:19,scope:{spaceId:body.requested_space,roomId:body.requested_room},timezone:'Asia/Taipei',revision:state.revision});
   }
+  if(path==='/rest/v1/papa_space_policies')return Response.json([]);
+  if(path.endsWith('/papa_room_read'))return Response.json({code:'PGRST202',message:'Could not find the function public.papa_room_read(requested_room) in the schema cache'},{status:404});
   throw Error('Unexpected endpoint '+path);
  };
  const context=vm.createContext({...edgeDeps,accountingDay,...core,...access,...patch,...rules,Error,URL,Response,TextEncoder,crypto,structuredClone,fetch,

@@ -84,6 +84,7 @@ function edge({actors={},bound,bindError,expired=[]}={}){
    server.extraQuotas.push({streamer_id:body.requested_room,player_id:body.target_player,extra_quota:body.requested_extra,enabled:body.requested_enabled});
    return ++server.revision;
   }
+  if(path.endsWith('/papa_room_read'))throw Object.assign(Error('missing'),{roomReadUnavailable:true});
   throw Error('Unexpected database RPC: '+path);
  });
  vm.runInContext('api=async(path,body)=>mockApi(path,body);schedulePush=()=>{};',context);
