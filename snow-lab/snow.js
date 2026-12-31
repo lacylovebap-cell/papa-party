@@ -49,7 +49,7 @@ export function nextFall(p){const n=need(p.w);return !n?'只剩畫的雪，砸�
 export function saveNote({member,asking,made=0,kg=0,molds,auto,help}){
  const gain=made||kg?'排行榜加 '+[made?n0(made)+' 個':'',kg?n0(kg)+' 公斤':''].filter(Boolean).join('、'):'';
  const more=[!member&&'現在關掉的話，只記在這台裝置。',!member&&gain&&'登入後'+gain+'。',member&&asking&&'以前堆的之後還可以換回來。',molds&&'公斤只算自己堆的雪球，壓的形狀和畫的雪不算。',auto&&'「幫我堆一個」堆的不算進排行榜。',help&&'幫忙堆的比較脆，砸 5 下就掉一顆。'].filter(Boolean);
- return {say:!member?'登入才會放到你的主頁，別人才看得到。':asking?(gain&&gain+'，')+'沒選到的收進「以前堆的」。':gain?gain+'。':more.length?'這次沒有加到排行榜。':'',more};
+ return {say:!member?'登入才會放到主頁給大家看。':asking?(gain&&gain+'，')+'沒選到的收進「以前堆的」。':gain?gain+'。':more.length?'這次沒有加到排行榜。':'',more};
 }
 export function tollOf(p,gone=false){return {say:'一共被砸 '+n0(p.hits)+' 下'+(gone?'，整個砸光了':p.lost_n>0?'，掉了 '+n0(p.lost_n)+' 塊雪':'')+'。',
  more:['雪球越大越痛：'+POWER.slice().reverse().map(q=>q[2]+' '+q[1]+' 下').join('、'),'幫忙堆的先掉，5 下一顆','自己堆的 500 下一塊，剩最後一顆會先變小','壓的形狀最後掉，10 下一個',...(p.lost_kg>0?['一共扣了 '+n0(p.lost_kg)+' 公斤']:[])]};}
@@ -390,7 +390,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const g=snowGain(now);fold($('sum'),saveNote({member:!!S.kind,asking:!!asking,made:g.made,kg:g.kg,molds:now.some(o=>o.size>o.kg+1),auto:now.some(o=>o.id==='auto'),help:now.some(o=>helped(o.ps?{p:o.ps}:null))}));mark();
  }
  // 選的這個太大：說超過多少、怎麼辦，按鈕改成回去拿掉一些。
- const mark=()=>{[...$('picks').children].forEach((b,i)=>b.setAttribute('aria-checked',i===picked));const o=picks[picked],t=o?overOf(o.raw):'';$('over').hidden=!t;$('over').textContent=t&&t+(o.now?'先記在這台裝置，不會不見。':'');$('sum').hidden=!!t||!$('sum').textContent;$('which').textContent=t?'這個太大，存不下':headline;$('keepgo').textContent=t?'回去拿掉一些':S.kind?'存好，放到我的主頁':'登入並存檔';},count=()=>{$('len').textContent=[...$('msg').value].length+'／10';},trim=()=>{if(!typing&&[...$('msg').value].length>LIMIT.words)$('msg').value=[...$('msg').value].slice(0,LIMIT.words).join('');count();};
+ const mark=()=>{[...$('picks').children].forEach((b,i)=>b.setAttribute('aria-checked',i===picked));const o=picks[picked],t=o?overOf(o.raw):'';$('over').hidden=!t;$('over').textContent=t&&t+(o.now?'先記在這台，不會不見。':'');$('sum').hidden=!!t||!$('sum').textContent;$('which').textContent=t?'這個太大，存不下':headline;$('keepgo').textContent=t?'回去拿掉一些':S.kind?'存好，放到我的主頁':'登入並存檔';},count=()=>{$('len').textContent=[...$('msg').value].length+'／10';},trim=()=>{if(!typing&&[...$('msg').value].length>LIMIT.words)$('msg').value=[...$('msg').value].slice(0,LIMIT.words).join('');count();};
  // 選的不是現在放的那一個＝換了。這台裝置認不出現在放的是哪一個時（在別台存的），樣子差很多才算。
  const swapped=(o,a)=>!!S.me?.w&&o.id!==a.show&&(a.show!=='now'||!alike(S.me.raw,o.raw));
  function back(o){asking=false;shut();if(mode!=='build')open('build');if(!o.now&&!snow.has(o.id)&&!snow.recall(o.raw,o.id))return say('雪地放不下了，先存好或清掉別的');snow.tool('erase');bar();options();hint();if(snow.view().home)snow.whole();camLabel();roomSoon();}

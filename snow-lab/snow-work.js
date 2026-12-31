@@ -108,7 +108,7 @@ export function roomOf(u){
  return u.lines>1?{lv:3,text:'畫的線太多，存不下'}:u.lines>=.93?{lv:2,text:'畫的線快滿了，剩 '+pct+'%'}:{lv:1,text:'畫的線還剩 '+pct+'%'};
 }
 // 存不下的時候：超過多少、要拿掉多少。
-export function overOf(raw){const u=usage(raw),n=u.n-LIMIT.pieces;return n>0?'超過 '+n+' 塊，存不下。用「擦掉」點掉 '+n+' 塊，或拖開分成兩個。':u.lines>1?'畫的線多了 '+Math.max(1,Math.ceil((u.lines-1)*100-1e-6))+'%，存不下。用「擦掉」點掉幾塊畫的，或拖開分成兩個。':'';}
+export function overOf(raw){const u=usage(raw),n=u.n-LIMIT.pieces,how='，或拖開分成兩個。';return n>0?'多了 '+n+' 塊。用「擦掉」拿掉'+how:u.lines>1?'畫的線多了 '+Math.max(1,Math.ceil((u.lines-1)*100-1e-6))+'%。用「擦掉」拿掉幾塊'+how:'';}
 
 // 一般的雪人：幾顆球＋配件 → 一件一件的東西。「幫我堆一個」和以前存的都用這個。
 export function stack({b,d={},c=7}){
