@@ -12,9 +12,13 @@
 //  op=here：主播畫面開著時每 2 分鐘報到一次（12.31），總裁的「誰在看」才看得到主播
 //  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
 //  12.24（v34）加速：沒變就先回「沒變」（fp 指紋，不跑整套查詢）、選主播排序改由資料庫算、
+//  1.1-PRE（1/1）主持先記：主持先按、歌手後補登記，兩邊共用同一筆。act=pre／preDel／preFill／preKeep／preAnswer／preRedo／say（主持）、
+//    op=pre／preAct（歌手，要登入，只碰得到自己的）、op=preRemind（資料庫排程，整點前提醒，要密鑰）
 //    新的一小時只沿用「上一小時」的麥序（原本會抓到好幾天前的）、怕怕的權限要有登入證明（tk 或 PA Party 主持氣泡）
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { pushNew, validSub, vapidKeys } from "./push.ts";
+import { pushNew, pushTalk, validSub, vapidKeys } from "./push.ts";
+// 跟 src/host-pre.js 同一份（tests/host-pre-edge.test.js 會比對），部署時一起放進來
+import { boardPre, KIND, markWords, shift as preShift, talkIn, toTell } from "./host-pre.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const cors = {
@@ -94,7 +98,7 @@ async function whoOf(req: Request, b: any): Promise<Who> {
   const dev = cleanDev(b.dev), t = await readTk(b.tk);
   return { dev, label: deviceLabel(req.headers.get("user-agent") ?? "", dev, b.emb === 1 || b.emb === true), tkName: t?.name ?? "", tkSpace: t?.space ?? "" };
 }
-const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template", "fullMic", "event"];
+const KNOWN_ACTS = ["addHost", "addExt", "askNew", "pull", "live", "gold", "goldAnswer", "busy", "note", "lineup", "unassigned", "schedule", "swapHost", "handover", "revenue", "pad", "shortcuts", "tasks", "checkin", "template", "fullMic", "event", "pre", "preDel", "preFill", "say"];
 // 記一筆修改／打開，回傳標籤（login／usual／new／papa／papa_as／unknown）
 async function track(space: string, w: Who | null, by: string, host: string, act: string, subject: string, hour: string, verified = false) {
   const ok = !!w && w.tkSpace === space;
@@ -263,6 +267,145 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
   };
 }
 
+// ---------- 主持先記（1.1-PRE） ----------
+// 沒有先記的時候只查兩張小表，數字完全不動；有先記才去讀那幾位的登記，把差的幾首加上去
+type Pre = { marks: any[]; recs: any[]; talk: any[] };
+async function preData(space: string, fromMs: number, sid = ""): Promise<Pre> {
+  let q1 = db.from("papa_host_pre").select("id,sid,kind,hour,at,name,song,whom,rec,no,deny,gone,quit,told,dec").eq("space_id", space).gte("hour", fromMs).order("seq").limit(1000);
+  let q2 = db.from("papa_host_talk").select("id,sid,hour,at,side,name,text,ref").eq("space_id", space).gte("hour", fromMs).order("id").limit(500);
+  if (sid) { q1 = q1.eq("sid", sid); q2 = q2.eq("sid", sid); }
+  const [{ data: marks, error: e1 }, { data: talk, error: e2 }] = await Promise.all([q1, q2]);
+  if (e1 || e2) throw e1 ?? e2;
+  const live = (marks ?? []).filter((m: any) => !m.gone);
+  let recs: any[] = [];
+  if (live.length) {
+    const { data, error } = await db.rpc("papa_pre_recs", { p_sids: [...new Set(live.map((m: any) => m.sid))], p_from: new Date(Math.min(...live.map((m: any) => m.hour)) - HOUR).toISOString() });
+    if (error) throw error;
+    recs = data ?? [];
+  }
+  return { marks: marks ?? [], recs, talk: (talk ?? []).map((t: any) => ({ id: "t" + t.id, sid: t.sid, hour: t.hour, at: t.at, from: t.side, name: t.name, text: t.text, ref: t.ref })) };
+}
+const talkBy = (d: Pre, hour: number) => {
+  const by: Record<string, any[]> = {};
+  for (const t of d.talk) (by[t.sid] ||= []).push(t);
+  return Object.fromEntries(Object.entries(by).map(([sid, l]) => [sid, talkIn(l, d.marks, d.recs, hour).map(({ sid: _s, hour: _h, ...x }: any) => x)]).filter(([, l]) => (l as any[]).length));
+};
+function preAdd(board: any, d: Pre, hour: number) {
+  if (!board || (!d.marks.length && !d.talk.length)) return board;
+  const add = preShift(d.marks, d.recs, hour);
+  return { ...board, streamers: (board.streamers ?? []).map((x: any) => add[x.id] ? { ...x, pulled: Math.max(0, Number(x.pulled) + add[x.id].pull), live: Math.max(0, Number(x.live) + add[x.id].live) } : x), pre: boardPre(d.marks, d.recs, hour), talk: talkBy(d, hour) };
+}
+// 打卡表：每小時的現點也加上先記的
+function preLive(rows: any[], d: Pre, hours: number[]) {
+  if (!d.marks.length) return rows;
+  const out = rows.map((x) => ({ ...x }));
+  for (const h of new Set(hours)) for (const [sid, n] of Object.entries(preShift(d.marks, d.recs, h) as Record<string, { live: number }>)) {
+    if (!n.live) continue;
+    const row = out.find((x) => x.streamer_id === sid && Date.parse(x.hour) === h);
+    if (row) row.live = Math.max(0, row.live + n.live); else if (n.live > 0) out.push({ streamer_id: sid, hour: new Date(h).toISOString(), live: n.live });
+  }
+  return out;
+}
+const none: Pre = { marks: [], recs: [], talk: [] };
+const safePre = (space: string, from: number, sid = "") => preData(space, from, sid).catch((e) => { console.error("pre", e?.message ?? e); return none; });
+// 看板收「有變」的頻道（資料庫給，猜不到）
+const topics = new Map<string, string>();
+async function topicOf(space: string) {
+  if (!topics.has(space)) { const { data } = await db.rpc("papa_host_topic", { p_space: space }); if (!data) return null; topics.set(space, data as string); }
+  return topics.get(space) ?? null;
+}
+const timeOf = (ms: number) => new Date(ms + TZ).toISOString().slice(11, 16);
+const wake = async (sid: string) => { const { error } = await db.rpc("papa_pre_wake", { p_sid: sid }); if (error) console.error("wake", error.message); };
+const idText = (v: unknown, max = 80) => typeof v === "string" && v.length > 0 && v.length <= max ? v : "";
+const sayText = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+// 回答、補字、拿掉……兩邊共用：整理好欄位再交給資料庫（同一位歌手排隊做）
+function preBody(kind: string, b: any, sid: string, name: string) {
+  const o: Record<string, unknown> = { act: kind, sid, name };
+  if (kind === "answer" || kind === "redo") { o.ids = (Array.isArray(b.ids) ? b.ids : []).map((x: unknown) => idText(x)).filter(Boolean).slice(0, 50); o.to = idText(b.to, 120); o.same = b.same === true; o.late = b.late === true; if (!(o.ids as unknown[]).length || !o.to) return null; return o; }
+  o.id = idText(b.id); if (!o.id) return null;
+  if (kind === "bind") { o.rec = idText(b.rec, 120); if (!o.rec) return null; }
+  if (kind === "fill") {
+    const clean = (v: unknown, n: number) => String(v ?? "").replace(/[《》\r\n\t]/g, " ").trim().slice(0, n), was = b.was && typeof b.was === "object" ? b.was : {};
+    if (b.song != null) o.song = clean(b.song, 40); if (b.whom != null) o.whom = clean(b.whom, 20);
+    o.was = { song: clean(was.song, 40), whom: clean(was.whom, 20) };
+  }
+  return o;
+}
+async function preRun(o: Record<string, unknown>) { const { data, error } = await db.rpc("papa_pre_act", { b: o }); if (error) throw error; return data as Record<string, unknown>; }
+// 問的是哪一筆：「小葵 19:50 先記的提歌（第 2 筆）」
+async function refWords(space: string, sid: string, ref: string, h: number) {
+  if (!ref) return "";
+  const { marks } = await preData(space, h - 14 * HOUR, sid), x = talkIn([{ ref, hour: h }], marks, [], h)[0]?.ref;
+  return x ? markWords(x, timeOf) : "";
+}
+// 主持按的
+async function hostPre(space: string, b: any, host: string, hs: string) {
+  const sid = idText(b.subject) || idText(b.sid);
+  if (b.act === "pre" || b.act === "say") {
+    if (!sid || sid.startsWith("ext:") || sid.startsWith("host:")) return json({ error: "這位主播是手動記的，不用先記" }, 400);
+    const { data: own } = await db.from("papa_space_streamers").select("streamer_id").eq("space_id", space).eq("streamer_id", sid).is("deleted_at", null).maybeSingle();
+    if (!own) return json({ error: "找不到這位主播" }, 400);
+  }
+  if (b.act === "pre") {
+    const rid = idText(b.rid, 60); if (!rid || !["live", "pull"].includes(b.kind)) return json({ error: "資料不正確" }, 400);
+    const out = await preRun({ act: "pre", space, sid, kind: b.kind, hour: Date.parse(hs), name: host, rid, n: clampInt(b.n || 1, 1, 50) });
+    await wake(sid); return json({ ok: true, ...out });
+  }
+  if (b.act === "say") {
+    const text = sayText(b.text); if (!text) return json({ error: "還沒有打字" }, 400);
+    const ref = idText(b.ref), { data: id, error } = await db.rpc("papa_pre_say", { b: { space, sid, hour: Date.parse(hs), side: "host", name: host, text, ref } });
+    if (error) throw error;
+    const about = await refWords(space, sid, ref, Date.parse(hs));
+    await db.rpc("papa_pre_notice", { p_sid: sid, p_body: "💬 " + host + (about ? "問「" + about + "」" : "") + "：" + text, p_entity: "pre:say:" + id });
+    await wake(sid); return json({ ok: true });
+  }
+  // 其他都是對某一筆：先找出那筆是哪位歌手的，而且要是這個廳的
+  const first = idText(b.id) || idText(Array.isArray(b.ids) ? b.ids[0] : ""), { data: m } = await db.from("papa_host_pre").select("sid").eq("space_id", space).eq("id", first).maybeSingle();
+  if (!m) return json({ ok: true, miss: true });
+  const o = preBody(String(b.act).slice(3).toLowerCase(), b, m.sid, host); if (!o) return json({ error: "資料不正確" }, 400);
+  const out = await preRun(o); await wake(m.sid); return json({ ok: true, ...out });
+}
+// 歌手自己的：只看得到、只動得到自己那幾筆
+async function singerPre(me: { streamerId: string; spaceId: string }, b: any) {
+  let out: Record<string, unknown> = {};
+  const sid = me.streamerId, h = hourMs();
+  if (b.op === "preAct") {
+    const kind = String(b.act ?? ""), name = await appName(me);
+    if (kind === "say") {
+      const text = sayText(b.text); if (!text) return json({ error: "還沒有打字" }, 400);
+      const { data: id, error } = await db.rpc("papa_pre_say", { b: { space: me.spaceId, sid, hour: h, side: "singer", name, text, ref: idText(b.ref) } });
+      if (error) throw error;
+      const about = await refWords(me.spaceId, sid, idText(b.ref), h);
+      const job = pushTalk(db, me.spaceId, "talk-" + id, "💬 " + name + (about ? "問「" + about + "」" : ""), text).catch((e: any) => console.error(e));
+      (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+    } else {
+      if (!["answer", "redo", "deny", "bind"].includes(kind)) return json({ error: "未知操作" }, 400);
+      const o = preBody(kind, b, sid, name); if (!o) return json({ error: "資料不正確" }, 400);
+      out = await preRun(o);
+    }
+    const { error } = await db.rpc("papa_host_bump", { p_space: me.spaceId }); if (error) console.error("bump", error.message);
+  }
+  const d = await preData(me.spaceId, h - 14 * HOUR, sid), p = boardPre(d.marks, d.recs, h);
+  return json({ ...out, now: Date.now(), hour: h, open: p.open.filter((m: any) => !m.deny), ask: p.ask, done: p.done, talk: talkBy(d, h)[sid] ?? [] });
+}
+// 整點前提醒：這小時還沒登記、沒提醒過的，一位歌手一則；剛記不到 2 分鐘的先不吵
+async function preRemind() {
+  const h = hourMs(), { data: rows } = await db.from("papa_host_pre").select("space_id").eq("hour", h).is("told", null).is("rec", null).eq("gone", false).eq("deny", false);
+  let sent = 0;
+  for (const space of new Set((rows ?? []).map((x: any) => x.space_id as string))) {
+    const d = await preData(space, h - 14 * HOUR), due = new Set(toTell(d.marks, d.recs, h)), by = new Map<string, string[]>();
+    for (const m of d.marks) if (due.has(m.id) && m.at <= Date.now() - 120e3) by.set(m.sid, [...(by.get(m.sid) ?? []), m.id]);
+    for (const [sid, ids] of by) {
+      const told = new Set(((await preRun({ act: "tell", sid, ids })).told as string[]) ?? []), l = boardPre(d.marks, d.recs, h).open.filter((m: any) => told.has(m.id));
+      if (!l.length) continue;
+      await db.rpc("papa_pre_notice", { p_sid: sid, p_body: "⏰ 快 " + ((new Date(h + TZ).getUTCHours() + 1) % 24) + " 點了，" + l[0].name + "幫你先記的還沒登記：" + l.slice(0, 5).map((m: any) => timeOf(m.at) + " " + KIND(m.kind) + (m.nth ? "（第 " + m.nth + " 筆）" : "")).join("、") + (l.length > 5 ? "…共 " + l.length + " 首" : ""), p_entity: "pre:tell:" + h });
+      await wake(sid); sent++;
+    }
+    if (by.size) await db.rpc("papa_host_bump", { p_space: space });
+  }
+  return { sent };
+}
+
 // 最近要生日的玩家（12.27-SHARE.89）：跟 PA Party「最近要生日的玩家」同一份資料，只給名字和月日，只給接下來 8 天的
 // （畫面顯示 7 天內，多給一天是為了半夜 12 點過後自己會往前推）。查不到就當沒有，不影響看板
 const bdays = new Map<string, [{ n: string; md: string }[], number]>();
@@ -313,8 +456,9 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const hosts = (people ?? []).map((p) => p.name);
   // 打烊後：沒帶時間就只回「休息中」；帶了之前的小時，就回那一小時的畫面（停在最後的樣子）
   if (!st.open && !past) return json({ closed: true, space, opensAt: st.opensAt, hours: st.hours, hosts });
-  const [{ data: board, error }, manual, mine, { data: ho }, bday] = await Promise.all([
-    db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }),
+  const hsMs = Date.parse(hs);
+  const [{ data: board0, error }, pre, manual, mine, { data: ho }, bday] = await Promise.all([
+    db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }), safePre(st.space, hsMs - 14 * HOUR),
     manualLayer(st.space, hs),
     host && hosts.includes(host) ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : Promise.resolve(null),
     db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
@@ -323,8 +467,10 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
     w && !past ? seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e)) : Promise.resolve(),
   ]);
   if (error) throw error;
+  const board = preAdd(board0, pre, hsMs);
+  if (mine) mine.shiftLive = preLive(mine.shiftLive, pre, mine.shift.map((x: any) => Date.parse(x.hour)));
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
-  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}) };
+  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: st.open ? await topicOf(st.space) : null, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}) };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
   if (v === ver) return json({ same: true, v: ver, fp });
   return json({ ...payload, v: ver, fp });
@@ -347,7 +493,8 @@ async function dayBoard(share: string) {
   const openNow = Date.now() < L + openLen || (Number.isFinite(extUntil) && Date.now() < extUntil);
   const Y = openNow ? L - 24 * HOUR : L;
   const a = new Date(Y).toISOString(), z = new Date(Y + 18 * HOUR).toISOString();
-  const [{ data: plan }, { data: rows }, { data: hourly }, { data: live }, { data: ext }, { data: dir }] = await Promise.all([
+  const [pre, { data: plan }, { data: rows }, { data: hourly }, { data: live0 }, { data: ext }, { data: dir }] = await Promise.all([
+    safePre(space, Y - HOUR),
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", a).lt("hour", z).order("hour"),
     db.from("papa_host_shift").select("host,hour,lineup,unassigned,revenue,full_mic,seen_at").eq("space_id", space).gte("hour", a).lt("hour", z),
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", a).lt("hour", z),
@@ -355,6 +502,7 @@ async function dayBoard(share: string) {
     db.from("papa_host_ext").select("id,name").eq("space_id", space),
     db.rpc("papa_streamer_directory"),
   ]);
+  const live = preLive(live0 ?? [], pre, Array.from({ length: 18 }, (_, i) => Y + i * HOUR));
   const streamers = ((dir ?? []) as any[]).map((x) => ({ id: String(x.id), name: String(x.display_name ?? ""), open: x.active !== false }));
   const nameOf = (id: string) => id.startsWith("host:") ? id.slice(5) : id.startsWith("ext:") ? (ext ?? []).find((e) => e.id === id)?.name ?? "（已移除）" : streamers.find((x) => x.id === id)?.name ?? "（已移除）";
   // 還沒開通的主播歌數是主持手動記的，跟看板上一樣先找手動那一筆（12.29）
@@ -515,6 +663,8 @@ async function actCore(space: string, b: any, w: Who | null, verified = false) {
     if (!r.ok) return json({ error: "通知沒有送出，請直接私訊總裁" }, 502);
     return json({ ok: true });
   }
+
+  if (["pre", "preDel", "preFill", "preKeep", "preAnswer", "preRedo", "say"].includes(b.act)) return host ? await hostPre(space, b, host, hs) : json({ error: "請先選你是哪位主持" }, 400);
 
   // 每小時的主播手動資料（全廳共用）：在資料庫裡一次完成，兩位主持同時按也不會互相蓋掉
   if (["pull", "live", "gold", "goldAnswer", "busy", "note"].includes(b.act)) {
@@ -736,6 +886,11 @@ Deno.serve(async (req) => {
       if (!sec?.value || req.headers.get("x-host-push") !== sec.value) return json({ error: "forbidden" }, 403);
       return json(await pushNew(db, Number(b.id)));
     }
+    if (b.op === "preRemind") {
+      const { data: sec } = await db.from("papa_notice_config").select("value").eq("id", "host_push_secret").maybeSingle();
+      if (!sec?.value || req.headers.get("x-host-push") !== sec.value) return json({ error: "forbidden" }, 403);
+      return json(await preRemind());
+    }
     if (b.op === "pushKey" || b.op === "pushSub" || b.op === "pushUnsub") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
       const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", b.share).is("revoked_at", null).maybeSingle();
@@ -784,6 +939,8 @@ Deno.serve(async (req) => {
     const me = await who(b.token);
     if (!me) return json({ error: "請先登入主播後台" }, 401);
 
+    if (b.op === "pre" || b.op === "preAct") return await singerPre(me, b);
+
     // 主播報到（12.31）：每台每 100 秒最多寫一次；只記大概裝置種類，不記 IP
     if (b.op === "here") {
       const key = (await hash(String(b.token))).slice(0, 16), k = me.spaceId + "|" + me.streamerId + "|" + key;
@@ -830,12 +987,14 @@ Deno.serve(async (req) => {
       const name = state.hosting ? await appHost(me) : "";
       // 從 PA Party 打開的看板帶登入證明（沒在主持也帶，分得出是本人）
       const tk = await makeTk(name || await appName(me), me.spaceId);
-      const [{ data: board, error }, manual, mine, { data: sh }] = await Promise.all([
-        db.rpc("papa_host_board", { p_space: me.spaceId }), manualLayer(me.spaceId),
+      const [{ data: board0, error }, pre, manual, mine, { data: sh }] = await Promise.all([
+        db.rpc("papa_host_board", { p_space: me.spaceId }), safePre(me.spaceId, hourMs() - 14 * HOUR), manualLayer(me.spaceId),
         name ? hostLayer(me.spaceId, name) : Promise.resolve(null),
         db.from("papa_host_share").select("token").eq("space_id", me.spaceId).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (error) throw error;
+      const board = preAdd(board0, pre, hourMs());
+      if (mine) mine.shiftLive = preLive(mine.shiftLive, pre, mine.shift.map((x: any) => Date.parse(x.hour)));
       return json({ ...board, ...manual, me: me.streamerId, hostName: name, mine, boardUrl: sh?.token ? `/${sh.token}/host/?as=${encodeURIComponent(name)}&tk=${encodeURIComponent(tk)}` : null, ...state });
     }
     // PA Party 主持氣泡裡的手動操作：跟主持看板同一套

@@ -241,7 +241,9 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響；伺服器推來的同一則不重複
   const hourKey = () => { const d = new Date(); return d.getDate() + '-' + d.getHours(); };
   const popupId = title => 'p:' + title + ':' + hourKey();
-  function popup(title, body) { if (add('popup', title, body || '', popupId(title))) ring('popup'); }
+  function popup(title, body, id) { if (add('popup', title, body || '', id || popupId(title))) ring('popup'); }
+  // 已經點進去看了：同一件事的那幾則收掉，不要擋到打字
+  function drop(head) { const n = items.length; items = items.filter(x => !x.id.startsWith(head)); if (items.length !== n) { paint(); flash(); } }
   // 推播到了（12.28）：看板自己響這一種聲音、進浮窗，放在後面也響（系統通知就改成不出聲，見 sw.js）。回傳有沒有響
   let expect = 0, expectAt = 0, lastSongAt = 0;
   // 12.28-SHARE.96 推播帶來主播名（name）：同一件事整台只響一次。回傳 Promise<boolean>：這台已經響了（看板響的或別人響過）
@@ -259,5 +261,5 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();
-  return {track, popup, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }, get soundReady() { return embed || snd.ready; }};
+  return {track, popup, drop, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }, get soundReady() { return embed || snd.ready; }};
 }
