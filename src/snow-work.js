@@ -1,5 +1,5 @@
 // 作品＝一件一件黏在一起的東西：雪球(b)、配件(a)、畫的雪和壓的形狀(s)。存檔只存位置和代號，不存圖片。
-import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.29-SNOW.20';
+import {TAU,clamp,mix,seeded,ball,PART,drawPart,wear,tipOf} from './snow-man.js?v=12.31-SNOW.21';
 export const PAL=['#ffffff','#3f4154','#e5484d','#f58634','#f7c52b','#2f9e6e','#3b82f6','#8b5cf6','#f08bb4','#8a5a3c'];
 export const PALNAME=['白雪','黑','紅','橘','黃','綠','藍','紫','粉紅','咖啡'];
 export const PEN=[5,12,24],MOLD=[17,25,36];
@@ -117,6 +117,11 @@ export function stack({b,d={},c=7}){
  if(d.hand&&h){add('branch',0);const r=add('branch',1);if(d.hand!=='branch')add(d.hand,0,tipOf(r));}
  for(const s of ['body','neck','face','nose','eyes','hat'])if(d[s]&&(h||s!=='neck'))add(d[s]);return {v:3,p};
 }
+// 每一個雪人的經過，照時間寫：幾點堆好、幾點被誰砸光（或自己換掉、現在站著）。同一天只寫一次日期；沒有記到的照實寫不知道。
+//  x：{v,built,at,by,swap}，v 是 0＝現在站著的；prev＝前一個（被砸光之後再堆的寫「重新堆好」）。玩雪和歷史博物館共用。
+const clock=(at,near)=>{const [t,n]=[at,near].map(v=>new Date(v||NaN));if(isNaN(t))return '';const d=q=>q.getMonth()+1+'/'+q.getDate(),z=q=>String(q).padStart(2,'0');return (d(t)===d(n)?'':d(t)+' ')+z(t.getHours())+':'+z(t.getMinutes());};
+const when=c=>c?c+' ':'不知道幾點';
+export const lifeOf=(x,prev,now='現在站著')=>[when(clock(x.built))+(prev&&!prev.swap?'重新堆好':'堆好'),!x.v?now:when(clock(x.at,x.built))+(x.swap?'自己換掉':x.by?'被'+x.by+'砸光':'被砸光，不知道是誰')];
 const boxed=new WeakMap();
 export function workBox(w){let r=boxed.get(w);if(!r){const b=around(w.p);r={x:b.x0,y:b.y0,w:b.x1-b.x0,h:Math.max(20,-b.y0)};boxed.set(w,r);}return r;}
 // 12.28-SNOW.10 公斤只算自己堆的雪球；壓的形狀、畫的雪不算。sizeOf＝全部的雪有多大，只拿來比是不是同一個雪人，不給人看。

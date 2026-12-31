@@ -1,9 +1,9 @@
-// 12.29-MUSEUM.6 阿碧遊戲屋「歷史博物館」：下架的遊戲收在這裡，大家的雪人、留言、被砸的紀錄都看得到。
+// 12.31-MUSEUM.7 阿碧遊戲屋「歷史博物館」：下架的遊戲收在這裡，大家的雪人、留言、被砸的紀錄都看得到。
 // 不另外存一份：玩雪沿用它自己的三支（snowAll、snowHitters、snowRank），遊戲紀錄用 gameMuseum。
 // 流量：進哪一間才讀哪一間；以前的版本點到才拿，看過的留在這次打開的記憶裡，不重複拿。
-const V='12.29-MUSEUM.6';
+const V='12.31-MUSEUM.7';
 const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const n0=v=>Math.round(Number(v)||0).toLocaleString('zh-TW'),two=n=>String(n).padStart(2,'0');
+const n0=v=>Math.round(Number(v)||0).toLocaleString('zh-TW');
 const day=s=>{const [,m,d]=s.split('-').map(Number);return m+'\u00a0月\u00a0'+d+'\u00a0日';},short=s=>{const [,m,d]=s.split('-').map(Number);return m+'/'+d;};
 // 下架的遊戲：什麼時候開、怎麼玩、為什麼收起來。以後有遊戲下架，加一筆就會出現在這裡。
 export const RETIRED={
@@ -16,11 +16,11 @@ const SINCE={year:{note:'12 月 26 日以前叫「誰比較早」，兩首比一
 const TABS=[['wall','大家的雪人'],['top','攻擊最多'],['made','堆最多'],['likes','最多讚']];
 const RULE={made:'堆一個 100 分，再加重量，1 公斤 1 分。',likes:'每個人對一個作品可以按一個讚。',top:'一共砸了別人幾下。「砸到不見」算砸最後一下的人。'},UNIT={made:' 分',likes:' 讚',top:' 下'};
 export const killed=list=>{const g=Array.isArray(list)?list:[];return g.length?'把'+g.slice(0,3).map(q=>q.name+(q.n>1?'（'+n0(q.n)+' 次）':'')).join('、')+(g.length>3?'等 '+n0(g.length)+' 人':'')+'砸到不見':'';};
-// 一個人的每一版，照時間排：被砸光的、自己換掉的一版一版（swap＝自己換掉的，不算被砸光、沒有兇手），最後是還站著的那一個。
-//  looks：這一版看得到哪幾張（before＝生前的樣貌、after＝被砸完的樣子）。
+// 一個人的每一個雪人，照時間排：被砸光的、自己換掉的（swap，不算被砸光、沒有兇手），最後是還站著的那一個。built＝幾點堆好、at＝幾點不見的。
+//  looks：這一個看得到哪幾張（before＝生前的樣貌、after＝被砸完的樣子）。
 export function versionsOf(card,peek){
- const past=(Array.isArray(peek?.list)?peek.list:[]).map((x,i)=>({v:Number(x.v)||i+1,no:i+1,gone:!x.swap,swap:!!x.swap,at:x.at,by:x.by||'',words:x.words||'',has:x.has!==false}));
- if(peek?.w||card?.w)past.push({v:0,no:past.length+1,gone:false,words:card?.words||'',hurt:!!peek?.was});
+ const past=(Array.isArray(peek?.list)?peek.list:[]).map((x,i)=>({v:Number(x.v)||i+1,no:i+1,gone:!x.swap,swap:!!x.swap,built:x.built,at:x.at,by:x.by||'',words:x.words||'',has:x.has!==false}));
+ if(peek?.w||card?.w)past.push({v:0,no:past.length+1,gone:false,built:peek?.built||card?.at,words:card?.words||'',hurt:!!peek?.was});
  return past;
 }
 
@@ -36,7 +36,7 @@ export function createMuseum({document,call,sticker,face,games,kind,snowOpen,not
  const records=()=>once('games',()=>call({op:'gameMuseum'}));
 
  /* ── 畫雪人：畫圖的程式跟玩雪同一套，進展區才載 ── */
- const tools=()=>snow?Promise.resolve(snow):Promise.all([import('./snow-work.js?v=12.29-SNOW.20'),import('./snow-field.js?v=12.29-SNOW.20')]).then(([w,f])=>snow={...w,...f});
+ const tools=()=>snow?Promise.resolve(snow):Promise.all([import('./snow-work.js?v=12.31-SNOW.21'),import('./snow-field.js?v=12.31-SNOW.21')]).then(([w,f])=>snow={...w,...f});
  function palette(){
   const css=win.getComputedStyle(root),pen=document.createElement('canvas').getContext('2d');
   const hex=(name,back)=>{const v=css.getPropertyValue(name).trim();pen.fillStyle='#010203';if(v)pen.fillStyle=v;const c=pen.fillStyle;if(/^#[0-9a-f]{6}$/i.test(c))return c==='#010203'?back:c;const m=c.match(/[\d.]+/g);return m?.length>=3?'#'+m.slice(0,3).map(x=>Math.round(+x).toString(16).padStart(2,'0')).join(''):back;};
@@ -115,7 +115,7 @@ export function createMuseum({document,call,sticker,face,games,kind,snowOpen,not
   const list=versionsOf(p,seen),at=line.indexOf(id);if(!list.some(x=>x.v===S.v))S.v=list.at(-1)?.v??0;
   const cell=(name,value)=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>';
   set(back('snow','回展區')+'<h3 class="mu-name">'+h(p.name)+tag(p.kind)+'</h3><figure class="mu-big"><div class="mu-pic"><canvas role="img" aria-label="'+h(p.name)+'的雪人"></canvas><p class="mu-say" hidden></p><p class="mu-about" hidden>大概長這樣</p></div></figure><div class="mu-sides" data-mu="sides"></div>'
-   +(list.length>1?'<div class="mu-vers" role="group" aria-label="選第幾版">'+list.map(x=>'<button type="button" class="gm-b gm-mini" data-gm="mu" data-go="ver" data-v="'+x.v+'">第 '+x.no+' 版<small>'+(x.v?stamp(x.at,true):snowOpen()?'現在':'最後')+'</small></button>').join('')+'</div>':'')
+   +'<div class="mu-lives" role="group" aria-label="他堆過的雪人">'+(list.length>1?'<p class="gm-cap">點一個，看它的樣子：</p>':'')+list.map((x,i)=>{const [from,end]=snow.lifeOf(x,list[i-1],snowOpen()?undefined:'站到了最後'),text='<span>'+h(from)+'</span><b>→ '+h(end)+'</b>';return list.length>1?'<button type="button" class="gm-b gm-mini" data-gm="mu" data-go="ver" data-v="'+x.v+'">'+text+'</button>':'<p>'+text+'</p>';}).join('')+'</div>'
    +'<p class="mu-tell" data-mu="tell" aria-live="polite"></p><dl class="mu-nums">'+cell('堆過',n0(built(p))+' 個')+cell('被砸光',n0(p.past)+' 次')+cell('收到讚',n0(p.likes)+' 個')+cell('這個重','<span data-mu="kg">…</span>')+cell('被砸',n0(p.hits)+' 下')+cell('掉了',n0(p.lost_n)+' 塊雪')+'</dl>'
    +'<section class="gm-panel gm-board"><h3>誰砸的</h3><div data-mu="who"><p class="gm-cap">讀取中…</p></div></section>'
    +(line.length>1&&at>=0?'<div class="gm-row"><button type="button" class="gm-b" data-gm="mu" data-go="person" data-v="'+line[(at+line.length-1)%line.length]+'">← 上一位</button><button type="button" class="gm-b" data-gm="mu" data-go="person" data-v="'+line[(at+1)%line.length]+'">下一位 →</button></div>':''));
@@ -124,11 +124,10 @@ export function createMuseum({document,call,sticker,face,games,kind,snowOpen,not
    box.innerHTML=top.length?'<ol>'+top.map(q=>'<li class="'+(q.me?'gm-me':'')+'"><span>'+(['🥇','🥈','🥉'][q.place-1]||h(q.place)+'.')+' '+h(q.name)+tag(q.kind)+(q.me?'（你）':'')+'</span><span>'+n0(q.n)+' 下</span></li>').join('')+'</ol>'+(r.total>5?'<p class="gm-cap">還有 '+n0(r.total-5)+' 位也砸過。</p>':''):'<p class="gm-cap">沒有人砸過。</p>';
   }catch{const box=$('[data-mu=who]');if(no===ask&&box)box.innerHTML='<p class="gm-cap">讀不到是誰砸的。</p>';}
  }
- const stamp=(at,brief)=>{const t=new Date(at);return Number.isNaN(+t)?'':brief?(t.getMonth()+1)+'/'+t.getDate():(t.getMonth()+1)+' 月 '+t.getDate()+' 日 '+two(t.getHours())+':'+two(t.getMinutes());};
- // 換一版或換邊看：只重畫圖和那兩行字。
+ // 換一個或換邊看：只重畫圖和那一行字。幾點、被誰砸光寫在每一個雪人自己那一行。
  async function draw(p,seen,list){
   const x=list.find(q=>q.v===S.v)||list.at(-1),no=ask;if(!x)return;
-  for(const b of root.querySelectorAll('.mu-vers button'))b.setAttribute('aria-pressed',Number(b.dataset.v)===x.v);
+  for(const b of root.querySelectorAll('.mu-lives button'))b.setAttribute('aria-pressed',Number(b.dataset.v)===x.v);
   const now=(seen.w||p.w)&&snow.cleanWork(seen.w||p.w);let kept=seen.was,left=null;
   if(x.v){kept=null;try{const l=(await look(p.id,x.v)).look;kept=l?.w;left=l?.now&&snow.cleanWork(l.now);}catch(e){note('cat-wuwu',e.message||'讀不到，再試一次');}if(no!==ask||S.v!==x.v||!root.isConnected)return;}
   // late：第一次掉雪沒趕上留；about：沒有存到、憑印象還原的，要寫清楚。
@@ -140,8 +139,7 @@ export function createMuseum({document,call,sticker,face,games,kind,snowOpen,not
   const heavy=before||(x.v?null:now);$('[data-mu=kg]').textContent=heavy?(about?'約 ':'')+n0(snow.kgOf(heavy))+' 公斤':'沒留到';// 被砸之前的重量，跟著選的那一版
   $('.mu-about').hidden=!(about&&show&&show===before);
   const say=$('.mu-say');say.hidden=!x.words;say.textContent=x.words;
-  const up=snowOpen()?'還站著。':'站到了最後。';
-  $('[data-mu=tell]').textContent=(x.swap?(list.length>1?'第 '+x.no+' 版在 ':'在 ')+stamp(x.at)+' 自己換掉，換了新的雪人。'+(left?'那時候已經被砸掉一些雪。':''):x.gone?(list.length>1?'第 '+x.no+' 版在 ':'在 ')+stamp(x.at)+' 被砸光，'+(x.by?'最後一下是'+x.by+'砸的。':'最後一下查不到是誰。'):x.hurt?'被砸掉一些雪，'+up:p.lost_n?(list.length<2?'掉過雪，後來又補好了，':'')+up:'沒有掉過雪，'+up)+(lost?'那時候還沒開始留樣子，看不到了。':about?'當時沒有存到，這是憑印象還原的，跟原本會有一點不一樣。':late?'12 月 29 日以前就掉的雪沒有留下樣子。':'');
+  $('[data-mu=tell]').textContent=(left?'換掉的時候已經被砸掉一些雪。':'')+(lost?'那時候還沒開始留樣子，看不到了。':about?'當時沒有存到，這是憑印象還原的，跟原本會有一點不一樣。':late?'12 月 29 日以前就掉的雪沒有留下樣子。':'');
  }
 
  const go={

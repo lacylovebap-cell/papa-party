@@ -1,6 +1,6 @@
 // 打雪仗：拿旁邊的雪球（或自己在雪上滾一顆），往雪人甩過去。每一下只會晃一晃、眨眨眼；被砸滿 500 下才會掉一塊雪（只剩一顆就變小）（伺服器算）。雪球滾越大越痛：看 POWER（怕怕 12/28）。
-import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.29-SNOW.20';
-import {covers,drawWork,workBox} from './snow-work.js?v=12.29-SNOW.20';
+import {TAU,clamp,lerp,seeded,ball,PART} from './snow-man.js?v=12.31-SNOW.21';
+import {covers,drawWork,workBox} from './snow-work.js?v=12.31-SNOW.21';
 const G=1500;
 // 多大顆算幾下：[半徑, 幾下, 名字]。旁邊現成的（14、16）和剛挖起來的都是小顆，在雪上滾才會變大顆。
 export const POWER=[[38,5,'超大顆'],[28,3,'大顆'],[20,2,'中顆'],[0,1,'小顆']],BIGGEST=42;
