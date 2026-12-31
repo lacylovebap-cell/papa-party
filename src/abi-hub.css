@@ -30,6 +30,8 @@ html.one-abi .abi-fab.ah-host{box-shadow:0 0 0 3px var(--home-accent,#9a6bce),0 
 .ah-say.left{border-radius:18px 18px 18px 4px!important}
 .ah-say[hidden]{display:none!important}
 .ah-say.small{max-width:180px}
+/* 1.1-PRE 帶按鈕的（主持先記） */
+.ah-card{flex-direction:column;align-items:stretch!important;gap:8px;cursor:default;padding:11px 13px!important;max-width:min(290px,calc(100vw - 96px))}.ah-card .ah-txt{font-size:14px;overflow-wrap:anywhere}
 .ah-say.small .ah-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ah-dot{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
 .ah-txt{min-width:0;font:700 13px/1.35 system-ui,sans-serif}

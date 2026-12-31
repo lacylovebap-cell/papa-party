@@ -53,8 +53,8 @@ const WORDS = [
 const SONG = /聽|唱|點歌|點一首|推薦|歌單|哪首|什麼歌|的歌/;
 const GO = /打開|開啟|開一下|帶我|我要|我想|去|進|玩|看|在哪|怎麼開|叫出/;
 
-export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null, places = () => []}) {
-  let mounted = false, menu = null, bubble = null, mic = null, badge = null, cur = null, queue = [], log = [], timer = 0, down = null;
+export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null, places = () => [], pre = () => false}) {
+  let mounted = false, menu = null, bubble = null, card = null, mic = null, badge = null, cur = null, queue = [], log = [], timer = 0, down = null;
   const fab = () => document.querySelector('.abi-fab');
   const later = fn => setTimeout(() => { try { fn(); } catch {} }, 0);
   const r = () => { try { return role() || ''; } catch { return ''; } };
@@ -66,7 +66,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
 
   function mount() {
     if (mounted) return; mounted = true;
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=12.31-HUB.2', import.meta.url).href; document.head.append(css);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=1.1-PRE.9', import.meta.url).href; document.head.append(css);
     // 按阿碧：冒出小選單（取代原本直接打開聊天）；拖曳照舊
     document.addEventListener('pointerdown', e => { const f = fab(); if (f && e.composedPath().includes(f)) down = {x: e.clientX, y: e.clientY}; }, true);
     document.addEventListener('click', e => {
@@ -203,6 +203,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   function senderOf(n) { const t = strip(n), i = t.indexOf('：'); return i > 0 && i < 20 ? t.slice(0, i) : ''; }
   function say(n) {
     if (!on() || !n) return false;
+    if (String(n.entity_id || '').startsWith('pre:') && pre()) return true; // 主持先記的提醒、傳話：由 host-pre-singer.js 帶著按鈕講
     const kind = String(n.entity_id || '').startsWith('host:') ? 'host' : n.type;
     if (kind === 'host' && hostMode?.panelOpen) return true; // 看板開著，看板自己跳小框
     // 公告由 announce.js 來講（帶 open，按了打開那一則），通知那邊同一則就不再講一次
@@ -222,10 +223,19 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     if (cur || !queue.length || !on()) return;
     cur = queue.shift(); log = [cur, ...log.filter(x => x !== cur)].slice(0, 5);
     paintBubble(); fab()?.classList.add('ah-peek');
-    clearTimeout(timer); timer = setTimeout(done, cur.n?.open ? 9000 : SAY_MS);
+    clearTimeout(timer); timer = setTimeout(done, cur.ms || (cur.n?.open ? 9000 : SAY_MS));
   }
   function done() { clearTimeout(timer); cur = null; hideBubble(); fab()?.classList.remove('ah-peek'); setTimeout(next, GAP_MS); }
-  function hideBubble() { if (bubble) bubble.hidden = true; }
+  function hideBubble() { if (bubble) bubble.hidden = true; if (card) card.hidden = true; }
+  // 1.1-PRE 阿碧講的話可以帶按鈕（主持先記）：同一個 key 只換內容、不重講；另一邊處理掉了就 untell 收起來
+  function tell(x) {
+    if (!on()) return false;
+    const same = [cur, ...queue].find(q => q?.key === x.key);
+    if (same) { const same_ = same.html === x.html; Object.assign(same, x); if (same === cur && !same_) paintBubble(); return true; }
+    queue.push({kind: 'pre', ic: 'mic', color: '#b8690f', count: 1, ...x}); if (!cur) next();
+    return true;
+  }
+  function untell(key) { queue = queue.filter(x => x.key !== key); log = log.filter(x => x.key !== key); if (cur?.key === key) done(); }
   function compact() {
     const a = document.activeElement;
     return !!(a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !['button', 'checkbox', 'radio'].includes(a.type) || a.isContentEditable)) || !!document.querySelector('dialog[open]');
@@ -233,6 +243,12 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   function paintBubble() {
     if (!cur) return;
     if (menu) return; // 選單開著先不講，收起來的數字還在
+    if (cur.html && !compact()) {
+      if (bubble) bubble.hidden = true;
+      if (!card) { card = document.createElement('div'); card.className = 'ah-say ah-card'; card.setAttribute('role', 'status'); document.body.append(card); }
+      card.hidden = false; card.innerHTML = cur.html; return placeBubble(card);
+    }
+    if (card) card.hidden = true;
     if (!bubble) {
       bubble = document.createElement('button'); bubble.type = 'button'; bubble.className = 'ah-say';
       bubble.addEventListener('click', () => { const x = cur; done(); later(() => go(x)); });
@@ -243,8 +259,8 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     bubble.setAttribute('aria-label', cur.text);
     placeBubble();
   }
-  function placeBubble() {
-    const f = fab(); if (!bubble || !f) return;
+  function placeBubble(el = cur?.html && card && !card.hidden ? card : bubble) {
+    const bubble = el, f = fab(); if (!bubble || !f) return;
     const rc = f.getBoundingClientRect(), W = innerWidth, H = innerHeight, left = rc.left + rc.width / 2 < W / 2;
     bubble.classList.toggle('left', left);
     if (bubble.classList.contains('small')) {
@@ -258,6 +274,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   // 按那句：打開那一個（訊息→那則通知；主持的事→主持看板）
   function go(x) {
     if (!x) return;
+    if (x.kind === 'pre') return x.run?.();
     if (x.kind === 'host' || x.timed) return hostMode?.open?.();
     if (typeof x.n?.open === 'function') return x.n.open();
     const hub = notifications?.hub;
@@ -275,5 +292,5 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     queue.push({kind: 'host', ic: 'mic', color: '#b8690f', text: pick[1], timed: true, count: 1}); if (!cur) next();
   }
 
-  return {sync: tick, on, route};
+  return {sync: tick, on, route, tell, untell};
 }
