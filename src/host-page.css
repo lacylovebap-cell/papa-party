@@ -489,3 +489,5 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .hp-gate-bar{position:sticky;top:0;z-index:44;background:var(--bad);color:#000;font-weight:700;text-align:center;padding:8px 12px;font-size:14px}
 .hp-gate-bar button{margin-left:8px;min-height:32px;padding:2px 10px;border-radius:8px;border:1px solid #0006;background:#fff8;color:#000;font:inherit;cursor:pointer}
 .hp-snd-hint{position:sticky;top:0;z-index:43;background:var(--warn);color:#000;font-weight:700;text-align:center;padding:6px 12px;font-size:13px}
+.hc-out{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px;padding:8px 10px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--home-text) 35%,transparent);font-size:13px;line-height:1.5}
+.hc-out>span:first-child{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.hc-out .bt{display:flex;flex-wrap:wrap;gap:6px;flex:0 1 auto;margin-left:auto}.hc-out .hc-b{min-height:34px}
