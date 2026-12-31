@@ -2,10 +2,12 @@
 // 12.28-GAME.8 多一個 gameHint：買提示花罐子裡的 10 條小魚（伺服器扣）。
 // 12.29-BOARD.1 多一個 gameName：自己在小魚榜上的名字要公開還是匿名。
 // 12.29-MUSEUM.1 多一個 gameMuseum：歷史博物館列每款遊戲有誰玩過（只讀）。
-export const GAME_OPS=new Set(['gameHome','gameStart','gameFinish','gameHint','gameName','gameMuseum']);
-export const GAME_MESSAGES={GAME_ACTOR_INVALID:'請重新登入後再玩',GAME_INPUT_INVALID:'遊戲資料不正確',GAME_PLAYER_ONLY:'這個遊戲只有玩家端能玩',GAME_ROOM_INVALID:'這位主播的歌本暫時不能出題',GAME_ROUND_LIMIT:'今天玩好多局了，休息一下明天再來喵',GAME_NOT_ENOUGH_SONGS:'這個範圍的歌還不夠出題，換一個試試',GAME_ROUND_MISSING:'找不到這一局，請重新開始',GAME_SCORE_INVALID:'分數資料不正確',GAME_ROUND_EXPIRED:'這一局放太久了，請重新開始',GAME_FISH_SHORT:'小魚不夠喔，提示要 10 條',GAME_ROUND_DONE:'這一局已經結束了'};
+// 1.01-GAME.11 多一個 gameReport：看答案時回報「答案怪怪的」，那一題先不出，等查證；不通知誰。
+export const GAME_OPS=new Set(['gameHome','gameStart','gameFinish','gameHint','gameName','gameMuseum','gameReport']);
+export const GAME_MESSAGES={GAME_ACTOR_INVALID:'請重新登入後再玩',GAME_INPUT_INVALID:'遊戲資料不正確',GAME_PLAYER_ONLY:'這個遊戲只有玩家端能玩',GAME_ROOM_INVALID:'這位主播的歌本暫時不能出題',GAME_ROUND_LIMIT:'今天玩好多局了，休息一下明天再來喵',GAME_NOT_ENOUGH_SONGS:'這個範圍的歌還不夠出題，換一個試試',GAME_ROUND_MISSING:'找不到這一局，請重新開始',GAME_SCORE_INVALID:'分數資料不正確',GAME_ROUND_EXPIRED:'這一局放太久了，請重新開始',GAME_FISH_SHORT:'小魚不夠喔，提示要 10 條',GAME_ROUND_DONE:'這一局已經結束了',GAME_REPORT_LIMIT:'今天報好多題了，剩下的明天再說喵'};
 const SPACE='space-001';
 const GAMES=new Set(['sneak','who','image','emoji','cat','mask','cards','chain','find','work','year']);
+const ODD=new Set(['answer','options','unclear','name']);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 
 export function createGameApi({api}){
@@ -38,6 +40,11 @@ export function createGameApi({api}){
   if(b.op==='gameHint'){
    if(!uuid(b.round)||!Number.isSafeInteger(b.seat)||b.seat<0||b.seat>19||!['hint','cut','place'].includes(b.hint))throw Error(GAME_MESSAGES.GAME_INPUT_INVALID);
    return api('/rest/v1/rpc/papa_game_hint',{...common,requested_round:b.round,seat:b.seat,hint:b.hint});
+  }
+  if(b.op==='gameReport'){
+   const text=(value,max)=>typeof value==='string'&&value.length<=max,shown=b.shown??[];
+   if(!uuid(b.round)||!text(b.title,200)||!b.title.trim()||!text(b.artist??'',200)||!ODD.has(b.reason)||!text(b.note??'',60)||!Array.isArray(shown)||shown.length>6||!shown.every(value=>text(value,150)))throw Error(GAME_MESSAGES.GAME_INPUT_INVALID);
+   return api('/rest/v1/rpc/papa_game_report',{...common,requested_round:b.round,song_title:b.title,song_artist:b.artist??'',why:b.reason,said:b.note??'',saw:shown.length?{opts:shown}:{}});
   }
   throw Error(GAME_MESSAGES.GAME_INPUT_INVALID);
  }

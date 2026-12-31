@@ -161,6 +161,18 @@ html #gm-dialog .gm-row .gm-b{flex:1;min-height:48px}
 .gm-lost{list-style:none;margin:6px 0 0;padding:0}
 .gm-lost>li{margin:0;padding:10px 0;border-bottom:2px dashed var(--gm-line);text-align:center}
 .gm-lost>li:last-child{border:0}
+/* 答案怪怪的：平常只有一行小字，按了才在原地打開 */
+html #gm-dialog .gm-odd{position:relative;display:inline-flex;align-items:center;min-height:0;height:auto;margin:6px 0 0;padding:2px 0;border:0;background:none;color:var(--gm-sub);box-shadow:none;font-size:12.5px;font-weight:400;line-height:1.5;text-decoration:underline;text-underline-offset:3px}
+html #gm-dialog .gm-odd::after{content:"";position:absolute;inset:-9px -12px}
+#gm-dialog .gm-odd-said{margin-top:6px;font-size:13px;color:var(--gm-note)}
+.gm-odd-box{display:grid;gap:9px;margin-top:7px;text-align:left}
+.gm-odd-why{display:flex;flex-wrap:wrap;gap:8px 6px}
+html #gm-dialog .gm-odd-why .gm-b[aria-pressed="true"]{border-color:var(--gm-edge);background:var(--gm-chip);box-shadow:0 3px 0 var(--gm-edge);font-weight:700}
+.gm-odd-say{display:flex;align-items:center;gap:7px}
+html #gm-dialog .gm-odd-say input{flex:1;min-width:0;width:auto;min-height:36px;height:36px;margin:0;padding:4px 11px;border:2px solid var(--gm-line);border-radius:13px;background:var(--theme-input,var(--gm-bg));color:var(--gm-text);font-size:16px;font-weight:400}
+html #gm-dialog .gm-odd-say input::placeholder{color:var(--gm-sub);opacity:1;font-size:14px}
+html #gm-dialog .gm-odd-say .gm-go,html #gm-dialog .gm-odd-say .gm-go:hover{background:var(--gm-btn);color:var(--gm-btn-text);min-height:36px}
+.gm-lost .gm-odd-why{justify-content:center}
 html #gm-dialog .gm-fold{display:flex;justify-content:space-between;width:100%;padding:4px 6px;border-color:transparent;background:transparent;box-shadow:none;font-size:17px}
 .gm-board{margin-top:16px;box-shadow:none}
 #gm-dialog .gm-board h3{font-size:15px}
