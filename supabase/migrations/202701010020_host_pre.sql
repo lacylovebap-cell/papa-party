@@ -6,6 +6,7 @@ create table if not exists public.papa_host_pre (
   rec text, no text[] not null default '{}', deny boolean not null default false, gone boolean not null default false, quit boolean not null default false, told bigint, dec text, seq bigint generated always as identity
 );
 create index if not exists papa_host_pre_space_hour on public.papa_host_pre (space_id, hour);
+create index if not exists papa_host_pre_sid_hour on public.papa_host_pre (sid, hour);
 alter table public.papa_host_pre enable row level security;
 revoke all on public.papa_host_pre from anon, authenticated;
 grant select on public.papa_host_pre to service_role;
@@ -174,8 +175,15 @@ begin
   begin perform realtime.send('{}'::jsonb, 'act', papa_host_topic(p_space), false); exception when others then null; end;
 end $$;
 create or replace function public.papa_host_live_wake() returns trigger language plpgsql security definer set search_path to 'public' as $$
-declare lt time := (now() at time zone 'Asia/Taipei')::time;
+declare lt time := (now() at time zone 'Asia/Taipei')::time; s text;
 begin
+  -- 有先記還沒對上的歌手：不管是她登記、玩家點的、哪一台裝置，都叫她的 PA Party 重新看一次（一次存檔只叫一次）
+  if coalesce(current_setting('papa.pre_woke', true), '') <> txid_current()::text then
+    for s in select distinct n.streamer_id from new_rows n where n.entity_kind in ('queue','ledger') and n.action <> 'request_failed'
+        and exists (select 1 from papa_host_pre p where p.sid = n.streamer_id and p.rec is null and not p.gone and not p.deny and p.hour > (extract(epoch from now()) * 1000)::bigint - 25200000) loop
+      perform set_config('papa.pre_woke', txid_current()::text, true); perform papa_pre_wake(s);
+    end loop;
+  end if;
   -- 只有看板開著的時間才廣播；一次存檔寫好幾筆也只廣播一聲
   if current_setting('papa.host_woke', true) = txid_current()::text then return null; end if;
   if exists (select 1 from new_rows n join papa_host_share s on s.space_id = n.space_id and s.revoked_at is null
