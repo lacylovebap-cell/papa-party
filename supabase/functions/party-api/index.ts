@@ -97,23 +97,6 @@ async function notificationOperation(b:any,who:any,s:any){
 }
 // 發通知用：一次最多領 20 台，領到沒有為止（最多 10 輪；還有剩的鬧鐘下一分鐘會接著送）。
 async function drainPush(){for(let i=0;i<10;i++){if(!await deliverPush())return;}}
-// 主持只在主持看板開過通知的，用看板那一份送（看板的推播程式認得的格式）。
-async function deliverBoard(){
- let jobs:any;try{jobs=await api('/rest/v1/rpc/papa_notice_board_claim',{});}catch{return 0;}if(!Array.isArray(jobs)||!jobs.length)return 0;
- const keys=await noticeKeys();
- await Promise.allSettled(jobs.map(async(job:any)=>{
-  const done=(row:any)=>api('/rest/v1/papa_notice_board_jobs?id=eq.'+job.id+'&lease=eq.'+job.lease,row,'PATCH');
-  try{
-   const expiresAt=Date.parse(job.created_at)+86400e3,ttl=Math.floor((expiresAt-Date.now())/1000);if(ttl<=0){await done({status:'failed',last_error:'push_expired_inbox_retained'});return;}
-   const details=webpush.generateRequestDetails(job.subscription,JSON.stringify({id:'ann:'+job.announcement_id,kind:'other',name:'PA Party',title:'PA Party',body:job.body,expiresAt}),{vapidDetails:{subject:'https://paparty.app/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:ttl,urgency:'high'});
-   const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
-   if(response.status===404||response.status===410){await done({status:'failed',last_error:'subscription_expired_'+response.status});return;}
-   if(!response.ok)throw Error('HTTP '+response.status);
-   await done({status:'sent',last_error:null});
-  }catch{await done({status:job.attempts>=5?'failed':'pending',available_at:new Date(Date.now()+Math.min(3600,30*2**job.attempts)*1000).toISOString(),last_error:'推播服務暫時無法送達'});}
- }));
- return jobs.length;
-}
 async function deliverPush(){
  const board=await deliverBoard();const jobs=await api('/rest/v1/rpc/papa_claim_push',{});if(!jobs.length)return board;
  const keys=await noticeKeys();
@@ -150,6 +133,23 @@ async function deliverPush(){
   }
  }));
  return jobs.length+Number(board||0);
+}
+// 主持只在主持看板開過通知的，用看板那一份送（看板的推播程式認得的格式）。
+async function deliverBoard(){
+ let jobs:any;try{jobs=await api('/rest/v1/rpc/papa_notice_board_claim',{});}catch{return 0;}if(!Array.isArray(jobs)||!jobs.length)return 0;
+ const keys=await noticeKeys();
+ await Promise.allSettled(jobs.map(async(job:any)=>{
+  const done=(row:any)=>api('/rest/v1/papa_notice_board_jobs?id=eq.'+job.id+'&lease=eq.'+job.lease,row,'PATCH');
+  try{
+   const expiresAt=Date.parse(job.created_at)+86400e3,ttl=Math.floor((expiresAt-Date.now())/1000);if(ttl<=0){await done({status:'failed',last_error:'push_expired_inbox_retained'});return;}
+   const details=webpush.generateRequestDetails(job.subscription,JSON.stringify({id:'ann:'+job.announcement_id,kind:'other',name:'PA Party',title:'PA Party',body:job.body,expiresAt}),{vapidDetails:{subject:'https://paparty.app/',publicKey:keys.publicKey,privateKey:keys.privateKey},TTL:ttl,urgency:'high'});
+   const response=await fetch(details.endpoint,{method:'POST',headers:details.headers,body:details.body,redirect:'error',signal:AbortSignal.timeout(12000)});
+   if(response.status===404||response.status===410){await done({status:'failed',last_error:'subscription_expired_'+response.status});return;}
+   if(!response.ok)throw Error('HTTP '+response.status);
+   await done({status:'sent',last_error:null});
+  }catch{await done({status:job.attempts>=5?'failed':'pending',available_at:new Date(Date.now()+Math.min(3600,30*2**job.attempts)*1000).toISOString(),last_error:'推播服務暫時無法送達'});}
+ }));
+ return jobs.length;
 }
 async function signalNotices(room:string,recipients:string[]){
  const prefs=await api('/rest/v1/papa_notice_preferences?or=(streamer_id.eq.'+encodeURIComponent(room)+',streamer_id.eq.__global__)&select=recipient,topic');if(recipients.includes('__admin__'))recipients=[...recipients,'__super__'];

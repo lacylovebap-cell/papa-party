@@ -59,7 +59,7 @@ import {publicPageDestination} from './public-route-location.js?v=12.25-ADD.2';
 import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,createPublicLinkClient} from './public-links.js?v=12.25-ADD.2';
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
-import {createStreamerTrial,isTrialRoom,lockDialogHtml,trialNoteHtml} from './streamer-trial.js?v=12.29-OPEN.1';
+import {createStreamerTrial,isTrialRoom,lockDialogHtml,trialNoteHtml} from './streamer-trial.js?v=1.01-NOTICE.1';
 import {createNotifications} from './notifications.js?v=12.31-HUB.1';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=12.26-GOLD.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
