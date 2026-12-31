@@ -7,6 +7,7 @@
 //  分數改成 100 分制（十題全對 100 分），只用來顯示和給稱號。
 // 12.29-BOARD.1 小魚榜名字直接顯示：預設公開，自己可以在榜下面換成匿名（gameName），玩家和主播都一樣。
 // 12.29-MUSEUM.1 多一個「歷史博物館」（museum.js）：下架的遊戲、玩雪的作品和紀錄；進去才載。
+// 1.01-GAME.11 看答案的時候多一顆很小的「答案怪怪的？」（gameReport）：選哪裡怪、想說可以多說一句。那一題先不出，阿碧查好才回來；不通知誰。
 import {diceHtml} from './dice-cat.js?v=12.28-DICE.4';
 import {createDiceGame} from './dice-game.js?v=12.28-DICE.4';
 import {createMuseum} from './museum.js?v=12.31-MUSEUM.8';
@@ -31,6 +32,12 @@ const SHELVES=[['猜歌名',['image','emoji','cat','mask','cards']],['誰的歌�
 const OPTION=new Set(['image','emoji','cat','work','year']),TILE=new Set(['mask','cards']),TRIES=3;
 const PAW='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="6" ry="5"/><circle cx="4.4" cy="10.8" r="2.6"/><circle cx="9" cy="6" r="2.8"/><circle cx="15" cy="6" r="2.8"/><circle cx="19.6" cy="10.8" r="2.6"/></svg>';
 const ear=side=>'<svg class="gm-ear gm-ear-'+side+'" viewBox="0 0 54 29" aria-hidden="true"><path d="M2 28 L21 6 Q27 -1 33 6 L52 28"/><path d="M15 26 L24 14 Q27 11 30 14 L39 26 Z"/></svg>';
+// 答案怪怪的：哪裡怪（reason 給伺服器），偷藏了沒只有兩個答案，不問「別的也對」。
+const ODD=[['answer',()=>'答案不對'],['options',game=>game==='who'?'別的主播也有':TILE.has(game)?'別的排法也對':'別的選項也對'],['unclear',()=>'題目看不懂'],['name',()=>'歌名或歌手寫錯']];
+export const oddReasons=game=>ODD.filter(([id])=>id!=='options'||game!=='sneak').map(([id,label])=>[id,label(game)]);
+const ODD_SAID={held:'收到了，這題先不出，阿碧去查喵',noted:'收到了，阿碧再看一次喵',again:'這題你說過了，阿碧還在查喵',checked:'這題阿碧查過了，答案沒錯喵'};
+// 他看到的選項一起帶過去，查的時候才知道哪裡怪。
+export const oddShown=(game,q)=>game==='year'?(q.opts||[]).map((t,i)=>[t,q.by?.[i],q.yrs?.[i]].filter(Boolean).join('｜')):q.opts||(q.x?.length?['混進的字：'+q.x.join('')]:[]);
 const RETRY_QUOTE=/資料剛更新/,CHANGED=/資料剛更新|價格已變更|歌曲資料已更新/;
 const pick=list=>list[Math.random()*list.length|0];
 const shuffle=list=>{const a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -66,7 +73,7 @@ export function ensureDiceStyle(document){
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{},snowOpen=()=>snowSeason()}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=12.29-BOARD.1',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=1.01-GAME.11',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
@@ -76,7 +83,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';
  document.body.append(dialog,bubble);
  const $=selector=>dialog.querySelector(selector),body=$('.gm-body'),layer=$('.gm-layer');
- const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null});
+ const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null,odd:null,odds:{}});
  let S=blank(),session=0,roundId=0,noteTimer=0,armTimer=0,blinkTimer=0,intent='';
  const dice=createDiceGame({window:win});
  const museum=createMuseum({document,sticker,face:FACE,snowOpen,kind:()=>S.kind,call:payload=>call(payload),note:(...a)=>note(...a),
@@ -136,7 +143,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  }
  async function start(){
   const mine=++roundId;
-  Object.assign(S,{screen:'play',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,sel:[],cut:[],hint:false,more:false,save:null,box:null,error:'',roundLoading:true});
+  Object.assign(S,{screen:'play',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,sel:[],cut:[],hint:false,more:false,save:null,box:null,odd:null,odds:{},error:'',roundLoading:true});
   paint(true);
   try{
    const r=await call({op:'gameStart',game:S.game,mode:S.game==='who'?S.mode:'',target:S.game==='who'?'':S.target});
@@ -233,17 +240,28 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function next(){
   if(S.picked===null||!S.round)return;
   if(S.i+1>=S.round.questions.length)return finish();
-  S.i++;S.picked=null;prep();paint(true);
+  S.i++;S.picked=null;S.odd=null;prep();paint(true);
  }
  async function finish(){
   const mine=roundId,round=S.round,score=S.score;if(!round)return;
-  S.screen='result';S.save={state:'saving'};S.anim=true;paint(true);
+  S.screen='result';S.save={state:'saving'};S.anim=true;S.odd=null;paint(true);
   try{
    const r=await call({op:'gameFinish',round:round.round,score});if(mine!==roundId)return;
    S.wallet=r.wallet;S.save={state:'done',awarded:r.awarded};paint();
    const home=await call({op:'gameHome'}).catch(()=>null);if(mine!==roundId||!home)return;
    S.wallet=home.wallet;S.board=home.board||[];S.me=home.me||null;
   }catch(error){if(mine!==roundId)return;S.save={state:'error',message:error.message||'小魚還沒記到'};}
+  paint();
+ }
+
+ // 答案怪怪的：送出以後那一題就地變成一句話，不跳視窗、不影響這一局的分數。
+ async function sendOdd(){
+  const odd=S.odd,q=S.round?.questions?.[odd?.i];if(!q||!odd.why||odd.busy)return;
+  const mine=roundId;odd.busy=true;paint();
+  try{
+   const r=await call({op:'gameReport',round:S.round.round,title:q.t,artist:q.a||'',reason:odd.why,note:odd.say.trim(),shown:oddShown(S.game,q)});if(mine!==roundId)return;
+   S.odds[odd.i]=ODD_SAID[r?.state]||ODD_SAID.noted;if(S.odd===odd)S.odd=null;
+  }catch(error){if(mine!==roundId)return;odd.busy=false;note('cat-wuwu',error.message||'沒送出去，再試一次');}
   paint();
  }
 
@@ -354,7 +372,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function paint(top=false){
   paintBubble();
   if(!dialog.open)return;
-  const focus=markOf(document.activeElement),keep=body.scrollTop;
+  const focus=markOf(document.activeElement),keep=body.scrollTop,typing=document.activeElement?.matches?.('[data-gm-odd]')?document.activeElement.selectionEnd:-1;
   $('.gm-title').textContent=S.screen==='hub'?'阿碧遊戲屋':S.screen==='dice'?'阿碧骰子':S.screen==='museum'?museum.title():GAMES[S.game][1];
   $('.gm-wallet').textContent='🐟 '+(shownWallet()??'…');$('.gm-wallet').hidden=S.identity==='demo';
   // 骰子頁自己畫自己的：正在滾的時候小魚數字更新，不會打斷動畫。
@@ -362,6 +380,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   if(S.screen==='museum'){if(top||!museum.mounted){museum.mount(body);body.scrollTop=0;}return;}
   body.innerHTML=S.screen==='hub'?hubHtml():S.screen==='setup'?setupHtml():S.screen==='play'?playHtml():resultHtml();
   S.anim=false;S.shake=false;body.scrollTop=top?0:keep;
+  if(typing>=0&&!S.box){const field=body.querySelector('[data-gm-odd]');field?.focus({preventScroll:true});field?.setSelectionRange?.(typing,typing);}
   if(focus&&!S.box)[...body.querySelectorAll('[data-gm]')].find(el=>markOf(el)===focus&&!el.disabled)?.focus({preventScroll:true});
  }
  const avatar=id=>{const at=Math.max(0,S.rooms.findIndex(r=>r.id===id));return '<span class="gm-av gm-av'+at%6+'" aria-hidden="true">'+h([...roomName(id)][0]||'♪')+'</span>';};
@@ -492,6 +511,14 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const chipsHtml=q=>'<div class="gm-has">'+ownerIds(q).map(id=>'<span>'+avatar(id)+h(roomName(id))+'</span>').join('')+'</div>';
  // 誰會唱：玩家每一位都能直接加愛聽、提歌、現點；主播端只看名單。
  const singersHtml=(q,index)=>S.kind==='player'?ownersHtml(q,index):chipsHtml(q);
+ // 很小的一顆，按了才在原地打開；一次只開一題。
+ function oddHtml(index){
+  if(S.odds[index])return '<p class="gm-odd-said" role="status">'+h(S.odds[index])+'</p>';
+  const odd=S.odd?.i===index?S.odd:null,open='<button type="button" class="gm-odd" data-gm="odd" data-v="'+index+'" aria-expanded="'+!!odd+'">答案怪怪的？</button>';
+  if(!odd)return open;
+  return open+'<div class="gm-odd-box"><div class="gm-odd-why" role="group" aria-label="哪裡怪怪的">'+oddReasons(S.game).map(([id,label])=>'<button type="button" class="gm-b gm-mini" data-gm="oddWhy" data-v="'+id+'" aria-pressed="'+(odd.why===id)+'">'+label+'</button>').join('')
+   +'</div><div class="gm-odd-say"><input type="text" data-gm-odd maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="想多說一句也可以" aria-label="想多說一句也可以，不一定要寫" value="'+h(odd.say)+'"><button type="button" class="gm-b gm-mini gm-go" data-gm="oddSend" '+(odd.why&&!odd.busy?'':'disabled')+'>'+(odd.busy?'送出中…':'送出')+'</button></div></div>';
+ }
  function feedbackHtml(){
   if(S.picked===null)return '';
   const q=question(),owners=ownerIds(q),title='《'+h(q.t)+'》',by='<div class="gm-by">'+h(q.a)+'</div>';
@@ -502,7 +529,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
    :'答案是'+title+by;
   const quip=q.say&&S.game!=='cat'?'<p class="gm-quip">阿碧：'+h(q.say)+'</p>':'';
   const singers=S.kind!=='player'&&S.game==='who'?'':'<h3 class="gm-sing">🎤 誰會唱'+(S.kind==='player'?'<small>想聽就直接按，遊戲不會中斷</small>':'')+'</h3>'+singersHtml(q,S.i);
-  return '<section class="gm-panel gm-fb"><div class="gm-verdict"><img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(S.react)+'" alt=""><div><h3 class="'+(S.ok?'gm-ok':'gm-no')+'">'+(S.ok?'答對啦！＋'+S.gain+'🐟':S.gave?'答案在這裡喵':'差一點點～')+'</h3>'+info+quip+'</div></div>'+singers+'<div class="gm-foot"><button type="button" class="gm-b gm-go gm-full" data-gm="next">'+(S.i+1>=S.round.questions.length?'看成績':'下一題')+' →</button></div></section>';
+  return '<section class="gm-panel gm-fb"><div class="gm-verdict"><img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(S.react)+'" alt=""><div><h3 class="'+(S.ok?'gm-ok':'gm-no')+'">'+(S.ok?'答對啦！＋'+S.gain+'🐟':S.gave?'答案在這裡喵':'差一點點～')+'</h3>'+info+quip+oddHtml(S.i)+'</div></div>'+singers+'<div class="gm-foot"><button type="button" class="gm-b gm-go gm-full" data-gm="next">'+(S.i+1>=S.round.questions.length?'看成績':'下一題')+' →</button></div></section>';
  }
  function resultHtml(){
   const right=S.log.filter(r=>r.ok).length,total=S.round?.questions.length||S.log.length,state=S.save?.state,grade=points(right,total);
@@ -511,7 +538,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
    :'<p class="gm-cap">小魚記帳中…</p>';
   // 答對、沒答對的歌都列出來，玩完還是能找誰會唱、加愛聽、提歌、現點。
   const seen=new Set(),fresh=x=>{const key=x.t+'\u0000'+x.a;return !seen.has(key)&&!!seen.add(key);};
-  const list=ok=>S.log.filter(r=>r.ok===ok&&fresh(r.q)).map(r=>'<li><div class="gm-song gm-sm">'+h(r.q.t)+'</div><div class="gm-by">'+h(r.q.a)+'</div>'+singersHtml(r.q,r.i)+'</li>');
+  const list=ok=>S.log.filter(r=>r.ok===ok&&fresh(r.q)).map(r=>'<li><div class="gm-song gm-sm">'+h(r.q.t)+'</div><div class="gm-by">'+h(r.q.a)+'</div>'+singersHtml(r.q,r.i)+oddHtml(r.i)+'</li>');
   const lost=list(false),hit=list(true);
   return '<section class="gm-panel gm-card gm-done">'+ear('l')+ear('r')+'<img class="'+(S.anim?'gm-pop':'')+'" src="'+sticker(grade>=70?'cat-zan':'cat-jiayou')+'" alt="" width="120"><div class="gm-big">＋'+(state==='done'?S.save.awarded:S.score)+' 🐟</div><div>'+grade+' 分・'+rankName(grade)+'</div><div class="gm-by">答對 '+right+'／'+total+' 題・最多連中 '+S.best+' 題</div>'+saved+paws(-1)+'</section><div class="gm-row"><button type="button" class="gm-b" data-gm="hub">換遊戲</button><button type="button" class="gm-b gm-go" data-gm="again" '+(state==='saving'?'disabled':'')+'>再玩一場</button></div>'+(lost.length?'<section class="gm-panel gm-fb"><h3>溜走的歌歌</h3><ul class="gm-lost">'+lost.join('')+'</ul></section>':'')
    +(hit.length?'<section class="gm-panel gm-fb"><button type="button" class="gm-b gm-fold" data-gm="more" aria-expanded="'+S.more+'">抓到的歌歌・'+hit.length+' 首<span aria-hidden="true">'+(S.more?'▴':'▾')+'</span></button>'+(S.more?'<ul class="gm-lost">'+hit.join('')+'</ul>':'')+'</section>':'')+boardHtml();
@@ -544,6 +571,9 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   more:()=>{S.more=!S.more;paint();},
   name:({v})=>setName(v==='1'),
   next:()=>next(),
+  odd:({v})=>{const i=Number(v);S.odd=S.odd?.i===i?null:{i,why:'',say:'',busy:false};paint();},
+  oddWhy:({v})=>{if(S.odd&&!S.odd.busy){S.odd.why=v;paint();}},
+  oddSend:()=>sendOdd(),
   resave:()=>finish(),
   fav:({r,v})=>favorite(r,v),
   ask:({kind,r,v})=>openBox(kind,r,v),
@@ -559,6 +589,8 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   acts[b.dataset.gm]?.(b.dataset);
  });
  dialog.addEventListener('change',e=>{if(e.target.matches('[data-gm-pair]')&&S.box){S.box.pair=e.target.value;quoteBox(S.box);}});
+ dialog.addEventListener('input',e=>{if(e.target.matches('[data-gm-odd]')&&S.odd)S.odd.say=e.target.value;});
+ dialog.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-gm-odd]')&&!e.isComposing){e.preventDefault();sendOdd();}});
  dialog.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-gm-note]')&&!e.isComposing){e.preventDefault();send();}});
  dialog.addEventListener('submit',e=>{const form=e.target.closest('[data-mu=pager]');if(form){e.preventDefault();museum.submit(form);}});
  dialog.addEventListener('cancel',e=>{e.preventDefault();if(S.box)closeBox();else hide('min');});
