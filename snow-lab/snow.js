@@ -346,7 +346,7 @@ export function createSnowSite({document,window=globalThis,api,toast=()=>{},cont
   const draw=v=>{
    const o=got.get(v),x=list.find(q=>Number(q.v)===v),{late,about,hurt}=raw.get(v)||{},k=Math.min(1,...[o,now].filter(Boolean).map(fit),...(about&&o?[fitWork(o,w-16,h-60)]:[]));
    duo.replaceChildren(pic(o,k,x?.swap?'換掉的雪人':'生前的樣貌',o?about?'憑印象還原':count(o):'沒有留下樣子',false,about),pic(now,k,'現在',now?count(now):'整個不見了',gone));for(const c of lives.querySelectorAll('button'))c.setAttribute('aria-pressed',+c.dataset.v===v);
-   $('about').textContent=(x?.words?'那時候的留言「'+x.words+'」。':'')+(hurt?'換掉的時候已經被砸掉一些雪，這是掉雪前的樣子。':'')+(x&&!o?'那時候還沒有開始留樣子，看不到了。':about?'當時沒有存到，這是憑印象還原的，跟原本會有一點不一樣。':late?'12 月 29 日以前就掉的雪沒有留下樣子，這裡看不到。':'')+(x?'':own?'照著它補雪吧，要自己一顆一顆堆回來。':'只能看，要變回來得'+p.name+'自己補。');
+   $('about').textContent=(x?.words?'留言「'+x.words+'」。':'')+(hurt?'換掉的時候已經被砸掉一些雪，這是掉雪前的樣子。':'')+(x&&!o?'那時候還沒有開始留樣子，看不到了。':about?'當時沒有存到，這是憑印象還原的，跟原本會有一點不一樣。':late?'12 月 29 日以前就掉的雪沒有留下樣子，這裡看不到。':'')+(x?'':own?'照著它補雪吧，要自己一顆一顆堆回來。':'只能看，要變回來得'+p.name+'自己補。');
   };
   let want=-1;const pick=async v=>{want=v;if(!got.has(v)){try{const l=(await peek(p,v)).look;keep(v,old(l));}catch(e){if(live())say(e.message||'讀不到，再試一次');return;}if(!live()||want!==v)return;}draw(v);duo.scrollIntoView({block:'nearest'});};
   const all=[...list.map(x=>({...x,v:Number(x.v)})),...(now?[{v:0,built:r.built||q.at}]:[])],many=all.filter(x=>x.v||cur).length>1;
