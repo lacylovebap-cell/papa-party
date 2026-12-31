@@ -420,5 +420,7 @@ export function createHostMode({document, apikey, token, active, autoPush = null
     paint(); schedule();
   }
 
-  return {sync, get hosting() { return !!board?.hosting; }, get eventOn() { return eventOn(); }};
+  // 12.31-HUB.1 阿碧一顆：主持氣泡藏在阿碧下面，阿碧的小麥克風／選單直接打開
+  return {sync, get hosting() { return !!board?.hosting; }, get eventOn() { return eventOn(); },
+    open: () => { if (active() && board?.hosting) open(); }, close, get unread() { try { return board?.hosting ? unread() : 0; } catch { return 0; } }, get panelOpen() { return !!panel && !panel.hidden; }};
 }

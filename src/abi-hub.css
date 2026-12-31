@@ -1,0 +1,58 @@
+/* 12.31-HUB.1 三顆氣泡變一顆阿碧：原本的氣泡藏起來（還在，打開的視窗照舊），只留阿碧 */
+html.one-abi .pm-fab,html.one-abi .host-fab,html.one-abi #gm-bubble{visibility:hidden!important;pointer-events:none!important}
+.abi-fab .ah-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0464f;color:#fff;font:800 11px/20px system-ui,sans-serif;font-style:normal;text-align:center;box-sizing:border-box;pointer-events:none;z-index:2}
+.abi-fab .ah-badge[hidden]{display:none}
+/* 勾選主持：阿碧戴耳機（一圈主題色），旁邊掛小麥克風 */
+html.one-abi .abi-fab.ah-host{box-shadow:0 0 0 3px var(--home-accent,#9a6bce),0 6px 16px rgba(0,0,0,.3)!important}
+.ah-mic{position:fixed;z-index:903;width:36px;height:36px;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:2px solid var(--home-panel,#1c1526)!important;border-radius:50%!important;background:var(--home-accent,#9a6bce)!important;color:#fff!important;display:flex!important;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3);cursor:pointer}
+.ah-mic[hidden]{display:none!important}
+.ah-mic em{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#e0464f;color:#fff;font:800 10px/18px system-ui,sans-serif;font-style:normal;box-sizing:border-box}
+.ah-mic em[hidden]{display:none}
+/* 按開阿碧的小選單 */
+.ah-menu{position:fixed;z-index:904;display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-width:calc(100vw - 16px);animation:ah-pop .18s ease-out}
+.ah-menu.left{align-items:flex-start}
+.ah-menu.down{flex-direction:column-reverse}
+.ah-items{display:flex;flex-direction:column;gap:8px;align-items:inherit}
+.ah-menu.down .ah-items{flex-direction:column-reverse}
+.ah-item{display:flex!important;align-items:center;gap:8px;min-height:44px!important;width:auto!important;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;cursor:pointer;color:var(--home-text,#f1ecf7)!important}
+.ah-menu.left .ah-item{flex-direction:row-reverse}
+.ah-lbl{padding:4px 10px;border-radius:999px;background:var(--home-panel,#1c1526);border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 18%,transparent);font:700 13px/1.4 system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.ah-ic{position:relative;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--home-panel,#1c1526);border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 18%,transparent);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.ah-item[data-ah="host"] .ah-ic{background:var(--home-accent,#9a6bce);color:#fff;border-color:transparent}
+.ah-ic em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#e0464f;color:#fff;font:800 10px/18px system-ui,sans-serif;font-style:normal;box-sizing:border-box}
+.ah-log{width:200px;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:14px;background:var(--home-panel,#1c1526);color:var(--home-text,#f1ecf7);border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 18%,transparent);box-shadow:0 6px 16px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:2px}
+.ah-log b{font-size:12px;opacity:.7;margin-bottom:2px}
+.ah-log button{display:flex!important;align-items:center;gap:7px;min-height:34px!important;width:100%!important;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font:600 12px/1.35 system-ui,sans-serif;text-align:left;cursor:pointer}
+.ah-log i{flex:none;width:10px;height:10px;border-radius:50%}
+.ah-log span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 阿碧探頭講一句 */
+.ah-say{position:fixed;z-index:903;display:flex!important;align-items:center;gap:8px;max-width:min(260px,calc(100vw - 110px));min-height:44px!important;width:auto!important;margin:0!important;padding:6px 12px 6px 6px!important;border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 18%,transparent)!important;border-radius:18px 18px 4px 18px!important;background:var(--home-panel,#1c1526)!important;color:var(--home-text,#f1ecf7)!important;box-shadow:0 6px 18px rgba(0,0,0,.3);text-align:left;cursor:pointer;animation:ah-pop .22s ease-out}
+.ah-say.left{border-radius:18px 18px 18px 4px!important}
+.ah-say[hidden]{display:none!important}
+.ah-say.small{max-width:180px}
+.ah-say.small .ah-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-dot{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
+.ah-txt{min-width:0;font:700 13px/1.35 system-ui,sans-serif}
+html.one-abi .abi-fab.ah-peek{animation:ah-wob .6s ease-in-out 2}
+@keyframes ah-pop{from{transform:scale(.5);opacity:.2}}
+@keyframes ah-wob{0%,100%{rotate:0deg}30%{rotate:-10deg}60%{rotate:8deg}}
+@media (prefers-reduced-motion:reduce){.ah-menu,.ah-say,html.one-abi .abi-fab.ah-peek{animation:none}}
+/* 誰在看（總裁）：小頭像 */
+.wn-pop{position:fixed;z-index:905;width:min(340px,calc(100vw - 20px));max-height:min(70vh,460px);overflow:auto;padding:12px 14px;border-radius:18px;background:var(--home-panel,#1c1526);color:var(--home-text,#f1ecf7);border:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 18%,transparent);box-shadow:0 10px 28px rgba(0,0,0,.35);box-sizing:border-box;animation:ah-pop .2s ease-out}
+.wn-pop header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.wn-pop header b{font-size:15px}
+.wn-pop .wn-x{width:36px!important;height:36px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--home-text,#f1ecf7) 10%,transparent)!important;color:inherit!important;cursor:pointer}
+.wn-faces{display:flex;flex-wrap:wrap;gap:8px}
+.wn-av{position:relative;width:40px!important;height:40px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;color:#fff!important;font:800 16px/40px system-ui,sans-serif;cursor:pointer;outline-offset:2px}
+.wn-av.off{opacity:.42}
+.wn-av.pick{outline:3px solid var(--home-accent,#9a6bce)}
+.wn-av .mk{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;border:2px solid var(--home-panel,#1c1526);font:800 9px/14px system-ui,sans-serif;color:#fff;box-sizing:border-box}
+.wn-av .zz{position:absolute;top:-7px;right:-3px;font:800 10px/1 system-ui,sans-serif;color:var(--home-text,#f1ecf7);opacity:.8}
+.wn-more{width:40px!important;height:40px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--home-text,#f1ecf7) 12%,transparent)!important;color:inherit!important;font:800 12px/1 system-ui,sans-serif;cursor:pointer}
+.wn-detail{margin-top:10px;padding:8px 11px;border-radius:12px;background:color-mix(in srgb,var(--home-text,#f1ecf7) 8%,transparent);font-size:13px;line-height:1.5}
+.wn-detail small{display:block;opacity:.7;font-size:12px}
+.wn-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:11px;opacity:.85}
+.wn-foot button{width:auto!important;min-height:32px!important;padding:0 6px!important;margin:0!important;border:0!important;background:none!important;color:var(--home-accent,#9a6bce)!important;font:700 12px/1 system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+.wn-log{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:12px}
+.wn-log div{padding:4px 0;border-top:1px solid color-mix(in srgb,var(--home-text,#f1ecf7) 10%,transparent)}
+.wn-log small{opacity:.65}

@@ -9,6 +9,7 @@
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
 //  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
 //  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）；現在沒人時也回最近幾筆，more=true 回更多
+//  op=here：主播畫面開著時每 2 分鐘報到一次（12.31），總裁的「誰在看」才看得到主播
 //  分得出是誰改的（12.15）：每台裝置帶一個固定代號 dev；從 PA Party 打開的看板另外帶 tk（伺服器簽的登入證明，裡面是她在 PA Party 的名字）
 //  12.24（v34）加速：沒變就先回「沒變」（fp 指紋，不跑整套查詢）、選主播排序改由資料庫算、
 //    新的一小時只沿用「上一小時」的麥序（原本會抓到好幾天前的）、怕怕的權限要有登入證明（tk 或 PA Party 主持氣泡）
@@ -106,7 +107,7 @@ async function track(space: string, w: Who | null, by: string, host: string, act
   return (data as string) || "unknown";
 }
 // 開著的看板每 15 秒更新一次：順便記「還開著」，每台每分鐘最多寫一次；每小時記一筆「打開」
-const seenAt = new Map<string, number>(), openedAt = new Map<string, string>();
+const seenAt = new Map<string, number>(), openedAt = new Map<string, string>(), hereAt = new Map<string, number>();
 async function seen(space: string, w: Who, by: string, host: string) {
   if (!w.dev) return;
   const k = space + "|" + w.dev, hs = hourStart();
@@ -713,7 +714,15 @@ async function watchData(space: string, myDev: string, log: boolean, players: bo
     viewers = all.filter((p) => p.online).slice(0, 80);
     recentPlayers = all.filter((p) => !p.online).slice(0, lim);
   }
-  return { people, edits, players: viewers, recentHosts, recentPlayers, now: new Date().toISOString() };
+  let streamers: unknown[] | undefined;
+  if (players) {
+    const { data } = await db.from("papa_streamer_activity").select("streamer_id,label,page,last_seen")
+      .eq("space_id", space).gt("last_seen", dayAgo).order("last_seen", { ascending: false }).limit(100);
+    const by = new Map<string, any>();
+    for (const r of data ?? []) if (!by.has(r.streamer_id)) by.set(r.streamer_id, { room: r.streamer_id, page: r.page, label: r.label, at: r.last_seen, online: Date.parse(r.last_seen) > Date.now() - 3 * 60e3 });
+    streamers = [...by.values()].slice(0, 40);
+  }
+  return { people, edits, players: viewers, recentHosts, recentPlayers, streamers, now: new Date().toISOString() };
 }
 
 Deno.serve(async (req) => {
@@ -774,6 +783,18 @@ Deno.serve(async (req) => {
 
     const me = await who(b.token);
     if (!me) return json({ error: "請先登入主播後台" }, 401);
+
+    // 主播報到（12.31）：每台每 100 秒最多寫一次；只記大概裝置種類，不記 IP
+    if (b.op === "here") {
+      const key = (await hash(String(b.token))).slice(0, 16), k = me.spaceId + "|" + me.streamerId + "|" + key;
+      if ((hereAt.get(k) ?? 0) > Date.now() - 100e3) return json({ ok: true });
+      hereAt.set(k, Date.now()); if (hereAt.size > 5000) hereAt.clear();
+      const page = typeof b.page === "string" && /^[a-z-]{1,20}$/.test(b.page) ? b.page : "";
+      const { error } = await db.from("papa_streamer_activity").upsert({ space_id: me.spaceId, streamer_id: me.streamerId, device_key: key, label: deviceLabel(req.headers.get("user-agent") ?? "", "", false), page, last_seen: new Date().toISOString() });
+      if (error) console.error("here", error.message);
+      if (Math.random() < 0.02) await db.from("papa_streamer_activity").delete().lt("last_seen", new Date(Date.now() - 7 * 24 * HOUR).toISOString());
+      return json({ ok: true });
+    }
 
     // PA Party 待播最下面的「目前誰在看」：只有總裁帳號
     if (b.op === "watchers") {

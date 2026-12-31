@@ -1,22 +1,19 @@
-// 12.15-WHO.3 PA Party 待播最下面「目前誰在看」：只有總裁帳號看得到。
-// 平常收成一行（幾位主持、幾位玩家在看，或最後是誰看的），點了才展開名單；開合會記在這台裝置。
-// 資料：主持看板上開著的裝置（看板本來就會更新，伺服器順便記）＋ PA Party 玩家（沿用玩家既有的活動紀錄）。
-// 省流量：收起時每 2 分鐘、展開時每分鐘抓一次小資料（約 1–3 KB）；頁面在背景或不在待播就不抓；不用即時訂閱。
-// 順暢：內容沒變就不重畫；App 重畫待播時直接帶上一次的內容，不會先空白再跳出來。
+// 12.31-WHO.4「目前誰在看」收進阿碧（只有總裁帳號）：按阿碧 →「誰在看」→ 一排小圓頭像。
+// 主持、主播、玩家用小標記分開；在看的亮著，剛離開的變淡打瞌睡；按頭像才冒一句：在哪、多久前、什麼裝置。
+// 人多只排 6 個加「+N」；主持看板修改紀錄收在最裡面。
+// 省流量：平常完全不抓；按開阿碧時抓一次人數（55 秒內不重抓），打開頭像時每分鐘更新，關掉就停。
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ACT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
-const TAG = {login:['本人','ok'], usual:['本人・常用裝置','ok'], new:['新裝置','warn'], papa_as:['怕怕的裝置','warn'], papa:['怕怕代改','ok'], unknown:['沒選身分','']};
-const PAGE = {home:'首頁', book:'歌本', 'common-book':'共同歌本', center:'玩家中心', gallery:'卡片牆'};
+const PAGE = {home:'首頁', book:'歌本', 'common-book':'共同歌本', center:'玩家中心', gallery:'卡片牆', queue:'待播', admin:'後台'};
 const hm = t => new Date(Date.parse(t) + 8 * 3600e3).toISOString().slice(11, 16);
-const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m < 60 ? m + ' 分前' : hm(t); };
-const tag = k => { const [t, tone] = TAG[k] || ['', '']; return t ? '<i class="wn-tg' + (tone ? ' wn-' + tone : '') + '">' + t + '</i>' : ''; };
-// 裝置名稱縮短：「PA Party・Windows 電腦・Chrome #B129」→「Windows・Chrome #B129」
+const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m < 60 ? m + ' 分鐘前' : hm(t); };
 const dev = s => String(s || '').replace(/^PA Party・/, '').replace(' 電腦', '');
-const store = {get: (k, d) => { try { const v = localStorage.getItem('papa-who-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('papa-who-' + k, JSON.stringify(v)); } catch {} }};
+const COLORS = ['#c0587a', '#3f7fb8', '#2f8f6b', '#b26a1f', '#7a5bb8', '#a04a4a'];
+const MARK = {主持: ['持', '#c67f1e'], 主播: ['播', 'var(--home-accent,#9a6bce)'], 玩家: ['', '#2f8f6b']};
 
 export function createWhoNow({document, apikey, token, active, playerName = id => id, roomName = id => id}) {
-  let data = null, at = 0, busy = false, err = '', log = null, showLog = false, more = false, open = store.get('open', false), last = '';
+  let data = null, at = 0, busy = null, pop = null, timer = 0, pick = 0, all = false, log = null, showLog = false;
   async function call(body) {
     const t = await token(); if (!t) throw Error('請先登入');
     const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey}, body:JSON.stringify({...body, token:t})});
@@ -24,57 +21,63 @@ export function createWhoNow({document, apikey, token, active, playerName = id =
     if (!r.ok || d.error) throw Error(d.error || '暫時讀不到');
     return d;
   }
-  const box = () => document.getElementById('who-now');
-  const row = (name, tg, right, sub, dim) => '<div class="wn-r' + (dim ? ' wn-dim' : '') + '"><div class="wn-l"><b>' + h(name) + '</b>' + tg + '<span class="wn-t">' + right + '</span></div><small>' + sub + '</small></div>';
-  function summary() {
-    if (err && !data) return '<span class="wn-s">' + h(err) + '</span>';
-    if (!data) return '<span class="wn-s">讀取中…</span>';
-    const nh = (data.people || []).length, np = (data.players || []).length;
-    if (nh || np) return '<span class="wn-s">在看：<b>主持 ' + nh + '</b>・<b>玩家 ' + np + '</b></span>';
-    const lh = (data.recentHosts || [])[0], lp = (data.recentPlayers || [])[0];
-    const lastOne = [lh && {n: lh.name || '主持', at: lh.at}, lp && {n: playerName(lp.id), at: lp.at}].filter(Boolean).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-    return '<span class="wn-s">現在沒人在看' + (lastOne ? '・最後是 <b>' + h(lastOne.n) + '</b>（' + ago(lastOne.at) + '）' : '') + '</span>';
-  }
-  function body() {
-    if (!data) return '';
-    const hosts = data.people || [], ps = data.players || [], rh = data.recentHosts || [], rp = data.recentPlayers || [];
-    const hRow = (p, now) => row(p.name || '（沒選身分）', p.noDev ? '<i class="wn-tg">還沒記到裝置</i>' : tag(p.tag), now ? '在線' : ago(p.at),
-      p.noDev ? '開過主持看板' : h(dev(p.label)) + (p.act ? '・' + h(ACT[p.act] || p.act) + ' ' + hm(p.actAt) : ''), !now);
-    const pRow = p => row(playerName(p.id), '', p.online ? '在線' : ago(p.at), h(roomName(p.room)) + '・' + h(PAGE[p.page] || '頁面'), !p.online);
-    const sec = (title, now, rec, empty) => '<div class="wn-sec"><p class="wn-sub">' + title + '</p>' + (now || '') + (rec ? '<p class="wn-sub2">最近看過</p>' + rec : '') + (!now && !rec ? '<p class="wn-muted">' + empty + '</p>' : '') + '</div>';
-    const logRows = !showLog ? '' : log == null ? '<p class="wn-muted">讀取中…</p>' : log.length
-      ? log.map(e => row(e.by_name || '？', e.tag === 'papa' ? '<i class="wn-tg wn-ok">怕怕代改・' + h(e.host) + '</i>' : tag(e.tag), hm(e.at), h(ACT[e.act] || e.act) + (e.n > 1 ? '（' + e.n + ' 次）' : '') + '・' + h(dev(e.label) || '舊版看板'))).join('')
-      : '<p class="wn-muted">最近 24 小時沒有紀錄</p>';
-    return '<div class="wn-body">' +
-      sec('🎤 主持看板', hosts.map(p => hRow(p, true)).join(''), rh.map(p => hRow(p, false)).join(''), '24 小時內沒有人開過') +
-      sec('🎧 玩家', ps.map(pRow).join(''), rp.map(pRow).join(''), '24 小時內沒有登入的玩家來過') +
-      (showLog ? '<div class="wn-sec"><p class="wn-sub">✏️ 主持看板・24 小時內修改</p>' + logRows + '</div>' : '') +
-      '<div class="wn-ft">' + (rh.length >= 5 || rp.length >= 5 || more ? '<button type="button" class="wn-link" data-who-more>' + (more ? '只看最近 5 筆' : '看更多最近紀錄') + '</button>' : '') +
-      '<button type="button" class="wn-link" data-who-log>' + (showLog ? '收起修改紀錄' : '修改紀錄') + '</button></div></div>';
-  }
-  function html() {
-    return '<button type="button" class="wn-bar" data-who-toggle aria-expanded="' + open + '"><span class="wn-ic">👀</span>' + summary() + '<span class="wn-car">' + (open ? '收起 ▴' : '展開 ▾') + '</span></button>' + (open ? body() : '');
-  }
-  function paint() { const el = box(); if (!el) return; const s = html(); if (s !== last || el.innerHTML === '') { last = s; el.innerHTML = s; } }
   async function load(force) {
-    if (!active() || !box()) return;
-    paint();
-    const gap = open ? 55e3 : 115e3;
-    if (busy || (!force && data && (document.hidden || Date.now() - at < gap))) return;
-    busy = true; at = Date.now();
-    try { data = await call({op:'watchers', ...(more && open ? {more:true} : {})}); err = ''; } catch (e) { err = e.message; } finally { busy = false; }
-    paint();
+    if (!active()) return null;
+    if (busy) return busy;
+    if (!force && data && Date.now() - at < 55e3) return data;
+    busy = call({op: 'watchers', more: true}).then(d => { data = d; at = Date.now(); return d; }).finally(() => { busy = null; });
+    return busy;
   }
-  document.addEventListener('click', async e => {
-    const t = e.target.closest?.('[data-who-toggle],[data-who-more],[data-who-log]'); if (!t || !t.closest('#who-now')) return;
-    if (t.matches('[data-who-toggle]')) { open = !open; store.set('open', open); if (!open) { more = false; showLog = false; } paint(); return; }
-    if (t.matches('[data-who-more]')) { more = !more; load(true); return; }
-    showLog = !showLog; paint(); if (!showLog) return;
-    try { log = (await call({op:'watchers', log:true})).edits || []; } catch (er) { log = []; err = er.message; }
-    paint();
-  });
-  setInterval(() => load(false), 15e3);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
-  // App 重畫待播時直接帶上一次的內容（不會先空白）
-  return {sync: () => load(false), html: () => active() ? (last || html()) : ''};
+  // 合成一排人：在看的排前面，再來是最近看過的
+  function people() {
+    if (!data) return [];
+    const list = [];
+    for (const p of data.people || []) list.push({n: p.name || '（沒選身分）', k: '主持', on: true, at: p.at, where: '在主持看板' + (p.act ? '・' + (ACT[p.act] || p.act) + ' ' + hm(p.actAt) : ''), dev: dev(p.label)});
+    for (const p of data.recentHosts || []) list.push({n: p.name || '（沒選身分）', k: '主持', on: false, at: p.at, where: p.noDev ? '開過主持看板' : '看過主持看板' + (p.act ? '・' + (ACT[p.act] || p.act) + ' ' + hm(p.actAt) : ''), dev: p.noDev ? '' : dev(p.label)});
+    for (const s of data.streamers || []) list.push({n: roomName(s.room) || '主播', k: '主播', on: !!s.online, at: s.at, where: (s.online ? '在' : '看過') + (PAGE[s.page] || '後台'), dev: dev(s.label)});
+    for (const p of [...(data.players || []), ...(data.recentPlayers || [])]) list.push({n: playerName(p.id) || '玩家', k: '玩家', on: !!p.online, at: p.at, where: (p.online ? '在' : '看過') + roomName(p.room) + '的' + (PAGE[p.page] || '頁面'), dev: ''});
+    const seen = new Set();
+    return list.filter(x => { const k = x.k + '|' + x.n; if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a, b) => (b.on - a.on) || (Date.parse(b.at) - Date.parse(a.at)));
+  }
+  const count = () => people().filter(p => p.on).length;
+  function html() {
+    const list = people(), shown = all ? list : list.slice(0, 6), more = list.length - shown.length, p = shown[pick] || shown[0];
+    const faces = shown.map((x, i) => { const [mk, col] = MARK[x.k]; return '<button type="button" class="wn-av' + (x.on ? '' : ' off') + (x === p ? ' pick' : '') + '" data-wn-pick="' + i + '" aria-label="' + h(x.n + '・' + x.k + (x.on ? '・在看' : '')) + '" style="background:' + COLORS[i % 6] + '">' + h(x.n.slice(0, 1)) + (mk ? '<span class="mk" style="background:' + col + '">' + mk + '</span>' : '') + (x.on ? '' : '<span class="zz" aria-hidden="true">zZ</span>') + '</button>'; }).join('');
+    const logRows = !showLog ? '' : log == null ? '<p>讀取中…</p>' : log.length ? log.map(e => '<div><b>' + h(e.by_name || '？') + '</b> ' + h(ACT[e.act] || e.act) + (e.n > 1 ? '（' + e.n + ' 次）' : '') + '<br><small>' + hm(e.at) + (e.tag === 'papa' ? '・怕怕代改 ' + h(e.host) : '') + '・' + h(dev(e.label) || '舊版看板') + '</small></div>').join('') : '<p>最近 24 小時沒有修改</p>';
+    return '<header><b>誰在看' + (count() ? '（' + count() + ' 個人在看）' : '') + '</b><button type="button" class="wn-x" data-wn-close aria-label="關閉">✕</button></header>' +
+      (!data ? '<p>讀取中…</p>' : !list.length ? '<p>24 小時內沒有人來過</p>' :
+        '<div class="wn-faces">' + faces + (more > 0 ? '<button type="button" class="wn-more" data-wn-all aria-label="看全部">+' + more + '</button>' : all && list.length > 6 ? '<button type="button" class="wn-more" data-wn-all aria-label="收起">收起</button>' : '') + '</div>' +
+        (p ? '<div class="wn-detail"><b>' + h(p.n) + '</b>・' + p.k + '<small>' + h(p.where) + '・' + (p.on ? '現在' : ago(p.at)) + (p.dev ? '・' + h(p.dev) : '') + '</small></div>' : '')) +
+      '<div class="wn-foot"><span>亮的在看，淡淡打瞌睡的是剛離開</span><button type="button" data-wn-log>' + (showLog ? '收起修改紀錄' : '修改紀錄') + '</button></div>' +
+      (showLog ? '<div class="wn-log">' + logRows + '</div>' : '');
+  }
+  function paint() { if (pop) pop.innerHTML = html(); }
+  function place(rc) {
+    if (!pop) return;
+    const W = innerWidth, H = innerHeight;
+    if (!rc) { pop.style.left = '10px'; pop.style.bottom = '90px'; return; }
+    const left = rc.left + rc.width / 2 < W / 2, up = rc.top > H / 2;
+    pop.style.left = left ? Math.max(10, rc.left) + 'px' : 'auto'; pop.style.right = left ? 'auto' : Math.max(10, W - rc.right) + 'px';
+    pop.style.bottom = up ? (H - rc.top + 10) + 'px' : 'auto'; pop.style.top = up ? 'auto' : (rc.bottom + 10) + 'px';
+  }
+  function close() { pop?.remove(); pop = null; clearInterval(timer); showLog = false; }
+  function open(rc) {
+    if (!active()) return;
+    close(); pick = 0; all = false;
+    pop = document.createElement('section'); pop.className = 'wn-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '誰在看');
+    pop.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.matches('[data-wn-close]')) return close();
+      if (b.dataset.wnPick != null) { pick = Number(b.dataset.wnPick); return paint(); }
+      if (b.matches('[data-wn-all]')) { all = !all; pick = 0; return paint(); }
+      if (b.matches('[data-wn-log]')) { showLog = !showLog; paint(); if (showLog) { try { log = (await call({op:'watchers', log:true})).edits || []; } catch { log = []; } paint(); } }
+    });
+    document.body.append(pop); place(rc); paint();
+    load(true).then(paint, e => { if (pop) pop.innerHTML = '<header><b>誰在看</b><button type="button" class="wn-x" data-wn-close aria-label="關閉">✕</button></header><p>' + h(e.message) + '</p>'; });
+    timer = setInterval(() => { if (!pop) return clearInterval(timer); if (!document.hidden) load(false).then(paint, () => {}); }, 60e3);
+  }
+  document.addEventListener('pointerdown', e => { if (!pop) return; const p = e.composedPath(); if (p.includes(pop) || p.some(el => el?.classList?.contains?.('ah-menu') || el?.classList?.contains?.('abi-fab'))) return; close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop) close(); });
+  return {open, close, count, peek: () => load(false), sync: () => { if (!active()) close(); }, html: () => ''};
 }
