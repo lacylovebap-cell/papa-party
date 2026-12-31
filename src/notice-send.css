@@ -1,0 +1,82 @@
+/* 發通知：跟著主播主題（--home-*）。選到的用「強調色＋文字色」混出來的框，深色淺色都看得清楚 */
+.ns{--ns-line:color-mix(in srgb,var(--home-text) 16%,transparent);--ns-soft:color-mix(in srgb,var(--home-text) 7%,transparent);--ns-hit:color-mix(in srgb,var(--home-accent) 55%,var(--home-text));
+ width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--ns-line);border-radius:18px;background:var(--home-panel);color:var(--home-text);overflow:hidden;flex-direction:column;font:15px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.ns[open],section.ns:not([hidden]){display:flex}
+.ns::backdrop{background:#0009}
+.ns *{box-sizing:border-box;min-width:0}
+:where(.ns) :where(button,input,select,textarea){font:inherit;color:inherit}
+:where(.ns) button{cursor:pointer}
+.ns :focus-visible{outline:2px solid var(--ns-hit);outline-offset:2px}
+.ns-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ns-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--ns-line)}
+.ns-head h2{margin:0;font-size:17px;color:var(--theme-title,var(--home-text))}
+.ns-head span{display:flex;align-items:center}
+.ns-x,.ns-link{min-width:44px;min-height:44px;border:0;background:none;border-radius:12px}
+.ns-link{font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ns-hit)}
+.ns-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.ns-body p{margin:0}
+.ns-foot{padding:10px 16px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--ns-line);display:flex;flex-direction:column;gap:8px}
+.ns-foot p{margin:0}
+.ns-block{display:flex;flex-direction:column;gap:6px}
+.ns-block h3{margin:0;font-size:13px;font-weight:700;opacity:.94}
+.ns-dim{font-size:13px;opacity:.94}.ns-mid{text-align:center}
+.ns-err{color:color-mix(in srgb,#ff4d6d 70%,var(--home-text));font-size:14px}.ns-err:empty{display:none}
+.ns-warn{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f0a020 20%,transparent);border:1px solid color-mix(in srgb,#f0a020 60%,transparent)}
+/* 要說的那一句 */
+.ns-text{position:relative;display:block}
+.ns-text textarea{display:block;width:100%;min-height:52px;padding:13px 60px 13px 14px;border:1.5px solid var(--ns-hit);border-radius:14px;background:var(--theme-input,var(--ns-soft));font-size:17px;line-height:1.45;resize:none;overflow:hidden}
+.ns-text small{position:absolute;right:12px;top:17px;font-size:13px;opacity:.94;font-variant-numeric:tabular-nums}
+.ns-text small.bad{opacity:1;color:color-mix(in srgb,#ff4d6d 70%,var(--home-text));font-weight:700}
+/* 一排選一個 */
+.ns-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.ns-seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:5px 2px;border:1.5px solid transparent;border-radius:12px;background:var(--ns-soft);line-height:1.3}
+.ns-seg b{font-size:14px;white-space:nowrap}.ns-seg small{font-size:12px;opacity:.94;white-space:nowrap}
+.ns-seg [aria-pressed=true]{color:var(--theme-title,var(--home-text));border-color:var(--ns-hit);background:color-mix(in srgb,var(--home-accent) 26%,transparent)}
+.ns-seg :disabled{opacity:.42;cursor:not-allowed}
+.ns-names{display:flex;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--ns-line);border-radius:12px;background:none;text-align:left}
+.ns-names i{font-style:normal}
+.ns-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.ns-row+.ns-row{margin-top:-10px}
+.ns-row select{min-height:44px;max-width:60%;padding:0 10px;border:1px solid var(--ns-line);border-radius:12px;background:var(--home-panel);font-size:16px}
+.ns-in{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--ns-line);border-radius:12px;background:var(--theme-input,var(--ns-soft));font-size:16px;color-scheme:var(--theme-scheme,dark)}
+.ns input[role=switch]{appearance:none;flex:none;width:52px;height:30px;margin:0;border-radius:15px;background:color-mix(in srgb,var(--home-text) 28%,transparent);position:relative;cursor:pointer;transition:background .15s}
+.ns input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:translate .15s}
+.ns input[role=switch]:checked{background:#2f9e6b}.ns input[role=switch]:checked::after{translate:22px 0}
+.ns-more summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;list-style:none}
+.ns-more summary::after{content:"⌄";opacity:.7}.ns-more[open] summary::after{rotate:180deg}
+.ns-more[open]{display:flex;flex-direction:column;gap:10px}
+.ns-more textarea{resize:vertical;margin-bottom:8px}
+.ns-count b{font-size:18px;font-variant-numeric:tabular-nums}
+.ns-go{min-height:48px;padding:0 18px;border:1px solid var(--ns-hit);border-radius:14px;background:var(--home-button);color:var(--home-buttonText)!important;font-weight:800;font-size:16px}
+.ns-go:disabled{opacity:.45;cursor:not-allowed}
+.ns-quiet{min-height:48px;padding:0 16px;border:1px solid var(--ns-line);border-radius:14px;background:none;font-weight:700}
+.ns-two{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+/* 先看樣子 */
+.ns-lock{padding:22px 12px;border-radius:16px;background:linear-gradient(160deg,#3c4a63,#1f2636)}
+.ns-push{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:16px;background:#f4f4f6;color:#15151a;text-align:left;font:15px/1.4 system-ui,"PingFang TC","Noto Sans TC",sans-serif}
+.ns-push-ico{flex:none;width:36px;height:36px;border-radius:9px;overflow:hidden;background:#111}.ns-push-ico img{display:block;width:100%;height:100%}
+.ns-push-body{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.ns-push small{display:flex;justify-content:space-between;font-size:13px;color:#55555f}.ns-push i{font-style:normal}
+.ns-abi{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px}
+.ns-abi span{padding:9px 13px;border-radius:16px 16px 4px 16px;border:1px solid var(--ns-line);background:var(--ns-soft);font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.ns-abi img{flex:none;width:52px;height:52px;border-radius:50%;background:#fff}
+.ns-dm{align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--home-accent) 24%,transparent);overflow-wrap:anywhere}
+.ns-sum{margin:0;display:flex;flex-direction:column}
+.ns-sum div{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--ns-line)}
+.ns-sum dt{opacity:.94}.ns-sum dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+/* 發完 */
+.ns-said{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.ns-big{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ns-big b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}.ns-big small{font-size:13px;opacity:.94}
+.ns-why{margin:0;padding:10px 0 0;list-style:none;border-top:1px solid var(--ns-line);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.ns-log{list-style:none;margin:0;padding:0}
+.ns-log>li{border-bottom:1px solid var(--ns-line)}.ns-log>li:last-child{border:0}
+[data-ns-people]{display:flex;flex-direction:column;gap:16px}
+.ns-log li>button{display:flex;flex-direction:column;width:100%;min-height:56px;padding:9px 0;border:0;background:none;text-align:left}
+.ns-log b{overflow-wrap:anywhere}.ns-log small{font-size:13px;opacity:.94}
+.ns-open{padding:4px 0 14px;display:flex;flex-direction:column;gap:12px}
+.ns-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ns-chips button{min-height:44px;padding:4px 14px;border:1.5px solid transparent;border-radius:22px;background:var(--ns-soft);line-height:1.25}
+.ns-chips small{display:block;font-size:12px;opacity:.94}
+.ns-chips [aria-pressed=true]{color:var(--theme-title,var(--home-text));border-color:var(--ns-hit);background:color-mix(in srgb,var(--home-accent) 26%,transparent);font-weight:700}
+@media(prefers-reduced-motion:reduce){.ns *{transition:none!important}}
