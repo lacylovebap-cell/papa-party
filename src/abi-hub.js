@@ -17,7 +17,7 @@ const KIND = {
   live: ['song', '#c4466f'], saved: ['song', '#c4466f'],
   cancel: ['x', '#6b6478'], failed: ['x', '#6b6478'],
   ready: ['bell', '#2f8463'], call: ['bell', '#b8690f'], accepted: ['check', '#2f8463'], completed: ['check', '#2f8463'],
-  host: ['mic', '#b8690f'], achievement: ['star', '#a8820a'], wish: ['star', '#a8820a']
+  host: ['mic', '#b8690f'], confirm: ['song', '#b8690f'], achievement: ['star', '#a8820a'], wish: ['star', '#a8820a']
 };
 const ICON = {
   msg: '<path d="M4 5h16v11H9l-5 4z"/>',
@@ -65,7 +65,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
 
   function mount() {
     if (mounted) return; mounted = true;
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=12.31-HUB.2', import.meta.url).href; document.head.append(css);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./abi-hub.css?v=01.01-CONFIRM.1', import.meta.url).href; document.head.append(css);
     // 按阿碧：冒出小選單（取代原本直接打開聊天）；拖曳照舊
     document.addEventListener('pointerdown', e => { const f = fab(); if (f && e.composedPath().includes(f)) down = {x: e.clientX, y: e.clientY}; }, true);
     document.addEventListener('click', e => {
@@ -219,7 +219,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     if (cur || !queue.length || !on()) return;
     cur = queue.shift(); log = [cur, ...log.filter(x => x !== cur)].slice(0, 5);
     paintBubble(); fab()?.classList.add('ah-peek');
-    clearTimeout(timer); timer = setTimeout(done, SAY_MS);
+    clearTimeout(timer); timer = setTimeout(done, cur.n?.ms || SAY_MS);
   }
   function done() { clearTimeout(timer); cur = null; hideBubble(); fab()?.classList.remove('ah-peek'); setTimeout(next, GAP_MS); }
   function hideBubble() { if (bubble) bubble.hidden = true; }
@@ -255,6 +255,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   // 按那句：打開那一個（訊息→那則通知；主持的事→主持看板）
   function go(x) {
     if (!x) return;
+    if (typeof x.n?.run === 'function') return x.n.run(); // 01.01-CONFIRM.1 要帶去哪一頁由講的人決定（歌本待確認）
     if (x.kind === 'host' || x.timed) return hostMode?.open?.();
     const hub = notifications?.hub;
     try { if (x.n?.id && hub?.enabled?.() && hub.canView?.(x.n)) { if (!x.n.read_at) hub.mark?.([x.n.id]); return hub.view(x.n.id); } } catch {}

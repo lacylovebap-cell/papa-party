@@ -24,7 +24,7 @@ function harness({songs=[],respond,values={}}={}){
   state:{currentStreamer:{spaceId:'space-a',id:'room-a'},revision:7,songs},streamerSlug:'room-a',
   route:'admin',tab:'songs',demo:false,draft:null,filters:{q:'',tags:[],language:''},
   listSorts:{songs:'default',book:'default',home:'default'},
-  songCatalogStatusFilter:'all',songVisibilityFilter:'visible',pages:{songs:1},selectedSongs:new Set(),songUndo:null,
+  songCatalogStatusFilter:'all',songVisibilityFilter:'visible',pages:{songs:1},selectedSongs:new Set(),songUndo:null,confirmCount:{asks:0,rest:0,at:''},leaveSongConfirm(){},countBadge:n=>n?' <span class="notice-count">'+n+'</span>':'',
   roomSearch:{songs:null,book:null,home:null,unsupported:false,generation:0,timer:null,cache:new Map()},
   isAdmin:()=>!!context.admin,song:id=>context.state.songs.find(row=>row.songId===id),
   matchesSong:(row,q,tags=[])=>!q||`${row.title} ${row.artist}`.includes(q)||tags.some(tag=>row.tags?.includes(tag)),

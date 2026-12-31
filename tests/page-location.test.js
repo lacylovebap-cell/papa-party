@@ -34,7 +34,7 @@ test('actual tab navigation overwrites stale URL state and browser Back restores
  const ctx=vm.createContext({URL,pageDestination,pageLocation,publicApplicationPage,publicRouteContext:null,spaceMount:'https://paparty.app/',location,history:{state:null,pushState:(_state,_title,url)=>{stack.push(url);location.href=url;},replaceState:(_state,_title,url)=>{location.href=url;}},
   route:'admin',tab:'queue',subtab:'overview',selectedPlayer:null,queueHistory:false,admin:{role:'super_admin'},session:null,entryPending:false,
   filters:{q:'',tags:[],language:''},pages:{},roomSearch:{generation:0},pendingCommonRequest:null,
-  signatures:{},clearTimeout(){},refresh:async()=>{reads++;},render(){},put(){},playerManagement:{setMode(){}},adminQuery:''});
+  signatures:{},clearTimeout(){},refresh:async()=>{reads++;},render(){},put(){},playerManagement:{setMode(){}},adminQuery:'',leaveSongConfirm(){}});
  vm.runInContext(app.slice(app.indexOf('function syncPageLocation('),app.indexOf('const notifications=createNotifications(')),ctx);
  const action=app.slice(app.indexOf("case 'adminTab':"),app.indexOf("case 'activityRefresh':"));
  vm.runInContext('async function choose(id){switch("adminTab"){'+action+'}}',ctx);
