@@ -66,7 +66,7 @@ import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,creat
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
 import {createStreamerTrial,isTrialRoom,lockDialogHtml,trialNoteHtml} from './streamer-trial.js?v=1.01-EASY.1';
-import {createNotifications} from './notifications.js?v=1.1-PRE.10';
+import {createNotifications} from './notifications.js?v=1.2-SND.1';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=12.26-GOLD.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
 import {createPlayerManager} from './player-manager.js?v=10.20-WEB.1';

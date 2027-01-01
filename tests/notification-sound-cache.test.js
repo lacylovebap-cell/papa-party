@@ -36,10 +36,10 @@ test('player sound is downloaded only on version change and resets across identi
   role='streamer_admin';recipient='__admin__';
   await notices.refresh();
   assert.equal(requests.at(-1).soundVersion,'');
-  assert.match(sounds[0].src,/notification\.m4a$/,'manager uses its own local sound');
+  assert.match(sounds[0].src,/notification\.m4a\?v=[\w.-]+$/,'manager uses its own local sound');
   version='default';audio=null;role='player';recipient='P3';
   await notices.refresh();
-  assert.match(sounds[0].src,/notification\.m4a$/,'reset custom player sound restores the default');
+  assert.match(sounds[0].src,/notification\.m4a\?v=[\w.-]+$/,'reset custom player sound restores the default');
  }finally{
   for(const [key,value] of Object.entries(original)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
   for(const id of timers)clearInterval(id);
