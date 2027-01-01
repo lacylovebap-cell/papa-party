@@ -57,11 +57,32 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   if (say) for (const n of await self.registration.getNotifications().catch(() => [])) if (n.tag !== tag && n.data?.sid === sid) n.close(); // 同一位歌手只留最新一句
   // 12.28-HOST.28 一定跳系統推播（電腦上最後點過的視窗一直算「看得到」，以前會整則被吃掉）；畫面響過了就是靜音的推播
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
-  await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
-    body: d.body.slice(0, 300), tag, silent: fresh || (!IOS && (played || !first)),
-    icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope, sid },
-  });
+  const silent = fresh || (!IOS && (played || !first));
+  let err = '';
+  try {
+    await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
+      body: d.body.slice(0, 300), tag, silent,
+      icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope, sid },
+    });
+  } catch (x) { err = String(x?.name || x || 'error').slice(0, 40); }
+  await seen(d, tag, silent, played, first, err);
 })()));
+// 1.2-SHARE.110 收據：推播到了這台、通知有沒有真的留在通知中心（Mac 上查不出原因時用）。
+//   只記在推播服務的紀錄裡：版本、是哪一種、有沒有跳出來、這台的推播登記最後幾碼；不記名字、不記內容
+const VER = '1.2-SHARE.110';
+async function seen(d, tag, silent, played, first, err) {
+  try {
+    await new Promise(r => setTimeout(r, 1500)); // 等一下再看：Mac 上關舊通知會慢一步
+    const list = await self.registration.getNotifications().catch(() => []);
+    const sub = await self.registration.pushManager?.getSubscription?.().catch(() => null);
+    const ua = String(self.navigator?.userAgent || '');
+    const body = { op: 'seen', ver: VER, id: String(d.id || '').slice(0, 60), kind: String(d.kind || '').slice(0, 10),
+      shown: list.some(n => n.tag === tag), n: list.length, silent: !!silent, played: !!played, first: !!first, err,
+      perm: String(self.Notification?.permission || ''), os: /mac os x|macintosh/i.test(ua) ? 'mac' : /windows/i.test(ua) ? 'win' : /android/i.test(ua) ? 'android' : /iphone|ipad/i.test(ua) ? 'ios' : 'other',
+      sub: String(sub?.endpoint || '').slice(-12) };
+    await fetch('https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-push', { method: 'POST', mode: 'no-cors', body: JSON.stringify(body) });
+  } catch {}
+}
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => {
   const url = self.registration.scope;
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

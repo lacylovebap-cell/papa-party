@@ -10,6 +10,12 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({}));
+    // 1.2-SHARE.110 看板推播程式的收據（不用密鑰）：只寫一行紀錄，欄位都先切短、只收固定幾種，不碰資料庫
+    if (b.op === "seen") {
+      const t = (v: unknown, n: number) => String(v ?? "").replace(/[^\w:#.\-]/g, "").slice(0, n);
+      console.log("host-seen " + JSON.stringify({ ver: t(b.ver, 20), id: t(b.id, 60), kind: t(b.kind, 10), shown: b.shown === true, n: Math.min(99, Number(b.n) || 0), silent: b.silent === true, played: b.played === true, first: b.first === true, err: t(b.err, 40), perm: t(b.perm, 10), os: t(b.os, 8), sub: t(b.sub, 12) }));
+      return json({ ok: true });
+    }
     const { data: sec } = await db.from("papa_notice_config").select("value").eq("id", "host_push_secret").maybeSingle();
     if (!sec?.value || req.headers.get("x-host-push") !== sec.value) return json({ error: "forbidden" }, 403);
     if (b.op === "test") return json(await testPush(db, String(b.kind || ""), String(b.title || ""), String(b.body || ""), String(b.target || "both")));
