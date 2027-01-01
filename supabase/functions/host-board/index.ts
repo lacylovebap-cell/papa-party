@@ -16,6 +16,8 @@
 //  12.24（v34）加速：沒變就先回「沒變」（fp 指紋，不跑整套查詢）、選主播排序改由資料庫算、
 //  1.1-PRE（1/1）主持先記：主持先按、歌手後補登記，兩邊共用同一筆。act=pre／preDel／preFill／preKeep／preAnswer／preRedo／say（主持）、
 //    op=pre／preAct（歌手，要登入，只碰得到自己的）、op=preRemind（資料庫排程，整點前提醒，要密鑰）
+//  1.2-FAST（1/2）看板變快：整份資料本來分 9 段排隊問資料庫，改成一起問（3 段）；同一張表重複問的合成一次，問的次數也變少。算法、回傳內容都沒變。
+//    讀不到（資料庫忙）就當這次失敗：看板留著原本的畫面、等一下再試，不拿空的當真的（以前會變成空的麥序、0 首、空的記事本）
 //    新的一小時只沿用「上一小時」的麥序（原本會抓到好幾天前的）、怕怕的權限要有登入證明（tk 或 PA Party 主持氣泡）
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { pushNew, pushTalk, validSub, vapidKeys } from "./push.ts";
@@ -152,16 +154,17 @@ async function hostingState(me: { streamerId: string; spaceId: string }) {
 // 其他主播＋這小時的手動資料（全廳共用；PA Party 內主持氣泡也用這份）
 async function manualLayer(space: string, hs = hourStart()) {
   // 最近 30 天每位主播被排進麥序幾個小時：選人時常排的往前（12.24：在資料庫算好，只回幾十個數字，不再把 30 天的麥序整批讀出來）
-  const [{ data: ext }, { data: hourly }, { data: fq, error: fqErr }] = await Promise.all([
+  // 班表（前 24 小時到後 14 小時）：匯入時核對「跟原本班表哪裡不一樣」
+  const [{ data: ext, error: e1 }, { data: hourly, error: e2 }, { data: fq, error: fqErr }, { data: sch, error: e3 }] = await Promise.all([
     db.from("papa_host_ext").select("id,name").eq("space_id", space).is("deleted_at", null).order("name"),
     db.from("papa_host_hourly").select("subject,pulls,live,gold,busy,note,gold_asked").eq("space_id", space).eq("hour", hs),
     db.rpc("papa_host_lineup_freq", { p_space: space }),
+    db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space)
+      .gte("hour", new Date(hourMs() - 24 * HOUR).toISOString()).lte("hour", new Date(hourMs() + 14 * HOUR).toISOString()),
   ]);
   if (fqErr) console.error("freq", fqErr.message);
+  if (e1 || e2 || e3) throw e1 ?? e2 ?? e3;
   const freq: Record<string, number> = fq && typeof fq === "object" && !Array.isArray(fq) ? fq as Record<string, number> : {};
-  // 班表（前 24 小時到後 14 小時）：匯入時核對「跟原本班表哪裡不一樣」
-  const { data: sch } = await db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space)
-    .gte("hour", new Date(hourMs() - 24 * HOUR).toISOString()).lte("hour", new Date(hourMs() + 14 * HOUR).toISOString());
   const schedule = Object.fromEntries((sch ?? []).map((r) => [String(Date.parse(r.hour)), { host: r.host, lineup: r.lineup }]));
   return { freq, schedule, scheduleFull: FULL_IMPORT, ext: ext ?? [], hourly: Object.fromEntries((hourly ?? []).map((h) => [h.subject, h])) };
 }
@@ -195,34 +198,34 @@ function whoHosted(plan: any[] | null, rows: any[] | null) {
 
 // 主持人自己的資料：當檔名單、記事本、打卡表要用的每小時明細
 async function hostLayer(space: string, host: string, touch = true, hs = hourStart()) {
-  const hsMs = Date.parse(hs);
-  // 這小時有開看板：記下來（自動算主持時段）；新的小時沿用上一小時的當檔名單（未排檔不沿用）
-  const { data: cur } = await db.from("papa_host_shift").select("lineup,unassigned,revenue").eq("space_id", space).eq("host", host).eq("hour", hs).maybeSingle();
-  if (!cur) {
-    // 只沿用「上一小時」她自己的名單（12.24 修：原本抓的是她上一次主持的名單，可能是好幾天前，例如 12/22 20:00 帶到 12/21 02:00 的）；
-    // 補登記之前的小時不沿用
-    const { data: prev } = hsMs === hourMs()
-      ? await db.from("papa_host_shift").select("lineup").eq("space_id", space).eq("host", host).eq("hour", new Date(hsMs - HOUR).toISOString()).maybeSingle()
-      : { data: null };
-    // 有匯入班表就先用班表排好的人，沒有才沿用上一小時
-    const { data: sch } = await db.from("papa_host_schedule").select("lineup").eq("space_id", space).eq("hour", hs).maybeSingle();
-    const lineup = sch?.lineup?.length ? sch.lineup : prev?.lineup ?? [];
-    // 未排檔只看當下：每個新的小時都從空的開始，不沿用上一小時或更早（例如昨天）的未排檔
-    await db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, lineup, unassigned: [], ...(touch ? { seen_at: new Date().toISOString() } : {}) });
-  } else if (touch) {
-    await db.from("papa_host_shift").update({ seen_at: new Date().toISOString() }).eq("space_id", space).eq("host", host).eq("hour", hs);
-  }
-  const since = new Date(hsMs - 14 * HOUR).toISOString();
-  const [{ data: shifts }, { data: pad }] = await Promise.all([
-    db.from("papa_host_shift").select("hour,lineup,unassigned,revenue,full_mic").eq("space_id", space).eq("host", host).gte("hour", since).lte("hour", hs).order("hour"),
+  const hsMs = Date.parse(hs), since = new Date(hsMs - 14 * HOUR).toISOString();
+  // 1.2-FAST：這幾樣互不相干，一起問。全廳這段時間的每小時紀錄問一次就好（她自己的、上一小時的、這小時有沒有開過，都在裡面）
+  const [{ data: everyone0, error: e1 }, { data: pad, error: e2 }, { data: plan, error: e3 }, { data: biz, error: e4 }] = await Promise.all([
+    db.from("papa_host_shift").select("host,hour,lineup,unassigned,revenue,full_mic,seen_at").eq("space_id", space).gte("hour", since).lte("hour", hs).order("hour"),
     db.from("papa_host_pad").select("pad,history,shortcuts,tasks,checkin_override,template,updated_at,edited_by,edited_tag").eq("space_id", space).eq("host", host).maybeSingle(),
-  ]);
-  // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
-  const [{ data: plan }, { data: biz }, { data: everyone }] = await Promise.all([
+    // 班表上這小時是別人主持的，不算她的主持時段（只是開著看而已）
     db.from("papa_host_schedule").select("hour,host,lineup").eq("space_id", space).gte("hour", since).lte("hour", hs),
     db.from("papa_host_share").select("open_from,open_to,extend_until").eq("space_id", space).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    db.from("papa_host_shift").select("host,hour,lineup,revenue,seen_at").eq("space_id", space).gte("hour", since).lte("hour", hs),
   ]);
+  if (e1 || e2 || e3 || e4) throw e1 ?? e2 ?? e3 ?? e4;
+  const everyone = everyone0 ?? [], rowAt = (t: number) => everyone.find((x) => x.host === host && Date.parse(x.hour) === t);
+  // 這小時有開看板：記下來（自動算主持時段）；新的小時沿用上一小時的當檔名單（未排檔不沿用）
+  const cur = rowAt(hsMs), nowIso = new Date().toISOString();
+  let wrote: PromiseLike<unknown> = Promise.resolve();
+  if (!cur) {
+    // 只沿用「上一小時」她自己的名單（12.24 修：原本抓的是她上一次主持的名單，可能是好幾天前，例如 12/22 20:00 帶到 12/21 02:00 的）；
+    // 補登記之前的小時不沿用。有匯入班表就先用班表排好的人，沒有才沿用上一小時
+    const prev = hsMs === hourMs() ? rowAt(hsMs - HOUR) : null, sch = (plan ?? []).find((p) => Date.parse(p.hour) === hsMs);
+    const lineup = sch?.lineup?.length ? sch.lineup : prev?.lineup ?? [];
+    // 未排檔只看當下：每個新的小時都從空的開始，不沿用上一小時或更早（例如昨天）的未排檔
+    // 剛好兩台同時打開：先寫的那台算，不蓋掉（另一台可能已經排了麥序）
+    wrote = db.from("papa_host_shift").upsert({ space_id: space, host, hour: hs, lineup, unassigned: [], ...(touch ? { seen_at: nowIso } : {}) }, { onConflict: "space_id,host,hour", ignoreDuplicates: true });
+    everyone.push({ host, hour: hs.replace(".000Z", "+00:00"), lineup, unassigned: [], revenue: "", full_mic: 0, seen_at: nowIso });
+  } else if (cur && touch) {
+    wrote = db.from("papa_host_shift").update({ seen_at: nowIso }).eq("space_id", space).eq("host", host).eq("hour", hs);
+    cur.seen_at = nowIso;
+  }
+  const shifts = everyone.filter((x: any) => x.host === host).map((x: any) => ({ hour: x.hour, lineup: x.lineup, unassigned: x.unassigned, revenue: x.revenue, full_mic: x.full_mic }));
   // 每小時實際的主持：照班表；班表沒寫主持或班表那位沒來、別人開著看板代班，就算代班的那位（12.25）
   const planOf = whoHosted(plan, everyone);
   const planLineup = new Map((plan ?? []).map((p) => [Date.parse(p.hour), p.lineup ?? []]));
@@ -255,10 +258,12 @@ async function hostLayer(space: string, host: string, touch = true, hs = hourSta
     shift = list.slice(start);
   }
   const from = shift.length ? shift[0].hour : hs;
-  const [{ data: hourly }, { data: live }] = await Promise.all([
+  const [{ data: hourly, error: e5 }, { data: live, error: e6 }] = await Promise.all([
     db.from("papa_host_hourly").select("hour,subject,live,gold").eq("space_id", space).gte("hour", from),
     db.rpc("papa_host_live_by_hour", { p_space: space, p_from: from, p_to: new Date(hsMs + HOUR).toISOString() }),
+    wrote,
   ]);
+  if (e5 || e6) throw e5 ?? e6;
   const thisHour = (shifts ?? []).find((s) => Date.parse(s.hour) === hsMs) ?? { lineup: [], unassigned: [], revenue: "", full_mic: 0 };
   return {
     host, lineup: thisHour.lineup, unassigned: thisHour.unassigned, fullMic: thisHour.full_mic ?? 0,
@@ -461,39 +466,47 @@ async function birthdays(space: string) {
   return list;
 }
 
+// 網址對到哪個廳（不會變）、名單上有誰：這支程式醒著的時候記著，才能一起問、不用一段一段等。是不是還有效、還開著，每次照樣問
+const spaceBy = new Map<string, string>(), knownHost = new Set<string>();
+const fpOf = async (space: string, hs: string) => { const { data, error } = await db.rpc("papa_host_fp", { p_space: space, p_hour: hs }); if (error) console.error("fp", error.message); return error ? null : data; };
 async function publicBoard(share: string, v?: string, hostName?: string, byName?: string, at?: unknown, w?: Who, fpIn?: unknown) {
   const hs = pickHour(at), past = hs !== hourStart();
-  const { data: st } = await db.rpc("papa_host_share_open", { p_token: share });
+  const guess = spaceBy.get(share);
+  const [{ data: st }, early] = await Promise.all([db.rpc("papa_host_share_open", { p_token: share }), guess ? fpOf(guess, hs) : null]);
   if (!st) return json({ error: "這個網址已失效，請向主播要新的網址" }, 404);
+  if (spaceBy.size > 500) spaceBy.clear();
+  spaceBy.set(share, st.space);
   const host = cleanName(hostName);
   // 12.24：先算「有沒有變」的指紋（一次小查詢）；跟上次一樣就直接回「沒變」，不跑整套查詢。
   // 指紋在讀資料「之前」算：讀資料途中才發生的變動，下一次指紋一定不同，會再整套重算
   let fp = "";
   if (st.open || past) {
-    const { data: raw, error: fpErr } = await db.rpc("papa_host_fp", { p_space: st.space, p_hour: hs });
-    if (fpErr) console.error("fp", fpErr.message);
-    else fp = (await hash([raw, hs, Math.floor(Date.now() / FP_MS), st.open, past, st.closesAt ?? "", st.extendUntil ?? "", host].join("~"))).slice(0, 16);
+    const raw = guess === st.space ? early : await fpOf(st.space, hs);
+    if (raw != null) fp = (await hash([raw, hs, Math.floor(Date.now() / FP_MS), st.open, past, st.closesAt ?? "", st.extendUntil ?? "", host].join("~"))).slice(0, 16);
     if (fp && typeof fpIn === "string" && fpIn === fp && typeof v === "string" && v) {
       if (w && !past) await seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e));
       return json({ same: true, v, fp });
     }
   }
-  const [{ data: sp }, { data: people }] = await Promise.all([
+  const names = Promise.all([
     db.from("papa_spaces").select("display_name").eq("id", st.space).maybeSingle(),
     db.from("papa_host_people").select("name").eq("space_id", st.space).order("created_at"),
   ]);
-  const space = sp?.display_name ?? "";
-  const hosts = (people ?? []).map((p) => p.name);
+  const listed = async () => { const [{ data: sp }, { data: people, error: e }] = await names; if (e) throw e; const l = (people ?? []).map((p) => p.name as string); if (knownHost.size > 2000) knownHost.clear(); for (const n of l) knownHost.add(st.space + "|" + n); return { space: sp?.display_name ?? "", hosts: l }; };
   // 打烊後：沒帶時間就只回「休息中」；帶了之前的小時，就回那一小時的畫面（停在最後的樣子）
-  if (!st.open && !past) return json({ closed: true, space, opensAt: st.opensAt, hours: st.hours, hosts });
+  if (!st.open && !past) return json({ closed: true, ...(({ space, hosts }) => ({ space, opensAt: st.opensAt, hours: st.hours, hosts }))(await listed()) });
   const hsMs = Date.parse(hs), meName = cleanName(byName) || host;
-  const [{ data: board0, error }, pre, manual, mine, { data: ho }, bday, memos, show] = await Promise.all([
+  // 名字在名單上才讀她的資料；這支程式見過的名字不用等名單回來
+  const isHost = async (n: string) => !!n && (knownHost.has(st.space + "|" + n) || (await listed()).hosts.includes(n));
+  const [{ data: board0, error }, pre, manual, mine, { data: ho }, bday, memos, { space, hosts }, topic, show] = await Promise.all([
     db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }), safePre(st.space, hsMs - 14 * HOUR),
     manualLayer(st.space, hs),
-    host && hosts.includes(host) ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : Promise.resolve(null),
-    db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
-    host && hosts.includes(host) ? birthdays(st.space) : [],
-    hosts.includes(meName) ? memoTabs(st.space, meName) : null,
+    isHost(host).then((ok) => ok ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : null),
+    db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle().then((r: any) => { if (r.error) throw r.error; return r; }),
+    isHost(host).then((ok) => ok ? birthdays(st.space) : []),
+    isHost(meName).then((ok) => ok ? memoTabs(st.space, meName) : null),
+    listed(),
+    st.open ? topicOf(st.space) : null,
     Date.now() < SHOW_END ? showRow(st.space).catch((e) => { console.error("show", e?.message ?? e); return null; }) : null,
     // 誰在看：不多送請求，順著這次更新記下來（每台每分鐘最多一次）
     w && !past ? seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e)) : Promise.resolve(),
@@ -502,7 +515,7 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const board = preAdd(board0, pre, hsMs);
   if (mine) mine.shiftLive = preLive(mine.shiftLive, pre, mine.shift.map((x: any) => Date.parse(x.hour)));
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
-  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: st.open ? await topicOf(st.space) : null, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}), ...(memos ? { memo: memos } : {}), ...(show ? { show } : {}) };
+  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: topic, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}), ...(memos ? { memo: memos } : {}), ...(show ? { show } : {}) };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
   if (v === ver) return json({ same: true, v: ver, fp });
   return json({ ...payload, v: ver, fp });
