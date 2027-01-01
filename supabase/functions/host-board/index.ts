@@ -483,7 +483,8 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   if (st.open || past) {
     const raw = guess === st.space ? early : await fpOf(st.space, hs);
     if (raw != null) fp = (await hash([raw, hs, Math.floor(Date.now() / FP_MS), st.open, past, st.closesAt ?? "", st.extendUntil ?? "", host].join("~"))).slice(0, 16);
-    if (fp && typeof fpIn === "string" && fpIn === fp && typeof v === "string" && v) {
+    // 1.2-FAST.2 打烊後一律回整份（裡面有「已打烊」）：只回「沒變」的話，看板會以為又開門了，一直重問
+    if (st.open && fp && typeof fpIn === "string" && fpIn === fp && typeof v === "string" && v) {
       if (w && !past) await seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e));
       return json({ same: true, v, fp });
     }
@@ -517,7 +518,7 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
   const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: topic, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}), ...(memos ? { memo: memos } : {}), ...(show ? { show } : {}) };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
-  if (v === ver) return json({ same: true, v: ver, fp });
+  if (st.open && v === ver) return json({ same: true, v: ver, fp });
   return json({ ...payload, v: ver, fp });
 }
 
