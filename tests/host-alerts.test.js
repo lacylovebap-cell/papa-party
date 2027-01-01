@@ -86,3 +86,39 @@ test('只響一次：同一台兩個畫面、推播，同一件事只響一聲�
   assert.equal(tones.length, 9, '別的畫面同一個提醒不再響');
   globalThis.AudioContext = realStart;
 });
+// 1.2-SHARE.109 怕怕：小框不要疊在大視窗上擋到字；填收益視窗寫了同一句就只響、不跳小框
+test('小框讓開大視窗：上面有位子放上面、都沒位子先藏著不算看過；填收益那句只響不跳', async () => {
+  delete localStorage._['papa-host-ring'];
+  const tones = [];
+  class El { constructor(){ this.children=[]; this.hidden=false; this.innerHTML=''; this.attrs={}; this.style={}; this.offsetHeight=60; } setAttribute(k,v){this.attrs[k]=v} append(c){this.children.push(c)} querySelector(){return null} getBoundingClientRect(){ return {width:200,height:60} } }
+  const body = new El(); let modalRect = null;
+  globalThis.document = { hidden:false, title:'主持看板', body, createElement:()=>new El(), addEventListener(){}, documentElement:{dataset:{}, clientHeight:1234}, hasFocus:()=>true,
+    querySelector:(sel)=> sel === '.hc-modal .box' && modalRect ? {getBoundingClientRect:()=>modalRect} : null };
+  globalThis.innerHeight = 1234;
+  class Osc{ constructor(){ this.frequency={setValueAtTime:(f)=>{this.f=f},exponentialRampToValueAtTime(){}} } connect(){} start(){ tones.push(this.f) } stop(){} }
+  globalThis.AudioContext = class { constructor(){ this.state='running'; this.currentTime=0; this.destination={} } createOscillator(){return new Osc()} createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}} };
+  const settle = () => new Promise(r => setTimeout(r, 5));
+  const {createAlerts} = await import('../src/host-alerts.js?d');
+  const a = createAlerts({soundOn:()=>true, pushOn:()=>false});
+  // 填收益視窗開著（手機上視窗在 455～790）：同一句只響一次、不跳小框；推播晚到的同一則也不跳
+  modalRect = {top:455, bottom:790, height:335};
+  a.popup('⏰ 23:00 這檔時間到，準備換檔', '記得截圖畫面，並填寫本檔收益', '', true); await settle();
+  assert.equal(tones.filter(t => t === 1800).length > 0, true, '有響系統提醒');
+  const box = body.children[0];
+  assert.equal(box.hidden, true, '小框沒有疊上去');
+  const n0 = tones.length;
+  await a.fromPush('popup', '⏰ 23:00 這檔時間到，準備換檔', 'x', 'r1'); await settle();
+  assert.equal(box.hidden, true, '推播晚到的同一則也不跳');
+  // 別的事（有人點歌）在視窗開著時來：放到視窗上面的空位，不蓋到視窗
+  await a.fromPush('song', '怕怕 有人點歌', '小魚 點了《小幸運》', 's1', '怕怕'); await settle();
+  assert.equal(box.hidden, false);
+  const top = parseFloat(box.style.top);
+  assert.ok(top + 30 <= 455 - 12 && top - 30 >= 0, '小框在視窗上面：' + box.style.top);
+  // 視窗很高、上下都沒位子：先藏著
+  modalRect = {top:20, bottom:1214, height:1194};
+  await a.fromPush('song', '怕怕 有人點歌', '小魚 點了《愛你》', 's2', '怕怕'); await settle();
+  assert.equal(box.style.visibility, 'hidden', '沒位子先藏起來');
+  // 視窗關掉：回到正中間
+  modalRect = null; await a.fromPush('other', '怕怕 取消', 'x', 'o1', '怕怕'); await settle();
+  assert.equal(box.style.top, ''); assert.equal(box.style.visibility, '');
+});
