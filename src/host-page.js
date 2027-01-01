@@ -233,7 +233,8 @@ async function load(force) {
   if (demo) { render(); return; }
   if (held) return; // 正在等換主持、改時段存好：存好會自己抓
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
-  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, key = shelfKey(), bx = box(key), was = bx.sent, hold = bx.pend > 0, w0 = writes, blank = touched || !version; // hold＝開始抓的時候還有按的沒存好
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, key = shelfKey(), bx = box(key), was = bx.sent, hold = bx.pend > 0, w0 = writes, blank = touched || !version || !!frozenInfo || !!frozen; // 打烊後每次都要整份（才知道是不是還打烊），不收「沒變」
+ // hold＝開始抓的時候還有按的沒存好
   try {
     const d = await post({op:'public', v: blank ? '' : version, fp: blank ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
     if (me !== reqNo) return;
