@@ -1,13 +1,15 @@
 // 1.02-ROOMCOPY.1 看頁面先問「大家共用的那一份」（Cloudflare），有變化它會喊一聲；任何不對勁都走原本的路，畫面照開。
 // 只管「看」：點歌、存歌、登入、私訊都不經過這裡。喊的那一聲不帶任何內容，只是叫這台手機再去拿自己看得到的。
 export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.fetch(...a),Socket=globalThis.WebSocket,location=globalThis.location,hidden=()=>!!globalThis.document?.hidden,onChange=()=>{},now=Date.now,random=Math.random,schedule=(f,ms)=>setTimeout(f,ms),cancel=id=>clearTimeout(id),
- limit=2500,rest=60000,calmFor=150000,gap=5000}={}){
+ limit=2200,rest=60000,calmFor=150000,gap=5000}={}){
  const on=rooms.includes(room)||rooms.includes('*');
  let skip=0,lastRead=0,lastTold=0,line=null,heard=0,tries=0,timer=null,beat=null,tell=null,wanted=false;
  const count={copy:0,old:0,told:0};
  async function read(payload){
   if(!on||payload?.op!=='read'||now()<skip){if(on)count.old++;return null;}
-  const stop=new AbortController(),clock=schedule(()=>stop.abort(),limit);
+  const stop=new AbortController();
+  // 畫面忙到卡住時，回來的資料會跟鬧鐘擠在一起；鬧鐘響了先讓它 0.3 秒，真的沒回才放棄
+  let clock=schedule(()=>{clock=schedule(()=>stop.abort(),300);},limit);
   try{
    const r=await fetch(base+'/rc/read?room='+encodeURIComponent(room),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:stop.signal});
    if(r.status!==200)throw Error('copy '+r.status);
