@@ -22,8 +22,8 @@ export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.f
  const healthy=()=>on&&now()>=skip&&!!line&&line.readyState===1&&now()-heard<75000;
  // 線通著、共用那份也好好的：不用每 30 秒問一次，久久對一次就好
  const calm=()=>healthy()&&now()-lastRead<calmFor;
- // 第一聲馬上看；一連串的變化湊在一起，最多 5 秒看一次
- function told(){if(tell!==null)return;tell=schedule(()=>{tell=null;lastTold=now();if(!hidden())onChange();},Math.max(Math.round(random()*500),lastTold+gap-now()));}
+ // 第一聲馬上看；一連串的變化湊在一起，最多 5 秒看一次。正在走原本的路時不理這一聲，照原本每 30 秒看，免得大家同時擠過去
+ function told(){if(tell!==null)return;tell=schedule(()=>{tell=null;lastTold=now();if(!hidden()&&now()>=skip)onChange();},Math.max(Math.round(random()*500),lastTold+gap-now()));}
  function drop(){if(beat!==null){cancel(beat);beat=null;}const old=line;line=null;if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close();}catch{}}}
  function again(){drop();if(!wanted||timer!==null)return;const wait=Math.min(300000,4000*2**Math.min(tries++,6));timer=schedule(()=>{timer=null;open();},wait*(.7+random()*.6));}
  function beatOnce(){beat=schedule(()=>{beat=null;if(!line)return;if(now()-heard>75000)return again();try{line.send('p');}catch{return again();}beatOnce();},30000);}
