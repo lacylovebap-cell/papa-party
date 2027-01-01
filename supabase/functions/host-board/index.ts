@@ -622,6 +622,41 @@ async function eventTeam(space: string) {
   return { hosts: names((people ?? []).map((x) => x.name)), singers: names([...((dir ?? []) as any[]).filter((x) => x.spaceId === space).map((x) => x.display_name), ...(ext ?? []).map((x) => x.name)]) };
 }
 
+// ---------- 1/2 活動的流程（1.2-SHOW）：全廳共用一份，誰改大家都看得到 ----------
+// 也放在 papa_host_pad，一列；鑰匙有 \t，不會跟主持的名字撞到。還沒有人改過就沒有這一列，看板用原本的流程
+const SHOW_KEY = "#活動\t0102", SHOW_END = Date.parse("2027-01-03T03:00:00+08:00");
+const showOut = (r: any) => ({ text: r?.pad ?? "", at: r?.updated_at ?? null, by: r?.edited_by ?? "" });
+async function showRow(space: string) {
+  const { data, error } = await db.from("papa_host_pad").select("pad,updated_at,edited_by").eq("space_id", space).eq("host", SHOW_KEY).maybeSingle();
+  if (error) throw error;
+  return showOut(data);
+}
+async function show(share: string, b: any) {
+  const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
+  if (!s) return json({ error: "這個網址已失效" }, 404);
+  if (Date.now() >= SHOW_END) return json({ error: "活動已經結束" }, 410);
+  const space = s.space_id as string, host = cleanName(b.host);
+  if (b.do === "get") { const r = await showRow(space); return json(sameAt(r.at, b.have) ? { same: true } : r); }
+  if (b.do !== "save") return json({ error: "未知操作" }, 400);
+  const { data: known } = await db.from("papa_host_people").select("name").eq("space_id", space).eq("name", host).maybeSingle();
+  if (!known) return json({ error: "請先選你是哪位主持" }, 400);
+  const text = typeof b.value === "string" ? b.value : "";
+  try { if (!text || text.length > 3000 || !Array.isArray(JSON.parse(text).parts)) throw 0; } catch { return json({ error: "流程的內容不對，沒有存" }, 400); }
+  const { data: cur, error } = await db.from("papa_host_pad").select("pad,history,updated_at,edited_by").eq("space_id", space).eq("host", SHOW_KEY).maybeSingle();
+  if (error) throw error;
+  if (cur ? !sameAt(cur.updated_at, b.base) : b.base) return json({ clash: true, ...showOut(cur) });
+  const at = new Date(Math.max(Date.now(), cur ? Date.parse(cur.updated_at) + 1 : 0)).toISOString();
+  const history = [...(cur ? [{ at, text: cur.pad, by: cur.edited_by ?? "" }] : []), ...(Array.isArray(cur?.history) ? cur.history : [])].slice(0, 40);
+  const row = { pad: text, history, edited_by: host, updated_at: at };
+  // 只有「還是剛剛讀到的那一版」才寫得進去；剛好被別人先寫了就回最新的，看板會把這一下再套上去
+  const { data: done, error: e2 } = cur
+    ? await db.from("papa_host_pad").update(row).eq("space_id", space).eq("host", SHOW_KEY).eq("updated_at", cur.updated_at).select("updated_at")
+    : await db.from("papa_host_pad").insert({ space_id: space, host: SHOW_KEY, ...row }).select("updated_at");
+  if (e2 && e2.code !== "23505") throw e2;
+  if (!done?.length) return json({ clash: true, ...(await showRow(space)) });
+  return await bumpAfter(space, json({ ok: true, at: done[0].updated_at })); // 叫大家的看板馬上更新
+}
+
 // ---------- 主持自己的兩本記事本（1.2-MEMO） ----------
 // 跟交接處一樣放在 papa_host_pad，一本一列；鑰匙裡有 \t，主持的名字不可能有（cleanName 會拿掉），不會跟誰的麥序記事本撞到。
 // template＝自己取的名字、checkin_override＝最後是哪個畫面存的（分得出是不是另一台改的）。只認選的名字，怕怕代改也碰不到別人的
@@ -679,41 +714,6 @@ async function memo(share: string, b: any, w: Who) {
     return json({ error: "別台也正在存，等一下會自動再試" }, 409);
   }
   return json({ error: "未知操作" }, 400);
-}
-
-// ---------- 1/2 活動的流程（1.2-SHOW）：全廳共用一份，誰改大家都看得到 ----------
-// 也放在 papa_host_pad，一列；鑰匙有 \t，不會跟主持的名字撞到。還沒有人改過就沒有這一列，看板用原本的流程
-const SHOW_KEY = "#活動\t0102", SHOW_END = Date.parse("2027-01-03T03:00:00+08:00");
-const showOut = (r: any) => ({ text: r?.pad ?? "", at: r?.updated_at ?? null, by: r?.edited_by ?? "" });
-async function showRow(space: string) {
-  const { data, error } = await db.from("papa_host_pad").select("pad,updated_at,edited_by").eq("space_id", space).eq("host", SHOW_KEY).maybeSingle();
-  if (error) throw error;
-  return showOut(data);
-}
-async function show(share: string, b: any) {
-  const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
-  if (!s) return json({ error: "這個網址已失效" }, 404);
-  if (Date.now() >= SHOW_END) return json({ error: "活動已經結束" }, 410);
-  const space = s.space_id as string, host = cleanName(b.host);
-  if (b.do === "get") { const r = await showRow(space); return json(sameAt(r.at, b.have) ? { same: true } : r); }
-  if (b.do !== "save") return json({ error: "未知操作" }, 400);
-  const { data: known } = await db.from("papa_host_people").select("name").eq("space_id", space).eq("name", host).maybeSingle();
-  if (!known) return json({ error: "請先選你是哪位主持" }, 400);
-  const text = typeof b.value === "string" ? b.value : "";
-  try { if (!text || text.length > 3000 || !Array.isArray(JSON.parse(text).parts)) throw 0; } catch { return json({ error: "流程的內容不對，沒有存" }, 400); }
-  const { data: cur, error } = await db.from("papa_host_pad").select("pad,history,updated_at,edited_by").eq("space_id", space).eq("host", SHOW_KEY).maybeSingle();
-  if (error) throw error;
-  if (cur ? !sameAt(cur.updated_at, b.base) : b.base) return json({ clash: true, ...showOut(cur) });
-  const at = new Date(Math.max(Date.now(), cur ? Date.parse(cur.updated_at) + 1 : 0)).toISOString();
-  const history = [...(cur ? [{ at, text: cur.pad, by: cur.edited_by ?? "" }] : []), ...(Array.isArray(cur?.history) ? cur.history : [])].slice(0, 40);
-  const row = { pad: text, history, edited_by: host, updated_at: at };
-  // 只有「還是剛剛讀到的那一版」才寫得進去；剛好被別人先寫了就回最新的，看板會把這一下再套上去
-  const { data: done, error: e2 } = cur
-    ? await db.from("papa_host_pad").update(row).eq("space_id", space).eq("host", SHOW_KEY).eq("updated_at", cur.updated_at).select("updated_at")
-    : await db.from("papa_host_pad").insert({ space_id: space, host: SHOW_KEY, ...row }).select("updated_at");
-  if (e2 && e2.code !== "23505") throw e2;
-  if (!done?.length) return json({ clash: true, ...(await showRow(space)) });
-  return await bumpAfter(space, json({ ok: true, at: done[0].updated_at })); // 叫大家的看板馬上更新
 }
 
 // 主持人手動操作
