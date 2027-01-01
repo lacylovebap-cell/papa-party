@@ -13,7 +13,12 @@ Deno.serve(async (req) => {
     // 1.2-SHARE.110 看板推播程式的收據（不用密鑰）：只寫一行紀錄，欄位都先切短、只收固定幾種，不碰資料庫
     if (b.op === "seen") {
       const t = (v: unknown, n: number) => String(v ?? "").replace(/[^\w:#.\-]/g, "").slice(0, n);
-      console.log("host-seen " + JSON.stringify({ ver: t(b.ver, 20), id: t(b.id, 60), kind: t(b.kind, 10), shown: b.shown === true, n: Math.min(99, Number(b.n) || 0), silent: b.silent === true, played: b.played === true, first: b.first === true, err: t(b.err, 40), perm: t(b.perm, 10), os: t(b.os, 8), sub: t(b.sub, 12) }));
+      const r = { at: new Date().toISOString(), ver: t(b.ver, 20), id: t(b.id, 60), kind: t(b.kind, 10), shown: b.shown === true, n: Math.min(99, Number(b.n) || 0), silent: b.silent === true, played: b.played === true, first: b.first === true, err: t(b.err, 40), perm: t(b.perm, 10), os: t(b.os, 8), sub: t(b.sub, 12) };
+      console.log("host-seen " + JSON.stringify(r));
+      // 1.2-SHARE.111 紀錄留太短、也不好查：最近 60 張收據另外記在設定表的一格（不加新表），查的時候一次小小的讀
+      const { data: cur } = await db.from("papa_notice_config").select("value").eq("id", "host_seen_log").maybeSingle();
+      const list = Array.isArray(cur?.value) ? cur.value : [];
+      await db.from("papa_notice_config").upsert({ id: "host_seen_log", value: [r, ...list].slice(0, 60) });
       return json({ ok: true });
     }
     const { data: sec } = await db.from("papa_notice_config").select("value").eq("id", "host_push_secret").maybeSingle();
