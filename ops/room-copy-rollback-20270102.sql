@@ -8,6 +8,8 @@ drop trigger if exists papa_room_copy_out_device on public.papa_device_sessions;
 drop trigger if exists papa_room_copy_out_session on public.papa_v2_sessions;
 drop trigger if exists papa_room_copy_out_streamer on public.papa_streamer_accounts;
 drop trigger if exists papa_room_copy_out_member on public.papa_space_memberships;
+drop trigger if exists papa_room_copy_join on public.papa_space_streamers;
+drop function if exists public.papa_room_copy_join();
 drop function if exists public.papa_room_copy_ping();
 drop function if exists public.papa_room_copy_out();
 drop function if exists public.papa_room_copy_say(text[],boolean);

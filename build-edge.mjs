@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import fs from 'node:fs';import {createHash} from 'node:crypto';
 const root=new URL('./',import.meta.url),read=f=>fs.readFileSync(new URL(f,root),'utf8');
 const accounting=read('src/accounting.js').replace(/^export /gm,'');
 const cardMedia=read('src/card-media.js').replace(/^export /gm,'');
@@ -33,7 +33,10 @@ const practiceApiBundle='const {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES
 const managementRpcBundle='const {managementRpcRequest}=(()=>{'+read('supabase/functions/party-api/management-rpc.js').replace(/^export /gm,'')+';return {managementRpcRequest};})();\n';
 const spacePricingBundle='const {createSpacePricing}=(()=>{'+read('supabase/functions/party-api/space-pricing.js').replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,'')+';return {createSpacePricing};})();\n';
 const managementProvisionBundle='const {createManagementProvision,MANAGEMENT_PROVISION_MESSAGES}=(()=>{'+read('supabase/functions/party-api/management-provision.js').replace(/^export /gm,'')+';return {createManagementProvision,MANAGEMENT_PROVISION_MESSAGES};})();\n';
-const bundled=spacePricingBundle+managementProvisionBundle+themeApiBundle+zodiacApiBundle+abiApiBundle+gameApiBundle+snowApiBundle+streamerLevelBundle+joinApiBundle+noticeSendBundle+practiceApiBundle+songAnalysisBundle+songCheckBundle+songConfirmBundle+managementRpcBundle+managementSessionBundle+managementPermissionBundle+badgeBundle+lobbyImages+'\n'+publicRouteBundle+publicAppHomesBundle+code.replace(/^import .*from '\.\/(?:badge-state|lobby-images|public-routes|pwa-homes|management-session|management-rpc|management-provision|theme-api|abi-api|practice-api|song-analysis-api|song-check|zodiac-api|game-api|snow-api|streamer-level|join-api|notice-send-api|space-pricing).js';\r?\n/gm,'');
+const bundledSource=spacePricingBundle+managementProvisionBundle+themeApiBundle+zodiacApiBundle+abiApiBundle+gameApiBundle+snowApiBundle+streamerLevelBundle+joinApiBundle+noticeSendBundle+practiceApiBundle+songAnalysisBundle+songCheckBundle+songConfirmBundle+managementRpcBundle+managementSessionBundle+managementPermissionBundle+badgeBundle+lobbyImages+'\n'+publicRouteBundle+publicAppHomesBundle+code.replace(/^import .*from '\.\/(?:badge-state|lobby-images|public-routes|pwa-homes|management-session|management-rpc|management-provision|theme-api|abi-api|practice-api|song-analysis-api|song-check|zodiac-api|game-api|snow-api|streamer-level|join-api|notice-send-api|space-pricing).js';\r?\n/gm,'');
+// 1.02-ROOMCOPY.1 整份規則的指紋：共用那份（ops/room-copy）跟 party-api 不是同一版時，看的人會自動走原本的路。
+const partyRules=createHash('sha256').update(bundledSource).digest('hex').slice(0,16),bundled=bundledSource.replace("rules:'__PARTY_RULES__'","rules:'"+partyRules+"'");
+if(bundled===bundledSource)throw Error('PARTY_RULES_ANCHOR');
 // PAPA_EDGE_BUNDLE_OUT lets isolated tests build without sharing the release file.
 const bundleOut=process.env.PAPA_EDGE_BUNDLE_OUT;
 if(bundleOut){fs.writeFileSync(bundleOut,bundled);console.log('Edge bundle written to '+bundleOut);process.exit(0);}

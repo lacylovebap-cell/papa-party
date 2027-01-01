@@ -162,7 +162,7 @@ async function trial(env,u){const at=u.pathname,get=f=>fetch(env.TRIAL_SITE+f,{c
  return give(await get('/404.html'),TYPES.html,404);}
 const ORIGINS=['https://paparty.app'];
 export default {async fetch(req,env,ctx){const u=new URL(req.url);
- if(!u.pathname.startsWith('/rc/'))return env.ASSETS?env.ASSETS.fetch(req):env.TRIAL_SITE?trial(env,u):no('nothing');
+ if(!u.pathname.startsWith('/rc/'))return env.ASSETS?env.ASSETS.fetch(req):env.TRIAL_SITE?trial(env,u):/\.workers\.dev$/.test(u.hostname)?Response.redirect('https://paparty.app'+u.pathname+u.search,302):no('nothing');// 試用結束：舊的試用網址直接帶到正式網站
  const path=u.pathname.slice(3),origin=req.headers.get('origin'),cors=origin&&ORIGINS.includes(origin)?{'access-control-allow-origin':origin,vary:'origin'}:{};
  try{
   if(path==='/setup'&&req.method==='POST')return gate(env,'/setup',await req.json().catch(()=>({})));
