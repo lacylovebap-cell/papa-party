@@ -22,3 +22,7 @@ test('拿掉先記的、手動圈圈：先改畫面再存，沒存到會退回',
   const s = t('src/host-page.js');
   assert.doesNotMatch(s, /return act\(\{act:'(preDel|pull|busy)'/); assert.match(s, /沒存到，數字改回來了/);
 });
+test('填收益：存到才說存好，沒存到數字留著', () => {
+  const s = t('src/host-page.js'), a = s.indexOf("if ((el = q('[data-rev-save]')))"), b = s.slice(a, s.indexOf('收益存好了</b>', a));
+  assert.match(b, /if \(!good\) \{[^\n]*return; \}/); assert.doesNotMatch(s, /act\(\{act:'revenue'/);
+});

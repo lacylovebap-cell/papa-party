@@ -531,6 +531,10 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .memo-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:8px 10px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,#ffc94d 30%,transparent)}
 .memo-ask>span{flex:1 1 100%;font-weight:700}.memo-ask>p{flex:1 1 100%;margin:0;overflow-wrap:anywhere}
 
+/* 1.2-REV.1 收益沒存到：看得到、按一下再存 */
+.rv-bad{border:0;white-space:nowrap;border-radius:99px;padding:3px 9px;margin:0 2px;cursor:pointer;font:inherit;font-weight:700;color:inherit;background:color-mix(in srgb,#e5484d 26%,transparent)}
+.hc-modal .rv-msg{opacity:1;font-weight:700;margin:8px 0 0}
+
 /* 1.2-FAST 換時段、換人：畫面先換，最新的還在路上時上面有一條在跑、寫「更新中…」；還不知道的淡一點。不佔位子、不推動按鈕 */
 .hc-upd{font-style:normal;font-weight:700;font-size:.86em;color:var(--home-accent)}
 .stack>.hc-card:first-child{position:relative}
