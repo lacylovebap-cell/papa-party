@@ -4,7 +4,7 @@ const read=p=>fs.readFileSync(p,'utf8'),sql=read('supabase/migrations/2027010100
 test('打數字送的是「改成幾」，不是「加減幾」',()=>{
  assert.match(page,/\{act:'live', subject:id, value:v\}/);assert.match(page,/return quick\('live', id, 0, v\);/);
  assert.doesNotMatch(page,/手殘誤按，取消/);assert.match(page,/isAuto\(el\.dataset\.id\) \? undefined : numModal\('live'/);
- for(const f of ['host.html','sm/host/index.html'])assert.match(read(f),/host-page\.js\?v=1\.2-SHARE\.109/);
+ for(const f of ['host.html','sm/host/index.html'])assert.match(read(f),/host-page\.js\?v=1\.2-MEMO\.1/);
 });
 test('復原現點的按鈕，不會跟記事本的上一步撞名',()=>{
  assert.equal(page.match(/data-undo title="上一步"/g).length,1);assert.equal(page.match(/<button type="button" data-live-undo>/g).length,1);

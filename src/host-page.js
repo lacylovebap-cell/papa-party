@@ -1,3 +1,4 @@
+// 1.2-MEMO.1 「我的麥序」旁邊多兩本主持自己的記事本：名字自己改、自動存、一鍵複製；我的麥序、模板照舊（host-memo.js）
 // 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
 //   不加新面板：都在麥序那一位歌手底下；名字旁邊小訊息圖示可以直接傳一句（算法在 host-pre.js）
 // 1.01-SHARE.108 打卡表自己打的字會留著（以前全麥、現點一變就整張換回自動的）；主持自己按金牌只問一次；
@@ -46,6 +47,7 @@ import {daysUntil} from './birthday.js?v=11.30-UI.1';
 import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.10';
 import {createLive} from './host-live.js?v=1.1-PRE.10';
 import {createAlerts, partyHere} from './host-alerts.js?v=1.2-SHARE.109';
+import {createMemo} from './host-memo.js?v=1.2-MEMO.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -183,8 +185,8 @@ const PAPA_NEED = '要用怕怕的權限，請從 PA Party 的「另開主持端
 const canEdit = () => !watching() || papaOk();
 const roMsg = () => host === '怕怕' && !papaOk() ? PAPA_NEED : '這小時是「' + view() + '」主持，妳只能看喔';
 const OWN = ['addHost', 'swapHost', 'askNew', 'schedule', 'handover'];
-async function post(body, signal) {
-  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body}), signal});
+async function post(body, signal, keepalive = false) {
+  const r = await fetch(ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUBLISHABLE_KEY}, body:JSON.stringify({share, dev: DEV_ID, tk: TK, emb: IS_EMB ? 1 : 0, ...body}), signal, keepalive});
   const d = await r.json().catch(() => ({}));
   if (!r.ok || d.error) throw Error(d.error || '連線不穩，請再試一次');
   return d;
@@ -241,7 +243,7 @@ function softUpdate() { if (host) render(true); }
 // 游標還留在記事本／打卡表／交接處，但一分鐘沒打字（手機 5 分鐘；看板在後面 5 秒）：整張換成最新的，游標放回原位。氣泡裡沒在用的時候不搶游標
 let composing = false;
 document.addEventListener('compositionstart', () => { composing = true; }, true); document.addEventListener('compositionend', () => { composing = false; }, true);
-const notTyping = () => !composing && !padDirty && !hoDirty && (!IS_EMB || document.hasFocus()) && Date.now() - lastAct > (document.hidden ? 5e3 : matchMedia('(pointer:fine)').matches ? 60e3 : 300e3);
+const notTyping = () => !composing && !padDirty && !hoDirty && !memo.dirty() && (!IS_EMB || document.hasFocus()) && Date.now() - lastAct > (document.hidden ? 5e3 : matchMedia('(pointer:fine)').matches ? 60e3 : 300e3);
 function renderKeep(a) {
   const {id, selectionStart: x, selectionEnd: y, scrollTop: top} = a; render();
   const b = $(id); if (!b || b === a) return;
@@ -582,6 +584,7 @@ async function checkVer() {
     if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
     sessionStorage.setItem('papa-host-scroll', String(scrollY));
   } catch {}
+  if (!await memo.flush().catch(() => true)) return; // 自己的記事本還沒存到、這台也記不住：先不換，等一下再試
   location.reload();
 }
 setInterval(checkVer, 120e3);
@@ -914,7 +917,7 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : 'pad') + '">📋 一鍵複製</button></div>';
+  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : memo.on() ? 'memo' : 'pad') + '">📋 一鍵複製</button></div>';
   if (tab === 'feed') tab = 'pad';
   if (tab === 'event') return tabs + ev.html();
   if (tab === 'handover') {
@@ -938,9 +941,11 @@ function bottomHtml(feedN = 0) {
   const hist = (board.mine?.history || []).filter(v => Date.now() - Date.parse(v.at) <= 2 * HOUR);
   const tpl = board.mine?.template || '';
   // 我的麥序：自己定一份固定模板；按一下就把記事本換成模板（今天重新開始），再自己改
-  return tabs + '<div class="chips"><button type="button" class="chip" data-tpl-use>🎤 我的麥序</button>' +
+  const chips = '<div class="chips"><button type="button" class="chip' + (memo.on() ? ' off' : '') + '" data-tpl-use>🎤 我的麥序</button>' +
     '<button type="button" class="chip g" data-tpl-edit>✏️ 修改模板</button>' +
-    '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '公版模板') + '</span></div>' +
+    '<span class="tpl-state">' + (tpl ? '✓ 模板已儲存' : '公版模板') + '</span>' + memo.chips() + '</div>';
+  if (memo.on()) return tabs + chips + memo.html();
+  return tabs + chips +
     '<textarea id="hc-pad" class="pad" spellcheck="false"' + (canEdit() ? '' : ' readonly') + ' placeholder="把麥序貼在這裡，會自動儲存"' + hAttr('hc-pad') + '>' + h(padValue()) + '</textarea>' + grip('hc-pad') +
     '<div class="foot"><span id="hc-saved">' + (padDirty ? '儲存中…' : board.mine?.padUpdatedAt ? hm(Date.parse(board.mine.padUpdatedAt)) + byTag(board.mine.padBy, board.mine.padTag) + ' 已自動儲存' : '會自動儲存') + '</span>' +
     '<button type="button" class="hc-b g" data-undo title="上一步">↶</button><button type="button" class="hc-b g" data-redo title="下一步">↷</button>' +
@@ -1300,10 +1305,15 @@ const ev = eventPanel({scope:share, hosts: () => board?.hosts || [], h, post, to
   names: () => [...(board?.feed || []), ...(board?.streamers || []).flatMap(s => s.rows || [])].map(f => f.who).filter(x => x && x.length < 12 && x !== '有人'),
   singers: () => board ? [...new Set([...lineup(), ...(board.streamers || []).map(s => s.id), ...extOnly().map(e => e.id)])].map(nameOf) : []});
 
+// ---------- 主持自己的兩本記事本（1.2-MEMO）----------
+const memo = createMemo({post, store, h, hm, toast, modal, render, grip, host: () => host, demo: () => demo, tabs: () => board?.memo,
+  hAttr: id => hAttr(padHs[id] ? id : 'hc-pad')});
+
 // ---------- 事件 ----------
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
+  if (board && host && memo.click(t)) return; // 自己的記事本：看別人的班時也能用
   // 看別人的班：只能看（怕怕可以幫忙改）
   const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
@@ -1416,7 +1426,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
-  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { clearTimeout(ckTimer); ckBox = null; board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
@@ -1579,6 +1589,7 @@ document.addEventListener('input', e => {
   }
   const t = e.target;
   if (t.id === 'hc-pad') padInput(t.value);
+  if (t.id === 'hc-memo') memo.input(t.value);
   if (t.id === 'hc-q' && picker) { picker.q = t.value; const pos = t.selectionStart; render(); const qi = $('hc-q'); qi.focus(); qi.setSelectionRange(pos, pos); }
   if (t.closest?.('.pick-list') && t.type === 'checkbox' && picker) { picker.chosen = t.checked ? [...new Set([...picker.chosen, t.value])] : picker.chosen.filter(x => x !== t.value); }
   if (t.id === 'hc-ho') {
@@ -1600,9 +1611,12 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (t.id === 'hc-new-host' && e.key === 'Enter') document.querySelector('[data-new-host]')?.click();
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row],[data-pull]')) { e.preventDefault(); t.click(); }
+  if (t.id === 'hc-memo-nm' && e.key === 'Enter' && !e.isComposing) return void memo.rename();
+  if (t.id === 'hc-memo' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-memo-redo]' : '[data-memo-undo]')?.click(); }
   if (t.id === 'hc-pad' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-redo]' : '[data-undo]')?.click(); }
 });
-addEventListener('pagehide', () => { if (ckBox) ckSave(); if (padDirty) savePad(); });
+addEventListener('pagehide', () => { if (ckBox) ckSave(); if (padDirty) savePad(); memo.leave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) memo.leave(); });
 
 // ---------- 開始 ----------
 function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); checkSwap(); paintGate(); soundHint(); }
@@ -1635,7 +1649,7 @@ function beat() {
 // 回到看板：馬上抓最新的，不等下一輪（打烊後最多一分鐘問一次）
 function wake() {
   if (document.hidden || bubblePaused) return;
-  tick(); backAt = Date.now(); const rested = resting; resting = false;
+  memo.wake(); tick(); backAt = Date.now(); const rested = resting; resting = false;
   const since = Date.now() - gotAt;
   if (!board || frozenInfo) { if (since > 60e3) refreshNow(true); } // 打烊後：看看有沒有人按了加班
   else if (rested || since > 3e3) refreshNow();
@@ -1644,7 +1658,7 @@ function wake() {
 tick();
 if (!/^[A-Za-z0-9-]{2,64}$/.test(share)) { $('hp-main').innerHTML = '<p class="host-err">網址不完整，請向主播要完整的主持看板網址</p>'; setInterval(tick, 10000); }
 else {
-  load(true);
+  load(true); memo.resume();
   // 12.28 一打開就準備好收推播的小幫手（不用等按 🔔），推播到了才能叫看板響、浮窗列出來
   if (!EMBED && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sm/host/sw.js', {scope: '/sm/host/'}).catch(() => {});
   // 12.28-SHARE.103 看板的推播程式也要自己換新版：每 3 分鐘、切回來時問一次（以前要等重新打開才換，舊版會悄悄不跳）

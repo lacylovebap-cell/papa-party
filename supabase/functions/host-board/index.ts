@@ -7,6 +7,7 @@
 //  op=event：活動登記（誰有幾次骰子、骰到什麼、給了沒），帶 since 只回有變的、帶 team 順便回主持和主播名單；act=event 是登記（12.26-SHARE.87，主持和同廳主播都能登記）
 //  op=pushKey／pushSub／pushUnsub：主持看板推播（12.15）；op=pushNew：資料庫觸發「有人點歌」時呼叫（要密鑰）
 //  op=board／toggle／watch：PA Party 內主持氣泡用（需登入）
+//  op=memo（1.2-MEMO）：主持自己的兩本記事本，打開那一本才讀（沒變只回 same）、停手才存；存了不叫大家的看板重抓
 //  op=who：「目前誰在看」＋修改紀錄（只有用 PA Party 登入過的怕怕看得到；看板上已不顯示）
 //  op=watchers：PA Party 待播最下面的「目前誰在看」（主持看板＋玩家），只有總裁帳號（12.15）；現在沒人時也回最近幾筆，more=true 回更多
 //  op=here：主播畫面開著時每 2 分鐘報到一次（12.31），總裁的「誰在看」才看得到主播
@@ -484,13 +485,14 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const hosts = (people ?? []).map((p) => p.name);
   // 打烊後：沒帶時間就只回「休息中」；帶了之前的小時，就回那一小時的畫面（停在最後的樣子）
   if (!st.open && !past) return json({ closed: true, space, opensAt: st.opensAt, hours: st.hours, hosts });
-  const hsMs = Date.parse(hs);
-  const [{ data: board0, error }, pre, manual, mine, { data: ho }, bday] = await Promise.all([
+  const hsMs = Date.parse(hs), meName = cleanName(byName) || host;
+  const [{ data: board0, error }, pre, manual, mine, { data: ho }, bday, memos] = await Promise.all([
     db.rpc("papa_host_board", { p_space: st.space, p_hour: hs }), safePre(st.space, hsMs - 14 * HOUR),
     manualLayer(st.space, hs),
     host && hosts.includes(host) ? hostLayer(st.space, host, !past && (!byName || cleanName(byName) === host), hs) : Promise.resolve(null),
     db.from("papa_host_pad").select("pad,updated_at,checkin_override,edited_by,edited_tag").eq("space_id", st.space).eq("host", HANDOVER).maybeSingle(),
     host && hosts.includes(host) ? birthdays(st.space) : [],
+    hosts.includes(meName) ? memoTabs(st.space, meName) : null,
     // 誰在看：不多送請求，順著這次更新記下來（每台每分鐘最多一次）
     w && !past ? seen(st.space, w, cleanName(byName), host).catch((e) => console.error(e)) : Promise.resolve(),
   ]);
@@ -498,7 +500,7 @@ async function publicBoard(share: string, v?: string, hostName?: string, byName?
   const board = preAdd(board0, pre, hsMs);
   if (mine) mine.shiftLive = preLive(mine.shiftLive, pre, mine.shift.map((x: any) => Date.parse(x.hour)));
   const { now: _now, ...rest } = (board ?? {}) as Record<string, unknown>;
-  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: st.open ? await topicOf(st.space) : null, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}) };
+  const payload = { ...rest, ...manual, space, hosts, hours: st.hours, extendUntil: st.extendUntil, closesAt: st.extendUntil ?? st.closesAt, mine, past, live: st.open ? await topicOf(st.space) : null, closed: !st.open, opensAt: st.opensAt ?? null, handover: { text: ho?.pad ?? "", at: ho?.updated_at ?? null, by: ho?.edited_by ?? ho?.checkin_override ?? "", tag: ho?.edited_tag ?? null }, ...(bday.length ? { bday } : {}), ...(memos ? { memo: memos } : {}) };
   const ver = (await hash(JSON.stringify(payload))).slice(0, 16);
   if (v === ver) return json({ same: true, v: ver, fp });
   return json({ ...payload, v: ver, fp });
@@ -616,6 +618,65 @@ async function eventTeam(space: string) {
   ]);
   const names = (list: any[]) => [...new Set(list.map((x) => cleanName(x)).filter(Boolean))];
   return { hosts: names((people ?? []).map((x) => x.name)), singers: names([...((dir ?? []) as any[]).filter((x) => x.spaceId === space).map((x) => x.display_name), ...(ext ?? []).map((x) => x.name)]) };
+}
+
+// ---------- 主持自己的兩本記事本（1.2-MEMO） ----------
+// 跟交接處一樣放在 papa_host_pad，一本一列；鑰匙裡有 \t，主持的名字不可能有（cleanName 會拿掉），不會跟誰的麥序記事本撞到。
+// template＝自己取的名字、checkin_override＝最後是哪個畫面存的（分得出是不是另一台改的）。只認選的名字，怕怕代改也碰不到別人的
+const memoKey = (n: number, host: string) => "#記事本" + n + "\t" + host, sameAt = (a: unknown, b: unknown) => !!a && !!b && Date.parse(String(a)) === Date.parse(String(b));
+// 看板上的分頁只要名字和最後存的時間，內容打開才讀
+async function memoTabs(space: string, host: string) {
+  const { data, error } = await db.from("papa_host_pad").select("host,template,updated_at").eq("space_id", space).in("host", [memoKey(1, host), memoKey(2, host)]);
+  if (error) { console.error("memo", error.message); return null; }
+  return { host, tabs: [1, 2].map((n) => { const r = (data ?? []).find((x: any) => x.host === memoKey(n, host)); return { name: r?.template ?? "", at: r?.updated_at ?? null }; }) };
+}
+async function memo(share: string, b: any, w: Who) {
+  const { data: s } = await db.from("papa_host_share").select("space_id").eq("token", share).is("revoked_at", null).maybeSingle();
+  if (!s) return json({ error: "這個網址已失效" }, 404);
+  const space = s.space_id as string, host = cleanName(b.host), n = b.n === 1 || b.n === 2 ? b.n : 0;
+  if (!host || !n) return json({ error: "請先選你是哪位主持" }, 400);
+  const { data: known } = await db.from("papa_host_people").select("name").eq("space_id", space).eq("name", host).maybeSingle();
+  if (!known) return json({ error: "找不到這位主持人" }, 400);
+  const key = memoKey(n, host), read = (cols: string) => db.from("papa_host_pad").select(cols).eq("space_id", space).eq("host", key).maybeSingle();
+  if (b.do === "get") {
+    const { data: r, error } = await read(b.hist ? "history" : "pad,template,updated_at") as any;
+    if (error) throw error;
+    if (b.hist) return json({ hist: recentHist(r?.history) });
+    if (sameAt(r?.updated_at, b.have)) return json({ same: true });
+    return json({ text: r?.pad ?? "", name: r?.template ?? "", at: r?.updated_at ?? null });
+  }
+  if (b.do === "name") {
+    const template = [...cleanName(b.name)].slice(0, 12).join("");
+    for (let i = 0; i < 2; i++) {
+      const { data: done, error } = await db.from("papa_host_pad").update({ template }).eq("space_id", space).eq("host", key).select("host");
+      if (error) throw error;
+      if (done?.length) return json({ ok: true, name: template });
+      const { error: e2 } = await db.from("papa_host_pad").insert({ space_id: space, host: key, template, updated_at: new Date().toISOString() });
+      if (!e2) return json({ ok: true, name: template });
+      if (e2.code !== "23505") throw e2; // 剛好同時有別台先寫了：再改一次名字就好
+    }
+  }
+  if (b.do === "save") {
+    const text = String(b.value ?? "").slice(0, 8000), me = idText(b.w, 40), tag = await track(space, w, host, host, "pad", "記事本" + n, hourStart());
+    for (let i = 0; i < 4; i++) {
+      const { data: cur, error } = await read("pad,history,checkin_override,edited_tag,updated_at") as any;
+      if (error) throw error;
+      if (cur && cur.pad === text) return json({ ok: true, at: cur.updated_at });
+      const other = cur?.checkin_override !== me; // 上一次不是這個畫面存的
+      if (cur?.pad && other && !sameAt(cur.updated_at, b.base)) return json({ clash: true, text: cur.pad, at: cur.updated_at });
+      const hist = recentHist(cur?.history), last = hist[hist.length - 1], now = Math.max(Date.now(), cur ? Date.parse(cur.updated_at) + 1 : 0), at = new Date(now).toISOString();
+      if (cur?.pad && (other || !last || now - Date.parse(last.at) > 60e3)) hist.push({ at, text: cur.pad, tag: cur.edited_tag ?? null });
+      const row = { pad: text, history: hist.slice(-30), checkin_override: me, edited_by: host, edited_tag: tag, updated_at: at };
+      // 只有「還是剛剛讀到的那一版」才寫得進去：兩台同一秒存，不會有一台悄悄蓋掉另一台
+      const { data: done, error: e2 } = cur
+        ? await db.from("papa_host_pad").update(row).eq("space_id", space).eq("host", key).eq("updated_at", cur.updated_at).select("updated_at")
+        : await db.from("papa_host_pad").insert({ space_id: space, host: key, ...row }).select("updated_at");
+      if (e2 && e2.code !== "23505") throw e2;
+      if (done?.length) return json({ ok: true, at: done[0].updated_at });
+    }
+    return json({ error: "別台也正在存，等一下會自動再試" }, 409);
+  }
+  return json({ error: "未知操作" }, 400);
 }
 
 // 主持人手動操作
@@ -944,6 +1005,10 @@ Deno.serve(async (req) => {
     if (b.op === "act") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
       return await act(b.share, b, await whoOf(req, b));
+    }
+    if (b.op === "memo") {
+      if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
+      return await memo(b.share, b, await whoOf(req, b));
     }
     if (b.op === "event") {
       if (!validShare(b.share)) return json({ error: "網址不正確" }, 404);
