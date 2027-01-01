@@ -79,9 +79,9 @@ test('generic modal ignores late success and error from a replaced captured form
 test('cross receipts and errors cannot alter a reopened modal under the same player and Space',async()=>{
  for(const success of [true,false]){
   const u=ui(),write=deferred();u.setWrite(()=>write.promise);const old=await u.cross('a'),pending=old.onsubmit(event(old));u.dialog.close();
-  const replacement=await u.cross('b');replacement.error.textContent='new dialog';replacement.results.innerHTML='new results';
+  const replacement=await u.cross('b');replacement.error.textContent='new dialog';replacement.results.innerHTML='new results';const seen=u.refreshes;// 1.2-COPY.3：送出前會先拿一次最新的，這裡只看關掉以後有沒有再動
   if(success)write.resolve({results:[{streamer:'a-slug',ok:true,count:1}]});else write.reject(Error('old result unknown'));
-  await pending;assert.equal(u.dialog.open,true);assert.equal(replacement.error.textContent,'new dialog');assert.equal(replacement.results.innerHTML,'new results');assert.equal(u.refreshes,0);assert.equal(u.crossView.submitted,false);
+  await pending;assert.equal(u.dialog.open,true);assert.equal(replacement.error.textContent,'new dialog');assert.equal(replacement.results.innerHTML,'new results');assert.equal(u.refreshes,seen);assert.equal(u.crossView.submitted,false);
  }
 });
 

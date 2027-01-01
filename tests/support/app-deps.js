@@ -32,7 +32,7 @@ export const appDeps={
  publicRouteContext:null,songUntaggedOnly:false,catalogPageBusy:false,
  managementPage:()=>false,balAfterLedger:()=>'',queueBal:()=>'',queueHostNoteLine:()=>'',
  installImeSubmitGuard,balNow:()=>'',
- roomCopy:{on:false,read:async()=>null,calm:()=>false,watch(){}},syncRoomLine(){},
+ staleHint:false,roomCopy:{on:false,read:async()=>null,calm:()=>false,watch(){}},syncRoomLine(){},
  ...playerCenter,ownRowTitle,ownRowStage,listenedSongs,reservedCredits:()=>0,localStorage:{getItem:()=>null,setItem(){}},
  isAdmin:()=>false,inNativeSpace:()=>false,nativeRoomSpace:()=>null,queueLinkable:()=>false
 };

@@ -115,10 +115,10 @@ export class RoomCopy{
   const keys=[...m.keys()].filter(k=>k.includes(':')).sort((a,b)=>{const x=a.split(':'),y=b.split(':');return order.indexOf(x[0])-order.indexOf(y[0])||x[1]-y[1];});
   for(const k of keys)(k.startsWith('cat:')?cats:rows).push(m.get(k));return {rows:rows.join(','),cats:cats.join(','),extra:m.get('extra'),summary:m.get('summary')};}
  // 資料庫正忙、補新的要等很久的時候：手上那份先給，補好了再喊一聲，大家自己來拿
- async soon(w){const now=Date.now(),have=c=>!c||this.cls.has(c)&&this.cls.get(c).rev===this.rev,hold=!this.off&&now-this.at<STALE_MS&&have(w.c)&&have(w.base)&&!this.gone();
+ async soon(w,eager){const now=Date.now(),have=c=>!c||this.cls.has(c)&&this.cls.get(c).rev===this.rev,hold=!this.off&&now-this.at<STALE_MS&&have(w.c)&&have(w.base)&&!this.gone();
   if(!hold)return this.pull([w]);
   if(this.dirty&&!this.pulling){if(now<this.rest){this.n.soon=(this.n.soon||0)+1;return;}// 停手中：時間到了自己會去補，補好再喊
-   if(now<this.next){this.later??=nap(this.next-now).then(()=>this.pull([{c:'V',trim:true}])).then(()=>this.shout(),()=>{}).finally(()=>{this.later=null;});return;}}// 剛抓完：隔一下再抓，抓的時間最多占兩成
+   if(now<this.next&&!eager){this.later??=nap(this.next-now).then(()=>this.pull([{c:'V',trim:true}])).then(()=>this.shout(),()=>{}).finally(()=>{this.later=null;});return;}}// 剛抓完：隔一下再抓，抓的時間最多占兩成
   const work=this.pull([w]);let slow=true;await Promise.race([work.then(()=>{slow=false;},()=>{slow=false;if(this.off)throw Error('DB 4 off');}),nap(Math.max(0,SOFT_MS-(Date.now()-(this.began||0))))]);
   if(slow){this.n.soon=(this.n.soon||0)+1;this.later??=work.then(()=>this.shout(),()=>{}).finally(()=>{this.later=null;});}}
  async roomRead(b){const w=this.want(b);await this.soon(w);const own=this.cls.get(w.c);
@@ -141,9 +141,10 @@ export class RoomCopy{
   this.n.reads++;
   // 看的人已經看過比較新的（自己剛點完歌）：先去拿新的，不會把畫面變回舊的
   // 要送東西之前、或剛被說「資料剛更新」：先跟資料庫對一次號碼（很小一句），確定手上這份是最新的才給
-  const exact=b.fresh===true&&await this.exact();delete b.fresh;
+  // 資料庫正忙、對不到就照樣先給手上那份，不要把大家趕去原本的路；真的舊了，送出時 party-api 會再把關
+  const exact=b.fresh===true&&await Promise.race([this.exact().catch(()=>false),nap(800).then(()=>false)]);delete b.fresh;
   const ahead=Number.isSafeInteger(b.revision)&&b.revision>this.rev;if(ahead&&Date.now()-(this.forced||0)>1000){this.forced=Date.now();this.dirty=true;}
-  await (ahead||exact?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true}));
+  await (ahead?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true},exact));
   const r=await this.party(new Request('https://x/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})),text=await r.text();
   if(r.status!==200||!text.startsWith('{"state":'))return no('ask the other way',409);// 登入過期之類的，交給原本的路去說
   if(Number.isSafeInteger(b.revision)&&b.revision>this.rev)return no('older',409);
