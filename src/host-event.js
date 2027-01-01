@@ -1,3 +1,4 @@
+// 1.2-RULE.1 「規則」只先看到三個顯眼的大標題，點標題才展開說明
 // 12.27-SHARE.88 可以選「算在哪一天、誰的檔」：幫別的主持補登記，資料算在她那檔
 // 12.26-SHARE.87 活動登記（聖誕有禮・新年有你）：主持看板的「活動」分頁、主播用的 /sm/event/ 都是這一份
 // 照主持原本寫打卡表的習慣做：名字＋骰一顆／骰三顆＋骰到什麼，一次登記完；還沒骰的先記幾次，之後補骰自動扣掉。
@@ -13,11 +14,19 @@ export const PICKS = [
   {key:'winter', kind:'card', src:'冬季戀曲', label:'🎼 冬季戀曲'},
   {key:'boss', kind:'card', src:'聖誕霸總', label:'🎙️ 聖誕霸總'},
 ];
-const RULES = '<p><b>骰子</b>：金牌、全麥歌單（1–8 麥都刷）、冠歌、盲盒 10 連加總大於 25000，各有 1 次，骰 1 顆或骰 3 顆選一種。</p>' +
-  '<p><b>骰 1 顆</b>：收集到 1、2、2、5 → 一鹿有你卡。其他數字算失敗，失敗 3 次可換 1 個數字。</p>' +
-  '<p><b>骰 3 顆</b>：骰出 1、2、5 兩次，或失敗累積 ' + MISS_CARD + ' 次 → 一鹿有你卡；豹子 → 雙費半價 1 次（最多 10 首）。</p>' +
-  '<p><b>盲盒</b>：開出 5000 以上 → 雙費半價 1 次；9990 以上 → 免雙費 1 次（都最多 10 首）。</p>' +
-  '<p><b>辦卡加碼</b>骰 1 顆：<b>1</b> 再骰一次｜<b>2</b> 送 30 首存歌｜<b>3</b> 送 50 首存歌｜<b>4</b> 聲瑪 VIP 鑽金卡｜<b>5</b> 提歌權或至尊冠歌｜<b>6</b> 每月 25 號點歌雙費半價（無上限）。</p>';
+// 1.2-RULE.1 三個大標題（骰子、盲盒、辦卡加碼）點了才展開；骰 1 顆、骰 3 顆是骰子裡面的小標題，也是點了才展開。只改樣子，字、數字、順序都沒動
+// 數字跟旁邊的字黏在一起，換行時不會把「3 顆」拆成兩行
+const glue = t => t.replace(/ (?=\d)/g, '\u00a0').replace(/(\d) /g, '$1\u00a0'), say = t => '<p>' + glue(t) + '</p>';
+// 每一條：[標題, 說明, 裡面的小標題]
+export const RULES = [
+  ['骰子', say('金牌、全麥歌單（1–8 麥都刷）、冠歌、盲盒 10 連加總大於 25000，各有 1 次，骰 1 顆或骰 3 顆選一種。'), [
+    ['骰 1 顆', say('收集到 1、2、2、5 → 一鹿有你卡。其他數字算失敗，失敗 3 次可換 1 個數字。')],
+    ['骰 3 顆', say('骰出 1、2、5 兩次，或失敗累積 ' + MISS_CARD + ' 次 → 一鹿有你卡；豹子 → 雙費半價 1 次（最多 10 首）。')]]],
+  ['盲盒', say('開出 5000 以上 → 雙費半價 1 次；9990 以上 → 免雙費 1 次（都最多 10 首）。')],
+  ['辦卡加碼', '<p><b>' + glue('骰 1 顆') + '</b></p><ol>' + ['再骰一次', '送 30 首存歌', '送 50 首存歌', '聲瑪 VIP 鑽金卡', '提歌權或至尊冠歌', '每月 25 號點歌雙費半價（無上限）'].map((t, i) => '<li><b>' + (i + 1) + '</b><span>' + glue(t) + '</span></li>').join('') + '</ol>'],
+];
+// open：打開的那幾條的標題；同一排（外面、裡面）同一種寫法
+export const rulesHtml = open => { const list = (l, cls) => l.map(([t, body, sub]) => { const on = open.includes(t); return '<section><button type="button"' + cls + ' data-ev="rl" data-v="' + t + '" aria-expanded="' + on + '"><b>' + glue(t) + '<i aria-hidden="true">' + (on ? '▴' : '▾') + '</i></b></button>' + (on ? '<div>' + body + (sub ? list(sub, ' class="s"') : '') + '</div>' : '') + '</section>'; }).join(''); return '<div class="ev-rule">' + list(RULES, '') + '</div>'; };
 
 // ---------- 規則計算（純計算，不碰畫面） ----------
 const HR = 3600e3, NEED = {1:1, 2:2, 5:1}, SLOTS = [1, 2, 2, 5];
@@ -185,7 +194,7 @@ export function applyLocal(rows, what, p, by, now = new Date().toISOString()) {
 export function eventPanel(o) {
   const h = o.h, $ = id => document.getElementById(id), clean = s => s.replace(/\s+/g, ' ').trim(), B = s => '<b>' + h(s) + '</b>';
   let rows = [], cursor = null, loaded = false, reading = false, sending = false, nextAt = 0, err = '', team = {hosts:[], singers:[]};
-  const st = {view:'in', name:'', mode:'', buf:[], n:1, pend:true, pick:'', singer:'', day:'', who:'', like:[], open:0, q:'', f:'all', more:'', rn:null, rule:false, last:null};
+  const st = {view:'in', name:'', mode:'', buf:[], n:1, pend:true, pick:'', singer:'', day:'', who:'', like:[], open:0, q:'', f:'all', more:'', rn:null, rule:false, rl:[], last:null};
   const today = () => bizDay(Date.now());
   const put = list => { for (const r of list || []) { const i = rows.findIndex(x => x.id === r.id); if (i < 0) rows.push(r); else rows[i] = r; } };
   const find = name => { const k = clean(name).toLowerCase(); return k ? tally(rows).find(p => p.player.toLowerCase() === k) : null; };
@@ -296,7 +305,7 @@ export function eventPanel(o) {
   function inner() {
     const last = st.last;
     return '<div class="ev-top"><div class="ev-seg" role="tablist"><button type="button" class="' + (st.view === 'in' ? 'on' : '') + '" data-ev="view" data-v="in">✍️ 登記</button><button type="button" class="' + (st.view === 'out' ? 'on' : '') + '" data-ev="view" data-v="out">🔍 查看</button></div><button type="button" class="hc-link" data-ev="rule">📜 規則 ' + (st.rule ? '▴' : '▾') + '</button></div>' +
-      (st.rule ? '<div class="ev-rule">' + RULES + '</div>' : '') + (err ? '<p class="host-err">' + h(err) + ' <button type="button" class="hc-link" data-ev="retry">再試一次</button></p>' : '') +
+      (st.rule ? rulesHtml(st.rl) : '') + (err ? '<p class="host-err">' + h(err) + ' <button type="button" class="hc-link" data-ev="retry">再試一次</button></p>' : '') +
       (!loaded && !o.demo() ? (err ? '' : '<p class="hc-muted pad">讀取中…</p>') :
         (st.view === 'in' ? formHtml() : '') + (last ? '<div class="ev-last" role="status"><span>' + last.text + '</span>' + (last.give ? '<button type="button" class="hc-b" data-ev="give" data-v="' + h(last.give) + '">給了</button>' : '') + (last.undo ? '<button type="button" class="hc-link" data-ev="undo">↩︎ 復原</button>' : '') + '</div>' : '') + (st.view === 'in' ? waitHtml() : viewHtml()));
   }
@@ -335,6 +344,7 @@ export function eventPanel(o) {
     const v = b.dataset.v, k = b.dataset.ev, id = Number(v);
     if (k === 'view') { st.view = v; st.last = null; st.day = ''; st.who = ''; paint(); return load(); }
     if (k === 'rule') { st.rule = !st.rule; return paint(); }
+    if (k === 'rl') { st.rl = st.rl.includes(v) ? st.rl.filter(x => x !== v) : [...st.rl, v]; return paint(); }
     if (k === 'retry') { err = ''; paint(); return load(); }
     if (k === 'name') { st.name = v; st.like = []; return paint(); }
     if (k === 'singer') { st.singer = v; return paint(); }
