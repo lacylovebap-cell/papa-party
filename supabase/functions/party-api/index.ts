@@ -172,8 +172,6 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'co
 const hash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const revisionConflictMessage='資料剛更新了，請重新整理後再試一次';
 const revisionConflictCommits=new Set(['papa_management_business_commit','papa_management_guarded_rpc','papa_v2_commit','papa_release_b_commit','papa_room_operational_commit','papa_room_operational_commit_receipted','papa_room_admin_commit','papa_room_admin_commit_with_player_bindings','papa_streamer_registry_commit','papa_manage_player_extra_quota','papa_player_archive','papa_players_archive']);
-// 這些只跟整個聲瑪、時間或別人的動作有關，不算「這間有變」；額度、價格、存歌在送出時都會用最新的再算。
-const HALL_VIEW_KEYS=new Set(['revision','summary','streamers','rank','waitingCount','nowPlaying','hourBucket','hourlyUsed','hourlyReserved','hourlyPersonal','hourlyCarry']);
 function revisionConflictError(){return Object.assign(Error(revisionConflictMessage),{code:'VERSION_CONFLICT',notCommitted:true});}
 // Only a known atomic write RPC's actual SQL rejection proves that write was
 // rolled back. A failed fetch/5xx or a later projection cannot provide proof.
@@ -1348,20 +1346,11 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(b.op==='failedRequest'){if(who?.role!=='player')throw new Error('請先登入玩家');const room=scopeState(s,b.streamer||'papa'),p=room.players.find((p:any)=>p.playerId===who.playerId);if(!room.currentStreamer.active||!p)throw new Error('找不到玩家');if(p.archived)return respond({counted:false});const selection=await catalogSelectionContext(s,room.currentStreamer.id,[{type:'failedRequest',data:b}]);const quote=quoteSong(scopeState(selection.state,room.currentStreamer.id),b.songId,b,who.playerId,t),full=!canRequestSaved(room,t,quote.creditCost,who.playerId);if(!full)return respond({counted:false});try{venuePolicySavedSnapshot(room,who.playerId,quote.creditCost);}catch{return respond({counted:false});}const counted=await api('/rest/v1/rpc/papa_record_failed_request',{room_id:room.currentStreamer.id,player_id:who.playerId,song_id:b.songId,bucket:hourKey(t)});schedulePush(room.currentStreamer.id,['__admin__',who.playerId]);return respond({counted});}if(b.op==='login'){if(who?.playerId)throw new Error('請先登出再登入');const p=s.players.find((p:any)=>p.playerId===b.playerId);if(!p||String(p.password||'')!==String(b.password||''))throw new Error('玩家密碼不正確');const token='player:'+crypto.randomUUID()+crypto.randomUUID(),sessionHash=await hash(token);await api('/rest/v1/papa_v2_sessions',{token_hash:sessionHash,player_id:p.playerId,login_id:p.ids.includes(b.loginId)?b.loginId:'',expires_at:new Date(Date.now()+30*86400000).toISOString()});const identity=await api('/rest/v1/rpc/papa_bind_verified_legacy_session',{session_hash:sessionHash});if(identity?.role!=='player'||identity?.spaceId!=='space-001')throw new Error('玩家登入身分尚未完成設定');return respond({token});}
  if(b.op==='search'){return respond({players:b.query?.trim()?playerSearch(s,b.query,true).slice(0,20).map((p:any)=>({playerId:p.playerId,name:p.name,ids:p.ids,hasPassword:!!p.password})):[]});}
  const project=async(value:any,source:any=null)=>{try{const base=leanSongView(managementView(publicView(value,coreActor(who),t,b.streamer||'papa'),who)),[rows,summary]=source?[source.rows,source.summary]:await Promise.all([b.op==='read'?readCatalogMetadata(base.currentStreamer,!Number.isSafeInteger(b.revision)||b.revision<0):api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:base.currentStreamer.id}),accountingSummary(base.currentStreamer,null)]),view={...catalogMetadataView(base,rows,isManager(who)),summary},entries=Object.entries(view),hashes=await Promise.all(entries.map(([,v])=>hash(JSON.stringify(v)))),signatures:any={},delta:any={};entries.forEach(([key,v],i)=>{signatures[key]=hashes[i];if(b.signatures?.[key]!==signatures[key])delta[key]=v;});if(source?.token)signatures._src=source.token;return {state:delta,signatures,now:t,ready:value.schemaVersion>=3,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})};}catch(error){throw unknownOperationOutcome(error);}};
- // 1.2-COPY.3 號碼是整個聲瑪共用的：只是別的主播那邊有動作、這個人在這間看到的都沒變，就照最新的資料做，不用叫他重來。
- // 規則和存歌照樣用最新的資料再算一次；這間真的有變（待播、存歌、歌本、設定、價格……）還是照舊請他看過再送。
- const unmoved=async()=>{
-  if(!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=s.revision||!b.signatures||typeof b.signatures!=='object'||typeof b.signatures.revision!=='string')return false;
-  const moved=Object.entries((await project(s)).state).filter(([key])=>!HALL_VIEW_KEYS.has(key));
-  // 總裁看的那份不放玩家密碼（共用那份沒有密碼）：拿掉密碼再比一次，免得每次都當成玩家資料有變
-  for(const [key,value] of moved)if(key!=='players'||!isSuper(who)||!Array.isArray(value)||b.signatures.players!==await hash(JSON.stringify(value.map(({password:_password,...row}:any)=>row))))return false;
-  return true;
- };
  const receipt=roomScoped&&b.operationId?await operationProof(b,who,scopeState(s,b.streamer||'papa').currentStreamer,{op:'mutate',action:b.action}):null;
  if(receipt){receipt.attempt=operationAttempt;receipt.quota_player=quotaPlayer;if(b.revision!==s.revision){const existing=await lookupOperation(receipt,scopeState(s,b.streamer||'papa').currentStreamer);if(existing.committed)return respond(await project(s));}}
  if(b.op==='mutate'&&b.action?.type==='extraQuota'){
   if(!isManager(who))throw Error('請先登入管理');
-  if(b.revision!==s.revision&&!await unmoved())throw revisionConflictError();
+  if(b.revision!==s.revision)throw revisionConflictError();
   const room=scopeState(s,b.streamer||'papa').currentStreamer;requireRoom(who,room.id);
   const next=mutate(s,{...b.action,streamer:room.id},coreActor(who),t),p=b.action.data;
   const quotaProof=who.accountId?{actor_context:{role:who.role,account_id:who.accountId,
@@ -1384,7 +1373,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(b.revision!==s.revision||b.sourceHash!==sourceHash)throw Error('移轉來源已更新，請重新核對並保存備份');
   return respond({state:publicView(await commit(s,upgradePlatform(migrated),{role:who.role,account_id:who.accountId,space_id:'space-001',streamer_id:'papa',action:'migrate'}),coreActor(who),t,'papa'),now:t});
  }
- if(b.revision!==s.revision&&!(b.op==='mutate'&&await unmoved()))throw revisionConflictError();
+ if(b.revision!==s.revision)throw revisionConflictError();
  let next;
  if(b.op==='import')next=applyRoomImport(s,b.kind,b.text,b.choices,coreActor(who),t,b.streamer||'papa');
  else if(b.op==='publish'){
