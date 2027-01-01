@@ -32,3 +32,6 @@ test('記事本是「人」的：拿舊的那檔出來時用最後看到的字�
   const o = {mine: {host: '小美', pad: '舊的', lineup: ['a']}, memo: {host: '小美', tabs: ['舊']}}, l = latest(o, [{mine: {host: '阿明', pad: '別人的'}}, {noPad: true, mine: {host: '小美', pad: ''}}, {mine: {host: '小美', pad: '新的', lineup: ['b']}, memo: {host: '小美', tabs: ['新']}}], '小美');
   assert.equal(l.mine.pad, '新的'); assert.deepEqual(l.mine.lineup, ['a']); assert.deepEqual(l.memo.tabs, ['新']);
 });
+test('打烊後：後台一律回整份、看板不收「沒變」，才不會以為又開門一直重問', () => {
+  assert.match(fn, /if \(st\.open && fp && typeof fpIn === "string" && fpIn === fp/); assert.match(fn, /if \(st\.open && v === ver\) return json\(\{ same: true/); assert.match(page, /blank = touched \|\| !version \|\| !!frozenInfo \|\| !!frozen;/);
+});

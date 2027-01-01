@@ -1,3 +1,4 @@
+// 1.2-SHOW.1 「活動」前面多一個「1/2 活動」：當天流程、每組是誰、規則（host-show.js）；拉名字就能對調、臨時能改，大家同一份馬上看到；1/3 凌晨 3 點自己收掉
 // 1.2-FAST.1 按了馬上變：換時段、換人、換主持先拿手上那份給她看（看過的那檔、或用班表先拼），後台再補最新的；選主播、移除、收益、金牌問題、同一首／不同首、傳話、模板、改時段、匯班表
 //   都是畫面先變、後台慢慢存，沒存到就退回來講一聲。還在更新時上面寫「更新中…」、不能改數字（不會照舊數字改、也不會記到別檔）。看過的再看一次只問「有沒有變」，省流量（host-shelf.js）
 // 1.2-REV.1 填收益：真的存到才說存好；沒存到會講，打的數字留著、再按一次就好
@@ -52,6 +53,7 @@ import {createLive} from './host-live.js?v=1.1-PRE.10';
 import {createAlerts, partyHere} from './host-alerts.js?v=1.2-SHARE.109';
 import {createMemo} from './host-memo.js?v=1.2-FAST.1';
 import {createShelf, draftBoard, carry, latest} from './host-shelf.js?v=1.2-FAST.1';
+import {createShow, SHOW} from './host-show.js?v=1.2-SHOW.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -233,7 +235,8 @@ async function load(force) {
   if (demo) { render(); return; }
   if (held) return; // 正在等換主持、改時段存好：存好會自己抓
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
-  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, key = shelfKey(), bx = box(key), was = bx.sent, hold = bx.pend > 0, w0 = writes, blank = touched || !version; // hold＝開始抓的時候還有按的沒存好
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, key = shelfKey(), bx = box(key), was = bx.sent, hold = bx.pend > 0, w0 = writes, blank = touched || !version || !!frozenInfo || !!frozen; // 打烊後每次都要整份（才知道是不是還打烊），不收「沒變」
+ // hold＝開始抓的時候還有按的沒存好
   try {
     const d = await post({op:'public', v: blank ? '' : version, fp: blank ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
     if (me !== reqNo) return;
@@ -359,7 +362,7 @@ function showClosed(d) {
   nextAt = at ? at.getTime() + 5e3 : Infinity; // 休息中完全不連線，開門時才醒來
   $('hp-space').textContent = (d.space || '') + (host ? ' · ' + host : '');
   $('hp-main').innerHTML = '<div class="hc-card hc-closed"><div class="big">😴</div><b>休息中</b><p>營業時間 ' + h(d.hours || '') + (at ? '<br>' + hm(at.getTime()) + ' 會自動開始' : '') + '</p>' +
-    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button>' + (host ? ' <button type="button" class="hc-b g" data-ev-open>🎲 活動登記</button>' : '') + '</p><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
+    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button>' + (host ? ' <button type="button" class="hc-b g" data-ev-open>🎲 活動登記</button>' : '') + (host && show.on() ? ' <button type="button" class="hc-b g" data-show-open>📅 ' + SHOW.tab + '</button>' : '') + '</p><p class="hc-muted">休息時不會連線，不耗流量</p></div><div id="hp-show"></div>';
   $('hp-updated').textContent = '休息中';
 }
 
@@ -935,6 +938,7 @@ function render(soft) {
   if (pressing) { owed = true; return; }
   owed = false;
   if (!board || drag) return;
+  if (show.busy()) return show.hold(); // 1/2 活動正在拉名字：放開再換
   if (ckBox && !(soft === true && ckBox.isConnected)) ckSave();
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
@@ -1003,8 +1007,10 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : memo.on() ? 'memo' : 'pad') + '">📋 一鍵複製</button></div>';
+  const showing = show.on(); if (tab === 'show' && !showing) { tab = 'pad'; store.set('tab', tab); } // 1/2 活動收掉了：回記事本
+  const tabs = '<div class="seg' + (showing ? ' has-show' : '') + '"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button>' + (showing ? '<button type="button" class="' + (tab === 'show' ? 'on' : '') + '" data-tab="show">' + SHOW.tab + '</button>' : '') + '<button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'show' ? 'show' : tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : memo.on() ? 'memo' : 'pad') + '">📋 一鍵複製</button></div>';
   if (tab === 'feed') tab = 'pad';
+  if (tab === 'show') return tabs + show.html();
   if (tab === 'event') return tabs + ev.html();
   if (tab === 'handover') {
     const ho = board.handover || {};
@@ -1471,6 +1477,12 @@ const ev = eventPanel({scope:share, hosts: () => board?.hosts || [], h, post, to
 const memo = createMemo({post, store, h, hm, toast, modal, render, grip, host: () => host, demo: () => demo, tabs: () => board?.memo,
   hAttr: id => hAttr(padHs[id] ? id : 'hc-pad')});
 
+// ---------- 1/2 活動（1.2-SHOW）：到 1/3 凌晨 3 點自己收掉，開著的看板也會收，正在打的字不動 ----------
+const show = createShow({post, toast, modal, redraw: () => render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), data: () => board?.show, host: () => host, demo: () => demo, idle: () => !board || !!frozenInfo, singers: () => board ? [...(board.streamers || []).map(s => s.name), ...extOnly().map(e => e.name)] : [], onEnd() {
+  document.querySelectorAll('[data-tab="show"],[data-show-open],#hp-show').forEach(b => b.remove()); document.querySelector('.seg.has-show')?.classList.remove('has-show');
+  if (tab === 'show') { tab = 'pad'; store.set('tab', tab); if (board && host) render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)); }
+}});
+
 // ---------- 事件 ----------
 // 看別人的班、這檔還在更新時，也能按的
 const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
@@ -1479,6 +1491,8 @@ const busyBtn = (el, t) => { el.disabled = true; el.textContent = t; }; // 一�
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
+  if (show.click(t, e)) return;
+  if (q('[data-show-open]')) { const b = $('hp-show'); if (b.firstChild) return b.replaceChildren(); tab = 'show'; store.set('tab', tab); b.innerHTML = '<div class="hc-card">' + show.html() + '</div>'; return show.open(); } // 休息中也能先看流程
   if (board && host && memo.click(t)) return; // 自己的記事本：看別人的班時也能用
   // 看別人的班：只能看（怕怕可以幫忙改）
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
@@ -1601,10 +1615,10 @@ document.addEventListener('click', async e => {
   if (q('[data-ck-merge]')) { ckMerge = !ckMerge; store.set('ck-merge', ckMerge); toast(ckMerge ? '已合併成一張打卡表' : '已分段打卡，點上面的時段切換'); return render(); }
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); return go(null); }
-  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
+  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); if (tab === 'show') show.open(); return; }
   if (q('[data-copy="checkin"]') && warm) return toast(fails ? '連線不穩，打卡表還沒更新到，等一下再複製' : '打卡表還在更新，馬上就能複製'); // 不會複製到舊的
   if (q('[data-copy="pad"]') && (board?.noPad || warm && watching())) return toast('這位主持的記事本還在更新，馬上就能複製');
-  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'show' ? show.text() : el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { clearTimeout(ckTimer); ckBox = null; board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
