@@ -1,3 +1,4 @@
+// 1.2-REV.1 填收益：真的存到才說存好；沒存到會講，打的數字留著、再按一次就好
 // 1.2-MEMO.1 「我的麥序」旁邊多兩本主持自己的記事本：名字自己改、自動存、一鍵複製；我的麥序、模板照舊（host-memo.js）
 // 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
 //   不加新面板：都在麥序那一位歌手底下；名字旁邊小訊息圖示可以直接傳一句（算法在 host-pre.js）
@@ -42,7 +43,7 @@
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {mergeSheet} from './host-checkin.js?v=1.01-SHARE.108';
-import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
+import {eventPanel, bizDay, themeOf} from './host-event.js?v=1.2-RULE.1';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
 import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.10';
 import {createLive} from './host-live.js?v=1.1-PRE.10';
@@ -205,12 +206,12 @@ const live = createLive({url: ENDPOINT, key: PUBLISHABLE_KEY, onEvent() {
 async function load(force) {
   if (demo) { render(); return; }
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
-  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, was = sent;
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, was = sent, held = pend > 0; // held＝開始抓的時候還有按的沒存好
   try {
     const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
     if (me !== reqNo) return;
     // 抓的途中又按了數字：這份是按之前的，用了畫面會跳回舊數字；按完會自己再抓一次（見 send）
-    if (!d.closed && (pend || was !== sent) && Date.now() - sentAt < 8e3) { nextAt = Date.now() + 15e3; return; }
+    if (!d.closed && (pend || held || was !== sent) && Date.now() - sentAt < 8e3) { nextAt = Date.now() + 15e3; return; }
     gotAt = reqAt; fails = 0; fp = d.fp || ''; // 用「送出的時間」算新舊：被凍住前送出、回來才收到的不算剛更新
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
@@ -285,7 +286,7 @@ document.addEventListener('click', e => {
 async function act(body, refresh = true) {
   if (demo) return demoAct(body);
   try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...atArg(), ...body}); if (refresh) { version = ''; await load(true); } return d; }
-  catch (err) { toast(err.message); return null; }
+  catch (err) { toast(/[\u4e00-\u9fff]/.test(err.message) ? err.message : '連線不穩，請再按一次'); return null; }
 }
 
 // ---------- 最後一檔沒人操作就自動休息 ----------
@@ -485,17 +486,37 @@ const preNote = d => { if (d?.busy) toast('歌手剛剛已經登記這首了，�
 // 先記／拿掉（只動先記的；已經登記的不會動）
 // 每一下都算（主持常連按 3 下記 3 首）。每一下有自己的編號，只有網路慢重送同一下才不會多算
 const newRid = () => (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
-let addN = 0, addT = 0;
+let addN = 0, addT = 0; const adding = new Map(); // adding＝還在送的那幾首：馬上又拿掉時，等它先到才不會拿空
+const addKey = kind => kind === 'pull' ? 'pulled' : 'live';
 function preAdd(id, kind, n = 1) {
-  const a = autoOf(id), pre = board.pre || (board.pre = {}), w = {act: 'pre', subject: id, kind, n, rid: newRid()};
-  if (a) a[kind === 'pull' ? 'pulled' : 'live'] = (Number(a[kind === 'pull' ? 'pulled' : 'live']) || 0) + n; // 數字先跳，不用等
+  const a = autoOf(id), was = board, pre = board.pre || (board.pre = {}), w = {act: 'pre', subject: id, kind, n, rid: newRid()};
+  if (a) a[addKey(kind)] = (Number(a[addKey(kind)]) || 0) + n; // 數字先跳，不用等
   pre.open = [...(pre.open || []), ...Array.from({length: n}, (_, i) => ({id: w.rid + ':' + i, sid: id, kind, hour: curH(), at: Date.now(), name: view(), song: '', no: []}))];
   render(); addN += n; clearTimeout(addT); addT = setTimeout(() => { toast('先記 ' + addN + ' 首，' + nameOf(id) + '那邊看得到'); addN = 0; }, 450);
-  return send(w).then(d => d || send(w)).finally(() => setTimeout(nudge, 200)); // 沒送到就用同一個編號再送一次
+  const mine = Array.from({length: n}, (_, i) => w.rid + ':' + i);
+  const p = send(w).then(d => d || send(w)).finally(() => { mine.forEach(x => adding.delete(x)); setTimeout(nudge, 200); }); // 沒送到就用同一個編號再送一次
+  mine.forEach(x => adding.set(x, p));
+  return p.then(d => { if (!d) takeBack(was, () => { const left = (pre.open || []).filter(x => mine.includes(x.id)).length; pre.open = (pre.open || []).filter(x => !mine.includes(x.id)); if (a) a[addKey(kind)] = Math.max(0, (Number(a[addKey(kind)]) || 0) - left); }); return d; });
 }
 // 有變化就馬上重抓；自己還在連按的時候先不動，按完一起更新，數字才不會跳回去
 const nudge = () => { if (!pend) { version = ''; load(true); } };
-function preDrop(id, kind) { const l = preOpen(id, kind); if (!l.length) return preAsks(id).some(a => a.kind === kind) ? toast('先回答這一格的「是不是同一首」') : kind === 'pull' || liveOf(id) ? toast('這幾首已經登記了，不能扣') : undefined; return act({act:'preDel', id: l[l.length - 1].id}).then(preNote); }
+function preDrop(id, kind) { const l = preOpen(id, kind); if (!l.length) return preAsks(id).some(a => a.kind === kind) ? toast('先回答這一格的「是不是同一首」') : kind === 'pull' || liveOf(id) ? toast('這幾首已經登記了，不能扣') : undefined; return preCut([l[l.length - 1].id]); }
+// 1.2-TAP.1 拿掉先記的：數字、圈圈跟聲音同一下就變，後台慢慢存（以前要等後台存好、再抓一次才變，會慢一拍）
+//   歌手剛好登記了、或沒存到：數字退回來並講一聲
+function preCut(ids) {
+  const was = board, pre = board.pre || {}, cut = (pre.open || []).filter(x => ids.includes(x.id)); if (!cut.length) return;
+  const step = (x, n) => { const a = autoOf(x.sid), k = addKey(x.kind); if (a && !x.deny && x.hour === curH()) a[k] = Math.max(0, (Number(a[k]) || 0) + n); };
+  pre.open = pre.open.filter(x => !ids.includes(x.id)); cut.forEach(x => step(x, -1)); render();
+  const back = x => { if (pre.open.some(y => y.id === x.id)) return; pre.open = [...pre.open, x].sort((a, b) => a.at - b.at); step(x, 1); };
+  return Promise.all(cut.map(async x => {
+    if (adding.has(x.id) && !await adding.get(x.id)) return; // 那一首本來就沒存到，不用拿
+    const w = {act:'preDel', id: x.id}, one = await send(w), d = one || await send(w);
+    if (!d) takeBack(was, () => back(x));
+    else if (d.busy) { if (board === was) { back(x); render(); } preNote(d); }
+    else if (one?.miss) toast('這首剛剛已經有人拿掉了');
+    return d;
+  })).finally(() => setTimeout(nudge, 200));
+}
 async function say(id, text) { text = String(text || '').trim(); draft.delete(draftKey()); if (text) return act({act:'say', subject:id, text, ref: sayRef}); }
 const clean = v => String(v || '').replace(/[《》]/g, '').trim();
 async function fillGo(id) { const r = refOf(id), [whom, song] = ['whom', 'song'].map(k => clean(document.querySelector('[data-fill=' + k + ']')?.value)); if (!whom && !song) return document.querySelector('[data-fill=whom]')?.focus(); document.activeElement?.blur?.(); const d = await act({act:'preFill', id, whom, song, was: {whom: r.whom || '', song: r.song || ''}}).then(preNote); if (d && !d.busy && !d.changed) { draft.delete(id + '|whom'); draft.delete(id + '|song'); toast('補好了，' + nameOf(sayRow) + '那邊看得到'); } }
@@ -578,7 +599,7 @@ async function checkVer() {
     } catch { return; }
   }
   // 12.28-SHARE.106 正在打字（游標還在輸入框裡）也先不換，免得還沒存的字不見
-  if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
+  if (document.querySelector('.hc-modal') || revFly.size || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
   try {
     if (ckBox) await ckSave(); if (padDirty) await savePad();
     if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
@@ -837,7 +858,7 @@ let longAt = 0, longT = 0;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('[data-tap]'); if (!b) return;
   clearTimeout(longT);
-  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); pressing = false; navigator.vibrate?.(30); alerts.key('hold'); b.classList.add('minus'); isAuto(b.dataset.tap) ? preDrop(b.dataset.tap, 'live') : quick('live', b.dataset.tap, -1); }, 500);
+  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); pressing = false; navigator.vibrate?.(30); const id = b.dataset.tap; isAuto(id) ? preDrop(id, 'live') : quick('live', id, -1); alerts.key('hold'); }, 500);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
@@ -933,7 +954,7 @@ function bottomHtml(feedN = 0) {
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
     // 三小時以內全部列出來（填好的不會被換掉看不到）；更多才收起來
     const shown = showRev || shift.length <= 3 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
-    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益' + (String(s.revenue || '').trim() ? ' ✓' : '') + '<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
+    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<span data-rev-st="' + h(s.hour) + '">' + revMark(s.hour, s.revenue) + '</span><input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(revLeft(s.hour, view())?.v ?? s.revenue ?? '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + ckMergeBar() + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(ck.t) + '</textarea>' + grip('hc-checkin') +
       '<div class="foot"><span>' + (ck.on ? '有自己打的字，會留著 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-link" data-day-open>📅 看昨天</button></div>';
   }
@@ -1158,6 +1179,41 @@ function leaveOld() {
   selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
 }
 
+// ---------- 填收益（1.2-REV.1）：真的存到才說存好；沒存到會講，打的數字留在這台，再按一次就好 ----------
+const REV_KEEP = 'rev-keep', revNum = v => String(v ?? '').replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xFF10)).replace(/．/g, '.').replace(/[^\d.+\-]/g, '').slice(0, 20); // 跟後台存進去的樣子一樣
+const revKey = (hour, who) => who + '|' + Date.parse(hour), revFly = new Map(); // revFly＝正在存的那幾格（同一格一個一個送，先後不會亂）
+const revAll = () => Object.fromEntries(Object.entries(store.get(REV_KEEP, {})).filter(([, x]) => Date.now() - x.at < 24 * HOUR));
+const revPut = (key, x) => { const all = revAll(); if (x) all[key] = x; else delete all[key]; store.set(REV_KEEP, all); };
+const revRow = (hour, who) => board?.mine?.host === who ? (board.mine.shift || []).find(x => Date.parse(x.hour) === Date.parse(hour)) : null;
+// 這格還沒存到的數字；後台已經是同一個數字（其實有存到，只是沒收到回話）就不算
+function revLeft(hour, who) {
+  const key = revKey(hour, who), x = revAll()[key]; if (!x) return null;
+  const r = revRow(hour, who); if (r && !revFly.has(key) && revNum(r.revenue) === revNum(x.v)) { revPut(key); return null; }
+  return x;
+}
+async function revSave(hour, v, who) {
+  if (demo) { demoAct({act:'revenue', hour, value:v}); return true; }
+  const key = revKey(hour, who), mine = {}, before = revFly.get(key)?.p, b = {op:'act', host: who, by: host, ...atArg(), act:'revenue', hour, value:v};
+  revPut(key, {v, at: Date.now()}); // 先留在這台：存到一半關掉、重新整理，數字也還在
+  const p = (async () => {
+    await before;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15e3); // 後台卡住：最多等 15 秒就說沒存到，不會一直轉
+    try { await post(b, c.signal); return true; } catch (err) { if (/[\u4e00-\u9fff]/.test(err.message) && !/連線不穩/.test(err.message)) toast(err.message); return false; } finally { clearTimeout(t); }
+  })();
+  mine.p = p; revFly.set(key, mine); revPaint();
+  const good = await p;
+  if (revFly.get(key) !== mine) return good; // 後面又改了一次：以後面那次為準
+  revFly.delete(key);
+  if (good) { revPut(key); const r = revRow(hour, who); if (r) r.revenue = revNum(v); version = ''; load(true); }
+  revPaint(); return good;
+}
+const revMark = (hour, cur) => {
+  const who = view(), x = revLeft(hour, who);
+  return !x ? (String(cur || '').trim() ? ' ✓' : '') : revFly.has(revKey(hour, who)) ? ' 存檔中…' : ' <button type="button" class="rv-bad" data-rev-again="' + h(hour) + '">沒存到，再存一次</button>';
+};
+// 只換那格旁邊的字，不整個重畫（可能正在打下一格）
+const revPaint = () => document.querySelectorAll('[data-rev-st]').forEach(el => { el.innerHTML = revMark(el.dataset.revSt, revRow(el.dataset.revSt, view())?.revenue); });
+
 // ---------- 整點換檔提醒 ----------
 function hourTick() {
   const now = hourOf(Date.now());
@@ -1241,10 +1297,18 @@ function send(body, set) {
   flying.add(p); if (set) gate = most(p); pend++; sent++; sentAt = Date.now();
   return p.finally(() => { flying.delete(p); pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
 }
+// 1.2-TAP.1 先改了畫面、結果沒存到：退回原本的數字，講一聲。這中間已經抓過最新的（board 換過）就不用退，那份本來就是對的
+function takeBack(was, undoIt) { if (board !== was) return; undoIt(); render(); toast('沒存到，數字改回來了，請再按一次'); }
+// 手動主播的提歌圈圈、忙碌：按了畫面馬上變，後台慢慢存
+function setMark(act, key, id, value) {
+  const hr = board.hourly || (board.hourly = {}), m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0}), was = board, old = m[key];
+  m[key] = value; render();
+  return send({act, subject:id, value}, true).then(d => { if (!d) takeBack(was, () => { if (m[key] === value) m[key] = old; }); return d; });
+}
 // kind＝live／gold；給 v 就是「現點直接改成 v」
 function quick(kind, id, d, v) {
   const hr = board.hourly || (board.hourly = {}); const m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0});
-  const old = m.live || 0;
+  const old = m.live || 0, was = board, before = {...m};
   if (v != null) { m.live = v; m.gold_asked = Math.min(m.gold_asked || 0, Math.max(m.gold || 0, Math.floor(v / 10))); }
   else if (kind === 'live') m.live = Math.max(0, old + d);
   else if (d > 0 || m.gold) { // 主持自己按的金牌＝已經問過（跟後台同一套），不會馬上再跳一次「滿 10 首是金牌嗎」
@@ -1252,7 +1316,9 @@ function quick(kind, id, d, v) {
   }
   if (kind === 'live') undoNote(id, m.live - old, v != null);
   render();
-  return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null);
+  const diff = ['live', 'gold', 'gold_asked'].map(k => [k, (m[k] || 0) - (before[k] || 0)]);
+  return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null)
+    .then(r => { if (!r) { undoHide(); takeBack(was, () => diff.forEach(([k, n]) => { m[k] = Math.max(0, (m[k] || 0) - n); })); } return r; });
 }
 // 一口氣改了 2 首以上（或打數字）：下面出現「復原」6 秒。只扣回自己剛剛加的，不會動到別人同時加的
 let undo = null, undoT = 0;
@@ -1288,7 +1354,7 @@ function setNum(kind, id, v) {
     const d = v - liveOf(id);
     if (d > 0) return preAdd(id, 'live', Math.min(d, 50));
     const l = preOpen(id, 'live'); if (d < 0 && !l.length) return toast('這幾首已經登記了，不能扣');
-    if (d < 0) return Promise.all(l.slice(d).map(x => act({act:'preDel', id: x.id})));
+    if (d < 0) return preCut(l.slice(d).map(x => x.id));
     return;
   }
   return quick('live', id, 0, v);
@@ -1340,7 +1406,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-say-open]'))) return sayOpen(el.dataset.sayOpen, el.dataset.ref); // 小圖示在名字那一格裡，要先看
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
   if ((el = q('[data-pre-pull]'))) { const was = el.dataset.was, id = el.dataset.prePull; return was === 'auto' ? toast(preAsks(id).some(a => a.kind === 'pull') ? '先回答這一格的「是不是同一首」' : '這首已經登記了，不能扣') : was === 'pre' ? preDrop(id, 'pull') : preAdd(id, 'pull'); }
-  if ((el = q('[data-pre-del]'))) return act({act:'preDel', id: el.dataset.preDel}).then(preNote);
+  if ((el = q('[data-pre-del]'))) return preCut([el.dataset.preDel]);
   if ((el = q('[data-pre-split]'))) return act({act:'preRedo', ...preQ(el.dataset.preSplit), same: false}).then(d => d && toast('好，拆成 2 首'));
   if ((el = q('[data-pre-all]'))) return Promise.all(preAsks(el.dataset.preAll).map(a => act({act:'preAnswer', ids: a.ids, to: a.to, same: true}))).then(() => toast('都對上了，不會重複算'));
   if ((el = q('[data-pre-same],[data-pre-other]'))) return preReply(el.dataset.preSame || el.dataset.preOther, !!el.dataset.preSame);
@@ -1349,8 +1415,8 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-say-ref]'))) return sayTo(el.dataset.sayRef);
   if ((el = q('[data-fill-go]'))) return fillGo(el.dataset.fillGo);
   if ((el = q('[data-say-go]'))) { const i = el.previousElementSibling, t = i.value; i.value = ''; i.focus(); return say(el.dataset.sayGo, t); }
-  if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
-  if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
+  if ((el = q('[data-pull]'))) return setMark('pull', 'pulls', el.dataset.pull, Number(el.dataset.n));
+  if ((el = q('[data-busy]'))) return setMark('busy', 'busy', el.dataset.busy, !hourly(el.dataset.busy).busy);
   if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
   if ((el = q('[data-gold-yes]'))) { document.querySelector('.hc-modal')?.remove(); return quick('gold', el.dataset.goldYes, 1); }
   if ((el = q('[data-gold]'))) {
@@ -1421,6 +1487,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-full-step]'))) return setFull(fullNow() + Number(el.dataset.fullStep));
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if ((el = q('[data-rev-again]'))) { const hour = el.dataset.revAgain, x = revLeft(hour, view()); if (x) revSave(hour, x.v, view()).then(good => toast(hh(Date.parse(hour)) + ':00 的收益' + (good ? '存好了' : '還是沒存到，等一下再試'))); return; }
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
   if (q('[data-ck-merge]')) { ckMerge = !ckMerge; store.set('ck-merge', ckMerge); toast(ckMerge ? '已合併成一張打卡表' : '已分段打卡，點上面的時段切換'); return render(); }
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
@@ -1457,14 +1524,24 @@ document.addEventListener('click', async e => {
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
   // 1.2-SHARE.109 不是我填（例如怕怕只是在看別人的檔）：只關掉這台這一檔的視窗，什麼都不寫；真正的主持那邊照樣跳、照樣填
   if ((el = q('[data-rev-skip]'))) {
+    const sv = document.querySelector('.hc-modal [data-rev-save]'); if (sv) revPut(revKey(sv.dataset.revSave, sv.dataset.revHost || view())); // 剛剛沒存到、後來發現不是自己填：那個數字也不留
     document.querySelector('.hc-modal')?.remove();
     if (selHour === Date.parse(el.dataset.revSkip) && !frozen) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true); }
     return;
   }
   if ((el = q('[data-rev-save]'))) {
-    const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
+    const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave), box = inp.closest('.hc-modal');
+    const say = t => { let p = box.querySelector('.rv-msg'); if (!p) { p = document.createElement('p'); p.className = 'rv-msg'; p.setAttribute('role', 'alert'); inp.after(p); } p.textContent = t; };
+    if (v && !revNum(v)) { say('請填數字，例如 100'); return inp.focus(); }
     // 已經填過的數字不會被空白蓋掉；沒改就不用再存一次
-    if (v && v !== had) await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
+    if (v && v !== had) {
+      const label = el.textContent; el.disabled = true; el.textContent = '存檔中…'; inp.readOnly = true; box.querySelector('.rv-msg')?.remove();
+      const good = await revSave(el.dataset.revSave, v, el.dataset.revHost || view());
+      if (!box.isConnected) return toast(hh(hr) + ':00 的收益' + (good ? '存好了' : '沒存到，' + v + ' 先留在打卡表，再存一次就好')); // 等的時候把視窗關掉了
+      if (!good) { el.disabled = false; el.textContent = '再存一次'; inp.readOnly = false; say('沒存到，數字還在這裡，再按一次就好'); return; }
+      el.textContent = label;
+    }
+    box.remove();
     // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
     if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
       '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-newfile="1">換到新檔</button></div>');
@@ -1605,7 +1682,7 @@ document.addEventListener('change', e => {
   if (t.dataset.preFill) return act({act:'preFill', id:t.dataset.preFill, [t.dataset.k]:clean(t.value), was:{[t.dataset.k]:t.dataset.was}}).then(preNote);
   if (t.dataset.note) act({act:'note', subject:t.dataset.note, value:t.value});
   if (t.dataset.task) { const tasks = {...(board.mine?.tasks || {}), [t.dataset.task]:t.value}; board.mine.tasks = tasks; act({act:'tasks', value:tasks}, false); }
-  if (t.dataset.rev) act({act:'revenue', hour:t.dataset.rev, value:t.value});
+  if (t.dataset.rev) { const hr = hh(Date.parse(t.dataset.rev)); if (t.value.trim() && !revNum(t.value)) return toast('收益請填數字，例如 100'); revSave(t.dataset.rev, t.value.trim(), view()).then(good => { if (!good) toast(hr + ':00 的收益沒存到，數字還留著，請再存一次'); }); }
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
