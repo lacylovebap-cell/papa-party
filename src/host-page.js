@@ -44,7 +44,7 @@
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {mergeSheet} from './host-checkin.js?v=1.01-SHARE.108';
-import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
+import {eventPanel, bizDay, themeOf} from './host-event.js?v=1.2-RULE.1';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
 import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.10';
 import {createLive} from './host-live.js?v=1.1-PRE.10';

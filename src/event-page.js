@@ -1,6 +1,6 @@
 // 12.26-SHARE.87 主播用的活動登記頁（/sm/event/）：不用帳號，選自己的名字就能登記、查看誰有什麼。
 // 跟主持看板的「活動」分頁是同一份畫面、同一份資料（host-event.js）；從 PA Party 待播打開的會帶登入證明，不用選名字。
-import {eventPanel, themeOf} from './host-event.js?v=12.27-SHARE.88';
+import {eventPanel, themeOf} from './host-event.js?v=1.2-RULE.1';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
