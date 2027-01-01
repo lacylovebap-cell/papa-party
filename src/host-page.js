@@ -205,12 +205,12 @@ const live = createLive({url: ENDPOINT, key: PUBLISHABLE_KEY, onEvent() {
 async function load(force) {
   if (demo) { render(); return; }
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
-  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, was = sent;
+  busyReq = true; reqAt = Date.now(); reqCtl = new AbortController(); const me = ++reqNo, was = sent, held = pend > 0; // held＝開始抓的時候還有按的沒存好
   try {
     const d = await post({op:'public', v: force ? '' : version, fp: force || !version ? '' : fp, host: view(), by: host, ...atArg()}, reqCtl.signal);
     if (me !== reqNo) return;
     // 抓的途中又按了數字：這份是按之前的，用了畫面會跳回舊數字；按完會自己再抓一次（見 send）
-    if (!d.closed && (pend || was !== sent) && Date.now() - sentAt < 8e3) { nextAt = Date.now() + 15e3; return; }
+    if (!d.closed && (pend || held || was !== sent) && Date.now() - sentAt < 8e3) { nextAt = Date.now() + 15e3; return; }
     gotAt = reqAt; fails = 0; fp = d.fp || ''; // 用「送出的時間」算新舊：被凍住前送出、回來才收到的不算剛更新
     if (d.closed && !d.streamers) {
       // 沒按加班就打烊：停在最後營業那一小時的畫面（只抓一次，不再連線）
@@ -285,7 +285,7 @@ document.addEventListener('click', e => {
 async function act(body, refresh = true) {
   if (demo) return demoAct(body);
   try { const d = await post({op:'act', host: OWN.includes(body.act) ? host : view(), by: host, ...atArg(), ...body}); if (refresh) { version = ''; await load(true); } return d; }
-  catch (err) { toast(err.message); return null; }
+  catch (err) { toast(/[\u4e00-\u9fff]/.test(err.message) ? err.message : '連線不穩，請再按一次'); return null; }
 }
 
 // ---------- 最後一檔沒人操作就自動休息 ----------
@@ -485,17 +485,37 @@ const preNote = d => { if (d?.busy) toast('歌手剛剛已經登記這首了，�
 // 先記／拿掉（只動先記的；已經登記的不會動）
 // 每一下都算（主持常連按 3 下記 3 首）。每一下有自己的編號，只有網路慢重送同一下才不會多算
 const newRid = () => (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
-let addN = 0, addT = 0;
+let addN = 0, addT = 0; const adding = new Map(); // adding＝還在送的那幾首：馬上又拿掉時，等它先到才不會拿空
+const addKey = kind => kind === 'pull' ? 'pulled' : 'live';
 function preAdd(id, kind, n = 1) {
-  const a = autoOf(id), pre = board.pre || (board.pre = {}), w = {act: 'pre', subject: id, kind, n, rid: newRid()};
-  if (a) a[kind === 'pull' ? 'pulled' : 'live'] = (Number(a[kind === 'pull' ? 'pulled' : 'live']) || 0) + n; // 數字先跳，不用等
+  const a = autoOf(id), was = board, pre = board.pre || (board.pre = {}), w = {act: 'pre', subject: id, kind, n, rid: newRid()};
+  if (a) a[addKey(kind)] = (Number(a[addKey(kind)]) || 0) + n; // 數字先跳，不用等
   pre.open = [...(pre.open || []), ...Array.from({length: n}, (_, i) => ({id: w.rid + ':' + i, sid: id, kind, hour: curH(), at: Date.now(), name: view(), song: '', no: []}))];
   render(); addN += n; clearTimeout(addT); addT = setTimeout(() => { toast('先記 ' + addN + ' 首，' + nameOf(id) + '那邊看得到'); addN = 0; }, 450);
-  return send(w).then(d => d || send(w)).finally(() => setTimeout(nudge, 200)); // 沒送到就用同一個編號再送一次
+  const mine = Array.from({length: n}, (_, i) => w.rid + ':' + i);
+  const p = send(w).then(d => d || send(w)).finally(() => { mine.forEach(x => adding.delete(x)); setTimeout(nudge, 200); }); // 沒送到就用同一個編號再送一次
+  mine.forEach(x => adding.set(x, p));
+  return p.then(d => { if (!d) takeBack(was, () => { const left = (pre.open || []).filter(x => mine.includes(x.id)).length; pre.open = (pre.open || []).filter(x => !mine.includes(x.id)); if (a) a[addKey(kind)] = Math.max(0, (Number(a[addKey(kind)]) || 0) - left); }); return d; });
 }
 // 有變化就馬上重抓；自己還在連按的時候先不動，按完一起更新，數字才不會跳回去
 const nudge = () => { if (!pend) { version = ''; load(true); } };
-function preDrop(id, kind) { const l = preOpen(id, kind); if (!l.length) return preAsks(id).some(a => a.kind === kind) ? toast('先回答這一格的「是不是同一首」') : kind === 'pull' || liveOf(id) ? toast('這幾首已經登記了，不能扣') : undefined; return act({act:'preDel', id: l[l.length - 1].id}).then(preNote); }
+function preDrop(id, kind) { const l = preOpen(id, kind); if (!l.length) return preAsks(id).some(a => a.kind === kind) ? toast('先回答這一格的「是不是同一首」') : kind === 'pull' || liveOf(id) ? toast('這幾首已經登記了，不能扣') : undefined; return preCut([l[l.length - 1].id]); }
+// 1.2-TAP.1 拿掉先記的：數字、圈圈跟聲音同一下就變，後台慢慢存（以前要等後台存好、再抓一次才變，會慢一拍）
+//   歌手剛好登記了、或沒存到：數字退回來並講一聲
+function preCut(ids) {
+  const was = board, pre = board.pre || {}, cut = (pre.open || []).filter(x => ids.includes(x.id)); if (!cut.length) return;
+  const step = (x, n) => { const a = autoOf(x.sid), k = addKey(x.kind); if (a && !x.deny && x.hour === curH()) a[k] = Math.max(0, (Number(a[k]) || 0) + n); };
+  pre.open = pre.open.filter(x => !ids.includes(x.id)); cut.forEach(x => step(x, -1)); render();
+  const back = x => { if (pre.open.some(y => y.id === x.id)) return; pre.open = [...pre.open, x].sort((a, b) => a.at - b.at); step(x, 1); };
+  return Promise.all(cut.map(async x => {
+    if (adding.has(x.id) && !await adding.get(x.id)) return; // 那一首本來就沒存到，不用拿
+    const w = {act:'preDel', id: x.id}, one = await send(w), d = one || await send(w);
+    if (!d) takeBack(was, () => back(x));
+    else if (d.busy) { if (board === was) { back(x); render(); } preNote(d); }
+    else if (one?.miss) toast('這首剛剛已經有人拿掉了');
+    return d;
+  })).finally(() => setTimeout(nudge, 200));
+}
 async function say(id, text) { text = String(text || '').trim(); draft.delete(draftKey()); if (text) return act({act:'say', subject:id, text, ref: sayRef}); }
 const clean = v => String(v || '').replace(/[《》]/g, '').trim();
 async function fillGo(id) { const r = refOf(id), [whom, song] = ['whom', 'song'].map(k => clean(document.querySelector('[data-fill=' + k + ']')?.value)); if (!whom && !song) return document.querySelector('[data-fill=whom]')?.focus(); document.activeElement?.blur?.(); const d = await act({act:'preFill', id, whom, song, was: {whom: r.whom || '', song: r.song || ''}}).then(preNote); if (d && !d.busy && !d.changed) { draft.delete(id + '|whom'); draft.delete(id + '|song'); toast('補好了，' + nameOf(sayRow) + '那邊看得到'); } }
@@ -837,7 +857,7 @@ let longAt = 0, longT = 0;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('[data-tap]'); if (!b) return;
   clearTimeout(longT);
-  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); pressing = false; navigator.vibrate?.(30); alerts.key('hold'); b.classList.add('minus'); isAuto(b.dataset.tap) ? preDrop(b.dataset.tap, 'live') : quick('live', b.dataset.tap, -1); }, 500);
+  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); pressing = false; navigator.vibrate?.(30); const id = b.dataset.tap; isAuto(id) ? preDrop(id, 'live') : quick('live', id, -1); alerts.key('hold'); }, 500);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
@@ -1241,10 +1261,18 @@ function send(body, set) {
   flying.add(p); if (set) gate = most(p); pend++; sent++; sentAt = Date.now();
   return p.finally(() => { flying.delete(p); pend--; clearTimeout(syncT); syncT = setTimeout(() => { if (!pend) { version = ''; load(true); } }, 700); });
 }
+// 1.2-TAP.1 先改了畫面、結果沒存到：退回原本的數字，講一聲。這中間已經抓過最新的（board 換過）就不用退，那份本來就是對的
+function takeBack(was, undoIt) { if (board !== was) return; undoIt(); render(); toast('沒存到，數字改回來了，請再按一次'); }
+// 手動主播的提歌圈圈、忙碌：按了畫面馬上變，後台慢慢存
+function setMark(act, key, id, value) {
+  const hr = board.hourly || (board.hourly = {}), m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0}), was = board, old = m[key];
+  m[key] = value; render();
+  return send({act, subject:id, value}, true).then(d => { if (!d) takeBack(was, () => { if (m[key] === value) m[key] = old; }); return d; });
+}
 // kind＝live／gold；給 v 就是「現點直接改成 v」
 function quick(kind, id, d, v) {
   const hr = board.hourly || (board.hourly = {}); const m = hr[id] || (hr[id] = {pulls:0, live:0, gold:0, busy:false, note:'', gold_asked:0});
-  const old = m.live || 0;
+  const old = m.live || 0, was = board, before = {...m};
   if (v != null) { m.live = v; m.gold_asked = Math.min(m.gold_asked || 0, Math.max(m.gold || 0, Math.floor(v / 10))); }
   else if (kind === 'live') m.live = Math.max(0, old + d);
   else if (d > 0 || m.gold) { // 主持自己按的金牌＝已經問過（跟後台同一套），不會馬上再跳一次「滿 10 首是金牌嗎」
@@ -1252,7 +1280,9 @@ function quick(kind, id, d, v) {
   }
   if (kind === 'live') undoNote(id, m.live - old, v != null);
   render();
-  return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null);
+  const diff = ['live', 'gold', 'gold_asked'].map(k => [k, (m[k] || 0) - (before[k] || 0)]);
+  return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null)
+    .then(r => { if (!r) { undoHide(); takeBack(was, () => diff.forEach(([k, n]) => { m[k] = Math.max(0, (m[k] || 0) - n); })); } return r; });
 }
 // 一口氣改了 2 首以上（或打數字）：下面出現「復原」6 秒。只扣回自己剛剛加的，不會動到別人同時加的
 let undo = null, undoT = 0;
@@ -1288,7 +1318,7 @@ function setNum(kind, id, v) {
     const d = v - liveOf(id);
     if (d > 0) return preAdd(id, 'live', Math.min(d, 50));
     const l = preOpen(id, 'live'); if (d < 0 && !l.length) return toast('這幾首已經登記了，不能扣');
-    if (d < 0) return Promise.all(l.slice(d).map(x => act({act:'preDel', id: x.id})));
+    if (d < 0) return preCut(l.slice(d).map(x => x.id));
     return;
   }
   return quick('live', id, 0, v);
@@ -1340,7 +1370,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-say-open]'))) return sayOpen(el.dataset.sayOpen, el.dataset.ref); // 小圖示在名字那一格裡，要先看
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
   if ((el = q('[data-pre-pull]'))) { const was = el.dataset.was, id = el.dataset.prePull; return was === 'auto' ? toast(preAsks(id).some(a => a.kind === 'pull') ? '先回答這一格的「是不是同一首」' : '這首已經登記了，不能扣') : was === 'pre' ? preDrop(id, 'pull') : preAdd(id, 'pull'); }
-  if ((el = q('[data-pre-del]'))) return act({act:'preDel', id: el.dataset.preDel}).then(preNote);
+  if ((el = q('[data-pre-del]'))) return preCut([el.dataset.preDel]);
   if ((el = q('[data-pre-split]'))) return act({act:'preRedo', ...preQ(el.dataset.preSplit), same: false}).then(d => d && toast('好，拆成 2 首'));
   if ((el = q('[data-pre-all]'))) return Promise.all(preAsks(el.dataset.preAll).map(a => act({act:'preAnswer', ids: a.ids, to: a.to, same: true}))).then(() => toast('都對上了，不會重複算'));
   if ((el = q('[data-pre-same],[data-pre-other]'))) return preReply(el.dataset.preSame || el.dataset.preOther, !!el.dataset.preSame);
@@ -1349,8 +1379,8 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-say-ref]'))) return sayTo(el.dataset.sayRef);
   if ((el = q('[data-fill-go]'))) return fillGo(el.dataset.fillGo);
   if ((el = q('[data-say-go]'))) { const i = el.previousElementSibling, t = i.value; i.value = ''; i.focus(); return say(el.dataset.sayGo, t); }
-  if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
-  if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
+  if ((el = q('[data-pull]'))) return setMark('pull', 'pulls', el.dataset.pull, Number(el.dataset.n));
+  if ((el = q('[data-busy]'))) return setMark('busy', 'busy', el.dataset.busy, !hourly(el.dataset.busy).busy);
   if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
   if ((el = q('[data-gold-yes]'))) { document.querySelector('.hc-modal')?.remove(); return quick('gold', el.dataset.goldYes, 1); }
   if ((el = q('[data-gold]'))) {
