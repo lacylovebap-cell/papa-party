@@ -1,6 +1,6 @@
 // 1.2-FAST 換時段、換人馬上看到：先拿手上那份。不知道的數字不能拿 0 或別檔的充數；記錯檔、跳回前一檔都不行
 import test from 'node:test'; import assert from 'node:assert/strict'; import {readFileSync as read} from 'node:fs';
-import {createShelf, carry, draftBoard} from '../src/host-shelf.js';
+import {createShelf, carry, draftBoard, latest} from '../src/host-shelf.js';
 const H = 3600e3, now = Date.parse('2027-01-02T10:00:00Z'), iso = t => new Date(t).toISOString(), page = read(new URL('../src/host-page.js', import.meta.url), 'utf8'), fn = read(new URL('../supabase/functions/host-board/index.ts', import.meta.url), 'utf8');
 const cur = () => ({hour: 'x', hourStart: iso(now), hosts: ['小美', '阿明'], ext: [{id: 'e1', name: '小草'}], feed: [1], schedule: {[now]: {host: '小美', lineup: ['a', 'e1']}, [now - H]: {host: '小美', lineup: ['b']}, [now + H]: {host: '阿明', lineup: ['e1']}},
   streamers: [{id: 'a', name: 'A', live: 5, pulled: 1, rows: [1]}, {id: 'b', name: 'B', live: 9, pulled: 2, rows: [2]}], hourly: {e1: {pulls: 2, live: 7, gold: 1, busy: true, note: '', gold_asked: 1}},
@@ -28,3 +28,7 @@ test('看板接好：等的時候換了檔就不用那份；還在更新時不�
   for (const x of ['lineup', 'unassigned', 'note', 'revenue', 'goldAnswer', 'preAnswer', 'preRedo']) assert.doesNotMatch(page, new RegExp("return act\\(\\{act:'" + x + "'"), x);
 });
 test('後台：同一批一起問，讀不到要說讀不到，不能當成沒資料', () => { assert.match(fn, /const fpOf\b|fpOf\s*=/); for (const x of ['e1', 'e2', 'e3', 'e4', 'e5', 'e6']) assert.match(fn, new RegExp('\\b' + x + '\\b')); });
+test('記事本是「人」的：拿舊的那檔出來時用最後看到的字，不會拿到改之前的；別人的不會混進來', () => {
+  const o = {mine: {host: '小美', pad: '舊的', lineup: ['a']}, memo: {host: '小美', tabs: ['舊']}}, l = latest(o, [{mine: {host: '阿明', pad: '別人的'}}, {noPad: true, mine: {host: '小美', pad: ''}}, {mine: {host: '小美', pad: '新的', lineup: ['b']}, memo: {host: '小美', tabs: ['新']}}], '小美');
+  assert.equal(l.mine.pad, '新的'); assert.deepEqual(l.mine.lineup, ['a']); assert.deepEqual(l.memo.tabs, ['新']);
+});

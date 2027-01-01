@@ -51,7 +51,7 @@ import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=
 import {createLive} from './host-live.js?v=1.1-PRE.10';
 import {createAlerts, partyHere} from './host-alerts.js?v=1.2-SHARE.109';
 import {createMemo} from './host-memo.js?v=1.2-FAST.1';
-import {createShelf, draftBoard, carry} from './host-shelf.js?v=1.2-FAST.1';
+import {createShelf, draftBoard, carry, latest} from './host-shelf.js?v=1.2-FAST.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -222,9 +222,9 @@ function go(h0 = selHour, after) {
 }
 function stash() { if (board && bKey && warm !== 'draft') shelf.put(bKey, {board, version, fp, got: gotAt, dirty: touched || warm === 'old'}); }
 function take() {
-  const k = shelfKey(), x = shelf.get(k);
-  if (x) { const ok = !x.dirty && x.got > liveSeen && Date.now() - x.got < (live.up ? 60e3 : 15e3); shelf.del(k); board = carry(x.board, board); version = x.dirty ? '' : x.version; fp = x.dirty ? '' : x.fp; touched = x.dirty; gotAt = x.got; warm = ok ? '' : 'old'; }
-  else { board = draftBoard({cur: board, seen: shelf.boards(), hour: curH(), who: view(), now: hourOf(Date.now())}); version = fp = ''; touched = false; warm = 'draft'; }
+  const k = shelfKey(), x = shelf.get(k), seen = shelf.boards(), near = [board, ...seen.slice().reverse()]; // near＝從最近看到的開始找
+  if (x) { const ok = !x.dirty && x.got > liveSeen && Date.now() - x.got < (live.up ? 60e3 : 15e3); shelf.del(k); board = latest(carry(x.board, board), near, host); version = x.dirty ? '' : x.version; fp = x.dirty ? '' : x.fp; touched = x.dirty; gotAt = x.got; warm = ok ? '' : 'old'; }
+  else { board = latest(draftBoard({cur: board, seen, hour: curH(), who: view(), now: hourOf(Date.now())}), near, host); version = fp = ''; touched = false; warm = 'draft'; }
   bKey = k; moving = true;
 }
 // 換時段的選單重畫後游標還在上面（用鍵盤上下選的人才能一直選）

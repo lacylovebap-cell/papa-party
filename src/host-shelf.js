@@ -17,6 +17,13 @@ export function createShelf() {
 // 每一檔都一樣、跟幾點無關的：拿舊的那檔出來時換成手上最新的
 const SHARED = ['schedule', 'scheduleFull', 'ext', 'freq', 'hosts', 'hours', 'space', 'extendUntil', 'closesAt', 'handover', 'bday', 'feed', 'live'];
 export const carry = (to, from) => { if (to !== from) for (const k of SHARED) if (k in from) to[k] = from[k]; return to; };
+// 記事本、模板、打卡表自己打的字、兩本記事本的名字是「人」的，不是「那一檔」的：拿舊的那檔出來時，換成手上最後看到的那份，才不會拿到改之前的字
+const OWN = ['pad', 'history', 'shortcuts', 'tasks', 'checkinOverride', 'template', 'padUpdatedAt', 'padBy', 'padTag'];
+export function latest(to, boards, who) {
+  const a = boards.find(b => b?.mine && b.mine.host === to.mine?.host && !b.noPad), m = boards.find(b => b?.memo?.host === who);
+  if (a && a !== to) for (const k of OWN) if (k in a.mine) to.mine[k] = a.mine[k];
+  if (m) to.memo = m.memo; return to;
+}
 // 這一檔以後台最新那份為準的欄位有沒有動過：full＝真的整份；half＝現點、金牌知道，提歌、忙碌、備注不知道；none＝只知道班表排誰
 export function draftBoard({cur, seen = [], hour, who, now}) {
   const real = [...seen.filter(b => !b.draft), ...(cur.draft ? [] : [cur])];
