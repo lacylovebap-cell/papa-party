@@ -109,6 +109,8 @@ export class RoomCopy{
   const was=new Map([...this.cls].map(([c,m])=>[c,m.src]));await this.pull([{c:'V',trim:true}],true);
   for(const [c,src] of was)if(this.cls.get(c)?.src!==src&&this.cls.get(c)?.rev===this.rev)return this.shout();
  })().finally(()=>{this.refreshing=null;});}
+ // 號碼不一樣就先標成要補；很多人同時問只問一次
+ exact(){return this.exacting??=(async()=>{const at=Date.now();if(JSON.parse(await this.ask('rev')).revision===this.rev){if(!this.dirty)this.at=at;}else if(!this.dirty){this.dirty=true;this.save();}return true;})().finally(()=>{this.exacting=null;});}
  build(w){const m=new Map(this.rows(w.base||w.c));if(w.base)for(const [k,x] of this.rows(w.c))m.set(k,x);const rows=[],cats=[];
   const keys=[...m.keys()].filter(k=>k.includes(':')).sort((a,b)=>{const x=a.split(':'),y=b.split(':');return order.indexOf(x[0])-order.indexOf(y[0])||x[1]-y[1];});
   for(const k of keys)(k.startsWith('cat:')?cats:rows).push(m.get(k));return {rows:rows.join(','),cats:cats.join(','),extra:m.get('extra'),summary:m.get('summary')};}
@@ -138,8 +140,10 @@ export class RoomCopy{
   if(u.pathname==='/stats')return json({...this.n,rev:this.rev,classes:this.cls.size,live:this.state.getWebSockets().length,size:this.db.q.databaseSize});
   this.n.reads++;
   // 看的人已經看過比較新的（自己剛點完歌）：先去拿新的，不會把畫面變回舊的
+  // 要送東西之前、或剛被說「資料剛更新」：先跟資料庫對一次號碼（很小一句），確定手上這份是最新的才給
+  const exact=b.fresh===true&&await this.exact();delete b.fresh;
   const ahead=Number.isSafeInteger(b.revision)&&b.revision>this.rev;if(ahead&&Date.now()-(this.forced||0)>1000){this.forced=Date.now();this.dirty=true;}
-  await (ahead?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true}));
+  await (ahead||exact?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true}));
   const r=await this.party(new Request('https://x/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})),text=await r.text();
   if(r.status!==200||!text.startsWith('{"state":'))return no('ask the other way',409);// 登入過期之類的，交給原本的路去說
   if(Number.isSafeInteger(b.revision)&&b.revision>this.rev)return no('older',409);
