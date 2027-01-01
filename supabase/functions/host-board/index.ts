@@ -365,6 +365,34 @@ async function hostPre(space: string, b: any, host: string, hs: string) {
   const o = preBody(String(b.act).slice(3).toLowerCase(), b, m.sid, host); if (!o) return json({ error: "資料不正確" }, 400);
   const out = await preRun(o); await wake(m.sid); return json({ ok: true, ...out });
 }
+// 這檔誰在主持（1.1-TALK）：班表上的那位；班表沒寫就是正開著看板的那位。on＝5 分鐘內看板還開著。打烊了就沒有
+async function dutyOf(me: { streamerId: string; spaceId: string }, h: number) {
+  const hs = new Date(h).toISOString();
+  const [{ data: sh }, { data: plan }, { data: rows }, name] = await Promise.all([
+    db.from("papa_host_share").select("token").eq("space_id", me.spaceId).is("revoked_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("papa_host_schedule").select("host").eq("space_id", me.spaceId).eq("hour", hs).maybeSingle(),
+    db.from("papa_host_shift").select("host,seen_at").eq("space_id", me.spaceId).eq("hour", hs), appName(me)]);
+  const { data: st } = sh ? await db.rpc("papa_host_share_open", { p_token: sh.token }) : { data: null };
+  if (!st?.open) return null;
+  const here = (rows ?? []).filter((r: any) => r.seen_at && Date.now() - Date.parse(r.seen_at) < 300e3).sort((a: any, b: any) => Date.parse(b.seen_at) - Date.parse(a.seen_at)).map((r: any) => r.host as string);
+  const host = plan?.host && (here.includes(plan.host) || !here.length) ? plan.host : here[0];
+  return host ? { name: host, on: here.includes(host), me: host === name } : null;
+}
+// 歌手傳話：通知這檔的主持。看板的推播一份；用 PA Party 主持氣泡的走 PA Party 的通知（氣泡收著、沒開看板也收得到）。同一台同一句只響一次（兩邊用同一個編號）
+async function tellHost(me: { streamerId: string; spaceId: string }, h: number, say: string, name: string, about: string, text: string) {
+  const duty = await dutyOf(me, h); if (!duty || duty.me) return;
+  const words = "💬 " + name + (about ? "問「" + about + "」" : "");
+  const bubble = async () => {
+    const [{ data: webs }, { data: dir }] = await Promise.all([db.from("papa_host_web").select("streamer_id").eq("space_id", me.spaceId).gt("ends_at", new Date().toISOString()), db.rpc("papa_streamer_directory")]);
+    const to = (webs ?? []).map((w: any) => w.streamer_id as string).filter((x: string) => x !== me.streamerId && ((dir ?? []) as any[]).some((d) => d.id === x && String(d.display_name || "") === duty.name));
+    if (!to.length) return;
+    const row = { streamer_name: name, type: "host", level: 1, body: words + "：" + text, entity_id: "host:say:" + say };
+    const { error } = await db.from("papa_notifications").insert(to.flatMap((x: string) => [{ ...row, streamer_id: x, recipient: "__admin__" }, ...(x === "papa" ? [{ ...row, streamer_id: x, recipient: "__super__" }] : [])])); if (error) throw error;
+    const { data: w } = await db.from("papa_notice_config").select("value").eq("id", "worker").maybeSingle();
+    await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/party-api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "pushWorker", secret: w?.value?.secret }), signal: AbortSignal.timeout(10000) });
+  };
+  for (const r of await Promise.allSettled([pushTalk(db, me.spaceId, duty.name, say, me.streamerId, words, text), bubble()])) if (r.status === "rejected") console.error("tellHost", (r.reason as any)?.message ?? r.reason);
+}
 // 歌手自己的：只看得到、只動得到自己那幾筆
 async function singerPre(me: { streamerId: string; spaceId: string }, b: any) {
   let out: Record<string, unknown> = {};
@@ -376,7 +404,7 @@ async function singerPre(me: { streamerId: string; spaceId: string }, b: any) {
       const { data: id, error } = await db.rpc("papa_pre_say", { b: { space: me.spaceId, sid, hour: h, side: "singer", name, text, ref: idText(b.ref) } });
       if (error) throw error;
       const about = await refWords(me.spaceId, sid, idText(b.ref), h);
-      const job = pushTalk(db, me.spaceId, "talk-" + id, "💬 " + name + (about ? "問「" + about + "」" : ""), text).catch((e: any) => console.error(e));
+      const job = tellHost(me, h, "t" + id, name, about, text).catch((e: any) => console.error("tellHost", e?.message ?? e));
       (globalThis as any).EdgeRuntime?.waitUntil?.(job);
     } else {
       if (!["answer", "redo", "deny", "bind"].includes(kind)) return json({ error: "未知操作" }, 400);
@@ -385,8 +413,8 @@ async function singerPre(me: { streamerId: string; spaceId: string }, b: any) {
     }
     const { error } = await db.rpc("papa_host_bump", { p_space: me.spaceId }); if (error) console.error("bump", error.message);
   }
-  const d = await preData(me.spaceId, h - 14 * HOUR, sid), p = boardPre(d.marks, d.recs, h);
-  return json({ ...out, now: Date.now(), hour: h, open: p.open.filter((m: any) => !m.deny), ask: p.ask, done: p.done, talk: talkBy(d, h)[sid] ?? [] });
+  const [d, duty] = await Promise.all([preData(me.spaceId, h - 14 * HOUR, sid), dutyOf(me, h).catch((e: any) => { console.error("duty", e?.message ?? e); return undefined; })]), p = boardPre(d.marks, d.recs, h);
+  return json({ ...out, now: Date.now(), hour: h, duty, open: p.open.filter((m: any) => !m.deny), ask: p.ask, done: p.done, talk: talkBy(d, h)[sid] ?? [] });
 }
 // 整點前提醒：這小時還沒登記、沒提醒過的，一位歌手一則；剛記不到 2 分鐘的先不吵
 async function preRemind() {

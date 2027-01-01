@@ -56,12 +56,11 @@ export async function pushNew(db: any, id: number) {
 }
 
 // 歌手傳話／問某一筆（1.1-PRE）：推給班表上這小時的主持。看板開著的話會自己跳，推播程式會先問看板，同一台不會響兩次
-export async function pushTalk(db: any, space: string, id: string, title: string, body: string) {
-  const { data: plan } = await db.from("papa_host_schedule").select("host").eq("space_id", space).eq("hour", new Date(hourMs()).toISOString()).maybeSingle();
-  if (!plan?.host) return { skipped: "noschedule" };
-  const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("space_id", space).eq("host", plan.host);
+// say＝那一句的編號、sid＝哪位歌手：同一句看板自己抓到了就不再響（舊的推播程式看不懂這兩格，照 popup 響）
+export async function pushTalk(db: any, space: string, host: string, say: string, sid: string, title: string, body: string) {
+  const { data: subs } = await db.from("papa_host_push").select("endpoint,subscription").eq("space_id", space).eq("host", host);
   const keys = subs?.length ? await vapidKeys(db) : null; if (!keys) return { skipped: "nosub" };
-  const payload = JSON.stringify({ id: "host-" + id, kind: "popup", title, body, url: "./", expiresAt: Date.now() + 30 * 60e3 });
+  const payload = JSON.stringify({ id: "host-talk-" + say, kind: "popup", say, sid, title, body, url: "./", expiresAt: Date.now() + 30 * 60e3 });
   await Promise.all((subs as any[]).map(async (s) => {
     try {
       const d = webpush.generateRequestDetails(s.subscription, payload, { vapidDetails: { subject: "https://paparty.app/", publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 1800, urgency: "high" });

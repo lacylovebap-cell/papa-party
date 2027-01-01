@@ -45,5 +45,5 @@ const page=fs.readFileSync('src/host-page.js','utf8');
 test('看板接好：存的時候帶當時系統的樣子、重畫前先存、金牌算問過了',()=>{
  assert.match(page,/if \(ckBox && !\(soft === true && ckBox\.isConnected\)\) ckSave\(\);/);
  assert.match(page,/m\.gold_asked = Math\.max\(0, \(m\.gold_asked \|\| 0\) \+ d\)/);
- for(const f of ['host.html','sm/host/index.html'])assert.match(fs.readFileSync(f,'utf8'),/host-page\.js\?v=1\.1-PRE\.9/);
+ for(const f of ['host.html','sm/host/index.html'])assert.match(fs.readFileSync(f,'utf8'),/host-page\.js\?v=1\.1-PRE\.10/);
 });

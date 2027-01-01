@@ -13,7 +13,7 @@
 // 舊說明：：待播「主持」勾選後出現主持氣泡（可拖曳），
 // 即時看同廳主播這小時的狀態、提歌、現點、跨檔與通知；可選「當檔主播」只看／只收那幾位。
 // 通知只顯示主持開始那個小時起；前一小時收起可展開；更早的不顯示。點框外空白處就收起。
-import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=12.28-SHARE.104';
+import {createSound, hostKey, noticeKind, partyBeat} from './host-alerts.js?v=1.1-PRE.10';
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const SEEN_KEY = 'papa-host-seen', POS_KEY = 'papa-host-fab-pos', HIDE_KEY = 'papa-host-fab-hide';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -299,19 +299,20 @@ export function createHostMode({document, apikey, token, active, autoPush = null
   // 一件事只響一次（items：這次有哪幾位主播的事）；自己的歌不響主持音效。回傳 'played'／'dup'（這台響過了）／'mute'（這頁還不能出聲）
   async function hostRing(kind, items) {
     const list = (Array.isArray(items) && items.length ? items : [{name: ''}]).slice(0, 10).map(it => ({name: String(it?.name || '').slice(0, 40)}))
-      .filter(it => kind === 'popup' || !isMine(it.name));
+      .filter(it => kind === 'popup' || kind === 'say' || !isMine(it.name));
     if (!list.length) return 'dup';
     let res = 'dup';
-    for (const it of list) { const r = await sound.ringOnce(hostKey(kind, it.name), kind); if (r === 'played') return r; if (r === 'mute') res = 'mute'; }
+    for (const it of list) { const r = await sound.ringOnce(hostKey(kind, it.name), kind, res === 'played'); if (r === 'played') { if (kind !== 'say') return r; res = r; } else if (r === 'mute' && res !== 'played') res = 'mute'; }
     return res;
   }
   addEventListener('message', e => {
     if (!frame || e.source !== frame.contentWindow || e.data?.type !== 'papa-host-sound') return;
     const k = e.data.kind;
-    if (['key', 'tap', 'plus', 'minus', 'hold'].includes(k)) sound.tone(k); else if (['song', 'popup', 'other'].includes(k)) hostRing(k, e.data.items);
+    if (['key', 'tap', 'plus', 'minus', 'hold'].includes(k)) sound.tone(k); else if (['song', 'popup', 'other', 'say'].includes(k)) hostRing(k, e.data.items);
   });
   // PA Party 收到「主持」類通知（勾了主持才會有）：響主持音效，不響 PA Party 的（notifications.js 呼叫）
-  window.__papaHostRing = n => active() ? hostRing(noticeKind(n?.body), [{name: n?.streamer_name}]) : Promise.resolve('mute');
+  // 1.1-PRE.10 歌手傳話（host:say:編號）：每一句算一件事
+  window.__papaHostRing = n => !active() ? Promise.resolve('mute') : /^host:say:/.test(n?.entity_id || '') ? hostRing('say', [{name: String(n.entity_id).slice(9)}]) : hostRing(noticeKind(n?.body), [{name: n?.streamer_name}]);
   // 推播到了（PA Party 的或主持看板的都會問開著的畫面）：這台能響就響，跟推播說「響過了」，系統通知就不出聲
   try { navigator.serviceWorker?.addEventListener('message', e => {
     const d = e.data; if (d?.type !== 'papa-host-push') return;

@@ -11,12 +11,12 @@ import {funMenuHtml,funQueueHtml,placeFunMenu} from './fun-menu.js?v=1.01-EASY.1
 import {adminTabsHtml} from './admin-tabs.js?v=1.01-EASY.1';
 import {homeHtml,switchHomePane} from './home-layout.js?v=1.01-EASY.1';
 import {findSpot} from './abi-spots.js?v=1.01-EASY.1';
-import {createHostMode} from './host-mode.js?v=12.31-HUB.1';
-import {installKeySound} from './key-sound.js?v=12.28-KEY.3';
+import {createHostMode} from './host-mode.js?v=1.1-PRE.10';
+import {installKeySound} from './key-sound.js?v=1.1-PRE.10';
 import {installAutoUpdate} from './auto-update.js?v=12.29-CHECK.1';
 import {createWhoNow} from './who-now.js?v=12.31-WHO.4';
 import {createAbiHub} from './abi-hub.js?v=1.01-EASY.1';
-import {createHostPreSinger} from './host-pre-singer.js?v=1.1-PRE.9';
+import {createHostPreSinger} from './host-pre-singer.js?v=1.1-PRE.10';
 import {sayText as confirmSay} from './song-confirm-core.js?v=01.01-CONFIRM.1';
 import {createEdgeDock} from './edge-dock.js?v=12.13-HOST.7';
 import {createAnnouncements} from './announce.js?v=1.01-NOTICE.1';
@@ -50,7 +50,7 @@ import {refreshView,rememberView} from './view-refresh.js?v=10.20-WEB.1';
 import {createWebSyncRecovery} from './web-sync-recovery.js?v=10.20-WEB.1';
 import {webApiFailure} from './web-api-errors.js?v=10.20-WEB.1';
 import {canonicalNoticeLink} from './notification-rules.js?v=12.06-NOTIFY.1';
-import {validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView} from './notification-target.js?v=1.1-PRE.9';
+import {validateNotificationTarget,parseNotificationTarget,notificationTargetPath,notificationTargetView} from './notification-target.js?v=1.1-PRE.10';
 import {noticeTargetMatchesRoom,planNotificationLanding} from './notification-landing.js?v=10.20-WEB.1';
 import {canonicalLanguage,eventDescription,installActionHints,installSearchShortcuts} from './catalog-tools.js?v=12.26-CAT.1';
 import {fateCategories,drawSong} from './fate.js?v=12.11-DICE.4';
@@ -66,7 +66,7 @@ import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,creat
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
 import {createStreamerTrial,isTrialRoom,lockDialogHtml,trialNoteHtml} from './streamer-trial.js?v=1.01-EASY.1';
-import {createNotifications} from './notifications.js?v=1.01-EASY.1';
+import {createNotifications} from './notifications.js?v=1.2-SND.1';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=12.26-GOLD.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
 import {createPlayerManager} from './player-manager.js?v=10.20-WEB.1';
@@ -76,7 +76,7 @@ import {createSongFavorites} from './song-favorites.js?v=10.20-WEB.1';
 import {ownBarRows,ownBarHtml,ownRowTitle,ownRowStage,rollOwnBar} from './own-bar.js?v=12.25-ADD.2';
 import {centerTab,centerHeroHtml,centerNavHtml,centerStatsHtml,centerProfileHtml,centerCollectionHtml,centerShelfHead} from './player-center.js?v=12.25-ADD.2';
 import {createPlayerLoves,createLovesPanel,loveMatches} from './player-loves.js?v=12.25-FIND.1';
-import {createQueueAdd,queueAddNotes} from './queue-add.js?v=1.1-PRE.9';
+import {createQueueAdd,queueAddNotes} from './queue-add.js?v=1.1-PRE.10';
 import {createCrossBook} from './cross-book.js?v=12.27-BOOK.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
@@ -1183,7 +1183,7 @@ function refreshAdminTabs(){const old=$('.admin-section-tabs');if(!old||route!==
 // 「更多」不見了，放兩週的一行提示，按 ✕ 就不再出現
 function movedTabsNote(){if(Date.now()>=Date.parse('2027-01-17T00:00:00+08:00')||trial.active())return '';try{if(localStorage.getItem('pa-tabs-moved'))return '';}catch{}return '<p class="tabs-moved">「共同曲庫」和「更多」裡的，都收進上面這幾個分頁了'+button('✕','tabsMovedOk','','tiny','aria-label="知道了"')+'</p>';}
 function renderAdmin(){if(tab==='events'||tab==='dashboard'||tab==='platform')tab='queue';let body='';
- if(tab==='queue')body=`${trial.active()?trialNoteHtml({snow:snowSeason()&&!inNativeSpace(),games:!inNativeSpace()}):''}<div class="queue-heading"><h2>🎤 待播</h2><div class="queue-live-tools">${quotaHoldControl()}${venueSwitch()||button('啟用電台','editVenue')}</div></div>${(()=>{const c=carryInfo();return c?'<p class="notice carry-pending-banner" role="status">⏳ 有 '+c.count+' 首歌已跨到這個小時、還沒確認是否過檔。'+(c.totalRemaining<=0?'確認前玩家暫時不能提歌。':'確認前會先保留這個小時的額度。')+'按「完成」時選擇是否過檔就會解除。</p>':'';})()}<div class="queue-toolbar"><div class="queue-add-row">${button('＋ 加入待播','onBehalf','','tiny primary queue-add')}<div class="live-shortcuts">${[['空閒','空閒中','#79d5b0'],['忙碌','忙碌中','#f299ab'],['準備','準備中','#e9b975'],['暫停','暫停點歌','#c4a5ed']].map(([label,value,color])=>button('<span class="queue-status-dot" aria-hidden="true" style="background:'+color+'"></span>'+label,'status',value,state.settings.status===value?'tiny active':'tiny')).join('')}</div></div><div class="tabs">${button('待播','queueMode','active',!queueHistory?'active':'')}${button('歷史','queueMode','history',queueHistory?'active':'')}<label class="host-toggle" title="勾選後出現主持氣泡，看同廳每位主播這小時的麥序與通知"><input type="checkbox" data-host-toggle ${hostMode.hosting?'checked':''}>主持</label><button type="button" class="host-show host-open-web" data-host-web title="另外開一個主持端（網頁版）">↗ 另開主持端</button><button type="button" class="host-show host-open-web" data-host-event title="登記玩家骰子、看誰可以換什麼" ${hostMode.eventOn?'':'hidden'}>🎲 活動</button></div></div><details class="queue-bulk"><summary>批次操作</summary>${button('全選目前列表','selectQueue')}${button('取消選取','clearQueueSelection')}${button('連動所選歌曲','linkSelectedQueue','','tiny')}${button(queueHistory?'封存已選歷史':'取消已選歌曲','deleteSelectedQueue','','tiny danger')}</details>${queueHistory?'':hostPre.html()}${queueRows(state.queue.filter(q=>queueHistory?!['pending','waiting'].includes(q.status):['pending','waiting'].includes(q.status)),true,true,queueHistory)}<footer class="queue-summary">${(()=>{const totals=currentAccounting();if(!totals)return blank('帳務摘要尚未確認');return `<div class="queue-totals">收到新歌 ${totals.received} 首 ｜ 存歌 ${totals.stored} 首 ｜ 已唱 ${totals.sung} 首</div>`;})()}<small>歌曲 ${state.songs.length} · 玩家 ${state.players.length} · 冠歌 ${state.crowns.length}</small></footer><nav class="queue-shortcuts" aria-label="快速入口">${button('隱藏管理','hideMgrOpen','','tiny qs-btn')}${button('新增存歌','addLedger','','tiny qs-btn')}${button('待練區','adminTab','practice','tiny qs-btn')}${button('圖片歌單','songPosterAll','','tiny qs-btn')}<button type="button" class="tiny qs-btn" data-notice-send>📣 發通知</button>${funQueueHtml(funOptions())}${button('設定','adminTab','settings','tiny qs-btn')}</nav>`;
+ if(tab==='queue')body=`${trial.active()?trialNoteHtml({snow:snowSeason()&&!inNativeSpace(),games:!inNativeSpace()}):''}<div class="queue-heading"><h2>🎤 待播</h2><div class="queue-live-tools">${quotaHoldControl()}${venueSwitch()||button('啟用電台','editVenue')}</div></div>${(()=>{const c=carryInfo();return c?'<p class="notice carry-pending-banner" role="status">⏳ 有 '+c.count+' 首歌已跨到這個小時、還沒確認是否過檔。'+(c.totalRemaining<=0?'確認前玩家暫時不能提歌。':'確認前會先保留這個小時的額度。')+'按「完成」時選擇是否過檔就會解除。</p>':'';})()}<div class="queue-toolbar"><div class="queue-add-row">${button('＋ 加入待播','onBehalf','','tiny primary queue-add')}<div class="live-shortcuts">${[['空閒','空閒中','#79d5b0'],['忙碌','忙碌中','#f299ab'],['準備','準備中','#e9b975'],['暫停','暫停點歌','#c4a5ed']].map(([label,value,color])=>button('<span class="queue-status-dot" aria-hidden="true" style="background:'+color+'"></span>'+label,'status',value,state.settings.status===value?'tiny active':'tiny')).join('')}</div></div><div class="tabs">${button('待播','queueMode','active',!queueHistory?'active':'')}${button('歷史','queueMode','history',queueHistory?'active':'')}<label class="host-toggle" title="勾選後出現主持氣泡，看同廳每位主播這小時的麥序與通知"><input type="checkbox" data-host-toggle ${hostMode.hosting?'checked':''}>主持</label><button type="button" class="host-show host-open-web" data-host-web title="另外開一個主持端（網頁版）">↗ 另開主持端</button><button type="button" class="host-show host-open-web" data-host-event title="登記玩家骰子、看誰可以換什麼" ${hostMode.eventOn?'':'hidden'}>🎲 活動</button></div></div><div class="ps-wrap"><details class="queue-bulk"><summary>批次操作</summary>${button('全選目前列表','selectQueue')}${button('取消選取','clearQueueSelection')}${button('連動所選歌曲','linkSelectedQueue','','tiny')}${button(queueHistory?'封存已選歷史':'取消已選歌曲','deleteSelectedQueue','','tiny danger')}</details>${queueHistory?'':hostPre.html()}</div>${queueRows(state.queue.filter(q=>queueHistory?!['pending','waiting'].includes(q.status):['pending','waiting'].includes(q.status)),true,true,queueHistory)}<footer class="queue-summary">${(()=>{const totals=currentAccounting();if(!totals)return blank('帳務摘要尚未確認');return `<div class="queue-totals">收到新歌 ${totals.received} 首 ｜ 存歌 ${totals.stored} 首 ｜ 已唱 ${totals.sung} 首</div>`;})()}<small>歌曲 ${state.songs.length} · 玩家 ${state.players.length} · 冠歌 ${state.crowns.length}</small></footer><nav class="queue-shortcuts" aria-label="快速入口">${button('隱藏管理','hideMgrOpen','','tiny qs-btn')}${button('新增存歌','addLedger','','tiny qs-btn')}${button('待練區','adminTab','practice','tiny qs-btn')}${button('圖片歌單','songPosterAll','','tiny qs-btn')}<button type="button" class="tiny qs-btn" data-notice-send>📣 發通知</button>${funQueueHtml(funOptions())}${button('設定','adminTab','settings','tiny qs-btn')}</nav>`;
 
  if(tab==='songs')body=songVisibilityFilter==='confirm'?songStatusToolbar()+songConfirmHtml():songToolbar(true)+songStatusToolbar()+`<details class="tag-management" id="tag-management"><summary>管理本主播標籤</summary><div class="chips">${state.settings.tags.map(t=>button(h(t)+' ×','deleteTag',t)).join('')}${button('＋標籤','addTag')}</div></details><div id="song-batch-bar">${songBatchBar()}</div><div id="song-list">${adminSongList()}</div>`;
  if(tab==='players'){if(selectedPlayer)body=button('← 玩家列表','backPlayers')+playerTabs(selectedPlayer,true);else body='<div id="player-management">'+playerManagementPanel()+'</div>';}

@@ -43,9 +43,9 @@ import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {mergeSheet} from './host-checkin.js?v=1.01-SHARE.108';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
-import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.9';
-import {createLive} from './host-live.js?v=1.1-PRE.9';
-import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.104';
+import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.10';
+import {createLive} from './host-live.js?v=1.1-PRE.10';
+import {createAlerts, partyHere} from './host-alerts.js?v=1.1-PRE.10';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -197,7 +197,7 @@ function refreshNow(force) { if (busyReq && Date.now() - reqAt > 4e3) dropReq();
 // 後台說有變（1.1-PRE）：馬上抓。放在後面不抓（切回來會抓）；自己按的那一下已經抓過就不再抓；連續好幾筆時 1 秒抓一次
 let liveAt = 0, liveT = 0;
 const live = createLive({url: ENDPOINT, key: PUBLISHABLE_KEY, onEvent() {
-  const at = Date.now(); if (document.hidden || selHour != null) return;
+  const at = Date.now(); if (document.hidden && (EMBED || pushOnNow()) || selHour != null) return; // 放在後面：有推播就等推播來叫；沒有推播的這台要自己馬上抓，才響得出來
   liveAt = at; if (!liveT) liveT = setTimeout(() => { liveT = 0; if (reqAt <= liveAt) refreshNow(); }, Math.max(200, reqAt + 1e3 - at));
 }, onState: up => { if (!up && board && !document.hidden) nextAt = Math.min(nextAt, Date.now() + 15e3); }});
 async function load(force) {
@@ -374,18 +374,23 @@ function row(id, kind) {
 }
 // 沒排在這檔、可是這小時有收到歌的 PA Party 主播：問主持一聲（可能是主持忘了排、可能是未排檔、也可能是歌手補以前的，看不出來，所以不自動加）
 // 按「不是這檔的」就收起來，那位這小時又多了歌才會再問
+const outSaid = id => { const o = store.get('out-say', null), t = talkOf(id).at(-1); return !!t && (sayRow === id || t.from === 'singer' && (!o || o[id] !== t.id)); }; // 1.1-PRE.10 沒排在這檔的歌手傳話來：也要看得到、能回；回完收起來就不佔位子
 const outSeen = () => { const o = store.get('out-no', null); return o && o.hr === curH() + view() ? o.n : {}; };
 function outNow() {
   if (!canEdit() || !board?.mine || (board.hourStart && Date.parse(board.hourStart) !== curH())) return []; // 剛跨整點、新的還沒抓到：先不問
   const has = new Set([...lineup(), ...(board.mine.unassigned || []), hostId()]), no = outSeen();
-  return (board.streamers || []).filter(s => !has.has(s.id) && (preAsks(s.id).length || Number(s.live) - preOpen(s.id, 'live').length > (no[s.id] || 0))); // 主持自己先記、還沒登記的不算收到歌
+  return (board.streamers || []).filter(s => !has.has(s.id) && (preAsks(s.id).length || outSaid(s.id) || Number(s.live) - preOpen(s.id, 'live').length > (no[s.id] || 0))); // 主持自己先記、還沒登記的不算收到歌
 }
 function outHtml() {
   return outNow().map(s => {
+    const talk = outSaid(s.id), say = talk ? talkOf(s.id).at(-1) : null, box = talk ? ' data-rowbox="' + h('out' + s.id) + '"' : '', songs = Number(s.live) - preOpen(s.id, 'live').length > (outSeen()[s.id] || 0);
+    const line = say ? '<span class="out-say"><b>' + h(s.name) + '</b>不在這檔麥序' + (sayRow === s.id ? '' : '：<button type="button" class="pre-say" data-say-open="' + h(s.id) + '">💬 ' + (say.from === 'singer' ? '' : '你：') + h(say.text) + '</button>') + '</span>' : '';
+    const talkB = say ? '<button type="button" class="hc-b" data-say-open="' + h(s.id) + '">' + (sayRow === s.id ? '收起' : '回一句') + '</button>' : '', inner = say && sayRow === s.id ? sayBox(s.id) : '';
     const late = preAsks(s.id); // 上一檔先記、過了整點才登記的：先問是不是那首，回答「是」就算回上一檔，不用加到麥序
-    if (late.length) return '<div class="hc-out">' + late.map(askHtml).join('') + '</div>';
+    if (late.length) return '<div class="hc-out"' + box + '>' + late.map(askHtml).join('') + line + (talkB ? '<span class="bt">' + talkB + '</span>' : '') + inner + '</div>';
+    if (say && !songs) return '<div class="hc-out"' + box + '>' + line + '<span class="bt">' + talkB + '<button type="button" class="hc-b g" data-out-on="' + h(s.id) + '">加到麥序</button>' + (sayRow === s.id ? '' : '<button type="button" class="hc-b g" data-out-hush="' + h(s.id) + '">知道了</button>') + '</span>' + inner + '</div>';
     const last = (s.rows || []).filter(r => r.kind === 'live' && !r.gone).pop();
-    return '<div class="hc-out"><span><b>' + h(s.name) + '</b>' + (last ? ' ' + h(last.t) : '') + (last?.stored ? ' 登記了 ' : ' 收到 ') + Number(s.live) + ' 首，不在這檔麥序</span><span class="bt"><button type="button" class="hc-b" data-out-on="' + h(s.id) + '">加到麥序</button><button type="button" class="hc-b g" data-out-add="' + h(s.id) + '">加進未排檔</button><button type="button" class="hc-b g" data-out-no="' + h(s.id) + '">不是這檔的</button></span></div>';
+    return '<div class="hc-out"' + box + '><span><b>' + h(s.name) + '</b>' + (last ? ' ' + h(last.t) : '') + (last?.stored ? ' 登記了 ' : ' 收到 ') + Number(s.live) + ' 首，不在這檔麥序' + (say && sayRow !== s.id ? '，💬 ' + h(say.text) : '') + '</span><span class="bt">' + talkB + '<button type="button" class="hc-b" data-out-on="' + h(s.id) + '">加到麥序</button><button type="button" class="hc-b g" data-out-add="' + h(s.id) + '">加進未排檔</button><button type="button" class="hc-b g" data-out-no="' + h(s.id) + '">不是這檔的</button></span>' + inner + '</div>';
   }).join('');
 }
 // ---------- 先記的（1.1-PRE.2）：主持和歌手看到的是同一筆 ----------
@@ -496,7 +501,7 @@ async function fillGo(id) { const r = refOf(id), [whom, song] = ['whom', 'song']
 let talkSeen = null, askSeen = null;
 function trackTalk() {
   const all = Object.entries(board.talk || {}).flatMap(([id, l]) => l.filter(x => x.from === 'singer').map(x => ({...x, sid: id})));
-  if (talkSeen) for (const x of all) if (!talkSeen.has(x.id) && !(x.sid === sayRow && !document.hidden)) alerts.popup('💬 ' + nameOf(x.sid) + (x.ref ? '問「' + markWords(x.ref, hm) + '」：' : '：') + x.text, hm(x.at), 'talk:' + x.sid + ':' + x.id);
+  if (talkSeen) alerts.say(all.filter(x => !talkSeen.has(x.id)).map(x => ({id: x.id, title: '💬 ' + nameOf(x.sid) + (x.ref ? '問「' + markWords(x.ref, hm) + '」：' : '：') + x.text, body: hm(x.at), tag: 'talk:' + x.sid + ':' + x.id, open: x.sid === sayRow && !document.hidden})));
   talkSeen = new Set(all.map(x => x.id)); readSay();
 }
 
@@ -1423,6 +1428,7 @@ document.addEventListener('click', async e => {
     if (await act({act: on ? 'lineup' : 'unassigned', ids})) toast('已把「' + nameOf(id) + '」' + (on ? '加到麥序' + (ids.length > 6 ? '，現在有 ' + ids.length + ' 位' : '') : '加進未排檔'));
     return;
   }
+  if ((el = q('[data-out-hush],[data-out-no]'))) { const id = el.dataset.outHush || el.dataset.outNo, t = talkOf(id).findLast(x => x.from === 'singer'); if (t) { store.set('out-say', {...store.get('out-say', null), [id]: t.id}); if (sayRow === id) { sayRow = ''; sayRef = ''; } } if (el.dataset.outHush) return render(); }
   if ((el = q('[data-out-no]'))) { const s = autoOf(el.dataset.outNo); if (s) store.set('out-no', {hr: curH() + view(), n: {...outSeen(), [s.id]: Number(s.live) || 0}}); return render(); }
   if (q('[data-un-toggle]')) { showUn = !showUn; store.set('show-un', showUn); return render(); }
   if (q('[data-more-toggle]')) { showMore = !showMore; return render(); }
@@ -1654,7 +1660,10 @@ try { navigator.serviceWorker?.addEventListener('message', e => {
   if (EMBED || bubblePaused) { if (!bubblePaused) refreshNow(true); reply(false); return; }
   // 12.28-SHARE.105 沒在用（背景、或視窗沒在前面被點著）也算背景
   // 12.28-SHARE.104 看板在背景：不自己響、跟推播說沒響，系統推播就帶聲音（背景的聲音常常出不來）
-  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '', document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())).then(reply, () => reply(false));
+  const away = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+  // 1.1-PRE.10 歌手傳話：每一句自己算一件事，跟看板自己抓到的是同一句就不再響
+  if (d.say) { alerts.sayPush({id: d.say, title: d.title + '：' + d.body, tag: 'talk:' + d.sid + ':' + d.say, open: d.sid === sayRow && !document.hidden}, away).then(reply, () => reply(false)); refreshNow(true); return; }
+  alerts.fromPush(d.kind, d.title, d.body, d.id, d.name || '', away).then(reply, () => reply(false));
   refreshNow(true);
 }); } catch {}
 // 12.28 按數字、按鈕：短短一聲，讓主持知道有按到（自己輸入的不跳通知）
