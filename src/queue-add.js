@@ -30,19 +30,19 @@ export function queueAddNotes(item,{queue=[],crown=null,playerName=id=>id,now=Da
  return notes;
 }
 // 清單的「樣子」：這串沒變就不用重畫整列。備註、時間不算在內，打字的時候那一格才不會被換掉。
-export const queueAddShape=(rows,{opened=null,solo=true,song=()=>null}={})=>JSON.stringify([solo,opened,rows.map(r=>{const item=song(r.songId);return [r.key,r.playerId,r.kind,r.pairSongId,r.selfProvided,r.completed,item?.title,item?.creditCost];})]);
+export const queueAddShape=(rows,{opened=null,solo=true,song=()=>null,ask=()=>''}={})=>JSON.stringify([solo,opened,rows.map(r=>{const item=song(r.songId);return [r.key,ask(r),r.playerId,r.kind,r.pairSongId,r.selfProvided,r.completed,item?.title,item?.creditCost];})]);
 export function createQueueAdd(deps){
- const {document,h,button,modal,toast,select,playerOptions,songOptions,songLabel,artistLabel=s=>s.artist,song,playerName,playerIds=()=>'',fateTags,pick=()=>null,queue=()=>[],tagsOf=()=>[],venue,credits,quote,crown,clock,isoInput,send,loves,lovesPanel,prefetch=()=>{}}=deps;
+ const {document,h,button,modal,toast,select,playerOptions,songOptions,songLabel,artistLabel=s=>s.artist,song,playerName,playerIds=()=>'',fateTags,pick=()=>null,queue=()=>[],tagsOf=()=>[],venue,credits,quote,crown,clock,isoInput,send,loves,lovesPanel,prefetch=()=>{},pre=null}=deps;
  const $=x=>document.querySelector(x);
  const window=document.defaultView||globalThis,sound=createDiceSound({window});
  let view=null,seq=0;
  const active=()=>view&&view.form&&view.form===$('#modal-form')&&$('#dialog')?.open;
  const kinds=[['saved','提歌'],['live','現點']];
  const text=units;
- function open({songId='',draft=null}={}){
-  prefetch();
+ function open({songId='',draft=null,mark=null}={}){
+  prefetch();pre?.load?.();
   const v=venue();
-  view={rows:(draft?.rows||[]).slice(0,QUEUE_ADD_MAX).map(r=>({...r,key:++seq})),playerId:draft?.playerId||'',venue:['shengma','radio'].includes(draft?.venue)?draft.venue:v.current,opened:null,form:null,sheet:false,scroll:0,loveError:'',draw:null,face:1,hold:0};
+  view={rows:(draft?.rows||[]).slice(0,QUEUE_ADD_MAX).map(r=>({...r,key:++seq})),playerId:draft?.playerId||'',venue:['shengma','radio'].includes(draft?.venue)?draft.venue:v.current,opened:null,form:null,sheet:false,scroll:0,loveError:'',draw:null,face:1,hold:0,mark:mark||draft?.mark||null};
   modal('新增待播','<div class="qa" id="qa-main"><div class="qa-box"><div class="qa-find'+(v.radio?' is-wide':'')+'">'+select('playerId','玩家',playerOptions(),view.playerId)+'<button type="button" class="qa-who" id="qa-who" data-qa="next" hidden></button>'
    +select('songId','歌曲',songOptions(),'')+button(diceHtml(),'proxyDraw','','qd-btn','title="抽一首" aria-label="抽一首，會自動算自帶"')+'</div>'
    +'<div class="qd-card" id="qa-draw" aria-live="polite" hidden></div><div class="qa-favs" id="qa-top"></div>'
@@ -50,7 +50,7 @@ export function createQueueAdd(deps){
    +'<div id="proxy-fate-category" class="proxy-draw-tags qa-tags" hidden><div class="chips">'+fateTags().map(t=>'<label><input type="checkbox" data-proxy-draw-tag value="'+h('tag:'+t)+'"> '+h(t)+'</label>').join('')+'</div><small>沒選＝全部都抽；多選要同時符合。</small></div></div>'
    +'<div class="qa-list" id="qa-cart"></div></div>'
    +'<div class="qa-sheet" id="qa-sheet" hidden><div class="qa-sheet-head"><button type="button" class="qa-ghost" data-qa="back">‹ 返回</button><h3 id="qa-sheet-title"></h3></div><div id="qa-loves"></div></div>',submit,'送出待播');
-  view.form=$('#modal-form');view.form.classList.add('qa-form','pa-slim');view.form.dataset.queueAdd='1';
+  view.form=$('#modal-form');view.form.classList.add('qa-form','pa-slim');if(view.mark&&pre)view.form.querySelector('#qa-main').insertAdjacentHTML('afterbegin','<p class="ps-from">'+pre.fromHtml(view.mark)+'</p>');view.form.dataset.queueAdd='1';
   for(const box of view.form.querySelectorAll('.entity-picker')){box.querySelector('label').classList.add('qa-label');const input=box.querySelector('[data-entity-query]');input.required=false;input.placeholder=box.dataset.entityKind==='playerId'?'玩家名稱或 ID':'歌名或歌手';}
   // 錯誤訊息固定在按鈕上方：清單再長、捲到哪裡，都看得到為什麼沒加進去。
   const error=$('#dialog-error'),foot=view.form.querySelector('.dialog-actions');if(error)foot?.before(error);
@@ -70,7 +70,7 @@ export function createQueueAdd(deps){
   const item=song(songId);if(!item)return false;
   if(view.rows.length>=QUEUE_ADD_MAX){toast('一次最多 '+QUEUE_ADD_MAX+' 首，先送出再加');return false;}
   if(has(songId)){toast('《'+item.title+'》已經在下面了');return false;}
-  const last=view.rows.at(-1),row={key:++seq,songId,playerId:view.playerId,kind:last?.kind||'saved',pairSongId:'',selfProvided:draw,source:draw?'proxy_draw':'',at:'',note:'',completed:false};
+  const last=view.rows.at(-1),row={key:++seq,songId,playerId:view.playerId,kind:last?.kind||(view.mark?.kind==='live'?'live':'saved'),pairSongId:'',selfProvided:draw,source:draw?'proxy_draw':'',at:'',note:'',completed:false};
   view.rows=queueAddInsert(view.rows,row);if(view.draw?.songId===songId)view.draw=null;clearError();return true;
  }
  function toggle(songId,playerId=view?.playerId){
@@ -117,12 +117,18 @@ export function createQueueAdd(deps){
  const badges=(row,s)=>chips([...notesOf(s.item),...(row.source==='proxy_draw'?[['dice','🎲 骰到的']]:[]),...(row.at?[['time',row.at.slice(5,16).replace('T',' ').replace('-','/')]]:[]),...(row.note?[['note',row.note]]:[])]);
  const isHalf=item=>queueAddUnits(item)===0.5,unpaired=(row,s)=>isHalf(s.item)&&!row.pairSongId&&!!row.playerId;
  const subHtml=(row,s)=>(s.problem&&!unpaired(row,s)?'<em>'+h(s.problem)+'</em>':'')+badges(row,s);
- function rowHtml(row,s){
+ // 主持先記過、還沒登記的（1.1-PRE）：每一首各問一筆，前一首說了「同一首」的那筆就不再拿來問。從某一筆點進來的，第一首就是那一筆，不用問
+ function askFor(){
+  const out=new Map(),taken=new Set();if(!pre)return out;
+  view.rows.forEach((row,i)=>{if(!i&&view.mark){taken.add(view.mark.id);return;}const a=pre.ask(row,taken);if(!a)return;out.set(row.key,a);if(row.prePick&&row.preId!==a.near.id)row.prePick='';if(row.prePick!=='other')taken.add(a.near.id);});return out;
+ }
+ function rowHtml(row,s,ask){
   const half=isHalf(s.item),open=view.opened===row.key,sub=subHtml(row,s),[fresh,since]=freshness(row);
   const pairs=half?[['','請選：唱兩次或搭配半首'],...((s.item.shortMode||'repeat')!=='pair'?[[row.songId,'本首唱兩次（1 首）']]:[]),...(s.item.pairSongIds||[]).map(song).filter(Boolean).map(x=>[x.songId,'搭配：'+songLabel(x)])]:[];
   const tick=(field,name,hint)=>'<label class="qa-tick" title="'+hint+'"><input type="checkbox" data-qa-field="'+field+'" aria-label="'+hint+'"'+(row[field]?' checked':'')+'><span>'+name+'</span></label>';
   return '<article class="qa-row'+(open?' is-open':'')+(s.problem?' has-problem':'')+fresh+'" data-key="'+row.key+'"'+since+'><div class="qa-main"><b>'+h(s.item?.title||'歌曲已更新')+'</b><small class="qa-sub">'+sub+'</small></div>'
    +'<div class="qa-tools">'+tick('completed','補登','已經唱完，只是補登')+tick('selfProvided','自帶','自帶的歌：不列入熱門和常聽，一樣算額度')+'<div class="qa-seg" role="group" aria-label="使用方式">'+kinds.map(([id,name])=>'<button type="button" data-qa="kind" data-kind="'+id+'" aria-pressed="'+(row.kind===id)+'">'+name+'</button>').join('')+'</div><button type="button" class="qa-ghost qa-when'+(row.at||row.note?' is-set':'')+'" data-qa="more" aria-expanded="'+open+'">時間備註</button><button type="button" class="qa-ic" data-qa="drop" aria-label="移除" title="移除">✕</button></div>'
+   +(ask?pre.askHtml(ask,s.item?.title||'',row.prePick||''):'')
    +(half?'<label class="qa-half'+(unpaired(row,s)?' is-todo':'')+'">怎麼唱<select data-qa-field="pairSongId">'+pairs.map(([id,name])=>'<option value="'+h(id)+'"'+(id===row.pairSongId?' selected':'')+'>'+h(name)+'</option>').join('')+'</select></label>':'')
    +(open?'<div class="qa-opts"><label>備註<input type="text" maxlength="1000" data-qa-field="note" value="'+h(row.note)+'" autocomplete="off" placeholder="直接打字"></label><label>時間<input type="datetime-local" data-qa-field="at" value="'+h(row.at)+'"></label>'
     +'<small class="muted">時間不填就是現在；補登的歌算在那個小時。</small></div>':'')+'</article>';
@@ -186,9 +192,9 @@ export function createQueueAdd(deps){
  function paintCart(){
   const box=$('#qa-cart');if(!box)return;const used=new Map(),n=view.rows.length,states=view.rows.map(row=>rowState(row,used)),solo=view.rows.every(r=>r.playerId===view.playerId);let last=null,html='';
   // 清單沒變就只更新小字：重畫會把正在打的備註整格換掉，點下去就打不了字。
-  const shape=queueAddShape(view.rows,{opened:view.opened,solo,song});if(box.dataset.shape===shape&&box.childElementCount){paintSubs();paintGo();return;}
+  const asks=askFor(),shape=queueAddShape(view.rows,{opened:view.opened,solo,song,ask:r=>{const a=asks.get(r.key);return a?a.near.id+'|'+(r.prePick||'')+'|'+a.near.song+'|'+a.near.whom:'';}});if(box.dataset.shape===shape&&box.childElementCount){paintSubs();paintGo();return;}
   const typing=typingAt();box.dataset.shape=shape;
-  view.rows.forEach((row,i)=>{if(!solo&&row.playerId!==last){last=row.playerId;const name=row.playerId?playerName(row.playerId):'還沒選玩家';html+='<div class="qa-group" data-player="'+h(row.playerId)+'"><b>'+h(name)+'</b><small></small></div>';}html+=rowHtml(row,states[i]);});
+  view.rows.forEach((row,i)=>{if(!solo&&row.playerId!==last){last=row.playerId;const name=row.playerId?playerName(row.playerId):'還沒選玩家';html+='<div class="qa-group" data-player="'+h(row.playerId)+'"><b>'+h(name)+'</b><small></small></div>';}html+=rowHtml(row,states[i],asks.get(row.key));});
   box.hidden=!n;box.innerHTML=html;typing?.();
   paintSpend(used);
   paintGo();
@@ -234,6 +240,7 @@ export function createQueueAdd(deps){
   if(['drop','kind'].includes(act))clearError();
   if(act==='drop'){view.rows=view.rows.filter(r=>r!==row);if(view.opened===row.key)view.opened=null;}
   else if(act==='kind')row.kind=b.dataset.kind;
+  else if(act==='pre'){row.prePick=row.prePick===b.dataset.v?'':b.dataset.v;row.preId=b.dataset.id;clearError();}
   else if(act==='more'){view.opened=view.opened===row.key?null:row.key;paint();if(view.opened)startNote(row.key);return;}
   paint();
  }
@@ -260,10 +267,13 @@ export function createQueueAdd(deps){
  async function submit(){
   if(!view.rows.length){const drawn=view.draw&&!view.draw.rolling&&song(view.draw.songId);throw Error(drawn?'抽到的《'+drawn.title+'》還沒加入，要的話先按「加入」':'先選玩家，再選歌按「加入」');}
   const used=new Map();for(const [i,row] of view.rows.entries()){const s=rowState(row,used);if(s.problem&&!/^存歌不夠/.test(s.problem)){throw Error((view.rows.length>1?'第 '+(i+1)+' 首':'')+'《'+(s.item?.title||'')+'》：'+s.problem);}}
-  const rows=view.rows.map(row=>queueAddPayload(row,{venue:venue().radio?view.venue:'',isoInput}));
-  await send(rows);if(rows.length>1)toast('已加入 '+rows.length+' 首待播');
+  const asks=askFor(),links=view.rows.map((row,i)=>!i&&view.mark?{bind:view.mark}:asks.has(row.key)?{...asks.get(row.key),pick:row.prePick||''}:null);
+  for(const [i,a] of links.entries())if(a?.old&&!a.pick)throw Error('《'+(song(view.rows[i].songId)?.title||'')+'》：先選是不是主持先記的那首');
+  const rows=view.rows.map((row,i)=>queueAddPayload({...row,at:row.at||pre?.backfill?.(row,links[i])||''},{venue:venue().radio?view.venue:'',isoInput}));
+  const before=new Set(queue().map(q=>q?.id));await send(rows);if(rows.length>1)toast('已加入 '+rows.length+' 首待播');
+  if(links.some(Boolean))void pre.link(rows,links,before);
  }
  // 「歌本沒有？新增」會借用同一個視窗，先把目前清單記下來，存好新歌再接回來。
- const draft=()=>active()?{playerId:view.playerId,venue:view.venue,rows:view.rows.map(({key,...row})=>row)}:null;
- return {open,draft,roll,has:(songId,playerId)=>!!active()&&has(songId,playerId),toggle,refresh:playerId=>{if(active()&&playerId===view.playerId){paintTop();}},get rows(){return view?.rows||[];}};
+ const draft=()=>active()?{mark:view.mark,playerId:view.playerId,venue:view.venue,rows:view.rows.map(({key,...row})=>row)}:null;
+ return {open,draft,roll,recheck:()=>{if(active())paint();},has:(songId,playerId)=>!!active()&&has(songId,playerId),toggle,refresh:playerId=>{if(active()&&playerId===view.playerId){paintTop();}},get rows(){return view?.rows||[];}};
 }

@@ -18,6 +18,8 @@ export function notificationTargetView(value){
  const target=validateNotificationTarget(value);if(!target)return null;
  // 12.28-SNOW.9 雪人被砸掉的通知：打開堆雪
  if(String(target.entityId||'').startsWith('snow:'))return 'snow';
+ // 1.1-PRE 主持先記的提醒、傳話：打開待播頁，那一筆就在上面
+ if(String(target.entityId||'').startsWith('pre:'))return 'pre';
  if(['live','saved','cancel','ready','call','accepted','completed','status'].includes(target.entityType))return 'queue';
  if(target.entityType==='credit')return 'credit';
  if(target.entityType==='wish')return 'wish';

@@ -4,7 +4,7 @@
 // 省流量：平常完全不抓；按開阿碧時抓一次人數（55 秒內不重抓），打開頭像時每分鐘更新，關掉就停。
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ACT = {open:'打開看板', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
+const ACT = {open:'打開看板', pre:'先記一首', preDel:'拿掉先記的', preFill:'補先記的', say:'跟歌手說話', pad:'改記事本', lineup:'調麥序', unassigned:'改未排檔', pull:'提歌', live:'現點', gold:'金牌', goldAnswer:'回覆金牌', busy:'改忙碌', note:'寫備注', shortcuts:'改快捷', tasks:'改任務', checkin:'改打卡表', template:'改模板', handover:'寫交接處', revenue:'填收益', schedule:'匯入班表', swapHost:'接班', addHost:'新增主持', addExt:'新增主播', askNew:'找新人'};
 const PAGE = {home:'首頁', book:'歌本', 'common-book':'共同歌本', center:'玩家中心', gallery:'卡片牆', queue:'待播', admin:'後台'};
 const hm = t => new Date(Date.parse(t) + 8 * 3600e3).toISOString().slice(11, 16);
 const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60e3); return m <= 0 ? '剛剛' : m < 60 ? m + ' 分鐘前' : hm(t); };

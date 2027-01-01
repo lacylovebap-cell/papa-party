@@ -1,3 +1,5 @@
+// 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
+//   不加新面板：都在麥序那一位歌手底下；名字旁邊小訊息圖示可以直接傳一句（算法在 host-pre.js）
 // 1.01-SHARE.108 打卡表自己打的字會留著（以前全麥、現點一變就整張換回自動的）；主持自己按金牌只問一次；
 //   沒排在這檔的主播收到歌，看板會問要加到麥序、加進未排檔，還是不是這檔的
 // 1.01-SHARE.107 現點自己打數字改得動了（以前後台一次只收加 1 或減 1，打 13→3 只會變 12 又跳回來）；「手殘誤按」直接帶出改數字的小框；
@@ -41,6 +43,8 @@ import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
 import {mergeSheet} from './host-checkin.js?v=1.01-SHARE.108';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
+import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.9';
+import {createLive} from './host-live.js?v=1.1-PRE.9';
 import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.104';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -190,6 +194,12 @@ let reqNo = 0, reqAt = 0, reqCtl = null, gotAt = 0, fails = 0, again = false, sl
 function dropReq() { if (!busyReq) return; reqNo++; busyReq = false; reqCtl?.abort(); }
 // 馬上抓最新的：剛送出的等它，超過 4 秒還沒回來的就放掉重抓
 function refreshNow(force) { if (busyReq && Date.now() - reqAt > 4e3) dropReq(); if (!busyReq) load(force); }
+// 後台說有變（1.1-PRE）：馬上抓。放在後面不抓（切回來會抓）；自己按的那一下已經抓過就不再抓；連續好幾筆時 1 秒抓一次
+let liveAt = 0, liveT = 0;
+const live = createLive({url: ENDPOINT, key: PUBLISHABLE_KEY, onEvent() {
+  const at = Date.now(); if (document.hidden || selHour != null) return;
+  liveAt = at; if (!liveT) liveT = setTimeout(() => { liveT = 0; if (reqAt <= liveAt) refreshNow(); }, Math.max(200, reqAt + 1e3 - at));
+}, onState: up => { if (!up && board && !document.hidden) nextAt = Math.min(nextAt, Date.now() + 15e3); }});
 async function load(force) {
   if (demo) { render(); return; }
   if (busyReq) { if (force) again = true; return; } // 剛好有一次在抓：抓完再抓一次，才不會停在按下去之前的樣子
@@ -208,8 +218,8 @@ async function load(force) {
     }
     frozenInfo = d.closed ? d : null;
     if (!d.same) { board = d; version = d.v || ''; }
-    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 180e3 : 15e3); // 休息中每分鐘；放在後面 3 分鐘（切回來會馬上抓，見 wake）
-    slowed = !d.closed && document.hidden;
+    nextAt = d.closed ? (d.opensAt ? Date.parse(d.opensAt) + 5e3 : Infinity) : Date.now() + (resting ? 60e3 : document.hidden ? 180e3 : live.up ? 60e3 : 15e3); // 有接上「馬上看到」就每分鐘對一次就好；休息中每分鐘；放在後面 3 分鐘（切回來會馬上抓，見 wake）
+    slowed = !d.closed && document.hidden; live.to(d.closed || bubblePaused ? '' : d.live ?? board?.live ?? '');
     if (!d.closed && frozen) { frozen = null; selHour = null; version = ''; setTimeout(() => load(true), 0); }
     if (host && board && !board.hosts.includes(host)) { host = ''; store.set('host', ''); }
     if (host && board?.mine && board.mine.host !== view()) { version = ''; setTimeout(() => load(true), 0); } // 換成當班主持的資料
@@ -336,24 +346,27 @@ function lineup() {
 function row(id, kind) {
   const m = hourly(id), a = autoOf(id), auto = isAuto(id), live = liveOf(id);
   const [label, cls] = auto ? (STATUS[a?.status] || ['—', 'pause']) : (m.busy ? ['忙碌', 'busy'] : ['標忙碌', 'none']);
+  const preL = auto ? preOpen(id, 'live') : [], preP = auto ? preOpen(id, 'pull') : [];
   const pulls = auto ? Math.min(LIMIT, Math.ceil(Number(a?.pulled) || 0)) : m.pulls, full = pulls >= LIMIT;
-  const dots = Array.from({length: LIMIT}, (_, i) => '<i class="' + (i < pulls ? 'on' : '') + '"' + (auto ? '' : ' data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '" role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + '"') + '></i>').join('');
+  const dots = Array.from({length: LIMIT}, (_, i) => { const pre = i < pulls && i >= pulls - preP.length;
+    return '<i class="' + (i < pulls ? 'on' : '') + (pre ? ' pre' : '') + '" ' + (auto ? 'data-pre-pull="' + h(id) + '" data-was="' + (pre ? 'pre' : i < pulls ? 'auto' : '') + '"' : 'data-pull="' + h(id) + '" data-n="' + (i < pulls ? i : i + 1) + '"') + ' role="button" tabindex="0" aria-label="提歌 ' + (i + 1) + (pre ? '，先記的' : '') + '"></i>'; }).join('');
   // 點數字 +1、長按 −1、點「現點 ✎」自己輸入
-  const liveCell = auto ? '<span class="cnt lv"><span class="lbl ro">現點</span><b class="tapn ro">' + live + '</b></span>'
-    : '<span class="cnt lv"><button type="button" class="lbl" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">現點 ✎</button><button type="button" class="tapn" data-tap="' + h(id) + '" aria-label="現點 ' + live + '，點一下加一，長按減一">' + live + '</button></span>';
+  const liveCell = '<span class="cnt lv"><button type="button" class="lbl" data-num="live" data-id="' + h(id) + '" aria-label="直接輸入現點">現點 ✎</button><button type="button" class="tapn' + (preL.length ? ' pre' : '') + '" data-tap="' + h(id) + '" aria-label="現點 ' + live + '，點一下加一，長按減一">' + live + '</button></span>';
   const goldCell = '<span class="gold"><button type="button" data-gold="' + h(id) + '" data-d="1" title="金牌 +1' + (auto ? '' : '（現點 +10）') + '">🥇' + (m.gold ? m.gold : '＋') + '</button></span>';
   const isOpen = openRow === kind + id;
   const showCells = kind === 'on' || kind === 'me';
   const statusCell = showCells ? (auto ? '<span class="d ' + cls + '">' + h(label) + '</span>' : '<button type="button" class="d ' + cls + '" data-busy="' + h(id) + '">' + h(label) + '</button>') : '<span></span>';
   const pullCell = showCells ? '<span class="dots' + (full ? ' full' : '') + '">' + dots + '</span>' : '<span></span>';
   const rmX = kind !== 'me' ? '<button type="button" class="rm-x" data-rm-ask="' + h(kind + id) + '" aria-label="移出這小時">✕</button>' : '<span class="rm-x none"></span>';
-  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '>' + rmX + '<b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>') + '</b>' +
+  let html = '<div class="r' + (isOpen ? ' open' : '') + '" data-rowbox="' + h(kind + id) + '"' + (kind === 'on' ? ' data-drag="' + h(id) + '"' : '') + '>' + rmX + '<b data-row="' + h(kind + id) + '" role="button" tabindex="0">' + (auto && kind !== 'me' ? '<span>' + h(nameOf(id)) + '</span>' + sayIcon(id) : h(nameOf(id)) + (auto ? '' : '<em class="mdot" title="手動"></em>')) + '</b>' +
     statusCell + pullCell + liveCell + goldCell + '<span class="caret" data-row="' + h(kind + id) + '">' + (isOpen ? '▴' : '▾') + '</span>';
+  if (auto) html += preLines(id, preL, preP, isOpen) + (sayRow === id ? sayBox(id) : '');
   if (m.note && !isOpen) html += '<span class="sub">📝 ' + h(m.note) + '</span>';
   if (isOpen) {
-    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.carried ? ' (跨檔)' : '') + (r.done ? ' ✅' : '')).join('<br>') : '';
+    const songs = auto ? (a?.rows || []).filter(r => !r.gone).map(r => '<span>' + h(r.t) + ' ' + h(r.who) + ' ' + (r.kind === 'saved' ? '提' : r.stored ? '存' : '點') + h(String(r.songs || '').replace(/^存歌 /, '')) + (r.carried ? ' (跨檔)' : '') + (r.done ? ' ✅' : '') + '</span>').join('<br>') : '';
     html += '<div class="det">' + (songs ? '<p>' + songs + '</p>' : '') +
-      '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '現點由系統算' : '一個金牌＝現點 +10') + '</small></p>' +
+      (auto ? preDetail(id, preL, preP) : '') +
+      '<p class="gold-row">金牌 <button type="button" class="hc-b g" data-gold="' + h(id) + '" data-d="-1">🥇 −1</button> <button type="button" class="hc-b" data-gold="' + h(id) + '" data-d="1">🥇 +1</button> <small>' + (auto ? '金牌只記面數' : '一個金牌＝現點 +10') + '</small></p>' +
       '<input class="note" data-note="' + h(id) + '" maxlength="120" placeholder="備注（例如：22 點下麥 10 分鐘）" value="' + h(m.note) + '">' +
       (kind !== 'me' ? '<button type="button" class="hc-link" data-rm-ask="' + h(kind + id) + '">✕ 從' + (kind === 'un' ? '未排檔' : '這檔') + '移除</button>' : '') + '</div>';
   }
@@ -365,14 +378,128 @@ const outSeen = () => { const o = store.get('out-no', null); return o && o.hr ==
 function outNow() {
   if (!canEdit() || !board?.mine || (board.hourStart && Date.parse(board.hourStart) !== curH())) return []; // 剛跨整點、新的還沒抓到：先不問
   const has = new Set([...lineup(), ...(board.mine.unassigned || []), hostId()]), no = outSeen();
-  return (board.streamers || []).filter(s => !has.has(s.id) && Number(s.live) > (no[s.id] || 0));
+  return (board.streamers || []).filter(s => !has.has(s.id) && (preAsks(s.id).length || Number(s.live) - preOpen(s.id, 'live').length > (no[s.id] || 0))); // 主持自己先記、還沒登記的不算收到歌
 }
 function outHtml() {
   return outNow().map(s => {
+    const late = preAsks(s.id); // 上一檔先記、過了整點才登記的：先問是不是那首，回答「是」就算回上一檔，不用加到麥序
+    if (late.length) return '<div class="hc-out">' + late.map(askHtml).join('') + '</div>';
     const last = (s.rows || []).filter(r => r.kind === 'live' && !r.gone).pop();
     return '<div class="hc-out"><span><b>' + h(s.name) + '</b>' + (last ? ' ' + h(last.t) : '') + (last?.stored ? ' 登記了 ' : ' 收到 ') + Number(s.live) + ' 首，不在這檔麥序</span><span class="bt"><button type="button" class="hc-b" data-out-on="' + h(s.id) + '">加到麥序</button><button type="button" class="hc-b g" data-out-add="' + h(s.id) + '">加進未排檔</button><button type="button" class="hc-b g" data-out-no="' + h(s.id) + '">不是這檔的</button></span></div>';
   }).join('');
 }
+// ---------- 先記的（1.1-PRE.2）：主持和歌手看到的是同一筆 ----------
+const preOpen = (id, kind) => (board?.pre?.open || []).filter(x => x.sid === id && x.kind === kind && x.hour === curH() && !x.deny);
+const preAsks = id => (board?.pre?.ask || []).filter(a => a.sid === id);
+const talkOf = id => board?.talk?.[id] || [];
+const btn = (attr, t, g) => '<button type="button" class="pre-b' + (g ? ' g' : '') + '" ' + attr + '>' + t + '</button>';
+// 每一句都看得出是哪一筆：誰、幾點、歌名、誰點的
+const preName = x => x.n > 1 ? x.name + ' ' + hm(x.at) + ' 先記的 ' + x.n + ' 首' + KIND(x.kind) : markWords(x, hm) + (fillWords(x) ? '：' + fillWords(x) : '');
+const recName = r => (r.who ? r.who + (r.kind === 'pull' ? '提的' : '點的') : '') + r.songs;
+const askWords = a => (a.player ? hm(a.t) + ' ' + recName(a) : nameOf(a.sid) + ' ' + hm(a.t) + ' 登記了' + recName(a)) + '，跟' + preName(a) + '是同一首嗎？';
+const pair = a => h(a.ids.join(' ') + '|' + a.to + (a.back ? '|1' : ''));
+const askYes = a => a.back ? '同一首，算回 ' + hh(a.hour) + ' 點' : '同一首，算 ' + a.v + ' 首', askNo = a => a.back ? '不同首，算 ' + hh(a.now) + ' 點' : '不同首，算 ' + (a.v + a.n) + ' 首';
+const askHtml = a => '<span class="sub pre-sub ask"><span>❓ ' + h(askWords(a)) + '</span>' + btn('data-pre-same="' + pair(a) + '"', askYes(a)) + btn('data-pre-other="' + pair({...a, ids: a.all}) + '"', askNo(a), 1) + '</span>';
+// 收起來也看得到的：要問的、歌手說不是的、最後一句話；沒有這些才寫「先記幾首」
+function preLines(id, l, p, open) {
+  const who = h(nameOf(id)), q = preAsks(id), no = (board.pre?.open || []).filter(x => x.sid === id && x.deny && x.hour === curH()), talk = talkOf(id), todo = unanswered(talk, 'singer'), last = talk.at(-1), wait = [...l, ...p];
+  let out = (q.length > 1 ? '<span class="sub pre-sub ask"><span>❓ ' + who + '登記了 ' + q.length + ' 首，都是先記過的嗎？</span>' + btn('data-pre-all="' + h(id) + '"', '都是同一首') + '</span>' : '') + q.map(askHtml).join('') +
+    no.map(x => '<span class="sub pre-sub ask"><span>✋ ' + h(preName(x)) + '，' + who + '說不是，先沒算</span>' + btn('data-pre-del="' + h(x.id) + '"', '拿掉') + btn('data-pre-keep="' + h(x.id) + '"', '還是算', 1) + '</span>').join('');
+  if (wait.length && !open) out += '<span class="sub pre-sub">✋ ' + (wait.length === 1 ? h(preName(wait[0])) : wait.length <= 3 ? '先記的：' + [...wait].sort((a, b) => a.at - b.at).map(x => hm(x.at) + ' ' + KIND(x.kind) + (fillWords(x) ? ' ' + h(fillWords(x)) : '')).join('、') : '先記的：' + [l.length ? '現點 ' + l.length : '', p.length ? '提歌 ' + p.length : ''].filter(Boolean).join('、') + '（' + wait.map(x => hm(x.at)).filter((t, i, a) => a.indexOf(t) === i).join('、') + '）') + '・等' + who + (wait.every(x => x.song) ? '登記' : '補歌名') + (wait.some(x => x.told) ? '・' + hm(Math.max(...wait.map(x => x.told || 0))) + ' 提醒過了' : '') + '</span>';
+  // 上一檔先記了、過了整點還沒登記的：接著主持的人也看得到
+  const old = pastOK() ? [] : (board.pre?.open || []).filter(x => x.sid === id && !x.deny && x.hour === curH() - HOUR);
+  if (old.length) out += '<span class="sub pre-sub">✋ ' + hh(old[0].hour) + ' 點那檔還有 ' + old.length + ' 首沒登記（' + old.map(x => h(x.name) + ' ' + hm(x.at) + ' ' + KIND(x.kind)).join('、') + '）' + (old.some(x => x.told) ? '・提醒過了' : '') + '</span>';
+  const back = pastOK() ? null : (board.pre?.done || []).filter(x => x.sid === id && x.hour < curH() && Date.now() - x.okAt < 600e3).at(-1);
+  if (back && !open) out += '<span class="sub pre-sub ok">✓ ' + h(KIND(back.kind) + back.songs + ' ' + back.who) + '・算回 ' + hh(back.hour) + ' 點那檔</span>';
+  const ok = (board.pre?.done || []).filter(x => x.sid === id && x.hour === curH() && Date.now() - x.okAt < 600e3).sort((a, b) => a.okAt - b.okAt).at(-1); // 剛對上的綠一下，10 分鐘後收掉
+  if (ok && !open) out += '<span class="sub pre-sub ok">✓ ' + hm(ok.at) + ' ' + h(KIND(ok.kind) + ok.songs + ' ' + ok.who) + '・已對上</span>';
+  const over = Number(autoOf(id)?.pulled) || 0; if (p.length && over > LIMIT) out += '<span class="sub pre-sub">提歌算了 ' + over + ' 首，超過這小時的 ' + LIMIT + ' 首，看看是不是按錯</span>'; // 圓點只有兩顆，超過要說出來
+  // 歌手問的每一筆都看得出是問哪一筆，點了就接著回那一筆；沒有要回的才放最後一句
+  if (sayRow !== id) out += (todo.length ? todo.slice(-3) : last ? [last] : []).map(x => '<button type="button" class="sub pre-say" data-say-open="' + h(id) + '" data-ref="' + h(x.ref?.id || '') + '">' + (x.ref ? '<q>' + h(markWords(x.ref, hm)) + '</q>' : '') + (x.from === 'singer' ? who : h(x.name)) + '：' + h(x.text) + '</button>').join('');
+  return out;
+}
+// 展開：每一筆寫誰記的、可以先幫忙打歌名；下面可以自己打字跟歌手說一句
+function preDetail(id, l, p) {
+  const old = pastOK() ? [] : (board.pre?.open || []).filter(x => x.sid === id && !x.deny && x.hour === curH() - HOUR), box = (x, k, t) => '<input data-pre-fill="' + h(x.id) + '" data-k="' + k + '" data-was="' + h(x[k] || '') + '" maxlength="' + (k === 'song' ? 40 : 20) + '" placeholder="' + t + '" value="' + h(x[k] || '') + '">';
+  return [...old, ...l, ...p].sort((a, b) => a.at - b.at).map(x => '<div class="pre-row" data-mark="' + h(x.id) + '"><span>✋ ' + h(markWords(x, hm)) + '・還沒登記</span>' + box(x, 'whom', '玩家') + box(x, 'song', '歌名') + '<button type="button" class="pre-b g" data-say-open="' + h(id) + '" data-ref="' + h(x.id) + '" data-ask-it>問</button><button type="button" class="pre-x" data-pre-del="' + h(x.id) + '" aria-label="按錯了，拿掉這一筆">✕</button></div>').join('') +
+    (board.pre?.done || []).filter(x => x.sid === id && x.hour === curH()).map(x => '<div class="pre-row ok" data-mark="' + h(x.id) + '"><span>✓ ' + h(markWords(x, hm)) + '・' + h(recName({...x, whom: ''})) + ' <em class="pre-ok">已對上</em></span><button type="button" class="hc-link" data-pre-split="' + pair({ids: [x.id], to: x.rec}) + '">拆開</button></div>').join('');
+}
+// 名字旁邊的小訊息圖示：點了就在那一格下面打字，馬上傳過去；有沒看過的回話就變亮
+let sayRow = ''; const sayRead = new Map();
+const sayNew = id => { const t = talkOf(id).at(-1); return !!t && t.from === 'singer' && sayRow !== id && sayRead.get(id) !== t.id; };
+const sayIcon = id => '<button type="button" class="say-i' + (sayNew(id) ? ' new' : '') + (sayRow === id ? ' on' : '') + '" data-say-open="' + h(id) + '" aria-label="跟' + h(nameOf(id)) + '說話' + (sayNew(id) ? '，有新回話' : '') + '"><svg viewBox="0 0 20 18" width="13" height="12" aria-hidden="true"><path d="M3 1h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4v-4H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/></svg></button>';
+// 正在回哪一筆、每一筆各自打到一半的字（換一筆不會把字送錯）
+let sayRef = ''; const draft = new Map(), draftKey = () => sayRow + '|' + sayRef;
+const refOf = id => { const o = (board?.pre?.open || []).find(x => x.id === id), d = (board?.pre?.done || []).find(x => x.id === id); return o ? {...o, state: o.deny ? 'deny' : 'open'} : d ? {...d, state: 'done'} : talkOf(sayRow).findLast(x => x.ref?.id === id)?.ref; };
+const quote = r => '<button type="button" class="pre-q" data-ref-go="' + h(r.id) + '">' + h(markWords(r, hm)) + (refState(r) ? '・' + h(refState(r)) : '') + '</button>';
+const sayLog = id => { const t = talkOf(id), todo = unanswered(t, 'singer'); return t.filter((x, i) => i >= t.length - 4 || todo.includes(x)).map(x => '<p class="' + (x.from === 'host' ? 'me' : '') + '">' + (x.ref ? quote(x.ref) : '') + '<small>' + (x.from === 'host' ? h(x.name) : h(nameOf(id))) + '</small>' + h(x.text) + (todo.includes(x) && x.ref.id !== sayRef ? ' <button type="button" class="hc-link" data-say-ref="' + h(x.ref.id) + '">回這筆</button>' : '') + '</p>').join(''); };
+const sayChip = () => { const r = sayRef && refOf(sayRef); return r ? '<div class="pre-chip"><span>回</span>' + quote(r) + '<button type="button" class="pre-x" data-say-ref="" aria-label="不要引用這一筆">✕</button></div>' : ''; };
+const sayFill = () => { const r = sayRef && refOf(sayRef), d = k => h(draft.get(sayRef + '|' + k) ?? r[k] ?? ''); return r?.state === 'open' ? '<div class="pre-type fill"><span>或直接補</span><input data-fill="whom" maxlength="20" placeholder="玩家" autocomplete="off" value="' + d('whom') + '"><input data-fill="song" maxlength="40" placeholder="歌名" autocomplete="off" value="' + d('song') + '"><button type="button" class="pre-b g" data-fill-go="' + h(r.id) + '">補</button></div>' : ''; };
+const sayBox = id => '<div class="pre-talk"><div data-say-log="' + h(id) + '">' + sayLog(id) + '</div><div data-say-chip>' + sayChip() + '</div><div class="pre-type"><input data-say-in="' + h(id) + '" maxlength="60" placeholder="跟' + h(nameOf(id)) + '說一句…" enterkeyhint="send" autocomplete="off" value="' + h(draft.get(draftKey()) || '') + '"><button type="button" class="pre-b" data-say-go="' + h(id) + '">傳</button></div>' + sayFill() + '</div>';
+const readSay = () => { const t = sayRow && !document.hidden && talkOf(sayRow).at(-1); if (t) { sayRead.set(sayRow, t.id); alerts.drop('talk:' + sayRow + ':'); } };
+// 從小圖示打開：歌手剛問的是哪一筆就接著回那一筆；從某一筆點進來就是那一筆
+function sayOpen(id, ref) {
+  if (sayRow === id && !ref) { sayRow = ''; sayRef = ''; } else { sayRow = id; const t = talkOf(id), l = t.at(-1); sayRef = ref || unanswered(t, 'singer').at(-1)?.ref.id || (l?.from === 'singer' && l.ref?.state === 'open' ? l.ref.id : ''); }
+  readSay(); render(); if (sayRow) document.querySelector('[data-say-in]')?.focus();
+}
+function sayTo(ref) { sayRef = ref; document.activeElement?.blur?.(); render(); document.querySelector('[data-say-in]')?.focus(); }
+// 點引用的那塊：跳到那一筆亮一下
+function refGo(id) {
+  const r = refOf(id); if (!r) return; if (r.state === 'gone') return toast(markWords(r, hm) + '，已拿掉');
+  const at = () => document.querySelector('[data-mark="' + CSS.escape(id) + '"]'); if (!at()) { openRow = 'on' + sayRow; if (!document.querySelector('[data-rowbox="' + CSS.escape(openRow) + '"]')) openRow = 'un' + sayRow; document.activeElement?.blur?.(); render(); }
+  const el = at(); if (!el) return toast(markWords(r, hm) + (r.hour !== curH() ? '，在 ' + hh(r.hour) + ' 點那檔' : '') + (refState(r) ? '，' + refState(r) : ''));
+  el.scrollIntoView({block: 'nearest', behavior: 'smooth'}); el.classList.remove('pre-hit'); void el.offsetWidth; el.classList.add('pre-hit');
+}
+// 正在打字：打字那一格不動（鍵盤才不會收起來），其他主播、對話內容照樣馬上更新
+function sayPaint(html) {
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const log = document.querySelector('[data-say-log]'); if (log) log.innerHTML = sayLog(sayRow);
+  const chip = document.querySelector('[data-say-chip]'); if (chip) chip.innerHTML = sayChip();
+  for (const el of document.querySelectorAll('#hp-main [data-rowbox]')) { const to = tmp.querySelector('[data-rowbox="' + CSS.escape(el.dataset.rowbox) + '"]'); if (!to) continue;
+    if (!el.contains(document.activeElement)) { el.replaceWith(to); continue; }
+    const mine = document.activeElement.closest('.pre-talk'); if (!mine) continue; // 同一格裡除了打字框，數字和提示也換新的
+    for (const x of [...el.children]) if (x !== mine) x.remove();
+    let after = false; for (const x of [...to.children]) { if (x.matches('.pre-talk')) { after = true; continue; } after ? el.append(x) : el.insertBefore(x, mine); } }
+}
+// 同一秒兩邊回答不一樣：先到的算，後到的這邊跳一格說對方怎麼決定，按一下就能改
+let askEl = null, askFor = null;
+const askClose = () => { askEl?.remove(); askEl = null; askFor = null; };
+function lateShow(late, q) {
+  askClose(); askFor = {...q, act: 'preRedo', same: !late.same};
+  askEl = document.createElement('div'); askEl.className = 'ha-box pre-ask'; askEl.setAttribute('role', 'dialog'); askEl.setAttribute('aria-label', '對方先決定了');
+  askEl.innerHTML = '<div class="ha-toast"><b>' + h(late.name || '對方') + '先按了「' + (late.same ? '同一首' : '不同首') + '」</b><span>現在' + (late.same ? '當同一首' : '兩筆都算') + '，不對就改。</span><div class="row2">' + btn('data-ask="redo"', '改成' + (late.same ? '不同首' : '同一首'), 1) + btn('data-ask="ok"', '好') + '</div></div>';
+  document.body.append(askEl);
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ask]'); if (!b || !askEl) return; const w = askFor, redo = b.dataset.ask === 'redo'; askClose(); if (redo) act(w).then(d => d && toast(w.same ? '改好了，當同一首' : '改好了，兩筆都算')); }, true);
+const preQ = v => { const [ids, to, late] = v.split('|'); return {ids: ids.split(' '), to, late: !!late}; };
+async function preReply(v, same) { const q = preQ(v), d = await act({act: 'preAnswer', ...q, same}); if (d?.late) lateShow(d.late, q); else if (d) toast(same ? '對上了，不會重複算' : '好，兩筆都算'); return d; }
+// 動作撞在一起時講清楚，不默默蓋掉
+const preNote = d => { if (d?.busy) toast('歌手剛剛已經登記這首了，沒有改'); else if (d?.changed) toast('剛剛有人填了「' + d.changed + '」，先留著；要改再改一次'); return d; };
+// 先記／拿掉（只動先記的；已經登記的不會動）
+// 每一下都算（主持常連按 3 下記 3 首）。每一下有自己的編號，只有網路慢重送同一下才不會多算
+const newRid = () => (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
+let addN = 0, addT = 0;
+function preAdd(id, kind, n = 1) {
+  const a = autoOf(id), pre = board.pre || (board.pre = {}), w = {act: 'pre', subject: id, kind, n, rid: newRid()};
+  if (a) a[kind === 'pull' ? 'pulled' : 'live'] = (Number(a[kind === 'pull' ? 'pulled' : 'live']) || 0) + n; // 數字先跳，不用等
+  pre.open = [...(pre.open || []), ...Array.from({length: n}, (_, i) => ({id: w.rid + ':' + i, sid: id, kind, hour: curH(), at: Date.now(), name: view(), song: '', no: []}))];
+  render(); addN += n; clearTimeout(addT); addT = setTimeout(() => { toast('先記 ' + addN + ' 首，' + nameOf(id) + '那邊看得到'); addN = 0; }, 450);
+  return send(w).then(d => d || send(w)).finally(() => setTimeout(nudge, 200)); // 沒送到就用同一個編號再送一次
+}
+// 有變化就馬上重抓；自己還在連按的時候先不動，按完一起更新，數字才不會跳回去
+const nudge = () => { if (!pend) { version = ''; load(true); } };
+function preDrop(id, kind) { const l = preOpen(id, kind); if (!l.length) return preAsks(id).some(a => a.kind === kind) ? toast('先回答這一格的「是不是同一首」') : kind === 'pull' || liveOf(id) ? toast('這幾首已經登記了，不能扣') : undefined; return act({act:'preDel', id: l[l.length - 1].id}).then(preNote); }
+async function say(id, text) { text = String(text || '').trim(); draft.delete(draftKey()); if (text) return act({act:'say', subject:id, text, ref: sayRef}); }
+const clean = v => String(v || '').replace(/[《》]/g, '').trim();
+async function fillGo(id) { const r = refOf(id), [whom, song] = ['whom', 'song'].map(k => clean(document.querySelector('[data-fill=' + k + ']')?.value)); if (!whom && !song) return document.querySelector('[data-fill=whom]')?.focus(); document.activeElement?.blur?.(); const d = await act({act:'preFill', id, whom, song, was: {whom: r.whom || '', song: r.song || ''}}).then(preNote); if (d && !d.busy && !d.changed) { draft.delete(id + '|whom'); draft.delete(id + '|song'); toast('補好了，' + nameOf(sayRow) + '那邊看得到'); } }
+// 歌手傳話來：跟通知一樣跳一則小的
+let talkSeen = null, askSeen = null;
+function trackTalk() {
+  const all = Object.entries(board.talk || {}).flatMap(([id, l]) => l.filter(x => x.from === 'singer').map(x => ({...x, sid: id})));
+  if (talkSeen) for (const x of all) if (!talkSeen.has(x.id) && !(x.sid === sayRow && !document.hidden)) alerts.popup('💬 ' + nameOf(x.sid) + (x.ref ? '問「' + markWords(x.ref, hm) + '」：' : '：') + x.text, hm(x.at), 'talk:' + x.sid + ':' + x.id);
+  talkSeen = new Set(all.map(x => x.id)); readSay();
+}
+
 // 這小時的未排檔：已經排進麥序的人不重複列
 function unNow(ids = lineup()) { return (board.mine?.unassigned || []).filter(id => !ids.includes(id)); }
 function listHtml() {
@@ -387,7 +514,7 @@ function listHtml() {
 let drag = null;
 document.addEventListener('pointerdown', e => {
   const row = e.target.closest?.('[data-drag]');
-  if (!row || e.target.closest('button,input,select,textarea,[data-pull]') || !canEdit()) return;
+  if (!row || e.target.closest('button,input,select,textarea,[data-pull],[data-pre-pull]') || !canEdit()) return;
   const sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
   const start = () => { if (drag) return; drag = {row, id: row.dataset.drag, y0: sy}; row.classList.add('dragging'); navigator.vibrate?.(15); };
   // 手機：按住 0.3 秒才開始（不然會擋到捲動）；電腦滑鼠：按著往上下拉就開始
@@ -702,11 +829,17 @@ let longAt = 0, longT = 0;
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest?.('[data-tap]'); if (!b) return;
   clearTimeout(longT);
-  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); navigator.vibrate?.(30); alerts.key('hold'); b.classList.add('minus'); quick('live', b.dataset.tap, -1); }, 500);
+  longT = setTimeout(() => { if (!canEdit()) return toast(roMsg()); longAt = Date.now(); pressing = false; navigator.vibrate?.(30); alerts.key('hold'); b.classList.add('minus'); isAuto(b.dataset.tap) ? preDrop(b.dataset.tap, 'live') : quick('live', b.dataset.tap, -1); }, 500);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(longT), true));
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
+// 手指正按著的時候不換畫面，不然那一下會按不到；放開馬上補
+let pressing = false, owed = false;
+document.addEventListener('pointerdown', e => { pressing = !!e.target.closest?.('[data-tap],[data-pre-pull],[data-pull],.pre-b'); }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pressing = false; if (owed) setTimeout(() => { if (owed && !pressing) render(document.activeElement?.tagName === 'INPUT'); }, 0); }, true));
 function render(soft) {
+  if (pressing) { owed = true; return; }
+  owed = false;
   if (!board || drag) return;
   if (ckBox && !(soft === true && ckBox.isConnected)) ckSave();
   document.documentElement.classList.toggle('hc-demo', demo);
@@ -740,7 +873,7 @@ function render(soft) {
   soundBtn(bar);
   const feedN = feedList().length;
   const gp = goldPairs();
-  const tipHtml = (ids.some(id => !isAuto(id)) ? '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 手動主播的提歌圓點被提一首就點一下，點錯再點一次取消（每小時重新算）。「標忙碌」也可以點。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
+  const tipHtml = '<p class="hint">👆 <b>點數字</b> +1，<b>長按</b> −1，點 <span class="lbl">現點 ✎</span> 可自己輸入</p><p class="hint">💖 提歌被提一首就點一下圓點，點錯再點一次取消（每小時重新算）。</p>' + (ids.some(isAuto) ? '<p class="hint">✋ 有 PA Party 的主播也可以先按，那邊馬上看得到、補歌名就好，不會算兩次。點名字旁邊的小訊息圖示，可以直接跟主播說話。</p>' : '') + (ids.length > 1 ? '<p class="hint">↕️ 按住主播框不放，可以上下拖曳排順序。</p>' : '');
   const tipBox = tipOpen && tipHtml ? '<div class="pop" data-tip-box>' + tipHtml + '</div>' : '';
   const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
   const html = feedTicker() + '<div class="stack">' +
@@ -755,6 +888,7 @@ function render(soft) {
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div>') + '</div>' +
     '<div class="hc-card side">' + bottomHtml(feedN) + banner + '</div></div>';
+  if (document.activeElement?.matches?.('.pre-talk input')) { sayPaint(html); return ckMark(); }
   if (soft === true) { softPaint(html); return ckMark(); }
   $('hp-main').innerHTML = html; ckMark();
   if (canEdit() && !pastOK()) checkGold();
@@ -814,7 +948,12 @@ function trackAlerts() {
   if (!board || frozenInfo || demo || !host) return;
   if (pastOK()) { alertHour = null; alerts.reset(); return; }
   const hr = curH(); if (alertHour !== hr) { alertHour = hr; alerts.reset(); }
-  const shown = new Set(feedList()); alerts.track(board.feed || [], f => shown.has(f));
+  // 正在問「是同一首嗎」的那首，麥序那一格已經寫了歌名：只響一聲，不再多跳一則蓋住
+  const asked = new Set((board.pre?.ask || []).map(a => a.to));
+  if (askSeen && [...asked].some(x => !askSeen.has(x))) alerts.ring('song');
+  askSeen = asked;
+  const shown = new Set(feedList()); alerts.track(board.feed || [], f => shown.has(f) && !asked.has(f.id));
+  trackTalk();
 }
 function feedList() {
   const start = curH(), ids = new Set([...lineup(), ...(board.mine?.unassigned || [])]);
@@ -1135,6 +1274,13 @@ function setFull(v) {
 function setNum(kind, id, v) {
   if (kind === 'full') return setFull(v);
   if (kind === 'task') { const tasks = {...(board.mine?.tasks || {})}; tasks[id] = String(v); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if (isAuto(id)) { // 開通的主播：多打的算先記的；往下改只能拿掉先記的
+    const d = v - liveOf(id);
+    if (d > 0) return preAdd(id, 'live', Math.min(d, 50));
+    const l = preOpen(id, 'live'); if (d < 0 && !l.length) return toast('這幾首已經登記了，不能扣');
+    if (d < 0) return Promise.all(l.slice(d).map(x => act({act:'preDel', id: x.id})));
+    return;
+  }
   return quick('live', id, 0, v);
 }
 function toast(t) { const el = document.createElement('div'); el.className = 'hc-toast'; el.textContent = t; document.body.append(el); setTimeout(() => el.remove(), 2600); }
@@ -1175,8 +1321,19 @@ document.addEventListener('click', async e => {
     return render();
   }
   // 點整個框（不是按鈕、輸入框、展開後的內容）也能展開
-  if (!q('[data-row]') && !q('button,input,select,textarea,a,label,[data-pull],.det') && (el = q('[data-rowbox]'))) { openRow = openRow === el.dataset.rowbox ? '' : el.dataset.rowbox; return render(); }
+  if (!q('[data-row]') && !q('button,input,select,textarea,a,label,[data-pull],[data-pre-pull],.det') && (el = q('[data-rowbox]'))) { openRow = openRow === el.dataset.rowbox ? '' : el.dataset.rowbox; return render(); }
+  if ((el = q('[data-say-open]'))) return sayOpen(el.dataset.sayOpen, el.dataset.ref); // 小圖示在名字那一格裡，要先看
   if ((el = q('[data-row]'))) { openRow = openRow === el.dataset.row ? '' : el.dataset.row; return render(); }
+  if ((el = q('[data-pre-pull]'))) { const was = el.dataset.was, id = el.dataset.prePull; return was === 'auto' ? toast(preAsks(id).some(a => a.kind === 'pull') ? '先回答這一格的「是不是同一首」' : '這首已經登記了，不能扣') : was === 'pre' ? preDrop(id, 'pull') : preAdd(id, 'pull'); }
+  if ((el = q('[data-pre-del]'))) return act({act:'preDel', id: el.dataset.preDel}).then(preNote);
+  if ((el = q('[data-pre-split]'))) return act({act:'preRedo', ...preQ(el.dataset.preSplit), same: false}).then(d => d && toast('好，拆成 2 首'));
+  if ((el = q('[data-pre-all]'))) return Promise.all(preAsks(el.dataset.preAll).map(a => act({act:'preAnswer', ids: a.ids, to: a.to, same: true}))).then(() => toast('都對上了，不會重複算'));
+  if ((el = q('[data-pre-same],[data-pre-other]'))) return preReply(el.dataset.preSame || el.dataset.preOther, !!el.dataset.preSame);
+  if ((el = q('[data-pre-keep]'))) return act({act:'preKeep', id: el.dataset.preKeep});
+  if ((el = q('[data-ref-go]'))) return refGo(el.dataset.refGo);
+  if ((el = q('[data-say-ref]'))) return sayTo(el.dataset.sayRef);
+  if ((el = q('[data-fill-go]'))) return fillGo(el.dataset.fillGo);
+  if ((el = q('[data-say-go]'))) { const i = el.previousElementSibling, t = i.value; i.value = ''; i.focus(); return say(el.dataset.sayGo, t); }
   if ((el = q('[data-pull]'))) return act({act:'pull', subject:el.dataset.pull, value:Number(el.dataset.n)});
   if ((el = q('[data-busy]'))) return act({act:'busy', subject:el.dataset.busy, value:!hourly(el.dataset.busy).busy});
   if ((el = q('[data-live]'))) return quick('live', el.dataset.live, Number(el.dataset.d));
@@ -1190,7 +1347,7 @@ document.addEventListener('click', async e => {
   }
   if ((el = q('[data-line-fold]'))) { lineFold = !lineFold; return render(); }
   if ((el = q('[data-un-fold]'))) { unFold = !unFold; return render(); }
-  if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; quick('live', el.dataset.tap, 1); return setTimeout(checkGold, 0); }
+  if ((el = q('[data-tap]'))) { if (Date.now() - longAt < 800) return; if (isAuto(el.dataset.tap)) return preAdd(el.dataset.tap, 'live'); quick('live', el.dataset.tap, 1); return setTimeout(checkGold, 0); }
   if ((el = q('[data-num]'))) return numModal(el.dataset.num, el.dataset.id);
   if ((el = q('[data-num-ok]'))) {
     const raw = $('hc-num').value.trim(); if (!raw) { toast('先打數字喔'); return $('hc-num').focus(); } // 空白不當成 0，才不會不小心清掉
@@ -1422,6 +1579,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'hc-sch-day') { schDay = e.target.value || null; $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
   if (e.target.id === 'hc-sch-start') { schStart = e.target.value === '' ? null : Number(e.target.value); $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
   const t = e.target;
+  if (t.dataset.preFill) return act({act:'preFill', id:t.dataset.preFill, [t.dataset.k]:clean(t.value), was:{[t.dataset.k]:t.dataset.was}}).then(preNote);
   if (t.dataset.note) act({act:'note', subject:t.dataset.note, value:t.value});
   if (t.dataset.task) { const tasks = {...(board.mine?.tasks || {}), [t.dataset.task]:t.value}; board.mine.tasks = tasks; act({act:'tasks', value:tasks}, false); }
   if (t.dataset.rev) act({act:'revenue', hour:t.dataset.rev, value:t.value});
@@ -1514,7 +1672,9 @@ document.addEventListener('click', e => {
   alerts.key(keyKind(b));
 }, true);
 // 氣泡關起來時暫停連線，打開時馬上抓最新的
-addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (bubblePaused) alerts.reset(); else refreshNow(); } }); // 收著時 PA Party 自己的通知已經響過，打開時不再補響
+document.addEventListener('input', e => { const d = e.target.dataset; if (d?.sayIn) draft.set(draftKey(), e.target.value); else if (d?.fill) draft.set(sayRef + '|' + d.fill, e.target.value); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset?.fill) return void fillGo(sayRef); if (e.key === 'Enter' && !e.isComposing && e.target.dataset?.sayIn) { const i = e.target, t = i.value; i.value = ''; say(i.dataset.sayIn, t); } });
+addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-pause') { bubblePaused = !!e.data.on; if (bubblePaused) { live.to(''); alerts.reset(); } else refreshNow(); } }); // 收著時 PA Party 自己的通知已經響過，打開時不再補響
 // 氣泡上方的「改時段」：PA Party 叫看板打開改時段視窗
 addEventListener('message', e => { if (e.source === parent && e.data?.type === 'papa-host-shift' && board) shiftModal(); });
 
