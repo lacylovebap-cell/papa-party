@@ -1,3 +1,4 @@
+// 1.2-REV.1 填收益：真的存到才說存好；沒存到會講，打的數字留著、再按一次就好
 // 1.2-MEMO.1 「我的麥序」旁邊多兩本主持自己的記事本：名字自己改、自動存、一鍵複製；我的麥序、模板照舊（host-memo.js）
 // 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
 //   不加新面板：都在麥序那一位歌手底下；名字旁邊小訊息圖示可以直接傳一句（算法在 host-pre.js）
@@ -598,7 +599,7 @@ async function checkVer() {
     } catch { return; }
   }
   // 12.28-SHARE.106 正在打字（游標還在輸入框裡）也先不換，免得還沒存的字不見
-  if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
+  if (document.querySelector('.hc-modal') || revFly.size || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
   try {
     if (ckBox) await ckSave(); if (padDirty) await savePad();
     if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
@@ -953,7 +954,7 @@ function bottomHtml(feedN = 0) {
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
     // 三小時以內全部列出來（填好的不會被換掉看不到）；更多才收起來
     const shown = showRev || shift.length <= 3 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
-    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益' + (String(s.revenue || '').trim() ? ' ✓' : '') + '<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
+    const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益<span data-rev-st="' + h(s.hour) + '">' + revMark(s.hour, s.revenue) + '</span><input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(revLeft(s.hour, view())?.v ?? s.revenue ?? '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
     return tabs + ckMergeBar() + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(ck.t) + '</textarea>' + grip('hc-checkin') +
       '<div class="foot"><span>' + (ck.on ? '有自己打的字，會留著 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-link" data-day-open>📅 看昨天</button></div>';
   }
@@ -1177,6 +1178,41 @@ function leaveOld() {
   const a = document.activeElement; if (a?.closest?.('.hc-card')) a.blur(); // 打到一半的先存到原本那小時
   selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true);
 }
+
+// ---------- 填收益（1.2-REV.1）：真的存到才說存好；沒存到會講，打的數字留在這台，再按一次就好 ----------
+const REV_KEEP = 'rev-keep', revNum = v => String(v ?? '').replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xFF10)).replace(/．/g, '.').replace(/[^\d.+\-]/g, '').slice(0, 20); // 跟後台存進去的樣子一樣
+const revKey = (hour, who) => who + '|' + Date.parse(hour), revFly = new Map(); // revFly＝正在存的那幾格（同一格一個一個送，先後不會亂）
+const revAll = () => Object.fromEntries(Object.entries(store.get(REV_KEEP, {})).filter(([, x]) => Date.now() - x.at < 24 * HOUR));
+const revPut = (key, x) => { const all = revAll(); if (x) all[key] = x; else delete all[key]; store.set(REV_KEEP, all); };
+const revRow = (hour, who) => board?.mine?.host === who ? (board.mine.shift || []).find(x => Date.parse(x.hour) === Date.parse(hour)) : null;
+// 這格還沒存到的數字；後台已經是同一個數字（其實有存到，只是沒收到回話）就不算
+function revLeft(hour, who) {
+  const key = revKey(hour, who), x = revAll()[key]; if (!x) return null;
+  const r = revRow(hour, who); if (r && !revFly.has(key) && revNum(r.revenue) === revNum(x.v)) { revPut(key); return null; }
+  return x;
+}
+async function revSave(hour, v, who) {
+  if (demo) { demoAct({act:'revenue', hour, value:v}); return true; }
+  const key = revKey(hour, who), mine = {}, before = revFly.get(key)?.p, b = {op:'act', host: who, by: host, ...atArg(), act:'revenue', hour, value:v};
+  revPut(key, {v, at: Date.now()}); // 先留在這台：存到一半關掉、重新整理，數字也還在
+  const p = (async () => {
+    await before;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15e3); // 後台卡住：最多等 15 秒就說沒存到，不會一直轉
+    try { await post(b, c.signal); return true; } catch (err) { if (/[\u4e00-\u9fff]/.test(err.message) && !/連線不穩/.test(err.message)) toast(err.message); return false; } finally { clearTimeout(t); }
+  })();
+  mine.p = p; revFly.set(key, mine); revPaint();
+  const good = await p;
+  if (revFly.get(key) !== mine) return good; // 後面又改了一次：以後面那次為準
+  revFly.delete(key);
+  if (good) { revPut(key); const r = revRow(hour, who); if (r) r.revenue = revNum(v); version = ''; load(true); }
+  revPaint(); return good;
+}
+const revMark = (hour, cur) => {
+  const who = view(), x = revLeft(hour, who);
+  return !x ? (String(cur || '').trim() ? ' ✓' : '') : revFly.has(revKey(hour, who)) ? ' 存檔中…' : ' <button type="button" class="rv-bad" data-rev-again="' + h(hour) + '">沒存到，再存一次</button>';
+};
+// 只換那格旁邊的字，不整個重畫（可能正在打下一格）
+const revPaint = () => document.querySelectorAll('[data-rev-st]').forEach(el => { el.innerHTML = revMark(el.dataset.revSt, revRow(el.dataset.revSt, view())?.revenue); });
 
 // ---------- 整點換檔提醒 ----------
 function hourTick() {
@@ -1451,6 +1487,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-add-ext]'))) { const d = await act({act:'addExt', name:el.dataset.addExt}); if (d && picker) { picker.q = ''; if (!picker.chosen.includes(d.id)) picker.chosen.push(d.id); render(); } return; }
   if ((el = q('[data-full-step]'))) return setFull(fullNow() + Number(el.dataset.fullStep));
   if ((el = q('[data-task-step]'))) { const tasks = {...(board.mine?.tasks || {})}; tasks[el.dataset.taskStep] = String(Math.max(0, (Number(tasks[el.dataset.taskStep]) || 0) + Number(el.dataset.d))); board.mine.tasks = tasks; render(); return act({act:'tasks', value:tasks}, false); }
+  if ((el = q('[data-rev-again]'))) { const hour = el.dataset.revAgain, x = revLeft(hour, view()); if (x) revSave(hour, x.v, view()).then(good => toast(hh(Date.parse(hour)) + ':00 的收益' + (good ? '存好了' : '還是沒存到，等一下再試'))); return; }
   if (q('[data-rev-more]')) { showRev = !showRev; return render(); }
   if (q('[data-ck-merge]')) { ckMerge = !ckMerge; store.set('ck-merge', ckMerge); toast(ckMerge ? '已合併成一張打卡表' : '已分段打卡，點上面的時段切換'); return render(); }
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
@@ -1487,14 +1524,24 @@ document.addEventListener('click', async e => {
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
   // 1.2-SHARE.109 不是我填（例如怕怕只是在看別人的檔）：只關掉這台這一檔的視窗，什麼都不寫；真正的主持那邊照樣跳、照樣填
   if ((el = q('[data-rev-skip]'))) {
+    const sv = document.querySelector('.hc-modal [data-rev-save]'); if (sv) revPut(revKey(sv.dataset.revSave, sv.dataset.revHost || view())); // 剛剛沒存到、後來發現不是自己填：那個數字也不留
     document.querySelector('.hc-modal')?.remove();
     if (selHour === Date.parse(el.dataset.revSkip) && !frozen) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true); }
     return;
   }
   if ((el = q('[data-rev-save]'))) {
-    const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
+    const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave), box = inp.closest('.hc-modal');
+    const say = t => { let p = box.querySelector('.rv-msg'); if (!p) { p = document.createElement('p'); p.className = 'rv-msg'; p.setAttribute('role', 'alert'); inp.after(p); } p.textContent = t; };
+    if (v && !revNum(v)) { say('請填數字，例如 100'); return inp.focus(); }
     // 已經填過的數字不會被空白蓋掉；沒改就不用再存一次
-    if (v && v !== had) await act({act:'revenue', hour:el.dataset.revSave, value:v, host:el.dataset.revHost || view()});
+    if (v && v !== had) {
+      const label = el.textContent; el.disabled = true; el.textContent = '存檔中…'; inp.readOnly = true; box.querySelector('.rv-msg')?.remove();
+      const good = await revSave(el.dataset.revSave, v, el.dataset.revHost || view());
+      if (!box.isConnected) return toast(hh(hr) + ':00 的收益' + (good ? '存好了' : '沒存到，' + v + ' 先留在打卡表，再存一次就好')); // 等的時候把視窗關掉了
+      if (!good) { el.disabled = false; el.textContent = '再存一次'; inp.readOnly = false; say('沒存到，數字還在這裡，再按一次就好'); return; }
+      el.textContent = label;
+    }
+    box.remove();
     // 存好了：問要換到新的一檔，還是先留在上一檔（打卡表可能還沒寫完）
     if (selHour === hr && !frozen) modal('<div class="big">✅</div><b>收益存好了</b><p>要直接換到新的一檔，還是先留在 ' + hh(hr) + ':00 這檔的畫面？</p>' +
       '<div class="row2"><button type="button" class="hc-b g" data-close>留在 ' + hh(hr) + ':00</button><button type="button" class="hc-b" data-hour="now" data-newfile="1">換到新檔</button></div>');
@@ -1635,7 +1682,7 @@ document.addEventListener('change', e => {
   if (t.dataset.preFill) return act({act:'preFill', id:t.dataset.preFill, [t.dataset.k]:clean(t.value), was:{[t.dataset.k]:t.dataset.was}}).then(preNote);
   if (t.dataset.note) act({act:'note', subject:t.dataset.note, value:t.value});
   if (t.dataset.task) { const tasks = {...(board.mine?.tasks || {}), [t.dataset.task]:t.value}; board.mine.tasks = tasks; act({act:'tasks', value:tasks}, false); }
-  if (t.dataset.rev) act({act:'revenue', hour:t.dataset.rev, value:t.value});
+  if (t.dataset.rev) { const hr = hh(Date.parse(t.dataset.rev)); if (t.value.trim() && !revNum(t.value)) return toast('收益請填數字，例如 100'); revSave(t.dataset.rev, t.value.trim(), view()).then(good => { if (!good) toast(hr + ':00 的收益沒存到，數字還留著，請再存一次'); }); }
 });
 document.addEventListener('keydown', e => {
   const t = e.target;
