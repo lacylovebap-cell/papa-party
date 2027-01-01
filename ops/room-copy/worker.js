@@ -8,7 +8,7 @@ const no=(why,s=404)=>json({copy:why},s);
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
 const order=['meta','settings','players','songs','ledger','queue','crowns','cards','wishes'];
-const AUTH_MS=300000,CHECK_MS=60000,ACTIVE_MS=150000,SEEN_MS=120000,LIST_MS=300000,RULES_MS=600000,KEEP_CLASS_MS=3*864e5,FULL_MS=300000;
+const AUTH_MS=300000,CHECK_MS=60000,ACTIVE_MS=150000,SEEN_MS=120000,LIST_MS=300000,RULES_MS=600000,KEEP_CLASS_MS=3*864e5,FULL_MS=300000,ALARM_MS=120000;
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;};
 
 // 小倉庫：睡著再醒來不用重抓
@@ -26,10 +26,9 @@ export class CopyGate{
    try{await ask(this.env,b.pass,'rooms');}catch{return no('setup',403);}// 資料庫認得才收
    this.db.put('pass',b.pass);this.list=null;return json({ok:true});}
   const pass=this.db.get('pass');if(!pass)return no('not ready',503);
-  if(u.pathname==='/key')return json({key:await sha(pass)});
   if(!this.list||Date.now()-this.list.at>LIST_MS||b.fresh)try{this.list={at:Date.now(),rooms:JSON.parse(await ask(this.env,pass,'rooms')).rooms};}catch{this.list=null;return no('closed',503);}
   if(!this.rules||Date.now()-this.rules.at>RULES_MS)this.rules={at:Date.now(),ok:await this.sameRules()};
-  return json({pass,rooms:this.list.rooms,rules:this.rules.ok});}
+  return json({pass,hash:await sha(pass),rooms:this.list.rooms,rules:this.rules.ok});}
  // party-api 換新版、這裡還沒跟上：先不給看，等這裡也換好
  async sameRules(){if(this.env.RULES_CHECK==='off')return true;
   try{const r=await fetch(this.env.SUPABASE_URL+'/functions/v1/party-api',{method:'POST',headers:{'content-type':'application/json',apikey:this.env.PUBLISHABLE_KEY},body:'{"op":"releaseInfo"}',signal:AbortSignal.timeout(8000)});return (await r.json()).rules===PARTY_RULES;}catch{return this.rules?.ok??false;}}
@@ -92,16 +91,14 @@ export class RoomCopy{
   this.n.computed++;const t=this.build(w);
   return '{"version":1,"revision":'+this.rev+',"source":"'+own.src+'","unchanged":false,"snapshot":{"rows":['+t.rows+'],"extra":'+t.extra+'},"metadata":['+t.cats+'],"summary":'+t.summary.replace(/\}$/,',"revision":'+this.rev+'}')+'}';}
  shout(){for(const s of this.state.getWebSockets())try{s.send('1');}catch{}}// 只喊「有變」，不帶任何內容；大家再各自來拿自己看得到的
- // 有人在看的時候，每分鐘自己跟資料庫對一次號碼：資料庫那聲「有變」就算漏接，也最多晚一分鐘
- async alarm(){if(!this.state.getWebSockets().length)return;
-  try{const g=await gate(this.env);if(g.status!==200)throw Error('gate');const list=await g.json();this.pass=list.pass;this.room=this.db.get('id');
-   if(!list.rooms.some(r=>r.id===this.room)){for(const s of this.state.getWebSockets())try{s.close(1000,'off');}catch{}return;}
-   if(this.dirty)this.shout();else if(Date.now()-this.at>CHECK_MS/2){this.n.checks++;if(JSON.parse(await this.ask('rev')).revision===this.rev){this.at=Date.now();this.save();}else{this.dirty=true;this.save();this.shout();}}
-  }catch{}
-  await this.state.storage.setAlarm(Date.now()+CHECK_MS);}
+ // 有人在看的時候，每兩分鐘自己跟資料庫對一次號碼：資料庫那聲「有變」就算漏接也會補上；這一間被關掉就把線都收了
+ async alarm(){if(!this.state.getWebSockets().length)return;this.pass=this.db.get('pass');this.room=this.db.get('id');
+  try{if(this.dirty)this.shout();else if(Date.now()-this.at>CHECK_MS/2){this.n.checks++;if(JSON.parse(await this.ask('rev')).revision===this.rev){this.at=Date.now();this.save();}else{this.dirty=true;this.save();this.shout();}}}
+  catch(e){if(/^DB 4/.test(e.message)){for(const s of this.state.getWebSockets())try{s.close(1000,'off');}catch{}return;}}
+  await this.state.storage.setAlarm(Date.now()+ALARM_MS);}
  webSocketMessage(){}webSocketClose(s){try{s.close();}catch{}}webSocketError(s){try{s.close();}catch{}}
  async fetch(req){const u=new URL(req.url);
-  if(u.pathname==='/live'){if(this.state.getWebSockets().length>=300)return no('full',503);this.db.put('id',u.searchParams.get('id'));if(await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+CHECK_MS);const pair=new WebSocketPair();this.state.acceptWebSocket(pair[1]);return new Response(null,{status:101,webSocket:pair[0]});}
+  if(u.pathname==='/live'){if(this.state.getWebSockets().length>=300)return no('full',503);this.db.put('id',u.searchParams.get('id'));this.db.put('pass',req.headers.get('x-pass'));if(await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+ALARM_MS);const pair=new WebSocketPair();this.state.acceptWebSocket(pair[1]);return new Response(null,{status:101,webSocket:pair[0]});}
   const {pass,room,body:b}=await req.json();this.pass=pass;this.room=room;
   if(u.pathname==='/changed'){if(!this.dirty){this.dirty=true;this.save();}if(b.signedOut)this.forget();
    this.shout();return json({ok:true});}
@@ -131,13 +128,14 @@ export default {async fetch(req,env){const u=new URL(req.url);
  const path=u.pathname.slice(3),origin=req.headers.get('origin'),cors=origin&&ORIGINS.includes(origin)?{'access-control-allow-origin':origin,vary:'origin'}:{};
  try{
   if(path==='/setup'&&req.method==='POST')return gate(env,'/setup',await req.json().catch(()=>({})));
-  if(path==='/changed'&&req.method==='POST'){const k=await gate(env,'/key');if(k.status!==200||!same((await k.json()).key,req.headers.get('x-key')))return no('key',403);
-   const b=await req.json(),list=await rooms(env,false);if(!list)return no('closed',503);const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
+  if(path==='/changed'&&req.method==='POST'){let list=await rooms(env,false);if(!list)return no('closed',503);const key=req.headers.get('x-key');
+   if(!same(list.hash,key)){if(Date.now()-list.at<5000)return no('key',403);list=await rooms(env,true);if(!list||!same(list.hash,key))return no('key',403);}
+   const b=await req.json();const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
    await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true}})})));return json({ok:true,rooms:hit.length});}
   const list=await rooms(env,false);if(!list)return no('closed',503);if(!list.rules)return no('rules',503);
   const ask=u.searchParams.get('room')||'',room=list.rooms.find(r=>r.id===ask||r.slug===ask);if(!room)return json({copy:'room'},404,cors);
   const at=env.ROOM.get(env.ROOM.idFromName(room.id));
-  if(path==='/live'){if(req.headers.get('upgrade')!=='websocket')return no('live',426);if(origin&&origin!==u.origin&&!ORIGINS.includes(origin))return no('origin',403);return at.fetch(new Request('https://room/live?id='+encodeURIComponent(room.id),req));}
+  if(path==='/live'){if(req.headers.get('upgrade')!=='websocket')return no('live',426);if(origin&&origin!==u.origin&&!ORIGINS.includes(origin))return no('origin',403);const h=new Headers(req.headers);h.set('x-pass',list.pass);return at.fetch(new Request('https://room/live?id='+encodeURIComponent(room.id),{headers:h}));}
   if(path==='/read'&&req.method==='POST'){if(Number(req.headers.get('content-length'))>20000)return no('big',413);const b=await req.json();
    if(b?.op!=='read'||b.streamer!==ask||b.spaceId&&b.spaceId!=='space-001')return no('only read',404);
    const r=await at.fetch('https://room/read',{method:'POST',body:JSON.stringify({pass:list.pass,room:room.id,body:b})});return new Response(r.body,{status:r.status,headers:{...Object.fromEntries(r.headers),...cors}});}
