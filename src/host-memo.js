@@ -66,7 +66,8 @@ export function createMemo({post, store, host, tabs, demo, h, hm, toast, modal, 
   // 回到看板：另一台可能改過，對一次；還沒存到的再送一次
   function wake() {
     for (const b of books.values()) if (b.dirty && b.fail && !b.clash) { b.fail = 0; later(b, 0); }
-    const b = cur(); if (b && !b.dirty && Date.now() - b.got > 5e3) pull(b);
+    const b = cur(), left = b && !b.dirty ? b.got + 2e3 - Date.now() : 0; if (!b || b.dirty) return;
+    clearTimeout(b.w); if (left <= 0) pull(b); else b.w = setTimeout(() => { if (b === cur() && !b.dirty) pull(b); }, left); // 剛對過：晚一點點再對，不會漏掉
   }
 
   // ---------- 改 ----------
