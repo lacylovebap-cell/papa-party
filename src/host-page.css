@@ -560,7 +560,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .sh-list.edit .sh-b>p:first-child{gap:4px 6px;min-height:40px}.sh-list.edit em{display:none}.sh-list.edit li.past{opacity:.8}
 .sh-lift{opacity:.35!important}.sh-list li.sh-up{box-shadow:0 -4px 0 var(--home-accent)}.sh-list li.sh-down{box-shadow:0 4px 0 var(--home-accent)}
 .sh-ghost{position:fixed;left:0;top:0;z-index:70;pointer-events:none}.sh-ghost .sh-c{padding:6px 2px;white-space:nowrap;background:var(--home-text);color:var(--home-panel);box-shadow:0 8px 22px #0006}
-.sh-ghost span.sh-c{padding:8px 16px}
+.sh-ghost button.sh-c{width:100%}.sh-ghost span.sh-c{padding:8px 16px}
 .sh-reset{text-align:center}.sh-reset .hc-link{min-height:40px;font-size:13.5px}
 .sh-list .hot{animation:sh-hot 6s ease-out}@keyframes sh-hot{0%,70%{box-shadow:0 0 0 3px #ffc94d}100%{box-shadow:0 0 0 3px transparent}}
 .sh .sh-x{margin-top:3px;font-size:14px;overflow-wrap:anywhere}
