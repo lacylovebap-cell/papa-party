@@ -34,7 +34,7 @@ html.one-abi .abi-fab.ah-host{box-shadow:0 0 0 3px var(--home-accent,#9a6bce),0 
 .ah-card{flex-direction:column;align-items:stretch!important;gap:8px;cursor:default;padding:11px 13px!important;max-width:min(290px,calc(100vw - 96px))}.ah-card .ah-txt{font-size:14px;overflow-wrap:anywhere}
 .ah-say.small .ah-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ah-dot{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
-.ah-txt{min-width:0;font:700 13px/1.35 system-ui,sans-serif}
+.ah-txt{min-width:0;white-space:normal;font:700 13px/1.35 system-ui,sans-serif}
 html.one-abi .abi-fab.ah-peek{animation:ah-wob .6s ease-in-out 2}
 @keyframes ah-pop{from{transform:scale(.5);opacity:.2}}
 @keyframes ah-wob{0%,100%{rotate:0deg}30%{rotate:-10deg}60%{rotate:8deg}}

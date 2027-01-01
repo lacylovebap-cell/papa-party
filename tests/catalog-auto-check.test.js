@@ -153,15 +153,16 @@ test('可能打錯、查不到的留給總裁；她點一下就好，錯字會�
  await t.test('版本看不懂的也問她；不想放進曲庫就不放，主播歌本照樣能用',async()=>{
   await save('e1','papa','稻香','周杰倫',{artistType:'男歌手',version:'我朋友最愛的那個'});await run();r=await state('e1');assert.equal(r.found.version,true);await decide(r,'leave');r=await state('e1');assert.deepEqual([r.status,r.vid],['removed',null]);assert.equal((await q("select count(*)::int n from papa_v2_entities where kind='songs' and id='e1'"))[0].n,1);
  });
- await t.test('清單和通知：只有要她看的才通知，看完就沒有',async()=>{
-  const p=await page();assert.deepEqual(p.rows.map(x=>x.title),['晚風']);assert.deepEqual([p.summary.look,p.summary.queued],[1,0]);assert.equal(p.rows[0].streamerId,'tree');
-  const [n]=await q("select body,count(*) over()::int n from papa_notifications where recipient='__super__' and entity_id='catalog-review'");assert.match(n.body,/^共同曲庫有 \d+ 首新歌要妳看一下$/);assert.equal(n.n,1,'還沒看之前只留一則');
-  await assert.rejects(decide({...await state('d2'),at:'2020-01-01T00:00:00Z'},'save',{}),/STALE/);await assert.rejects(decide(await state('d2'),'save',{artist:' '}),/INVALID/);await decide(await state('d2'),'save',{performerType:'男歌手'});assert.equal((await page()).total,0);
+ const waits=s=>(s.waiting||[]).reduce((n,x)=>n+x.left,0),wait=()=>rpc('papa_catalog_check_page',[10,0,false,true]);
+ await t.test('01.01-CONFIRM.1 清單：查不出來的先等主播自己確認，不通知總裁；她想幫忙看也看得到',async()=>{
+  assert.equal((await page()).total,0);const p=await wait();assert.deepEqual(p.rows.map(x=>x.title),['晚風']);assert.deepEqual([p.summary.look,waits(p.summary),p.summary.queued],[0,1,0]);assert.equal(p.rows[0].streamerId,'tree');
+  assert.equal((await q("select count(*)::int n from papa_notifications where recipient='__super__' and entity_id='catalog-review'"))[0].n,0);
+  await assert.rejects(decide({...await state('d2'),at:'2020-01-01T00:00:00Z'},'save',{}),/STALE/);await assert.rejects(decide(await state('d2'),'save',{artist:' '}),/INVALID/);await decide(await state('d2'),'save',{performerType:'男歌手'});assert.equal((await wait()).total,0);
  });
  await t.test('別的地方先處理掉、歌刪掉的，卡片自己不見',async()=>{
-  await save('h1','papa','風錯過雨','某某',{artistType:'男歌手'});await save('h2','tree','勇氣','某某',{artistType:'男歌手'});await run();assert.equal((await page()).summary.look,2);
-  await q("delete from papa_v2_entities where kind='songs' and id='h1'");assert.deepEqual((await page()).rows.map(x=>x.title),['勇氣']);
-  const c=(await q("select id,source_hash h,updated_at::text u from papa_catalog_candidates where song_id='h2'"))[0];await rpc('papa_catalog_review_page_submit',['independent',[c.id],{[c.id]:c.h},{[c.id]:c.u},'president',null,{}]);assert.equal((await page()).summary.look,0,'用舊畫面審過也算');
+  await save('h1','papa','風錯過雨','某某',{artistType:'男歌手'});await save('h2','tree','勇氣','某某',{artistType:'男歌手'});await run();assert.equal(waits((await page()).summary),2);
+  await q("delete from papa_v2_entities where kind='songs' and id='h1'");assert.deepEqual((await wait()).rows.map(x=>x.title),['勇氣']);
+  const c=(await q("select id,source_hash h,updated_at::text u from papa_catalog_candidates where song_id='h2'"))[0];await rpc('papa_catalog_review_page_submit',['independent',[c.id],{[c.id]:c.h},{[c.id]:c.u},'president',null,{}]);assert.equal(waits((await page()).summary),0,'用舊畫面審過也算');
  });
  await t.test('查詢服務暫時連不上：放著等一下再查，越等越久，不會亂加；一整天都不行才問她',async()=>{
   net.state.down=true;await save('f1','papa','風錯過雨','小藍背心');assert.deepEqual(await run(),{ok:true,passed:0,asked:0,later:1});r=await state('f1');assert.deepEqual([r.check,r.status],['queued','pending']);assert.equal(await rpc('papa_catalog_check_due'),false);

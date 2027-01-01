@@ -1,6 +1,6 @@
 // Catalog endpoints use targeted service-role queries. Never call load() or add
 // catalog/lyrics rows to the generic platform snapshot or ordinary read view.
-const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogImportIndex','catalogImportAdd','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide','catalogCheckDevice']);
+const CATALOG_OPS=new Set(['catalogCandidateEdit','catalogLyricSources','catalogLyricAdopt','catalogRooms','catalogSearch','catalogSuggestions','catalogVariantInfo','catalogMergeSame','catalogScan','catalogReviewList','catalogReview','catalogGovernance','catalogLanguageFilter','catalogLanguageFilterSave','catalogTemplates','catalogTemplateChange','catalogLyrics','catalogLyricSave','catalogLyricChoice','catalogBatchAdd','songSearchRoom','catalogLinkSong','catalogLinkInfo','catalogFamilySingers','catalogImportMatches','catalogImportLink','catalogImportIndex','catalogImportAdd','catalogIssueReport','catalogIssues','catalogIssueStatus','catalogSongbook','publicLobbySongs','catalogRecent','catalogRedecideOptions','catalogRedecide','catalogChecks','catalogCheckDecide','catalogCheckDevice','songConfirmCount','songConfirmList','songConfirmAnswer']);
 const catalogUuid=(v:any)=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const catalogPage=(b:any)=>({limit:Math.max(1,Math.min(50,Math.floor(Number(b.limit)||20))),offset:Math.max(0,Math.min(10000,Math.floor(Number(b.offset)||0)))});
 const catalogActor=(who:any)=>who?.accountId?'verified:'+JSON.stringify({account_id:who.accountId,role:who.role,space_id:who.spaceId||null,actor_streamer_id:who.streamer_id||null,player_id:who.playerId||null}):isSuper(who)?'president':who?.role==='streamer_admin'?'streamer:'+who.streamer_id:'player:'+String(who?.playerId||'anonymous');
@@ -39,6 +39,8 @@ async function catalogRoom(who:any,requested:any,allowInactive=false){
  return room;
 }
 
+// 每位主播待確認幾首，記住上次看到的；沒有變就不用再讀一次內容
+const songConfirmSeen=new Map<string,any>();
 async function catalogOperation(b:any,who:any){
  const page=catalogPage(b),op=b.op;
  if(op==='catalogSongbook'||op==='publicLobbySongs'){
@@ -131,15 +133,40 @@ async function catalogOperation(b:any,who:any){
   const room=isSuper(who)&&!b.streamer?null:await catalogRoom(who,b.streamer||who.streamer_id||'papa',true);
   return await api('/rest/v1/rpc/papa_catalog_variant_rooms_v3_in_space',{chosen_variant:b.variantId,page_limit:page.limit,page_offset:page.offset,requested_space:room?room.spaceId||'space-001':null});
  }
+ // 01.01-CONFIRM.1 歌本待確認：系統核對不出來的歌，主播自己確認，確認完直接進共同曲庫。只讀、只動自己歌本的歌。
+ if(op==='songConfirmCount'||op==='songConfirmList'){
+  if(!isManager(who))throw Error('請先登入主播管理');
+  const room=await catalogRoom(who,b.streamer||who.streamer_id,true),old=songConfirmSeen.get(room.id);
+  const r=await api('/rest/v1/rpc/papa_song_confirm_rows',{room_id:room.id,known:op==='songConfirmCount'&&old?old.mark:''});
+  let count=old;
+  if(!r.n)count={mark:r.mark,asks:0,rest:0};else if(!r.same){const s=sortSongs(r.rows||[]);count={mark:r.mark,asks:s.asks,rest:s.rest.length};}
+  songConfirmSeen.delete(room.id);songConfirmSeen.set(room.id,count);if(songConfirmSeen.size>200)songConfirmSeen.delete(songConfirmSeen.keys().next().value);
+  // 還有歌正在查：先給數字，等查完再一次提醒（at 空白就不講）
+  return {asks:count.asks,rest:count.rest,at:r.busy?'':r.at||'',...(op==='songConfirmList'?{items:r.rows||[]}:{})};
+ }
+ if(op==='songConfirmAnswer'){
+  if(!isManager(who))throw Error('請先登入主播管理');
+  const room=await catalogRoom(who,b.streamer||who.streamer_id,true),list=b.answers;
+  if(!Array.isArray(list)||!list.length||list.length>500||list.some((a:any)=>!a||!catalogUuid(a.id)||!Number.isFinite(Date.parse(a.updatedAt))||!['keep','use','mine'].includes(a.how)
+   ||a.fields!=null&&(typeof a.fields!=='object'||Array.isArray(a.fields)||Object.entries(a.fields).some(([k,v])=>!['title','artist','performerType'].includes(k)||typeof v!=='string'||v.length>300||k!=='performerType'&&!v.trim()))
+   ||a.other!=null&&!catalogUuid(a.other)||a.how==='use'&&!a.fields?.title&&!a.fields?.artist))throw Error('這幾首剛剛有變動，請重新打開「待確認」');
+  const songs:any[]=[];
+  // 一次最多 40 首，分批存；每首各自存，有一首不行不會影響別首
+  for(let i=0;i<list.length;i+=40)songs.push(...await api('/rest/v1/rpc/papa_song_confirm_answer',{room_id:room.id,actor_id:catalogActor(who),
+   answers:list.slice(i,i+40).map((a:any)=>({id:a.id,updatedAt:a.updatedAt,how:a.how,...(a.other?{other:a.other}:{}),fields:Object.fromEntries(Object.entries(a.fields||{}).map(([k,v])=>[k,String(v).trim()]))}))}));
+  return {ok:true,songs};
+ }
  // 12.26-CAT.1 要總裁看一眼的歌：可能打錯、查不到的。查到、都對的系統自己加，不在這裡。
  if(op==='catalogChecks'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
-  const r=await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:page.limit,page_offset:page.offset,only_library:b.kind==='library'});
+  const r=await api('/rest/v1/rpc/papa_catalog_check_page',{page_limit:page.limit,page_offset:page.offset,only_library:b.kind==='library',...(b.kind==='waiting'?{only_waiting:true}:{})});
   return {items:r.rows||[],total:r.total||0,hasMore:!!r.hasMore,summary:r.summary||{}};
  }
  if(op==='catalogCheckDecide'){
   if(!isSuper(who))throw Error('僅限 PA Party總裁');
-  if(!catalogUuid(b.checkId)||!Number.isFinite(Date.parse(b.expectedUpdated))||!['save','leave'].includes(b.decision))throw Error('這筆資料剛剛有變動，請重新整理');
+  if(!catalogUuid(b.checkId)||!Number.isFinite(Date.parse(b.expectedUpdated))||!['save','leave','theirs','mine','apart'].includes(b.decision))throw Error('這筆資料剛剛有變動，請重新整理');
+  // 兩位主播寫的不一樣：用哪一個，或不是同一首
+  if(['theirs','mine','apart'].includes(b.decision))return await api('/rest/v1/rpc/papa_song_clash_decide',{check_id:b.checkId,expected_updated:b.expectedUpdated,action:b.decision,actor_id:catalogActor(who)});
   const fields=b.fields||{};
   if(typeof fields!=='object'||Array.isArray(fields)||Object.entries(fields).some(([k,v])=>!['title','artist','language','performerType','versionLabel'].includes(k)||typeof v!=='string'||v.length>300||['title','artist'].includes(k)&&!v.trim()))throw Error('歌名和歌手都要寫');
   // 主播貼簡體字的：不管按哪個答案，放進曲庫的都是繁體（found.use 是核對時查到的正式寫法）；她自己改的字優先

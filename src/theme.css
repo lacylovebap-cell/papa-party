@@ -474,6 +474,8 @@ html #app .catalog-pending-dot{display:inline-block;width:7px;height:7px;min-wid
 .host-note-alert .host-note-text{font-size:1.25em;font-weight:700;margin:6px 0 12px}
 html #app .admin-section-tabs>button[data-id=catalog]{position:relative;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap}
 html #app .admin-section-tabs>button[data-id=catalog] .catalog-pending-dot{position:absolute;top:6px;right:6px;margin:0;align-self:auto}
+/* 01.01-CONFIRM.1 手機：歌本待確認的數字疊在分頁右上角，字才不會被擠出去 */
+@media(max-width:650px){html #app .admin-section-tabs>button[data-id=songs]{position:relative}html #app .admin-section-tabs>button[data-id=songs]>.notice-count{position:absolute;top:-3px;right:-1px;margin:0}}
 
 dialog.alloc-confirm{width:min(360px,calc(100vw - 24px));max-width:100%;box-sizing:border-box;padding:18px;border-radius:18px;border:1px solid var(--line,#3a3150);background:var(--panel,#1b1722);color:inherit}
 dialog.alloc-confirm::backdrop{background:#000a}

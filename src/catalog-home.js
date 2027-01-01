@@ -55,6 +55,11 @@ export function lookCard(row){
  // 曲庫原本的歌已經有人在唱了：只問那個像打錯的地方，不列「換成別的歌手」那種用不到的
  const near=library?all.filter(c=>f.kind==='title'?c.sameA:f.kind==='singer'?c.title===row.title:true):all,choices=near.length?near:all;
  const keep={label:library?'沒打錯':'沒打錯，加進曲庫',artist:row.artist,sameA:true,type:'',fields:{}};
+ // 01.01-CONFIRM.1 主播說自己寫的才對，可是別的主播寫的不一樣：這種才留給總裁
+ if(f.kind==='clash'&&f.other){
+  const what=f.other.artist!==row.artist?'artist':'title',theirs=f.other[what]||'',same=what==='artist'?'同一個人':'同一首';
+  return {why:(row.streamerName||'這位主播')+'寫「'+row[what]+'」，'+(f.other.who||'曲庫')+'寫「'+theirs+'」，是'+same+'嗎？',compare:null,choices:[{...keep,label:same+'，用 '+theirs,decision:'theirs'},{...keep,label:same+'，用 '+row[what],decision:'mine'},{...keep,label:'不是'+same,decision:'apart'}],keep:null,typed};
+ }
  if(f.cover&&f.kind!=='ok')return {why:'版本寫「'+(row.versionLabel||'')+'」，是'+f.cover.singer+'翻唱的嗎？',compare:null,choices:[{...keep,label:'對，'+f.cover.singer+'翻唱'},{...keep,label:'不是，就是'+f.cover.original+'唱的',fields:{versionLabel:''}}],keep:null,typed};
  if(f.kind==='singer'||f.kind==='title')return {why:f.kind==='singer'?'歌手可能打錯了':'歌名可能打錯了',compare:choices[0]||null,choices,keep:{...keep,label:'沒打錯'},typed};
  if(f.kind==='others')return {why:'歌名有這首，但查到的是別人唱的',compare:null,choices,keep:{...keep,label:'沒打錯，就是'+(one&&row.artist.length<=6?row.artist:'這樣')},typed};
@@ -286,9 +291,11 @@ export function createCatalogHome(ctx){
  const cat='<img src="./assets/abi/face.webp?v=4" alt="" width="40" height="42" loading="lazy">';
  function statusHtml(){
   if(!superAdmin()||!view.auto||home().q)return '';const a=view.auto,s=view.look;
-  const more='<div class="ch-do">'+btn('最近加的 '+(a.total||0),'go','recent')+(a.old?btn('舊歌要確認 '+a.old,'go','old'):'')+btn('主播回報'+(a.issues?' '+a.issues:''),'go','issues')+btn('拿掉的歌','go','off')+btn('語言和類型','go','templates')+btn('變更紀錄','go','history')+'</div>';
-  if(a.look&&s.items.length)return lookHtml(s.items.slice(0,3),a.look)+(a.look>3?'<div class="ch-foot">'+btn('全部 '+a.look+' 首一起看 ›','go','look')+'</div>':'')+'<div class="ch-ok">'+cat+'<p>其他新歌都核對好了</p>'+more+'</div>';
-  return '<div class="ch-ok">'+cat+'<p>'+(a.queued?'正在核對 '+a.queued+' 首新歌<small>一兩分鐘就好，不用等</small>':'新歌都核對好了<small>歌名、歌手查過是對的，才會加進來</small>')+'</p>'+more+'</div>';
+  // 主播自己會看的，這裡只講一聲還剩幾首；想幫忙看也可以點進去
+  const wait=(a.waiting||[]).filter(x=>x.left>0),waitN=wait.reduce((n,x)=>n+x.left,0),waitText=wait.length?'<small>等主播自己確認：'+wait.map(x=>h(who(x.streamerId))+' '+x.left+' 首'+(x.done?'（好了 '+x.done+' 首）':'')).join('、')+'</small>':'';
+  const more='<div class="ch-do">'+(waitN?btn('等主播確認 '+waitN,'go','wait'):'')+btn('最近加的 '+(a.total||0),'go','recent')+(a.old?btn('舊歌要確認 '+a.old,'go','old'):'')+btn('主播回報'+(a.issues?' '+a.issues:''),'go','issues')+btn('拿掉的歌','go','off')+btn('語言和類型','go','templates')+btn('變更紀錄','go','history')+'</div>';
+  if(a.look&&s.items.length)return lookHtml(s.items.slice(0,3),a.look)+(a.look>3?'<div class="ch-foot">'+btn('全部 '+a.look+' 首一起看 ›','go','look')+'</div>':'')+'<div class="ch-ok">'+cat+'<p>其他新歌都核對好了'+waitText+'</p>'+more+'</div>';
+  return '<div class="ch-ok">'+cat+'<p>'+(a.queued?'正在核對 '+a.queued+' 首新歌<small>一兩分鐘就好，不用等</small>':'新歌都核對好了'+(waitText||'<small>歌名、歌手查過是對的，才會加進來</small>'))+'</p>'+more+'</div>';
  }
  const lookHtml=(items,total)=>'<section class="ch-look"><div class="ch-look-top">'+cat+'<h3>要妳看一下<b>'+total+'</b></h3></div><div class="ch-cards">'+items.map(cardHtml).join('')+'</div></section>';
  const marked=list=>list.map(([c,off])=>off?'<mark>'+h(c)+'</mark>':h(c)).join('');
@@ -297,12 +304,12 @@ export function createCatalogHome(ctx){
   return '<div class="ch-pair"><div><small>'+(row.found?.kind==='twin'?'這首':row.kind==='library'?'曲庫寫':'主播寫')+'</small><span>'+line(t1,a1)+'</span></div><div class="ok"><small>'+(row.found?.kind==='twin'?'曲庫有':'查到是')+'</small><span>'+line(t2,a2)+'</span></div></div>';
  }
  function cardHtml(row){
-  const c=lookCard(row),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
+  const c=lookCard({...row,streamerName:row.streamerId?who(row.streamerId):'',...(row.found?.other?.whoId?{found:{...row.found,other:{...row.found.other,who:who(row.found.other.whoId)}}}:{})}),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
   const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>'+(row.kind==='library'?'曲庫寫的':'主播選的')+'</small>':'':''),'lookType',t,t===first)).join('');};
   return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top"><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div>'
    +'<p class="ch-why">'+h(step?name+'是哪一種？':c.why)+'</p>'+(!step&&c.compare?pairHtml(row,c.compare):'')
-   +'<div class="ch-answer">'+(step||c.ask?types():c.choices.map((x,i)=>answer(h((['singer','title'].includes(row.found?.kind)?'改成':'')+x.label),'look',i,i===0&&row.found?.kind!=='others')).join('')+(c.keep?answer(h(c.keep.label),'look','keep',!c.choices.length):''))
-   +(step?btn('回上一步','lookBack',id,'ch-link'):btn('自己改','lookEdit',id,'ch-link'))+'</div></article>';
+   +'<div class="ch-answer">'+(step||c.ask?types():c.choices.map((x,i)=>answer(h((['singer','title'].includes(row.found?.kind)?'改成':'')+x.label),'look',i,i===0&&!['others','clash'].includes(row.found?.kind))).join('')+(c.keep?answer(h(c.keep.label),'look','keep',!c.choices.length):''))
+   +(step?btn('回上一步','lookBack',id,'ch-link'):row.found?.kind==='clash'?'':btn('自己改','lookEdit',id,'ch-link'))+'</div></article>';
  }
  function pager(s,size=SIZE){
   const pages=Math.max(1,Math.ceil(s.total/size));if(pages<2&&!s.page)return '';
@@ -332,8 +339,8 @@ export function createCatalogHome(ctx){
  }
  const back=title=>'<div class="ch-back">'+btn('‹ 回曲庫','go','home')+'<h2>'+h(title)+'</h2></div>';
  function lookPage(){
-  const s=view.look,a=view.auto||{},old=s.kind==='library';
-  return back('要妳看一下')+(a.old||old?'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','新加的',a.look],['library','曲庫原本的',a.old]].map(([id,label,n])=>btn(label+' '+(n||0),'lookKind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>':'')
+  const s=view.look,a=view.auto||{},old=s.kind==='library',waitN=(a.waiting||[]).reduce((n,x)=>n+(x.left||0),0);
+  return back('要妳看一下')+(a.old||old||waitN||s.kind==='waiting'?'<div class="ch-tools"><div class="ch-seg" role="group" aria-label="看哪一種">'+[['','要妳看的',a.look],...(waitN||s.kind==='waiting'?[['waiting','等主播確認',waitN]]:[]),...(a.old||old?[['library','曲庫原本的',a.old]]:[])].map(([id,label,n])=>btn(label+' '+(n||0),'lookKind',id,'','aria-pressed="'+(s.kind===id)+'"')).join('')+'</div></div>':'')
    +(s.items.length?'<div class="ch-cards">'+s.items.map(cardHtml).join('')+'</div>':note(s,'都看完了，沒有要妳看的歌'))+pager(s,10)
    // 曲庫原本的歌整批核對要幾個小時：說一聲還在查，她才知道為什麼數字會變多
    +(old&&a.oldQueued?'<p class="ch-note">其他舊歌還在慢慢核對，剩 '+a.oldQueued+' 首。有找到像打錯字的才會放進來，不用等。</p>':'');
@@ -381,7 +388,7 @@ export function createCatalogHome(ctx){
   el.querySelector('[data-ch-body]').innerHTML=homeBody();
  }
  function go(section){
-  if(section==='old'||section==='look')view.look.kind=section==='old'?'library':'';if(section==='old')section='look';
+  if(['old','look','wait'].includes(section))view.look.kind=section==='old'?'library':section==='wait'?'waiting':'';if(section==='old'||section==='wait')section='look';
   if(!READ[section]||!superAdmin()&&!['home','issues'].includes(section))return;
   view.section=section;if(section!=='home'){view[section].page=0;view[section].loaded=false;}
   if(at().loaded)paint({top:true});else void load();
@@ -409,14 +416,15 @@ export function createCatalogHome(ctx){
   const card=root()?.querySelector('[data-ch-card="'+row.id+'"]');if(card?.dataset.busy)return;if(card)card.dataset.busy='1';
   let r;try{r=await api({op:'catalogCheckDecide',checkId:row.id,expectedUpdated:row.updatedAt,decision,fields,management:true});}catch(error){if(card)delete card.dataset.busy;if(/變動|重新整理/.test(error.message))void load();throw error;}
   asking.delete(row.id);const changed=fields.title||fields.artist;
-  toast(decision==='leave'?'好，不放進曲庫。主播的歌本照樣能用':r?.learned?'改好了，也記住了：下次有人打「'+row.artist+'」會自己改成「'+fields.artist+'」':r?.merged?'改好了，跟曲庫那首合在一起':changed?'改好了'+(r?.synced?'，'+who(row.streamerId)+'的歌本也改好了':''):row.kind==='library'?'好，不改':'加進曲庫了');
-  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);const left=row.kind==='library'?'old':'look';if(view.auto)view.auto[left]=Math.max(0,(view.auto[left]||0)-1);
+  toast(decision==='theirs'||decision==='mine'?'好，兩位的歌本都用同一個名字了':decision==='apart'?'好，分開放':decision==='leave'?'好，不放進曲庫。主播的歌本照樣能用':r?.learned?'改好了，也記住了：下次有人打「'+row.artist+'」會自己改成「'+fields.artist+'」':r?.merged?'改好了，跟曲庫那首合在一起':changed?'改好了'+(r?.synced?'，'+who(row.streamerId)+'的歌本也改好了':''):row.kind==='library'?'好，不改':'加進曲庫了');
+  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);const left=row.kind==='library'?'old':'look',wait=row.found?.kind!=='clash'&&left==='look'&&(view.auto?.waiting||[]).find(x=>x.streamerId===row.streamerId);if(wait)wait.left=Math.max(0,wait.left-1);else if(view.auto)view.auto[left]=Math.max(0,(view.auto[left]||0)-1);
   card?.classList.add('gone');if(changed)ctx.refresh();
   // 手上的看完了、或記住了一個錯字（別首可能也跟著好了）→ 重讀一次；不然只收掉這張卡片，不多讀資料
   setTimeout(()=>{if(r?.learned||r?.again||!view.look.items.length&&(view.auto?.[left]||0)>0){void load();return;}paint();},card?230:0);
  }
  async function answer(id,which){
   const row=lookRow(id);if(!row)return;const c=lookCard(row),choice=which==='keep'?c.keep:c.choices[Number(which)];if(!choice)return;
+  if(choice.decision)return settle(row,{},choice.decision);
   if(needsType(row,choice)){asking.set(id,{fields:choice.fields,artist:choice.artist||row.artist});return drawCard(id);}
   return settle(row,{...choice.fields,...(!choice.sameA&&choice.type?{performerType:choice.type}:{})});
  }

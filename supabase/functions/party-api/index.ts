@@ -24,6 +24,7 @@ import {createAbiApi} from './abi-api.js';
 import {createPracticeApi,PRACTICE_OPS,PRACTICE_MESSAGES} from './practice-api.js';
 import {createSongAnalysisApi} from './song-analysis-api.js';
 import {createSongCheck} from './song-check.js';
+import {sortSongs} from '../../../src/song-confirm-core.js';
 import {createSpacePricing} from './space-pricing.js';
 // No browser access to tables or VAPID secrets. All recipient keys come from actor().
 import webpush from 'npm:web-push@3.6.7';

@@ -17,6 +17,6 @@ export function adminTabsHtml({tab,boss=false,button,count=()=>0,badge=()=>''}){
  // 第一排：圖示和字分開，手機放不下時先收圖示，字一定看得到
  const label=group=>{const [icon,...text]=group.label.split(' ');return '<span class="tab-ic" aria-hidden="true">'+icon+'</span><span>'+text.join(' ')+'</span>';};
  const top='<div class="tabs admin-section-tabs'+(boss?' has-boss':'')+'" aria-label="管理功能">'+adminGroups(boss).map(group=>button(label(group)+badge(sum(group)),'adminTab',group.id,group===now?'active':'',group===now?'aria-current="page"':'')).join('')+'</div>';
- const sub=now.items.length<2?'':'<div class="tabs admin-sub-tabs" aria-label="'+now.label.split(' ').slice(1).join(' ')+'裡面的功能">'+now.items.map(([id,name,act])=>button(name+(id&&id!==now.id?badge(Number(count(id))||0):''),act||'adminTab',id,id&&id===tab?'active':'')).join('')+'</div>';
+ const sub=now.items.length<2?'':'<div class="tabs admin-sub-tabs" aria-label="'+now.label.split(' ').slice(1).join(' ')+'裡面的功能">'+now.items.map(([id,name,act])=>button(name+(id?badge(Number(count(id))||0):''),act||'adminTab',id,id&&id===tab?'active':'')).join('')+'</div>';
  return top+sub;
 }

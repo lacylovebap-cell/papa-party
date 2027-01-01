@@ -9,7 +9,7 @@ const PLAYER=[
  ['許願池',/許願/,'home:wishes'],['我的存歌',/存歌/,'home:credits'],['說明書',/說明書/,'home:manual'],['歌本',/歌本/,'page:book'],
  ['操作教學',/教學/,'act:tutorialCenter'],['更新日誌',/日誌/,'act:whatsNew']];
 const MANAGER=[
- ['隱藏管理',/隱藏/,'act:hideMgrOpen'],['新增存歌',/新增存歌|加存歌|補存歌/,'act:addLedger'],['圖片歌單',/圖片歌單/,'act:songPosterAll'],['發通知',/發(系統)?通知|發公告|公告|群發|推播/,'send'],
+ ['待確認的歌',/待確認|錯字|打錯/,'confirm'], ['隱藏管理',/隱藏/,'act:hideMgrOpen'],['新增存歌',/新增存歌|加存歌|補存歌/,'act:addLedger'],['圖片歌單',/圖片歌單/,'act:songPosterAll'],['發通知',/發(系統)?通知|發公告|公告|群發|推播/,'send'],
  ['共同曲庫',/曲庫/,'tab:catalog'],['待練區',/待練/,'tab:practice'],['許願池',/許願/,'tab:wishes'],['冠歌',/冠歌/,'tab:crowns'],['卡片',/卡片|展示牆/,'tab:cards'],['勳章',/勳章/,'tab:medals'],
  ['熱門榜',/熱門/,'tab:ranking'],['統計',/統計/,'tab:stats'],['操作教學',/教學/,'act:tutorialCenter'],['更新日誌',/日誌/,'act:whatsNew'],['設定',/設定|主題|配色|專屬網址|價格|價錢|電台/,'tab:settings'],
  ['歌本',/歌本/,'tab:songs'],['存歌',/存歌/,'tab:ledger'],['待播',/待播/,'tab:queue']];

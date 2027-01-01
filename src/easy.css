@@ -39,3 +39,5 @@ html #app#app .home-more-btn.active{border-color:var(--home-accent,#976fb4);back
 @media(max-width:700px){.easy-home>.home-module,.easy-home>.home-side{grid-column:1/-1!important}}
 @media(prefers-reduced-motion:no-preference){.home-more>.home-pane:not([hidden]),.home-listen .home-pane:not([hidden]){animation:easy-in .16s ease-out}}
 @keyframes easy-in{from{opacity:0;transform:translateY(-3px)}}
+/* 手機：分頁上的數字疊在右上角，字才不會被擠掉 */
+@media(max-width:650px){html #app#app .admin-section-tabs>button{position:relative}html #app#app .admin-section-tabs>button>.notice-count{position:absolute;top:-3px;right:-1px;margin:0}}
