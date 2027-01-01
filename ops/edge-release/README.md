@@ -160,6 +160,6 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 需要先套 `202701010020_notice_send.sql`（加欄位和函式，舊的公告、群發照樣讀得到）。
 退回：先退前端，再重新部署 `party-api-01.01-GAME.11.js`，資料庫跑 `ops/notice-send-rollback-20270101.sql`（發過的留著，還沒到時間的會取消）。
 
-01.01-CONFIRM.1 = NOTICE.1 plus 「歌本待確認」：主播自己確認好像打錯的歌，確認完直接進共同曲庫（op `songConfirmCount／songConfirmList／songConfirmAnswer`，要有管理歌曲的權限）；總裁的「新歌核對」只剩兩位主播寫的不一樣才要決定（`catalogCheckDecide` 多 `theirs／mine／apart`），`catalogChecks` 多一種 `waiting`。
+01.01-CONFIRM.1（已上線 2027-01-01 08:12，party-api v170，提交 360992d；畫面 58fe79b）= NOTICE.1 plus 「歌本待確認」：主播自己確認好像打錯的歌，確認完直接進共同曲庫（op `songConfirmCount／songConfirmList／songConfirmAnswer`，要有管理歌曲的權限）；總裁的「新歌核對」只剩兩位主播寫的不一樣才要決定（`catalogCheckDecide` 多 `theirs／mine／apart`），`catalogChecks` 多一種 `waiting`。
 需要先套 `202701010040_song_confirm.sql`（只加函式、換三個函式，不改表、不動歌）。
 退回：先退前端，再重新部署 `party-api-01.01-NOTICE.1.js`（commit `e221e86`），資料庫跑 `ops/song-confirm-rollback-20270101.sql`（主播確認好的都留著）。
