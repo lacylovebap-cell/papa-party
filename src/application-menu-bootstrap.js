@@ -1,4 +1,4 @@
-import {installCompactMenu} from './application-menu.js?v=11.02-TUTORIAL.46';
+import {installCompactMenu} from './application-menu.js?v=1.01-EASY.1';
 import {readPublicRouteContext} from './public-links.js';
 import {streamerAdminDestination} from './streamer-admin-route.js';
 
@@ -17,7 +17,7 @@ if(header){
   // A player login must not hide the ordinary manager login door. Access to
   // the destination still uses the existing authenticated manager checks.
   if(!buttons.length&&!menu.querySelector('a[data-streamer-admin]')){
-   const account=[...menu.querySelectorAll('section')].find(section=>section.querySelector('h3')?.textContent==='帳號與管理')?.querySelector('.compact-menu-items');
+   const account=[...menu.querySelectorAll('section')].find(section=>section.querySelector('h3')?.textContent==='我的')?.querySelector('.compact-menu-items');
    if(account){const button=document.createElement('button');button.className='tiny';account.insertBefore(button,account.querySelector('[data-act="tutorialCenter"]'));buttons.push(button);}
   }
   for(const button of buttons){
@@ -27,7 +27,7 @@ if(header){
    button.replaceWith(link);
   }
   for(const link of menu.querySelectorAll('a[data-streamer-admin]'))link.textContent=managerSignedIn?'主播後台':'主播登入';
-  const style=document.getElementById('compact-menu-styles'),href=new URL('./application-menu.css?v=11.30-UI.1',import.meta.url).href;
+  const style=document.getElementById('compact-menu-styles'),href=new URL('./application-menu.css?v=1.01-EASY.1',import.meta.url).href;
   if(style&&style.href!==href)style.href=href;
  };
  const observer=new MutationObserver(decorate);

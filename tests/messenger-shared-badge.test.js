@@ -41,14 +41,14 @@ test('開頁計數被丟棄時會在鈴鐺重繪時補算，且有 5 秒節流�
 test('泡泡就是訊息中心：鈴鐺打開泡泡面板，分類卡片與通知卡片都走 notifications.hub', ()=>{
  assert.match(notifications,/case'open':if\(centerEnabled\(\)&&hubOpener&&b\.closest\('header'\)\)\{hubOpener\(\);break;\}/);
  assert.match(messenger,/notifications\?\.hub\?\.setOpener\?\./);
- for(const k of ["'activity'","'wish'","'message'","'board'",'data-pm="tab"','data-pm="item"','data-pm="readpage"','data-pm="readall"'])assert.ok(messenger.includes(k),k);
- // 只留五個分頁：全部、私訊、留言、動態、許願（系統、共同曲庫併入動態）
- assert.match(messenger,/const TABS=\(\)=>\[\['all'.*\['message'.*\['board'.*\['activity'.*\['wish'/);
- assert.doesNotMatch(messenger.split('const TABS')[1].split('\n')[0],/catalog|'system'/);
+ for(const k of ["'message'","'board'",'data-pm="readrest"','data-pm="tab"','data-pm="item"','data-pm="readpage"','data-pm="readall"'])assert.ok(messenger.includes(k),k);
+ // 只留三個分頁：全部、私訊、留言（點歌、許願的通知都在「全部」）
+ assert.match(messenger,/const TABS=\(\)=>\[\['all'.*\['message'.*\['board'/);
+ assert.doesNotMatch(messenger.split('const TABS')[1].split('\n')[0],/catalog|'system'|'activity'|'wish'/);
  // 分頁：頁碼輸入、跳頁按鈕、Enter、合法頁碼
  assert.match(messenger,/data-pm-page/);assert.match(messenger,/data-pm="jump"/);assert.match(messenger,/e\.key==='Enter'/);assert.match(messenger,/n<1\|\|n>max/);
- // 「全部」只能本頁已讀；整類已讀只在單一分類
- assert.match(messenger,/tab==='all'\?\(pageUnread\?/);
+ // 「全部」：通知一次已讀，私訊、留言不會被一起清掉；整類已讀只在單一分類
+ assert.match(messenger,/tab==='all'\?\(restUnread\?/);assert.match(messenger,/\['message','board'\]\.includes\(id\)\?0:/);
  assert.match(messenger,/if\(tab!=='all'\)await h\.readAll\(\)/);
 });
 

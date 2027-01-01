@@ -7,7 +7,8 @@
 //     幾秒後收回。不多響聲音、不多推播，關掉的通知、勿擾時間照原本的規則（本來就不會跳的，阿碧也不講）。
 //   - 主持看板開著時，主持的事看板自己會跳小框，阿碧不再講一次。
 //   - 打字、開著小遊戲或其他視窗時，阿碧的話縮小放在阿碧上面，不蓋住重要的地方。
-// 12.31-HUB.2 第二批：選單多「更多」（小遊戲、玩雪、星座運勢、通知，照角色）；跟阿碧說「我要玩小遊戲」「打開通知」，
+// 1.01-EASY.1 「更多」改叫「娛樂」，裡面只有小遊戲、玩雪、星座運勢；通知跟「訊息」是同一頁，不再另外放一個。
+// 12.31-HUB.2 第二批：選單多「更多」（小遊戲、玩雪、星座運勢，照角色）；跟阿碧說「我要玩小遊戲」「打開通知」，
 //   用現成字詞判斷直接帶過去，不叫 AI、不扣次數。說要聽歌、點歌的照舊問阿碧。原本的按鈕入口都還在。
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SAY_MS = 4500, GAP_MS = 450;
@@ -30,7 +31,7 @@ const ICON = {
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   game: '<rect x="3" y="8" width="18" height="10" rx="4"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="13" r="1"/>',
   spark: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/>',
-  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  fun: '<path d="M12 3v3M4 10l8-5 8 5z"/><path d="M6 10v9M12 10v9M18 10v9M4 20h16"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   pin: '<path d="M4 10v4h3l8 5V5l-8 5z"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/>',
   snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/>',
@@ -40,20 +41,19 @@ const svg = (k, size = 18) => '<svg viewBox="0 0 24 24" width="' + size + '" hei
 // 通知內文開頭是「主播名｜」就去掉
 const strip = n => { const b = String(n?.body || ''), name = String(n?.streamer_name || ''); const m = b.match(/^(.+?)\s*[|｜]\s*/); return m && (!name || m[1].trim() === name) ? b.slice(m[0].length) : b; };
 
-// 跟阿碧說要去哪：說到這些字、又不是要聽歌點歌，就直接帶過去（k 對到下面選單和「更多」的項目）
+// 跟阿碧說要去哪：說到這些字、又不是要聽歌點歌，就直接帶過去（k 對到下面選單和「娛樂」的項目）
 const WORDS = [
   ['game', /小遊戲|遊戲屋|玩遊戲|玩小遊|骰子遊戲/],
   ['snow', /玩雪|堆雪|雪人|雪地|砸雪|雪球/],
   ['zodiac', /星座|運勢/],
-  ['notice', /通知/],
-  ['msg', /訊息|私訊|聊天室/],
+  ['msg', /訊息|私訊|聊天室|通知/],
   ['host', /主持|麥序/],
   ['who', /誰在看/]
 ];
 const SONG = /聽|唱|點歌|點一首|推薦|歌單|哪首|什麼歌|的歌/;
 const GO = /打開|開啟|開一下|帶我|我要|我想|去|進|玩|看|在哪|怎麼開|叫出/;
 
-export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null, places = () => [], pre = () => false}) {
+export function createAbiHub({document, window = globalThis, role, abi, messenger, hostMode, notifications, whoNow, openGame = null, places = () => [], spot = () => null, pre = () => false}) {
   let mounted = false, menu = null, bubble = null, card = null, mic = null, badge = null, cur = null, queue = [], log = [], timer = 0, down = null;
   const fab = () => document.querySelector('.abi-fab');
   const later = fn => setTimeout(() => { try { fn(); } catch {} }, 0);
@@ -134,11 +134,9 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     list.push(['msg', '訊息', 'msg', Number(notifications?.badges?.()?.total) || 0]);
     list.push(['abi', '問阿碧', 'spark']);
     if (ro === 'boss' && whoNow) list.push(['who', '誰在看' + (whoNow.count?.() ? ' ' + whoNow.count() : ''), 'eye']);
-    // 「更多」：小遊戲、玩雪、星座運勢、通知；選單最多 5 個，放不下的也收進「更多」
-    let more = extra().filter(x => !(x.k === 'game' && gameMin())).map(x => [x.k, x.label, x.ic]);
-    const room = more.length ? 4 : 5;
-    if (list.length > room) more = [...list.splice(room).filter(x => x[0] !== 'game'), ...more];
-    if (more.length) list.push(['more', '更多', 'more']);
+    // 「娛樂」：小遊戲、玩雪、星座運勢；其他每一個都直接寫在外面
+    const more = extra().filter(x => !(x.k === 'game' && gameMin())).map(x => [x.k, x.label, x.ic]);
+    if (more.length) list.push(['more', '娛樂', 'fun']);
     return {main: list, more};
   }
   function act(k, rc) {
@@ -176,7 +174,11 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   function route(text) {
     if (!on()) return null;
     const t = String(text || '').replace(/[\s，。！？!?,.~～喵呢啦吧啊嗎]/g, '');
-    if (!t || t.length > 24 || SONG.test(t)) return null;
+    if (!t || t.length > 24) return null;
+    // 先看是不是在找某個地方（「冠歌在哪」）；要用的時候才找，找不到就照舊
+    let place = null; try { place = spot(t); } catch {}
+    if (place) return {reply: '好喵，帶' + you() + '去「' + place.name + '」', run: () => { abi?.close?.(); later(() => place.run()); }};
+    if (SONG.test(t)) return null;
     const hit = WORDS.find(([, re]) => re.test(t)); if (!hit) return null;
     if (t.length > 8 && !GO.test(t)) return null;
     const k = hit[0], {main, more} = lists(), all = [...main, ...more];

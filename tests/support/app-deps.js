@@ -9,6 +9,9 @@ import * as playerCenter from '../../src/player-center.js';
 import {ownRowTitle,ownRowStage} from '../../src/own-bar.js';
 import {listenedSongs} from '../../src/listening-history.js';
 import {diceHtml} from '../../src/dice-cat.js';
+import {homeHtml,switchHomePane} from '../../src/home-layout.js';
+import {funMenuHtml,funQueueHtml} from '../../src/fun-menu.js';
+import {adminTabsHtml} from '../../src/admin-tabs.js';
 
 const source=fs.readFileSync(new URL('../../src/app.js',import.meta.url),'utf8');
 // 從 app.js 取一個單行 const 箭頭函式的原文來執行，跟正式程式一模一樣。
@@ -25,6 +28,7 @@ const crossBookButton=new Function('h','button','return '+constArrow('crossBookB
 export const appDeps={
  songArtistLabel,songLabel,crossBookButton,diceHtml,songSelection,posterConfig,cleanPosterSettings,POSTER_SIZES,
  // 下面是畫面狀態的預設值：測試沒特別指定時，用一般玩家、沒有篩選的狀態。
+ homeHtml,switchHomePane,homePane:{listen:'',more:''},funMenuHtml,funQueueHtml,funOptions:()=>({games:true,snow:false}),adminTabsHtml,
  publicRouteContext:null,songUntaggedOnly:false,catalogPageBusy:false,
  managementPage:()=>false,balAfterLedger:()=>'',queueBal:()=>'',queueHostNoteLine:()=>'',
  installImeSubmitGuard,balNow:()=>'',

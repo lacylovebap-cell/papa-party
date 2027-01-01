@@ -42,6 +42,8 @@ test('header distinguishes player login and logout without exposing the platform
   assert.doesNotMatch(signed.header.innerHTML,/data-act="platformOpen"/);
  }
  const owner=fixture({manager:{role:'super_admin'},president:true});owner.refresh();
- assert.match(owner.header.innerHTML,/data-act="platformOpen"/);
+ // 總裁在後台時上面就有「總裁」分頁，右上角不再放一個；不在後台才放
+ assert.doesNotMatch(owner.header.innerHTML,/data-act="platformOpen"/);
  assert.match(owner.header.innerHTML,/data-manager-signed-in="true"/);
+ const president=fixture({president:true});president.refresh();assert.match(president.header.innerHTML,/data-act="platformOpen">總裁<\/button>/);
 });

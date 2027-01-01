@@ -42,7 +42,16 @@ export function createMessageCenter({identity,context,api,onChange=()=>{},canUse
   }catch(error){if(valid()){state.writeUncertain=true;state.error=error.message+'；請更新訊息確認結果，勿重複送出';}}
   finally{if(valid()){state.writeBusy=false;notify();}}
  }
+ // 1.01-EASY.1 「通知全部已讀」：點歌、許願這些一次清掉；私訊、留言不動，要自己點進去看。
+ async function markRest(){
+  const a=capture(true);if(state.loading||state.writeBusy||state.writeUncertain)throw Error('請先更新訊息，再操作已讀');
+  const list=COUNT_CATEGORIES.filter(c=>!['message','board'].includes(c)&&Number(state.unread[c])>0);if(!list.length)return;
+  const w=++writeGeneration,valid=()=>a.valid()&&w===writeGeneration;state.writeBusy=true;notify();
+  try{for(const category of list){const r=await api({op:'messageCenterRead',...a.body,category,all:true});if(!valid())return;checkScope(r,a);if(r.category!==category||!Number.isSafeInteger(r.marked)||r.marked<0)throw Error('已讀結果未確認');}await Promise.all([loadPage(state.page),refreshCounts()]);
+  }catch(error){if(valid()){state.writeUncertain=true;state.error=error.message+'；請更新訊息確認結果，勿重複送出';}}
+  finally{if(valid()){state.writeBusy=false;notify();}}
+ }
  async function preferences(settings=null){const a=capture(true),r=await api({op:'messageCenterPreferences',...a.body,...(settings?{settings}:{})});if(!a.valid())throw Error('登入或訊息範圍已變更');checkScope(r,a);if(!r.settings||!r.settings.types||Object.values(r.settings.types).some(value=>!value||typeof value.center!=='boolean'||typeof value.badge!=='boolean'))throw Error('顯示設定未確認');return r.settings;}
  function cancelPending(){ensure();pageGeneration++;writeGeneration++;state.loading=false;state.writeBusy=false;}
- return {snapshot,open,loadPage,refreshCounts,setCategory,setScope,setFilter,mark,preferences,cancelPending,reset:ensure};
+ return {snapshot,open,loadPage,refreshCounts,setCategory,setScope,setFilter,mark,markRest,preferences,cancelPending,reset:ensure};
 }

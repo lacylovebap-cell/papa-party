@@ -65,7 +65,7 @@ test('original Core transaction changes only a private rank and preserves scope,
 });
 
 test('homepage retains five visible rows and uses a more dialog; desktop drag and mobile arrows share the same mutation',()=>{
- assert.match(source,/songRows\(newPracticeSongs\(state\.songs\)\.filter\(s=>!s\.hidden\)\.slice\(0,5\)\)/);assert.match(source,/button\('查看更多','newPractice'\)/);
+ assert.match(source,/songRows\(newPracticeSongs\(state\.songs\)\.filter\(s=>!s\.hidden\)\.slice\(0,5\)\)/);assert.match(source,/button\('看全部新練歌曲','newPractice'\)/);
  assert.match(feature,/addEventListener\('dragstart'/);assert.match(feature,/addEventListener\('drop'/);assert.match(feature,/dispatch\('newPracticeOrder',\{songId,targetId,position\}\)/);
  assert.doesNotMatch(feature,/setInterval|setTimeout|subscribe\(|select\(\s*['"]\*/);
 });

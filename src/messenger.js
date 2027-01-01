@@ -1,5 +1,6 @@
 // 右下角浮動訊息泡泡：可拖曳、未讀紅點、私訊／留言板入口、玩家中心直通、一鍵靜音。
 // 未讀數與鈴鐺共用 notifications.badges()（同一份伺服器分類計數），不另外輪詢（0 額外流量）。
+import {groupNotices} from './notice-group.js?v=1.01-EASY.1';
 const KEY='pa-messenger-pos';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function quietModeOf(p){if(p?.muteAll)return 'all';const m=p?.types?.message;return m&&m.push===false&&m.sound===false&&m.popup===false?'dm':'on';}
@@ -7,8 +8,8 @@ export function withQuietMode(p,mode){const next=JSON.parse(JSON.stringify(p||{}
  if(mode==='all'){next.muteAll=true;}
  else{next.muteAll=false;if(mode==='dm')Object.assign(msg,{push:false,sound:false,popup:false});else Object.assign(msg,{push:true,sound:true,popup:true});}
  next.types.message=msg;return next;}
-export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{},dmRooms=()=>'',openZodiac=null,openGames=null}){
- let fab,panel,menu,dragging=null,moved=false,funOpen=false;
+export function createMessenger({document,window=globalThis,context,notifications,openChat,openBoard,openCenter,openHub=()=>notifications?.openCenter?.(),toast=()=>{},birthdays=()=>'',pinned=()=>'',onOpen=()=>{},dmRooms=()=>''}){
+ let fab,panel,menu,dragging=null,moved=false;
  const signedIn=()=>{const c=context();return !c.demo&&(c.manager||c.playerId);};
  function counts(){return notifications?.badges?.()||{system:0,message:0,board:0,total:0};}
  function unread(){return counts().total;}
@@ -34,7 +35,8 @@ export function createMessenger({document,window=globalThis,context,notification
  function quietLabel(m){return m==='all'?'🔇':m==='dm'?'🔕':'🔔';}
  // 泡泡就是訊息中心（參考怕怕提供的設計稿）：上方圓形分類列、下方通知列，點一列就打開。
  // 資料、未讀、已讀、權限全部走 notifications.hub（與鈴鐺同一個訊息中心），不另建資料來源。
- const TABS=()=>[['all','🔔','全部'],['message','✉️','私訊'],['board','💬','留言'],['activity','🎤','動態'],['wish','💗','許願']];
+ // 1.01-EASY.1 只留三個分頁：點歌、許願的通知都在「全部」，不再另外分；娛樂搬到主播首頁、待播頁和阿碧。
+ const TABS=()=>[['all','🔔','全部'],['message','✉️','私訊'],['board','💬','留言']];
  const ICON={system:'⭐',activity:'🎤',catalog:'🎵',message:'✉️',board:'💬',wish:'💗'},LABEL={system:'動態',activity:'動態',catalog:'共同曲庫',message:'私訊',board:'留言',wish:'許願池'};
  let tab='all',unsub=null;
  const hub=()=>notifications?.hub,useHub=()=>!!hub()?.enabled?.();
@@ -48,26 +50,21 @@ export function createMessenger({document,window=globalThis,context,notification
   const convo=dmList?dmList:tab==='message'?`<button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>${c.manager?'開啟玩家私訊':'和'+esc(c.streamerName||'主播')+'私訊'}</b><small>${c.manager?'查看所有玩家的對話':'有問題、想說的話都可以傳給主播'}</small></span><i class="pm-go">›</i></button>`:tab==='board'?`<button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>開啟留言板</b><small>${esc(c.streamerName||'主播')}台與全站的公開留言</small></span><i class="pm-go">›</i></button>`:'';
   const bday=tab==='all'&&c.manager?(()=>{const b=birthdays();return b?`<div class="pm-bday"><b>🎂 最近要生日的玩家</b><ul>${b}</ul></div>`:'';})():'';
   const me=tab==='all'&&!c.manager?`<button type="button" class="pm-item pm-open" data-pm="center"><span class="pm-ico">👤</span><span class="pm-body"><b>玩家中心</b><small>存歌・點歌紀錄・勳章</small></span><i class="pm-go">›</i></button>`:'';
-  const list=v.rows.map(n=>{const cat=n.category||tab;return `<button type="button" class="pm-item${n.read_at?'':' unread'}" data-pm="item" data-id="${esc(n.id)}" ${busy?'disabled':''}><span class="pm-ico pm-ico-${esc(cat)}">${ICON[cat]||'🔔'}</span><span class="pm-body"><b>${esc(stripName(n))}</b><small>${esc(LABEL[cat]||'通知')}${n.streamer_name?' · '+esc(n.streamer_name):''} · ${esc(ago(n.created_at))}</small></span>${n.read_at?'':'<i class="pm-dot" aria-label="未讀"></i>'}<i class="pm-go">›</i></button>`;}).join('');
-  const zd=tab==='activity'&&openZodiac&&!c.demo?funHtml(c):'';
+  // 同一首歌只佔一行：最新的狀態當主句，下面寫走到哪裡、扣了幾首
+  const list=groupNotices(v.rows).map(g=>{const n=g.top,cat=n.category||tab,unread=g.unread.length>0,way=g.steps.length?g.steps.join(' → '):LABEL[cat]||'通知';return `<button type="button" class="pm-item${unread?' unread':''}" data-pm="item" data-id="${esc(g.id)}" ${busy?'disabled':''}><span class="pm-ico pm-ico-${esc(cat)}">${ICON[cat]||'🔔'}</span><span class="pm-body"><b>${esc(stripName(n))}${g.credit?'，扣 '+esc(g.credit)+' 首存歌':''}</b><small>${esc(way)}${n.streamer_name?' · '+esc(n.streamer_name):''} · ${esc(ago(n.created_at))}</small></span>${unread?'<i class="pm-dot" aria-label="未讀"></i>':''}<i class="pm-go">›</i></button>`;}).join('');
   const empty=!v.rows.length&&!v.loading&&!v.error?'<p class="pm-empty">目前沒有通知 ♡</p>':'';
   const pin=tab==='all'?(()=>{try{return pinned();}catch{return '';}})():'';
-  return `<div class="pm-list" aria-live="polite">${pin}${zd}${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
+  return `<div class="pm-list" aria-live="polite">${pin}${convo}${me}${bday}${v.loading&&!v.rows.length?'<p class="pm-empty">讀取中…</p>':''}${v.error?`<p class="pm-err">${esc(v.error)}</p>`:''}${list}${empty}</div>`;}
  function pagerHtml(){const v=hub().state(),max=Math.max(1,Math.ceil((v.total||0)/50)),busy=v.loading||v.writeBusy;if(max<=1)return '';
   return `<div class="pm-more">${v.page+1<max?`<button type="button" class="pm-more-btn" data-pm="next" ${busy?'disabled':''}>查看更多消息 ›</button>`:'<span class="pm-more-end">已經是最後一頁</span>'}<div class="pm-pager">${v.page?`<button type="button" data-pm="prev" ${busy?'disabled':''} aria-label="上一頁">‹</button>`:''}<label>第<input type="number" data-pm-page min="1" max="${max}" value="${v.page+1}" ${busy?'disabled':''} aria-label="頁碼">/ ${max} 頁</label><button type="button" data-pm="jump" ${busy?'disabled':''}>跳頁</button></div></div>`;}
- // 12.25-GAME.1 「娛樂」：有小遊戲時點開選星座運勢或小遊戲；沒有小遊戲的廳維持原本一列星座運勢。
- function funHtml(c){
-  const zodiac=`<button type="button" class="pm-item pm-open pm-zodiac" data-pm="zodiac"><span class="pm-ico">🔮</span><span class="pm-body"><b>查看每日星座運勢</b><small>${c.manager?'十二星座運勢 × 音樂指南':'今天的運勢 × 專屬抽歌'}</small></span><i class="pm-go">›</i></button>`;
-  if(!openGames||c.games===false)return zodiac;
-  return `<button type="button" class="pm-item pm-open pm-zodiac" data-pm="fun" aria-expanded="${funOpen}"><span class="pm-ico">🎠</span><span class="pm-body"><b>娛樂</b><small>星座運勢・小遊戲</small></span><i class="pm-go">${funOpen?'⌄':'›'}</i></button>${funOpen?zodiac+`<button type="button" class="pm-item pm-open pm-zodiac" data-pm="games"><span class="pm-ico">🐾</span><span class="pm-body"><b>小遊戲</b><small>歌歌躲貓貓・猜歌賺小魚</small></span><i class="pm-go">›</i></button>`:''}`;
- }
  let lastHtml='';function setPanel(html){if(html===lastHtml&&panel.childElementCount)return;lastHtml=html;const keep=panel.querySelector('.pm-list')?.scrollTop||0,menuOpen=menu&&panel.contains(menu);panel.innerHTML=html;if(menuOpen)panel.append(menu);const list=panel.querySelector('.pm-list');if(list)list.scrollTop=keep;}
  function render(){
   const c=context(),k=counts();
-  if(!useHub()){panel.innerHTML=`<header class="pm-head"><b>✨ 訊息中心</b><span class="pm-tools"><button type="button" class="pm-x" data-pm="close" aria-label="關閉">✕</button></span></header><div class="pm-list"><button type="button" class="pm-item pm-open" data-pm="hub"><span class="pm-ico">🔔</span><span class="pm-body"><b>系統通知</b><small>點歌、許願與管理事件</small></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>私訊</b></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>留言板</b></span><i class="pm-go">›</i></button>${openZodiac&&!c.demo?funHtml(c):''}</div>`;return;}
+  if(!useHub()){panel.innerHTML=`<header class="pm-head"><b>✨ 訊息中心</b><span class="pm-tools"><button type="button" class="pm-x" data-pm="close" aria-label="關閉">✕</button></span></header><div class="pm-list"><button type="button" class="pm-item pm-open" data-pm="hub"><span class="pm-ico">🔔</span><span class="pm-body"><b>系統通知</b><small>點歌、許願與管理事件</small></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="chat"><span class="pm-ico">✉️</span><span class="pm-body"><b>私訊</b></span><i class="pm-go">›</i></button><button type="button" class="pm-item pm-open" data-pm="board"><span class="pm-ico">💬</span><span class="pm-body"><b>留言板</b></span><i class="pm-go">›</i></button></div>`;return;}
   const v=hub().state(),busy=v.loading||v.writeBusy,here=tab==='all'?k.total:Number(k.byCategory?.[tab])||0,pageUnread=v.rows.some(n=>!n.read_at);
-  // 「全部」只能本頁已讀（不整批清除私訊等提醒）；單一分類可整類已讀
-  const readBtn=tab==='all'?(pageUnread?`<button type="button" class="pm-readall" data-pm="readpage" ${busy?'disabled':''}>本頁已讀</button>`:''):(here?`<button type="button" class="pm-readall" data-pm="readall" ${busy?'disabled':''}>全部已讀</button>`:'');
+  // 「全部」：點歌、許願這些通知一次全部已讀；私訊和留言要自己點進去看，不會被一起清掉
+  const restUnread=Object.entries(k.byCategory||{}).reduce((n,[id,x])=>n+(['message','board'].includes(id)?0:Number(x)||0),0);
+  const readBtn=tab==='all'?(restUnread?`<button type="button" class="pm-readall" data-pm="readrest" ${busy?'disabled':''}>通知全部已讀</button>`:pageUnread?`<button type="button" class="pm-readall" data-pm="readpage" ${busy?'disabled':''}>本頁已讀</button>`:''):(here?`<button type="button" class="pm-readall" data-pm="readall" ${busy?'disabled':''}>全部已讀</button>`:'');
   setPanel(`<header class="pm-head"><b><span class="pm-spark" aria-hidden="true">✦</span>訊息中心</b><span class="pm-tools">${readBtn}<button type="button" class="pm-icon" data-pm="more" aria-label="通知聲音與設定">${speaker(quietModeOf(notifications?.currentPrefs?.()))}</button><button type="button" class="pm-x" data-pm="close" aria-label="關閉">✕</button></span></header>${tabsHtml(c,k)}${rowsHtml(c)}${pagerHtml()}`);
  }
  async function showTab(id){if(tab!==id)panel.querySelector('.pm-list')?.scrollTo?.(0,0);tab=id;unsub||=hub().subscribe(()=>{if(!panel.hidden&&!panel.contains(document.activeElement?.matches?.('[data-pm-page]')?document.activeElement:null))render();});render();try{await hub().show(id);}catch(e){toast(e.message||'讀取失敗');}render();panel.querySelector('.pm-tab.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
@@ -85,16 +82,14 @@ export function createMessenger({document,window=globalThis,context,notification
   if(a==='close')return close();
   if(a==='more')return moreMenu();
   if(a==='center'){close();return openCenter();}
-  if(a==='zodiac'){close();return openZodiac?.();}
-  if(a==='games'){close();return openGames?.();}
-  if(a==='fun'){funOpen=!funOpen;return render();}
   if(a==='hub'){close();return openHub();}
   if(a==='chat'){close();return openChat();}
   if(a==='board'){close();return openBoard();}
   if(a==='tab')return showTab(b.dataset.tab);
   try{const h=hub(),v=h?.state?.();
-   if(a==='item'){const n=v.rows.find(x=>x.id===b.dataset.id);if(!n)return;if(!n.read_at)await h.mark([n.id]);if(h.canView(n)){close();await h.view(n.id);}return;}
+   if(a==='item'){const n=v.rows.find(x=>x.id===b.dataset.id);if(!n)return;const unread=groupNotices(v.rows).find(g=>g.id===n.id)?.unread||[];if(unread.length)await h.mark(unread);if(h.canView(n)){close();await h.view(n.id);}return;}
    if(a==='readpage'){const ids=v.rows.filter(n=>!n.read_at).map(n=>n.id);if(ids.length)await h.mark(ids);return;}
+   if(a==='readrest'){await h.readRest();return;}
    if(a==='readall'){if(tab!=='all')await h.readAll();return;}
    if(a==='prev'){await h.page(Math.max(0,v.page-1));return;}
    if(a==='next'){await h.page(v.page+1);panel.querySelector('.pm-list')?.scrollTo?.(0,0);return;}

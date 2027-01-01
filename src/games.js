@@ -27,6 +27,8 @@ const GAMES={
  work:['🎬','哪部戲的歌','戲劇電影動畫','看歌名，猜它出自哪部戲、電影、動畫或遊戲'],
  year:['⏳','誰最早','四首比年份','四首歌，猜哪一首最早出，越後面年份越接近']
 };
+// 1.01-EASY.1 打開先看到最多人玩的四種，其他的在「其他玩法」裡（按一下就展開，這次打開都記得）；博物館變成一行小字。
+const FRONT=['mask','cat','emoji','work'];
 const SHELVES=[['猜歌名',['image','emoji','cat','mask','cards']],['誰的歌本',['sneak','who']],['動動腦',['work','year']]];
 // 選一個（value＝第幾個選項）、把字排進格子（value＝排出來的歌名，最多試三次）。
 const OPTION=new Set(['image','emoji','cat','work','year']),TILE=new Set(['mask','cards']),TRIES=3;
@@ -73,7 +75,7 @@ export function ensureDiceStyle(document){
 }
 export function createGames({document,api,toast,context,revision,refresh,songSelection,liveFeeText,onFavorite=()=>{},onWish=async()=>{},onRequested=()=>{},snowOpen=()=>snowSeason()}){
  const win=document.defaultView||globalThis;
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=1.01-GAME.11',import.meta.url).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./games.css?v=1.01-EASY.1',import.meta.url).href;
  const styled=Promise.race([new Promise(done=>{style.onload=done;style.onerror=done;}),new Promise(done=>win.setTimeout(done,2500))]);
  document.head.append(style);
  ensureDiceStyle(document);
@@ -83,7 +85,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  const bubble=document.createElement('button');bubble.type='button';bubble.className='gm-bubble';bubble.id='gm-bubble';bubble.hidden=true;bubble.setAttribute('aria-label','回到小遊戲');bubble.innerHTML='<img alt=""><span></span>';
  document.body.append(dialog,bubble);
  const $=selector=>dialog.querySelector(selector),body=$('.gm-body'),layer=$('.gm-layer');
- const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null,odd:null,odds:{}});
+ const blank=(identity='',kind='player')=>({identity,kind,screen:'hub',others:false,game:'who',mode:'easy',target:'',wallet:null,rooms:[],board:[],me:null,naming:false,homeLoading:false,roundLoading:false,error:'',round:null,i:0,score:0,streak:0,best:0,log:[],picked:null,ok:false,gain:0,react:'cat-zan',anim:false,sel:[],cut:[],hint:false,holes:[],tiles:[],fill:[],miss:0,given:-1,bad:false,shake:false,gave:false,more:false,save:null,favs:{},asked:{},wished:{},busy:{},box:null,odd:null,odds:{}});
  let S=blank(),session=0,roundId=0,noteTimer=0,armTimer=0,blinkTimer=0,intent='';
  const dice=createDiceGame({window:win});
  const museum=createMuseum({document,sticker,face:FACE,snowOpen,kind:()=>S.kind,call:payload=>call(payload),note:(...a)=>note(...a),
@@ -400,9 +402,10 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
  function hubHtml(){
   if(S.error&&!S.wallet)return '<p class="gm-error" role="alert">'+h(S.error)+'</p><button type="button" class="gm-b gm-go gm-full" data-gm="reload">再試一次</button>';
   const tile=id=>'<button type="button" class="gm-b gm-tile" data-gm="game" data-v="'+id+'"><i aria-hidden="true">'+GAMES[id][0]+'</i><span>'+GAMES[id][1]+'<small>'+GAMES[id][2]+'</small></span></button>';
-  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天賺了 '+h(S.wallet.today)+' 🐟</p><p class="gm-fine gm-rule">答對一題 1 條，連中 5 題多 1 條；提示一次花 '+HINT_COST+' 條':'讀取中…')+'</p>'+SHELVES.map(([name,ids])=>'<h3 class="gm-sec">'+name+'</h3><div class="gm-shelf">'+ids.filter(id=>id!=='sneak'||S.kind==='player').map(tile).join('')+'</div>').join('')
-   +'<h3 class="gm-sec">骰一骰</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>'
-   +'<h3 class="gm-sec">逛一逛</h3><div class="gm-shelf"><button type="button" class="gm-b gm-tile" data-gm="museum"><i aria-hidden="true">🏛️</i><span>歷史博物館<small>下架的遊戲、大家的雪人都在這</small></span></button></div>'+boardHtml();
+  const others=SHELVES.flatMap(([,ids])=>ids).filter(id=>!FRONT.includes(id)&&(id!=='sneak'||S.kind==='player'));
+  return '<p class="gm-lead">歌歌躲貓貓・'+(S.wallet?'今天賺了 '+h(S.wallet.today)+' 🐟</p><p class="gm-fine gm-rule">答對一題 1 條，連中 5 題多 1 條；提示一次花 '+HINT_COST+' 條':'讀取中…')+'</p><div class="gm-shelf">'+FRONT.map(tile).join('')+'</div><button type="button" class="gm-b gm-others" data-gm="others" aria-expanded="'+S.others+'">其他玩法<small>'+(others.length+1)+' 種</small><i aria-hidden="true">'+(S.others?'⌃':'⌄')+'</i></button>'
+   +(S.others?'<div class="gm-shelf">'+others.map(tile).join('')+'<button type="button" class="gm-b gm-tile" data-gm="dice"><i aria-hidden="true">'+diceHtml()+'</i><span>阿碧骰子<small>選 1、3、5 顆一起骰</small></span></button></div>':'')
+   +'<p class="gm-walk"><button type="button" class="gm-back" data-gm="museum">🏛️ 歷史博物館</button></p>'+boardHtml();
  }
  function setupHtml(){
   const back='<button type="button" class="gm-back" data-gm="hub">← 換遊戲</button>';
@@ -549,6 +552,7 @@ export function createGames({document,api,toast,context,revision,refresh,songSel
   min:()=>hide('min'),
   close:()=>hide('close'),
   reload:()=>loadHome(),
+  others:()=>{S.others=!S.others;paint();},
   dice:()=>{S.screen='dice';S.error='';paint(true);},
   museum:()=>{museum.reset();S.screen='museum';S.error='';paint(true);},
   mu:data=>{const done=museum.act(data);$('.gm-title').textContent=museum.title();return done;},

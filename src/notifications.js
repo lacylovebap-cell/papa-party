@@ -1,7 +1,7 @@
 import {createNoticeDelta} from './notification-delta.js?v=10.31-NOTICE.1';
 import {createNotificationDevicePreferences} from './notification-device-preferences.js?v=10.25-NOTICE.1';
-import {messageCenterHtml,messageCenterSettingsHtml} from './message-center-view.js?v=11.30-HUB.9';
-import {createMessageCenter,MESSAGE_CATEGORIES} from './message-center.js?v=11.30-HUB.9';
+import {messageCenterHtml,messageCenterSettingsHtml} from './message-center-view.js?v=1.01-EASY.1';
+import {createMessageCenter,MESSAGE_CATEGORIES} from './message-center.js?v=1.01-EASY.1';
 import {canReplaceSound,isSuper} from './access-policy.js?v=12.26-GOLD.1';
 import {showMedalCelebration} from './medal-celebrate.js?v=11.30-UI.1';
 import {communicationIdentity} from './communication-context.js?v=10.19-WEB.1';
@@ -56,7 +56,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  function button(compact=false){identity();ensureCounts();const setup=devicePrefs.needsSetup(permission())?'<span class="notice-first-setup" role="status"><button type="button" data-notice="initialSetup">開啟音效與通知</button><button type="button" data-notice="skipSetup">稍後</button></span>':'';const legacyTotal=Object.entries(counts).reduce((n,[t,c])=>n+(noticeChannels(prefs,t).badge?c:0),0);const total=centerEnabled()?(center.snapshot().countsReady?Object.values(center.snapshot().badges).reduce((n,v)=>n+v,0):0):legacyTotal;return (key?`<button type="button" data-notice="open"${compact?` class="notice-bell" aria-label="訊息中心${total?'，'+total+' 則未讀':''}" title="訊息中心"`:''}>${compact?'<span aria-hidden="true">🔔</span>':'🔔 '+(centerEnabled()?'訊息中心':'訊息')}${total?` <span class="notice-count">${total>99?'99+':total}</span>`:''}</button>`: '')+setup;}
  function systemUnread(){identity();return centerEnabled()?(center.snapshot().countsReady?Object.entries(center.snapshot().badges).reduce((n,[k,x])=>n+(['message','board'].includes(k)?0:Number(x)||0),0):0):Object.entries(counts).reduce((n,[type,count])=>n+(!['message','comment','announcement'].includes(type)&&noticeChannels(prefs,type).badge?count:0),0);}
  function audioButton(){return '';}
- function updateButton(){for(const el of document.querySelectorAll('header [data-notice="open"]')){const wrapper=document.createElement('div');wrapper.innerHTML=button(el.classList?.contains('notice-bell')===true);el.replaceWith(wrapper.firstElementChild);}for(const dot of document.querySelectorAll('[data-admin-more-alert]'))dot.hidden=!(Number(dot.dataset.localPending)||systemUnread());if(unlocked)document.querySelectorAll('header [data-notice=enableAudio]').forEach(el=>el.remove());}
+ function updateButton(){for(const el of document.querySelectorAll('header [data-notice="open"]')){const wrapper=document.createElement('div');wrapper.innerHTML=button(el.classList?.contains('notice-bell')===true);el.replaceWith(wrapper.firstElementChild);}if(unlocked)document.querySelectorAll('header [data-notice=enableAudio]').forEach(el=>el.remove());}
  function connect(ch){if(ch===topic&&socket)return;stop();topic=ch;const myGeneration=generation;const start=()=>{if(myGeneration!==generation)return;socket=new WebSocket(apiUrl.replace(/^https:/,'wss:').replace(/\/functions\/v1\/.*$/,'/realtime/v1/websocket')+'?apikey='+encodeURIComponent(apiKey)+'&vsn=1.0.0');let ref=1;const send=(event,payload,channel='realtime:papa-notice:'+ch)=>socket?.readyState===1&&socket.send(JSON.stringify({topic:channel,event,payload,ref:String(ref++),join_ref:'1'}));socket.onopen=()=>{lastRealtimeAt=Date.now();send('phx_join',{config:{broadcast:{ack:false,self:false},presence:{enabled:false},private:false}});heartbeat=setInterval(()=>send('heartbeat',{},'phoenix'),25000);refresh();globalThis.__papaPre?.();};socket.onmessage=e=>{lastRealtimeAt=Date.now();try{const m=JSON.parse(e.data);if(m.event==='broadcast'){if(m.payload?.event==='pre')globalThis.__papaPre?.();else refresh();}/* 1.1-PRE 主持先記有變：只重看先記的，不重抓通知 */}catch{}};socket.onclose=()=>{lastRealtimeAt=0;clearInterval(heartbeat);reconnect=setTimeout(start,10000);};};start();}
  async function play(){if(!unlocked||!devicePrefs.soundEnabled())return false;try{sound.currentTime=0;await sound.play();return true;}catch{unlocked=false;return false;}}
  async function unlock(){if(!devicePrefs.soundEnabled())return;try{sound.muted=true;await sound.play();sound.pause();sound.currentTime=0;sound.muted=false;unlocked=true;}catch{sound.muted=false;}}
@@ -311,7 +311,7 @@ export function createNotifications({api,context,toast,onUpdate,onNavigate,onOpe
  const hubListeners=new Set();let hubOpener=null;
  const hub={enabled:()=>centerEnabled(),state:()=>center.snapshot(),subscribe(fn){hubListeners.add(fn);return ()=>hubListeners.delete(fn);},
   async show(category){identity();if(center.snapshot().category!==category)await center.setCategory(category);else await center.loadPage(0,true);center.refreshCounts().catch(()=>{});},
-  page:n=>center.loadPage(n),mark:ids=>center.mark(ids),readAll:()=>center.mark(null,true),
+  page:n=>center.loadPage(n),mark:ids=>center.mark(ids),readAll:()=>center.mark(null,true),readRest:()=>center.markRest(),
   async view(id){const notice=center.snapshot().rows.find(n=>n.id===id);if(!notice||!onNavigate||!(notice.entity_id||Object.hasOwn(NOTICE_TYPES,notice.type)))return false;await onNavigate({...notice});return true;},
   canView:n=>!!onNavigate&&!!(n?.entity_id||Object.hasOwn(NOTICE_TYPES,n?.type)),
   openSettings(){center.cancelPending();showSettings();},cancel:()=>center.cancelPending(),setOpener(fn){hubOpener=fn;}};

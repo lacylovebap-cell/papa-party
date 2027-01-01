@@ -14,3 +14,7 @@
 @media(prefers-reduced-motion:reduce){.compact-main-menu[open]>.header-actions{animation:none}}
 
 .compact-menu-pair{display:flex;flex:0 0 auto;gap:6px;align-items:center;max-width:100%}
+
+/* 1.01-EASY.1 搬家提示：放兩週的一行小字，按了打開訊息 */
+[data-theme-v2] .compact-main-menu .header-actions>.menu-moved{color:var(--theme-muted)!important}
+.compact-main-menu .header-actions>.menu-moved{display:block!important;width:100%!important;min-height:0!important;margin:0;padding:4px 2px 0!important;border:0!important;background:none!important;box-shadow:none!important;color:#b8a6ca!important;font-size:11px!important;line-height:1.5;text-align:left;white-space:normal!important}

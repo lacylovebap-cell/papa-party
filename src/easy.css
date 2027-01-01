@@ -1,0 +1,41 @@
+/* 1.01-EASY.1 簡化：娛樂小選單（待播頁）、主播分頁兩排、首頁今天聽什麼和一排四顆、搬家提示 */
+.gm-fun-wrap{position:relative;display:inline-flex}
+html #app#app .gm-fun-wrap .gm-fun-menu{left:50%;right:auto;z-index:130;transform:translateX(-50%)}
+html #app#app .gm-fun-menu.is-below{top:calc(100% + 10px);bottom:auto}
+html #app#app .gm-fun-wrap .gm-fun-menu button{justify-content:flex-start;width:100%;min-height:40px;height:auto;margin:0;padding:0 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--home-text,#f6f0ff) 14%,transparent);background:color-mix(in srgb,var(--home-text,#f6f0ff) 6%,transparent);color:var(--home-text,#f6f0ff);box-shadow:none;font-size:14px;font-weight:700;white-space:nowrap}
+html #app#app .gm-fun-wrap .gm-fun-menu button:hover{background:color-mix(in srgb,var(--home-accent,#b69cf0) 20%,transparent);border-color:var(--home-accent,#b69cf0)}
+
+/* 主播分頁：第一排六個（總裁七個），第二排是這一組裡面的功能 */
+html #app#app .admin-section-tabs>button{gap:4px}
+html #app#app .admin-section-tabs.has-boss{grid-template-columns:repeat(7,minmax(0,1fr))}
+html #app#app .admin-section-tabs:has(+.admin-sub-tabs){margin-bottom:0}
+html #app#app .admin-sub-tabs{display:flex;flex-wrap:wrap;gap:6px!important;margin:0 0 10px;padding:4px 0 2px}
+html #app#app .admin-sub-tabs>button{flex:0 0 auto;width:auto;min-height:32px;padding:4px 12px;border-radius:999px;font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+html #app#app .admin-sub-tabs .notice-count{margin-left:4px}
+@media(max-width:650px){
+ html #app#app .admin-section-tabs>button{padding:5px 2px}
+ html #app#app .admin-section-tabs.has-boss{gap:3px}
+ html #app#app .admin-section-tabs.has-boss .tab-ic{display:none}
+ html #app#app .admin-sub-tabs{gap:5px!important}
+ html #app#app .admin-sub-tabs>button{padding:4px 10px}
+}
+html #app#app .tabs-moved{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:12px;line-height:1.5;opacity:.8}
+html #app#app .tabs-moved button{flex:none;min-width:30px;min-height:28px;margin:0;padding:0 6px;border:0;background:none;box-shadow:none;color:inherit}
+
+/* 首頁 */
+.home-pane[hidden]{display:none!important}
+.home-pane-more{display:flex;justify-content:center;margin-top:8px}
+html #app#app .home-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px;margin:0 0 10px}
+html #app#app .home-tabs>button{justify-content:center;min-width:0;min-height:36px;margin:0;padding:4px 6px;border-radius:999px;font-size:var(--fs-sm);font-weight:700;white-space:nowrap}
+.home-more-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:8px}
+html #app#app .home-more-btn{flex-direction:column;gap:3px;min-width:0;min-height:58px;margin:0;padding:8px 4px;border:1px solid var(--home-line,#393040);border-radius:16px;background:var(--home-panel,#201b27);color:var(--home-text,#e8e0f0);font-size:var(--fs-sm);font-weight:700;line-height:1.2;white-space:nowrap}
+html #app#app .home-more-btn.active{border-color:var(--home-accent,#976fb4);background:color-mix(in srgb,var(--home-accent,#976fb4) 24%,var(--home-panel,#201b27));color:var(--home-text,#f1e5fc)}
+.home-more-ic{font-size:20px;line-height:1.1}
+.home-more>.home-pane{margin-top:10px}
+.home-more>.home-pane>.card{height:auto}
+.easy-home .home-module-wishes>.card{text-align:center}
+.easy-home .home-module-wishes>.card p{margin-top:0}
+.easy-home .home-side>.home-module>.card,.easy-home .home-listen>.card{height:auto}
+@media(max-width:700px){.easy-home>.home-module,.easy-home>.home-side{grid-column:1/-1!important}}
+@media(prefers-reduced-motion:no-preference){.home-more>.home-pane:not([hidden]),.home-listen .home-pane:not([hidden]){animation:easy-in .16s ease-out}}
+@keyframes easy-in{from{opacity:0;transform:translateY(-3px)}}
