@@ -31,3 +31,6 @@ test('資料庫的門：要通關碼、只讀、沒開的房間不給、玩家�
  assert.match(sql,/grant execute on function public\.papa_room_copy\(text,text,jsonb\) to anon/);assert.match(sql,/revoke all on function public\.papa_room_pull\(text,text,jsonb\) from public,anon,authenticated/);assert.match(sql,/revoke all on function public\.papa_room_copy_invite\(text\) from public,anon,authenticated/);
  const gate=sql.slice(sql.indexOf('function public.papa_room_copy(pass'),sql.indexOf('function public.papa_room_copy_invite'));assert.doesNotMatch(gate,/\b(insert|update|delete)\b/i);assert.ok(gate.indexOf("raise exception 'ROOM_COPY_DENIED'")<gate.indexOf("ask='rooms'"));
  assert.match(sql,/e\.data-array\['password'\]/);assert.match(sql,/"password":"\*"/);});
+test('跟上次一樣（空的或只有號碼、沒有指紋）也是好的：不白白改走原本的路，線也照樣算通著',async()=>{for(const same of [{state:{},now:'x',ready:true},{state:{revision:9},now:'x',ready:true}]){let n=0;const {r}=make({fetch:async()=>{n++;return reply(200,same);}});r.watch(true);Line.all[0].open();
+ assert.deepEqual(await r.read(ask),same);assert.equal(r.calm(),true);assert.deepEqual(await r.read(ask),same);assert.equal(n,2);}});
+test('空的但沒說好、或還有別的東西卻沒指紋：不算好',async()=>{for(const d of [{state:{}},{state:{},ready:false},{state:{songs:[]},ready:true}]){const {r}=make({fetch:async()=>reply(200,d)});assert.equal(await r.read(ask),null);}});

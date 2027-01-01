@@ -16,7 +16,8 @@ export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.f
    if(r.status!==200)throw Error('copy '+r.status);
    const data=await r.json();
    // 只收完整的頁面資料；錯誤訊息（例如要重新登入）一律再問原本的路，不會因為這裡把人登出
-   if(!data||data.error||!data.state||typeof data.state!=='object'||Array.isArray(data.state)||!data.signatures)throw Error('copy shape');
+   // 「跟上次一樣」的回覆只有號碼或空的、沒有 signatures，也算好的（1.2-COPY.2；原本當成壞掉，沒人動的時候會白白改走原本的路）
+   if(!data||data.error||!data.state||typeof data.state!=='object'||Array.isArray(data.state)||!data.signatures&&!(data.ready===true&&Object.keys(data.state).every(k=>k==='revision')))throw Error('copy shape');
    count.copy++;lastRead=now();return data;
   }catch{skip=now()+rest;count.old++;return null;}finally{cancel(clock);}
  }
