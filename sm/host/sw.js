@@ -28,6 +28,7 @@ async function hostClaim(key, kind) {
   try { if (self.navigator?.locks) return await self.navigator.locks.request('papa-host-ring', run); } catch {}
   return run();
 }
+async function hostAt(key) { try { const r = await (await caches.open('papa-host-ring')).match('/__papa-host-ring/' + encodeURIComponent(key)); return Number(await r.text()) || Date.now(); } catch { return Date.now(); } }
 self.addEventListener('push', e => e.waitUntil((async () => {
   let d; try { d = e.data?.json(); } catch { return; }
   if (!d || typeof d.body !== 'string' || !d.body) return;
@@ -47,12 +48,12 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   // 12.28-HOST.29 同一個標籤的舊通知還在通知中心時，新的會悄悄換掉不跳出來：另一邊剛跳過就不跳，舊的先關掉
   // 1.1-SHARE.107 Mac：關掉舊的馬上用同一個標籤跳新的，關掉的動作會慢一步把新的也關掉（Mac 上整則不見）。
   //   改成每一則用新的標籤（後面加時間），舊的照樣關；只有 45 秒內同一件事才沿用舊標籤、靜音換內容
-  const base = 'papa-host:' + key, TTL = HOST_TTL[kind];
+  //   1.1-PRE.10 標籤後面加的是「這件事第一次響的時間」（兩個推播程式共用的那本）：看板和 PA Party 的推播都到這台，標籤一樣，還是只留一則
+  const base = 'papa-host:' + key, tag = base + '#' + await hostAt(key);
   const old = (await self.registration.getNotifications().catch(() => [])).filter(n => n.tag === base || String(n.tag || '').startsWith(base + '#'));
   // 12.28-HOST.30 45 秒內又一則（或另一邊剛跳過）：不跳第二次，內容換成最新的（靜音）
-  const recent = !first ? old.filter(n => Date.now() - (n.timestamp || 0) < TTL).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0] : null, fresh = !!recent;
+  const fresh = old.some(n => n.tag === tag);
   if (!fresh) for (const n of old) n.close();
-  const tag = fresh ? recent.tag : base + '#' + Date.now();
   if (say) for (const n of await self.registration.getNotifications().catch(() => [])) if (n.tag !== tag && n.data?.sid === sid) n.close(); // 同一位歌手只留最新一句
   // 12.28-HOST.28 一定跳系統推播（電腦上最後點過的視窗一直算「看得到」，以前會整則被吃掉）；畫面響過了就是靜音的推播
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）

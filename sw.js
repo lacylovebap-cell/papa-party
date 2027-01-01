@@ -36,22 +36,22 @@ function hostNotice(data,entity){
  return{kind,name,key:kind==='popup'?'popup':kind+':'+name};
 }
 async function hostClaim(key,kind){const run=async()=>{try{const c=await caches.open('papa-host-ring'),u='/__papa-host-ring/'+encodeURIComponent(key),r=await c.match(u);if(r&&Date.now()-Number(await r.text())<(HOST_TTL[kind]||45e3))return false;await c.put(u,new Response(String(Date.now())));return true;}catch{return true;}};try{if(self.navigator?.locks)return await self.navigator.locks.request('papa-host-ring',run);}catch{}return run();}
+async function hostAt(key){try{const r=await(await caches.open('papa-host-ring')).match('/__papa-host-ring/'+encodeURIComponent(key));return Number(await r.text())||Date.now();}catch{return Date.now();}}
 const hostAsk=(c,msg)=>new Promise(res=>{try{const ch=new MessageChannel(),t=setTimeout(()=>res(null),1500);ch.port1.onmessage=e=>{clearTimeout(t);res(e.data||null);};c.postMessage(msg,[ch.port2]);}catch{res(null);}});
 async function hostPush(data,url,hn){
  const list=await self.clients.matchAll({type:'window',includeUncontrolled:true}),msg={type:'papa-host-push',kind:hn.kind,key:hn.key,name:hn.name,id:data.id,title:String(data.title||''),body:String(data.body||'')};
  const isEmbed=c=>/[?&]embed=1/.test(c.url);for(const c of list)if(isEmbed(c)){try{c.postMessage(msg);}catch{}}
  const pages=list.filter(c=>!isEmbed(c)),acks=await Promise.all(pages.map(c=>hostAsk(c,msg))),played=acks.some(a=>a&&a.played);
  // 12.28-HOST.28 一定跳系統推播：電腦上最後點過的視窗一直算「看得到」，以前因此整則被吃掉。畫面響過了就改成靜音的推播（只響一次）
- const first=await hostClaim(hn.key,hn.kind),base='papa-host:'+hn.key;
+ const first=await hostClaim(hn.key,hn.kind),base='papa-host:'+hn.key,tag=base+'#'+await hostAt(hn.key);/* 標籤後面是「這件事第一次響的時間」，跟看板的推播一樣，兩份都到這台也只留一則 */
  // 12.28-HOST.29 同一個標籤的舊通知還留在通知中心時，新的會「悄悄換掉」不跳出來（以前同一位主播第二次點歌就看不到）。
  //   另一邊（看板推播）剛跳過這件事 → 不再跳；舊的（超過這件事的時間）先關掉，新的才會真的跳出來
  // 1.1-HOST.33 Mac：關掉舊的馬上用「同一個標籤」跳新的，關掉的動作會慢一步把新的也關掉（Mac 上整則不見）。
  //   改成每一則用新的標籤（後面加時間），舊的照樣關；只有 45 秒內同一件事才沿用舊標籤、靜音換內容（不關就不會撞）
  const old=(await self.registration.getNotifications().catch(()=>[])).filter(n=>n.tag===base||String(n.tag||'').startsWith(base+'#'));
  // 12.28-HOST.30 45 秒內同一位主播又有一則（或另一邊剛跳過同一件事）：不再跳第二次，但把內容換成最新的（靜音）
- const recent=!first?old.filter(n=>Date.now()-(n.timestamp||0)<(HOST_TTL[hn.kind]||45e3)).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0))[0]:null,fresh=!!recent;
+ const fresh=old.some(n=>n.tag===tag);
  if(!fresh)for(const n of old)n.close();
- const tag=fresh?recent.tag:base+'#'+Date.now();
  const quiet=fresh||data.silent===true||!HOST_IOS&&(played||!first);
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(quiet?{silent:true}:{})});
 }

@@ -35,6 +35,14 @@ test('主持傳給歌手：畫面響過就靜音，沒響過就出聲；同一�
   await w.push(party('pre:say:1', 'system')); await w.push(party('pre:say:2', 'system')); await w.push({...party('pre:say:2', 'system'), id: 'other'});
   assert.deepEqual(w.shown.map(n => !!n.silent), [true, false, true]); assert.equal(w.shown[1].tag, w.shown[2].tag);
 });
+test('兩個推播程式、Mac 關舊的慢半拍：同一件事同一個標籤，隔久了的下一件換新標籤，不會被關掉', async () => {
+  const caches = device(), a = worker('sm/host/sw.js', {caches}), b = worker('sw.js', {caches});
+  const d = {id: '1', kind: 'song', name: '小雨', title: '🎤 小雨 有人點歌', body: 'x'}; await a.push(d);
+  await b.push({...party('host:77'), title: 'PA • PARTY · 小雨', body: '🎙️ 阿明 點了 小雨《歌》'});
+  assert.equal(a.shown[0].tag, b.shown[0].tag); assert.equal(b.shown[0].silent, true);
+  await (await caches.open()).put('/__papa-host-ring/' + encodeURIComponent('song:小雨'), new Response(String(Date.now() - 60e3))); await a.push({...d, id: '2'});
+  assert.equal(a.shown[0].closed, true); assert.notEqual(a.shown[1].tag, a.shown[0].tag); assert.equal(!!a.shown[1].silent, false); assert.equal(!!a.shown[1].closed, false);
+});
 test('原本的推播不變：點歌 45 秒內同一位主播第二則照舊靜音', async () => {
   const w = worker('sm/host/sw.js', {caches: device()}); const d = {id: '1', kind: 'song', name: '小雨', title: '有人點歌', body: 'x'}; await w.push(d); await w.push({...d, id: '2'});
   assert.deepEqual(w.shown.map(n => !!n.silent), [false, true]);
