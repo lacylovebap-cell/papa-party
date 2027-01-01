@@ -1,3 +1,4 @@
+// 1.2-SHOW.1 「活動」前面多一個「1/2 活動」：當天流程、每組是誰、規則（host-show.js），不連後台，1/3 凌晨 3 點自己收掉
 // 1.2-MEMO.1 「我的麥序」旁邊多兩本主持自己的記事本：名字自己改、自動存、一鍵複製；我的麥序、模板照舊（host-memo.js）
 // 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
 //   不加新面板：都在麥序那一位歌手底下；名字旁邊小訊息圖示可以直接傳一句（算法在 host-pre.js）
@@ -48,6 +49,7 @@ import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=
 import {createLive} from './host-live.js?v=1.1-PRE.10';
 import {createAlerts, partyHere} from './host-alerts.js?v=1.2-SHARE.109';
 import {createMemo} from './host-memo.js?v=1.2-MEMO.1';
+import {createShow, SHOW} from './host-show.js?v=1.2-SHOW.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
 const share = new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/([A-Za-z0-9-]{2,64})\/host\/?(?:index\.html)?$/) || [])[1] || '';
@@ -937,8 +939,10 @@ function pickerHtml() {
 }
 
 function bottomHtml(feedN = 0) {
-  const tabs = '<div class="seg"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button><button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : memo.on() ? 'memo' : 'pad') + '">📋 一鍵複製</button></div>';
+  const showing = show.on(); if (tab === 'show' && !showing) { tab = 'pad'; store.set('tab', tab); } // 1/2 活動收掉了：回記事本
+  const tabs = '<div class="seg' + (showing ? ' has-show' : '') + '"><button type="button" class="' + (tab === 'pad' ? 'on' : '') + '" data-tab="pad">記事本</button><button type="button" class="' + (tab === 'checkin' ? 'on' : '') + '" data-tab="checkin">打卡表</button><button type="button" class="' + (tab === 'handover' ? 'on' : '') + '" data-tab="handover">交接處</button>' + (showing ? '<button type="button" class="' + (tab === 'show' ? 'on' : '') + '" data-tab="show">' + SHOW.tab + '</button>' : '') + '<button type="button" class="' + (tab === 'event' ? 'on' : '') + '" data-tab="event">活動</button><button type="button" class="hc-b seg-copy" data-copy="' + (tab === 'show' ? 'show' : tab === 'event' ? 'event' : tab === 'handover' ? 'ho' : tab === 'checkin' ? 'checkin' : memo.on() ? 'memo' : 'pad') + '">📋 一鍵複製</button></div>';
   if (tab === 'feed') tab = 'pad';
+  if (tab === 'show') return tabs + show.html();
   if (tab === 'event') return tabs + ev.html();
   if (tab === 'handover') {
     const ho = board.handover || {};
@@ -1339,10 +1343,17 @@ const ev = eventPanel({scope:share, hosts: () => board?.hosts || [], h, post, to
 const memo = createMemo({post, store, h, hm, toast, modal, render, grip, host: () => host, demo: () => demo, tabs: () => board?.memo,
   hAttr: id => hAttr(padHs[id] ? id : 'hc-pad')});
 
+// ---------- 1/2 活動（1.2-SHOW）：到 1/3 凌晨 3 點自己收掉，開著的看板也會收，正在打的字不動 ----------
+const show = createShow({onEnd() {
+  document.querySelector('[data-tab="show"]')?.remove(); document.querySelector('.seg.has-show')?.classList.remove('has-show');
+  if (tab === 'show') { tab = 'pad'; store.set('tab', tab); if (board && host) render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)); }
+}});
+
 // ---------- 事件 ----------
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
+  if (show.click(t)) return;
   if (board && host && memo.click(t)) return; // 自己的記事本：看別人的班時也能用
   // 看別人的班：只能看（怕怕可以幫忙改）
   const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
@@ -1456,7 +1467,7 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
-  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
+  if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'show' ? show.text() : el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { clearTimeout(ckTimer); ckBox = null; board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }

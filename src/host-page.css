@@ -530,3 +530,27 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 #hc-memo[readonly]{opacity:.6}
 .memo-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:8px 10px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,#ffc94d 30%,transparent)}
 .memo-ask>span{flex:1 1 100%;font-weight:700}.memo-ask>p{flex:1 1 100%;margin:0;overflow-wrap:anywhere}
+
+/* 1.2-SHOW.1 「1/2 活動」分頁：流程、每組是誰、規則（1/3 凌晨 3 點自己收掉）。手機上分頁多一個，一鍵複製的字縮短才放得下 */
+.sh{font-size:15px;line-height:1.5}.sh p{margin:0}.sh small{font-size:12.5px;opacity:.75;font-weight:500}
+.sh-hd{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:2px 2px 8px}.sh-hd>b{flex:1 1 auto;font-size:16px}@media(max-width:480px){.sh-hd>b{flex-basis:100%;margin-left:-6px}}
+.sh-top{padding:12px 14px;border-radius:16px;border:2px solid var(--home-accent);background:color-mix(in srgb,var(--home-accent) 12%,transparent)}
+.sh-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.sh-row small{display:block}.sh-row b{display:block;font-size:22px;line-height:1.25}.sh-left{text-align:right;white-space:nowrap}
+.sh-bar{display:block;height:6px;margin:9px 0 0;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--home-text) 15%,transparent)}.sh-bar u{display:block;height:100%;background:var(--home-accent)}
+.sh-top>p{margin-top:8px;font-weight:600}.sh-top>p span{display:inline-block}
+.sh-each{margin:8px 0;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--home-text) 6%,transparent)}.sh-each>b{display:block}.sh-each>small{display:block;margin-top:2px}
+.sh ol{margin:0;padding:0;list-style:none}
+.sh-list li{display:flex;gap:10px;padding:10px 10px 11px;border-left:4px solid transparent;border-top:1px solid color-mix(in srgb,var(--home-text) 10%,transparent)}
+.sh-list li.past{opacity:.6}
+.sh-list li.on{border-radius:12px;border:2px solid var(--home-accent);border-left-width:8px;padding-left:6px;background:color-mix(in srgb,var(--home-accent) 12%,transparent)}.sh-list li.on+li{border-top-color:transparent}
+.sh-t{flex:0 0 56px;font-variant-numeric:tabular-nums}.sh-t b{display:block;font-size:17px;line-height:1.35}.sh-t small{display:block}
+.sh-b{flex:1;min-width:0}.sh-b>p:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px}.sh-b>p>b{font-size:17px;line-height:1.35}
+.sh-b em{margin-left:auto;font-style:normal;font-weight:700;font-size:13px;padding:1px 11px;border-radius:999px;background:var(--home-text);color:var(--home-panel)}
+.sh-m{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.sh-m span{padding:4px 2px 5px;border-radius:10px;text-align:center;font-weight:700;font-size:17px;line-height:1.3;background:color-mix(in srgb,var(--home-text) 8%,transparent);overflow-wrap:anywhere}.sh-m small{display:block}
+.sh .sh-x{margin-top:3px;font-size:14px;overflow-wrap:anywhere}
+.sh-rule{margin-top:10px;text-align:center}.sh-rule .hc-b{min-height:40px;padding:6px 20px;font-size:14px}.sh-rule ol{margin-top:8px;padding:8px 12px 8px 32px;list-style:decimal;text-align:left;border-radius:12px;background:color-mix(in srgb,var(--home-text) 6%,transparent)}.sh-rule li{margin:5px 0}
+.sh-tip{margin-top:8px!important;text-align:center;font-size:12.5px;opacity:.75}
+.side .has-show button{white-space:nowrap}
+@media(max-width:440px){.side .has-show .seg-copy{font-size:0!important}.side .has-show .seg-copy::before{content:"📋 複製";font-size:12px}}
+@media(max-width:384px){.side .has-show .seg-copy::before{content:"📋";font-size:14px}}
+@media(max-width:350px){.side .has-show.seg>button[data-tab]{padding:7px 4px!important}.side .has-show .seg-copy{padding:4px 6px!important}}
