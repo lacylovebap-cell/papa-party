@@ -40,7 +40,9 @@ export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.f
  }
  // 看得到畫面才連線；切走就收線，回來時網頁本來就會重新看一次
  function watch(active){wanted=on&&active;if(wanted)open();else{drop();if(timer!==null){cancel(timer);timer=null;}if(tell!==null){cancel(tell);tell=null;}tries=0;}}
- return {on,read,calm,watch,stats:()=>({...count,line:!!line&&line.readyState===1,resting:now()<skip})};
+ // 送出之後要跟共用那份拿新的畫面，所以那份正常的時候才用省的送法
+ const ready=()=>on&&now()>=skip&&lastRead>0;
+ return {on,read,calm,ready,watch,stats:()=>({...count,line:!!line&&line.readyState===1,resting:now()<skip})};
 }
 // 正式網址都先問共用那一份；實際開哪幾間由資料庫的 papa_room_copy_rooms 決定，沒開的會回「沒有這間」，照走原本的路。
 // 要整個關掉：把那張表清空（約一分鐘），不用換網頁。

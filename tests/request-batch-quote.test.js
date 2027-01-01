@@ -13,6 +13,7 @@ const at='2026-10-21T04:00:00Z';
 function setup(){let s=empty();const run=(type,data)=>s=mutate(s,{type,data},{role:'admin'},at);run('player',{name:'Fixture',balance:20});run('settings',{livePrice:1200,liveDouble:300,hourlyLimit:20});for(const cost of [1,2])run('song',{title:'Song '+cost,artist:'Singer',creditCost:cost});return s;}
 async function execute(source,b){const reads=[],writes=[];const who={role:'player',accountId:'fixture',playerId:source.players[0].playerId,spaceId:'space-001'};
  const values={b,who,t:at,validateRequestBatch,applyPlayerRequestBatch,respond:x=>x,catalogRoom:async()=>({id:'papa',spaceId:'space-001'}),load:async(...args)=>{reads.push(args);return structuredClone(source);},coreActor:x=>x,catalogSelectionContext:async state=>({state,finish:x=>x}),revisionConflictError:()=>Error('revision mismatch'),commit:async(...args)=>{writes.push(args);return {revision:source.revision+1};},operationProof:()=>{throw Error('Quote must not touch receipts');}};
+ values.withWriteSource=async(room,player,work)=>work(await values.load(true,room.id,room.spaceId,null,player));// 共用那份拿不到時就是這條
  const result=await new AsyncFunction(...Object.keys(values),code+';return handler();')(...Object.values(values));return {result,reads,writes};
 }
 test('batch quote uses lean scoped snapshot, preserves source and never writes receipts or ledger',async()=>{

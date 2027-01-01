@@ -98,7 +98,7 @@ export class RoomCopy{
    for(const part of d.parts){if(!this.cls.has(part.c))this.cls.set(part.c,{w:need.get(part.c),h:{},seen:now});const m=this.cls.get(part.c),rows=this.rows(part.c);
     for(const k of part.gone){delete m.h[k];rows.delete(k);this.db.q.exec('delete from chunk where c=? and k=?',part.c,k);}
     for(const [k,x] of Object.entries(part.set)){const v=x.v.map(y=>JSON.stringify(y)).join(',');m.h[k]=x.h;rows.set(k,v);this.db.q.exec('insert or replace into chunk(c,k,v) values(?,?,?)',part.c,k,v);}
-    m.rev=d.revision;}
+    m.rev=d.revision;m.mark=d.mark;}
    this.rev=d.revision;this.hour=hour;this.at=now;if(renew)this.full=now;
    for(const part of d.parts){const m=this.cls.get(part.c),all=m.w.base?{...this.cls.get(m.w.base).h,...m.h}:m.h;m.src=await sha(Object.entries(all).map(([k,h])=>k+h).sort().join());this.head(part.c);}
    this.save();})();
@@ -125,6 +125,12 @@ export class RoomCopy{
   if(b.known_source===own.src)return {version:1,revision:this.rev,source:own.src,unchanged:true};
   this.n.computed++;const t=this.build(w);
   return '{"version":1,"revision":'+this.rev+',"source":"'+own.src+'","unchanged":false,"snapshot":{"rows":['+t.rows+'],"extra":'+t.extra+'},"metadata":['+t.cats+'],"summary":'+t.summary.replace(/\}$/,',"revision":'+this.rev+'}')+'}';}
+ // 1.3-WRITE.1 點歌、存歌要用的整間，只給 party-api（要鑰匙）：這一間的指紋跟資料庫剛說的一樣才給；不一樣就先去補，補了還是不一樣就說沒有，讓它走原本的路
+ async source(b){const w={c:'S',base:'M',trim:false,full:true},fit=()=>typeof b.mark==='string'&&b.mark.length>10&&['M','S'].every(c=>this.cls.get(c)?.mark===b.mark);
+  for(let i=0;i<2&&!fit();i++){const told=this.dirty;this.dirty=true;await this.pull([w]);if(!told)this.shout();}// 沒聽到喊聲就發現有變：順便叫大家也來看
+  if(!fit())return no('moved',409);
+  const now=Date.now();for(const c of ['M','S']){const m=this.cls.get(c);if(now-(m.seen||0)>100000){m.seen=now;this.head(c);}}
+  this.n.sources=(this.n.sources||0)+1;const t=this.build(w);return json('{"version":1,"mark":'+JSON.stringify(b.mark)+',"rows":['+t.rows+'],"metadata":['+t.cats+']}');}
  shout(){for(const s of this.state.getWebSockets())try{s.send('1');}catch{}}// 只喊「有變」，不帶任何內容；大家再各自來拿自己看得到的
  // 有人在看的時候，每兩分鐘自己跟資料庫對一次號碼：資料庫那聲「有變」就算漏接也會補上；這一間被關掉就把線都收了
  async alarm(){if(!this.state.getWebSockets().length)return;this.pass=this.db.get('pass');this.room=this.db.get('id');
@@ -138,16 +144,22 @@ export class RoomCopy{
   if(u.pathname==='/changed'){if(!this.dirty){this.dirty=true;this.save();}if(b.signedOut)this.forget();
    if(Date.now()>=this.rest)this.shout();return json({ok:true});}// 停手中不喊，免得大家一起擠去原本的路；補好了再喊
   if(u.pathname==='/stats')return json({...this.n,rev:this.rev,classes:this.cls.size,live:this.state.getWebSockets().length,size:this.db.q.databaseSize});
+  if(u.pathname==='/source')return this.source(b);
   this.n.reads++;
   // 看的人已經看過比較新的（自己剛點完歌）：先去拿新的，不會把畫面變回舊的
   // 要送東西之前、或剛被說「資料剛更新」：先跟資料庫對一次號碼（很小一句），確定手上這份是最新的才給
   // 資料庫正忙、對不到就照樣先給手上那份，不要把大家趕去原本的路；真的舊了，送出時 party-api 會再把關
   const exact=b.fresh===true&&await Promise.race([this.exact().catch(()=>false),nap(800).then(()=>false)]);delete b.fresh;
-  const ahead=Number.isSafeInteger(b.revision)&&b.revision>this.rev;if(ahead&&Date.now()-(this.forced||0)>1000){this.forced=Date.now();this.dirty=true;}
+  // 剛存好的人帶著新號碼來（after）：一定要給到那一號以後的
+  const least=Math.max(Number.isSafeInteger(b.after)?b.after:-1,Number.isSafeInteger(b.revision)?b.revision:-1);delete b.after;
+  // 一秒內很多人剛存好：先等正在抓的那份，還不夠新才再抓一次，不會一人抓一次
+  if(least>this.rev&&this.pulling)await this.pulling.catch(()=>{});
+  if(least>this.rev){const wait=1000-(Date.now()-(this.forced||0));if(wait>0)await nap(wait);}
+  const ahead=least>this.rev;if(ahead&&Date.now()-(this.forced||0)>=1000){this.forced=Date.now();this.dirty=true;}
   await (ahead?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true},exact));
   const r=await this.party(new Request('https://x/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})),text=await r.text();
   if(r.status!==200||!text.startsWith('{"state":'))return no('ask the other way',409);// 登入過期之類的，交給原本的路去說
-  if(Number.isSafeInteger(b.revision)&&b.revision>this.rev)return no('older',409);
+  if(least>this.rev)return no('older',409);
   return json(text);}
 }
 
@@ -176,6 +188,10 @@ export default {async fetch(req,env,ctx){const u=new URL(req.url);
    const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
    await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true}})})));return json({ok:true,rooms:hit.length});})();
    ctx.waitUntil(job.catch(()=>{}));return Promise.race([job,nap(1500).then(()=>json({ok:true,later:true},202))]);}
+  if(path==='/source'&&req.method==='POST'){let list=await rooms(env,false,ctx);if(!list)return no('closed',503);const key=req.headers.get('x-key'),good=async()=>same(await sha(list.hash+':source'),key);
+   if(!await good()){if(Date.now()-list.at<5000)return no('key',403);list=await rooms(env,true);if(!list||!await good())return no('key',403);}
+   const ask=u.searchParams.get('room')||'',room=list.rooms.find(r=>r.id===ask);if(!room)return no('room');
+   return env.ROOM.get(env.ROOM.idFromName(room.id)).fetch('https://room/source',{method:'POST',body:JSON.stringify({pass:list.pass,room:room.id,body:await req.json()})});}
   const list=await rooms(env,false,ctx);if(!list)return no('closed',503);if(!list.rules)return no('rules',503);
   const ask=u.searchParams.get('room')||'',room=list.rooms.find(r=>r.id===ask||r.slug===ask);if(!room)return json({copy:'room'},404,cors);
   const at=env.ROOM.get(env.ROOM.idFromName(room.id));

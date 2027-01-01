@@ -1,0 +1,56 @@
+-- 1.3-WRITE.1 還原：把第二步用的兩支拿掉；papa_room_pull 換回 202701020001_room_copy.sql 裡那一版（整段重跑那支函式即可）。
+-- party-api 找不到 papa_room_write_head 會自己走原本的路，所以先跑這支也不會壞。
+begin;
+drop function if exists public.papa_room_write_head(text,text,text);
+create or replace function public.papa_room_pull(requested_room text,allowed_space text,want jsonb)
+returns json language plpgsql stable security definer set search_path to 'public' set statement_timeout to '30s' as $function$
+declare base jsonb;room_id text;recent text;w jsonb;maps jsonb='{}';cur jsonb;ref jsonb;known jsonb;out text='';part text;gone text;
+ extra text;trim_history boolean;viewer_player text;summary text;pricing text;cat jsonb;rev text;
+begin
+ base=papa_scoped_snapshot_before_extra_quota(requested_room,allowed_space);rev=base->>'revision';
+ select r->>'id' into room_id from jsonb_array_elements(papa_streamer_directory_in_space(allowed_space)) with ordinality entry(r,n)
+  where r->>'id'=requested_room or r->>'slug'=requested_room order by n limit 1;
+ if room_id is null then raise exception 'UNKNOWN_STREAMER_SPACE';end if;
+ recent=to_char(now() at time zone 'UTC'-interval '3 days','YYYY-MM-DD');
+ summary=(papa_accounting_summary(allowed_space,room_id,null)-'revision')::text;
+ select p.value::text into pricing from papa_space_policies p where p.space_id=allowed_space and p.policy_key='pricing' limit 1;
+ cat=papa_catalog_song_metadata_in_space(room_id);
+ for w in select value from jsonb_array_elements(want) loop
+  trim_history=(w->>'trim')::boolean;viewer_player=w->>'viewer';known=coalesce(w->'known','{}');ref=case when w ? 'base' then maps->(w->>'base') else '{}'::jsonb end;
+  extra=(papa_extra_quota_snapshot_metadata(base,requested_room,allowed_space,w->>'quota')-array['rows','revision'])::text;
+  with sent as materialized(select e.id,e.kind,'{"kind":'||to_jsonb(e.kind)::text||',"data":'||(case
+    when e.kind='meta' and (w->>'full')::boolean then e.data
+    when e.kind='meta' then jsonb_set(e.data,'{streamerSettings}',case when e.data->'streamerSettings' ? room_id
+      then jsonb_build_object(room_id,e.data->'streamerSettings'->room_id) else '{}'::jsonb end)
+    when not trim_history then case when e.kind='players' then e.data-array['password'] else e.data end
+    when e.data->>'playerId'=viewer_player then case when e.kind='players' and coalesce(e.data->>'password','')<>'' then e.data||'{"password":"*"}' else e.data end -- 只留「有沒有設密碼」
+    when e.kind='players' then e.data-array['ids','names','certification','note','password','birthday','welcomeAt','settings']
+    when e.kind='ledger' then e.data-array['id','note','at','effective_at','created_at','updated_at','performance_id','settlement_id','source_transaction_id','allocation_id','reversal_id','correction_of','accounting_kind','queueId','learn','venue']
+    when e.kind='queue' and e.data->>'status' in ('completed','cancelled','stored') and coalesce(e.data->>'updated_at',e.data->>'at','')<recent
+      and greatest(e.data->>'at',e.data->>'acceptedAt',e.data->>'completedAt',e.data->>'effective_at',e.data->>'quota_effective_at',e.data->>'created_at')<recent
+      and least(e.data->>'at',e.data->>'acceptedAt',e.data->>'completedAt',e.data->>'effective_at',e.data->>'quota_effective_at',e.data->>'created_at')>='2020'
+     then (e.data-array['id','fees','completion_created_at','effective_at','acceptedAt','preparationStartedAt','preparationEndsAt','readyAt','created_at','updated_at','completedAt','at','achievement_tags','acknowledgedAt','performance_id','settlement_id','createdAt','quota_effective_at','quota_original_at','quota_decided_at','cancelledAt','cancel_settlement','preparationMinutes','loginId','title','artist','note','requestNote','source_transaction_id','allocation_id','consumed_storage_pool','crownId','price','venue','source','stage','awaitingAcknowledgment','awaitingPreparation','recordedAt','items'])
+      ||case when jsonb_typeof(e.data->'items')='array' then jsonb_build_object('items',(select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('songId',i->'songId','performances',i->'performances')) order by k),'[]'::jsonb) from jsonb_array_elements(e.data->'items') with ordinality item(i,k)))
+         when e.data ? 'items' then jsonb_build_object('items',e.data->'items') else '{}'::jsonb end
+    else e.data end)::text||'}' t
+   from (select x->>'kind' kind,x->>'id' id,x->'data' data from jsonb_array_elements(base->'rows') x) e),
+  cats as materialized(select m->>'songId' id,'cat' kind,(case when trim_history then m-array['catalogStatus','catalogFamilyId','otherStreamerCount'] else m end)::text t from jsonb_array_elements(cat) m),
+  both_ as(select * from sent union all select id,kind,t from cats),
+  size as(select kind,(power(2,ceil(log(2,greatest(1,count(*)/8.0))))::int-1) mask from both_ group by kind),
+  chunks as materialized(select b.kind||':'||(('x'||substr(md5(b.id),1,4))::bit(16)::int & s.mask) k,string_agg(b.t,',' order by b.id) t from both_ b join size s using(kind) group by 1
+   union all select 'extra',extra union all select 'summary',summary union all select 'pricing',coalesce(pricing,'null')),
+  hashed as materialized(select k,t,substr(encode(sha256(convert_to(t,'UTF8')),'hex'),1,16) h from chunks)
+  select (select jsonb_object_agg(k,h) from hashed),
+   (select string_agg(to_json(k)::text||':{"h":"'||h||'","v":['||t||']}',',' order by k) from hashed where h is distinct from ref->>k and h is distinct from known->>k),
+   (select json_agg(j.k order by j.k)::text from jsonb_object_keys(known) j(k) left join hashed n on n.k=j.k where n.k is null or n.h is not distinct from ref->>j.k)
+   into cur,part,gone;
+  maps=maps||jsonb_build_object(w->>'c',cur);
+  out=out||case when out='' then '' else ',' end||'{"c":'||to_json(w->>'c')::text||',"set":{'||coalesce(part,'')||'},"gone":'||coalesce(gone,'[]')||'}';
+ end loop;
+ return ('{"version":1,"revision":'||rev||',"parts":['||out||']}')::json;
+end $function$;
+revoke all on function public.papa_room_pull(text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.papa_room_pull(text,text,jsonb) to service_role;
+drop function if exists public.papa_room_mark(text,text);
+notify pgrst,'reload schema';
+commit;

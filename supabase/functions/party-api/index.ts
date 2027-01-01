@@ -275,6 +275,34 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
 function snapshotState(snap:any){const s=empty();s.revision=snap.revision;s.extraQuotas=snap.extraQuotas||[];s.extraQuotaRights=snap.extraQuotaRights||{};for(const r of snap.rows){if(r.kind==='settings')s.settings=r.data;else if(r.kind==='meta')Object.assign(s,r.data);else if(TABLES.includes(r.kind))s[r.kind].push(r.data);}for(const k of TABLES)s[k].sort((a:any,b:any)=>(a._order||0)-(b._order||0));return upgradePlatform(s);}
 // The room's hall pricing (one tiny policy read) is fetched alongside the snapshot.
 async function load(lean=false,requestedRoom='papa',allowedSpace='space-001',writeSongs:string[]|null=null,quotaPlayer:string|null=null){const [snap,pricing]=await Promise.all([api('/rest/v1/rpc/'+(writeSongs?(quotaPlayer?'papa_v2_room_write_snapshot_with_quota':'papa_v2_room_write_snapshot_in_space'):lean?(quotaPlayer?'papa_v2_scoped_read_snapshot_with_quota':'papa_v2_scoped_read_snapshot_in_space'):'papa_v2_snapshot'),writeSongs?{requested_room:requestedRoom,selected_song_ids:writeSongs,allowed_space:allowedSpace,...(quotaPlayer?{quota_player:quotaPlayer}:{})}:lean?{requested_room:requestedRoom,allowed_space:allowedSpace,...(quotaPlayer?{quota_player:quotaPlayer}:{})}:{}),spacePricing().forSpace(allowedSpace)]);const s=snapshotState(snap),room=s.streamers.find((r:any)=>r.id===requestedRoom||r.slug===requestedRoom),space=room?.spaceId||'space-001';s.hallPricing=space===allowedSpace?pricing:await spacePricing().forSpace(space);return s;}
+// 1.3-WRITE.1 點歌、存歌要用的整間資料改跟 Cloudflare 那份拿（不算 Supabase 流量）。
+// 先問資料庫一支很小的：現在的號碼、這一間的指紋、加開額度。那份的指紋一模一樣才用；拿不到、不一樣、太慢都回 null，走原本的 load。
+// 那份沒有玩家密碼，所以只能拿來做點歌、存歌這類只動這間資料的事；commit 會再擋一次。
+let writeSourceRest=0;const copiedStates=new WeakSet<object>(),COPY_KINDS=new Set(['queue','ledger','crowns','cards','wishes']);
+const needsFullLoad=()=>Object.assign(Error('資料讀取失敗'),{code:'NEEDS_FULL_LOAD',notCommitted:true});
+async function writeSource(room:string,space:string,quotaPlayer:string|null){
+ if(space!=='space-001'||Date.now()<writeSourceRest)return null;
+ let head:any;
+ try{head=await api('/rest/v1/rpc/papa_room_write_head',{requested_room:room,allowed_space:space,quota_player:quotaPlayer});}
+ catch{writeSourceRest=Date.now()+30000;return null;}
+ if(!head?.copy)return null;// 這一間沒開
+ if(head.version!==1||!Number.isSafeInteger(head.revision)||typeof head.mark!=='string'||!/^https:\/\/[a-z0-9.-]+(\/[a-z0-9/_-]*)?$/.test(head.copy.url)||!Array.isArray(head.extraQuotas))return null;
+ try{
+  const [r,pricing]=await Promise.all([fetch(head.copy.url+'/source?room='+encodeURIComponent(head.room),{method:'POST',headers:{'content-type':'application/json','x-key':head.copy.key},body:JSON.stringify({mark:head.mark}),signal:AbortSignal.timeout(2500)}),spacePricing().forSpace(space)]);
+  if(r.status===409){await r.body?.cancel();return null;}// 剛好又有人動：這一次走原本的路，下一次照問
+  const data:any=r.status===200?await r.json():null;
+  if(data?.version!==1||data.mark!==head.mark||!Array.isArray(data.rows)||!Array.isArray(data.metadata))throw Error('copy');
+  const state=snapshotState({revision:head.revision,rows:data.rows,extraQuotas:head.extraQuotas,extraQuotaRights:head.extraQuotaRights||{}});
+  if(!state.streamers?.some((row:any)=>row.id===head.room))throw Error('copy');
+  state.hallPricing=pricing;copiedStates.add(state);return {state,rows:data.metadata};
+ }catch{writeSourceRest=Date.now()+30000;return null;}
+}
+// 批次點歌、換歌、先問價錢：一樣先用那份；萬一算出來會動到別的東西（commit 擋下、沒存），就換原本的 load 再算一次
+async function withWriteSource(room:any,player:string,work:(source:any)=>Promise<void>){
+ const space=room.spaceId||'space-001',copy=await writeSource(room.id,space,player);
+ if(copy)try{return await work(copy.state);}catch(error:any){if(error?.code!=='NEEDS_FULL_LOAD')throw error;}
+ return work(await load(true,room.id,space,null,player));
+}
 // 12.31-SPEED.1 整頁讀取：主播房資料、歌本資料、今日帳由資料庫一次給齊；內容跟這台上次拿到的一樣，就只回「沒變」，不再整包傳。
 // 「一樣」由資料庫對全部來源算指紋；會跟著時間變的（整點額度、準備倒數、冠歌到期）另外用有效時間管，過了就重抓。
 // 指紋跟身分、房間、程式版本綁在一起，放在 signatures._src，舊版網頁會原樣帶回來，不用改網頁。
@@ -416,13 +444,15 @@ async function commit(before:any,after:any,context:any={}){
  // Core's legacy platform settings alias points to papa. Native room writes
  // retain their own settings; credentials belong to Account, not this profile.
  if(native)after.settings=after.streamerSettings?.[context.streamer_id]||before.settings;
- const patch=stateChanges(before,after,{preserveOrder:true}),notices=deriveNotices(before,after,context);
+ const patch=stateChanges(before,after,{preserveOrder:true});
+ if(copiedStates.has(before)&&[...patch.changes,...patch.removed].some((row:any)=>!COPY_KINDS.has(row.kind)))throw needsFullLoad();
+ const notices=deriveNotices(before,after,context);
  const changes=native?patch.changes.map((row:any)=>{
   if(row.kind!=='players'||row.data?.password!=='')return row;
   const {password,...data}=row.data;return {...row,data};
  }):patch.changes;
  const provision=native&&Array.isArray(context.player_bindings)&&context.player_bindings.length>0;
- const {player_bindings,receipt,...actorContext}=context;
+ const {player_bindings,receipt,slim,...actorContext}=context;
  // Evaluate only a real business delta, reusing the verified room snapshot.
  // Do not issue another history read or attach private history to the payload.
  const badgeRooms=new Set([...changes,...patch.removed].filter((row:any)=>['queue','ledger'].includes(row.kind))
@@ -442,7 +472,7 @@ async function commit(before:any,after:any,context:any={}){
  const result=await api('/rest/v1/rpc/'+(context.role==='streamer_admin'?'papa_management_business_commit':commitName),context.role==='streamer_admin'?{commit_name:commitName,arguments:commitArguments}:commitArguments);
  if(receipted){
   if(!result||!Number.isSafeInteger(result.revision)||result.revision<0||typeof result.duplicate!=='boolean')throw unknownOperationOutcome(Error('送出結果尚未確認'));
-  if(result.duplicate)return load(true,context.streamer_id,context.space_id,null,receipt.quota_player||context.player_id||null);
+  if(result.duplicate)return slim?{revision:result.revision}:load(true,context.streamer_id,context.space_id,null,receipt.quota_player||context.player_id||null);
   after.revision=result.revision;
  }else after.revision=result;
  schedulePush(context.streamer_id,[...new Set(notices.map((n:any)=>n.recipient))]);return after;
@@ -1121,7 +1151,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(who?.role!=='player'||!who.playerId||!who.accountId)throw Error('請先登入玩家');
   validateOwnQueueBatch([{...b.choice,operation:'replace'}]);
   const room=await catalogRoom(who,b.streamer||'papa');if((room.spaceId||'space-001')!=='space-001')throw Error('此 Space 的資料頁尚未開放');
-  const source=await load(true,room.id,room.spaceId||'space-001',null,who.playerId),selection=await catalogSelectionContext(source,room.id,[{type:'ownQueueQuote',data:b.choice}]),scoped=scopeState(selection.state,room.id),quote=ownQueueReplacementQuote(scoped,b.choice,coreActor(who),t);
+  const source=(await writeSource(room.id,'space-001',who.playerId))?.state||await load(true,room.id,'space-001',null,who.playerId),selection=await catalogSelectionContext(source,room.id,[{type:'ownQueueQuote',data:b.choice}]),scoped=scopeState(selection.state,room.id),quote=ownQueueReplacementQuote(scoped,b.choice,coreActor(who),t);
   return respond({revision:source.revision,quote:{songId:quote.songId,title:quote.title,artist:quote.artist,kind:quote.kind,creditCost:quote.creditCost,price:quote.price,double:quote.double,items:quote.items}});
  }
  if(b.op==='ownQueueBatch'){
@@ -1134,12 +1164,12 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
    if(resolvedRooms.has(room.id))throw Error('同一批不能重複指定同一位主播');resolvedRooms.add(room.id);
    const receipt=b.operationId?await operationProof(b,who,room,{op:b.op,rows:job.rows}):null;
    if(receipt){receipt.attempt=operationAttempt;const existing=await lookupOperation(receipt,room);if(existing.committed){results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:existing.revision});continue;}}
-   const source=await load(true,room.id,room.spaceId||'space-001',null,who.playerId);
+   await withWriteSource(room,who.playerId,async source=>{
    if(!checkedRevision){if(source.revision!==b.revision)throw revisionConflictError();checkedRevision=true;}
    const selection=await catalogSelectionContext(source,room.id,job.rows.filter((r:any)=>r.operation==='replace').map((data:any)=>({type:'replaceOwn',data})));
    const next=selection.finish(applyOwnQueueBatch(selection.state,job.rows,coreActor(who),t,room.id));
    commitStarted=true;const committed=await commit(source,next,{role:'player',account_id:who.accountId,player_id:who.playerId,space_id:room.spaceId||'space-001',actor_streamer_id:null,streamer_id:room.id,roomScoped:true,receipt,action:'ownQueueBatch'});
-   results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:committed.revision});
+   results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:committed.revision});});
   }catch(error){const unknown=commitStarted&&error.rpcRejected!==true;results.push({streamer:job.streamer,ok:false,...(unknown?{unknown:true}:{}),error:unknown?'結果待確認，請先查看待播，避免重複送出':error.message||'操作失敗'});}}
   return respond({results});
  }
@@ -1155,15 +1185,15 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
    if(receipt){receipt.attempt=operationAttempt;const existing=await lookupOperation(receipt,room);if(existing.committed){results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:existing.revision});continue;}}
    const quoteOnly=b.op==='requestBatchQuote';
    // Existing scoped metadata contains all quote inputs without song lyrics or private notes.
-   const source=await load(true,room.id,room.spaceId||'space-001',null,who.playerId);
+   await withWriteSource(room,who.playerId,async source=>{
    if(!checkedRevision){if(source.revision!==b.revision)throw revisionConflictError();checkedRevision=true;}
    const selection=await catalogSelectionContext(source,room.id,job.rows.map((data:any)=>({type:'request',data})));
    const next=selection.finish(applyPlayerRequestBatch(selection.state,job.rows,coreActor(who),t,room.id));
    const oldIds=new Set(source.queue.map((q:any)=>q.id)),quotes=next.queue.filter((q:any)=>!oldIds.has(q.id)).map((q:any)=>({songId:q.songId,title:q.title,kind:q.kind,creditCost:q.creditCost,price:q.price,double:q.double}));
-   if(quoteOnly){results.push({streamer:job.streamer,ok:true,revision:source.revision,quotes});continue;}
+   if(quoteOnly){results.push({streamer:job.streamer,ok:true,revision:source.revision,quotes});return;}
    if(job.expectedQuotes!==undefined){if(!Array.isArray(job.expectedQuotes)||job.expectedQuotes.length!==quotes.length||quotes.some((q:any,i:number)=>!job.expectedQuotes[i]||['songId','kind','creditCost','price','double'].some(key=>job.expectedQuotes[i][key]!==q[key])))throw Error('歌曲首數或現點價格已變更，請重新確認後送出');}
    commitStarted=true;const committed=await commit(source,next,{role:'player',account_id:who.accountId,player_id:who.playerId,space_id:room.spaceId||'space-001',actor_streamer_id:null,streamer_id:room.id,roomScoped:true,receipt,action:'requestBatch'});
-   results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:committed.revision});
+   results.push({streamer:job.streamer,ok:true,count:job.rows.length,revision:committed.revision});});
   }catch(error){const unknown=commitStarted&&error.rpcRejected!==true;results.push({streamer:job.streamer,ok:false,...(unknown?{unknown:true}:{}),error:unknown?'結果待確認，請先查看待播，避免重複送出':error.message||'點歌失敗'});}}
   return respond({results});
  }
@@ -1343,7 +1373,11 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  const quotaPlayer=who?.role==='player'?who.playerId:isManager(who)?typeof actionPlayer==='string'?actionPlayer:typeof b.profilePlayerId==='string'?b.profilePlayerId:null:null;
  const roomSource:any=b.op==='read'?await readRoomSource(b,who,businessSpace,quotaPlayer,t):null;
  if(roomSource?.unchanged)return respond({state:b.signatures?.revision===await hash(JSON.stringify(roomSource.revision))?{}:{revision:roomSource.revision},now:t,ready:true,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})});
- const s=roomSource?.state||await load(['read','failedRequest','search','login'].includes(b.op)||roomScoped||draftOperation,draftScope?.id||b.streamer||'papa',businessSpace,roomWriteScoped&&!draftOperation?selectedWriteSongs:null,quotaPlayer);
+ // 1.3-WRITE.1 新的網頁（slim）點歌、存歌：整間的資料先跟 Cloudflare 那份拿，存好只回「好了」，畫面由網頁自己再去拿
+ const slim=b.slim===1&&roomScoped&&businessSpace==='space-001';
+ let copied:any=slim?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):null;
+ const loadWrite=()=>load(true,b.streamer||'papa',businessSpace,null,quotaPlayer);
+ let s=roomSource?.state||copied?.state||await load(['read','failedRequest','search','login'].includes(b.op)||roomScoped||draftOperation,draftScope?.id||b.streamer||'papa',businessSpace,roomWriteScoped&&!draftOperation?selectedWriteSongs:null,quotaPlayer);
  if(b.op==='draftStart')return respond({draft:{state:s,journal:createRoomDraft(s,draftScope.id),baseRevision:s.revision},now:t});
  if(b.op==='failedRequest'){if(who?.role!=='player')throw new Error('請先登入玩家');const room=scopeState(s,b.streamer||'papa'),p=room.players.find((p:any)=>p.playerId===who.playerId);if(!room.currentStreamer.active||!p)throw new Error('找不到玩家');if(p.archived)return respond({counted:false});const selection=await catalogSelectionContext(s,room.currentStreamer.id,[{type:'failedRequest',data:b}]);const quote=quoteSong(scopeState(selection.state,room.currentStreamer.id),b.songId,b,who.playerId,t),full=!canRequestSaved(room,t,quote.creditCost,who.playerId);if(!full)return respond({counted:false});try{venuePolicySavedSnapshot(room,who.playerId,quote.creditCost);}catch{return respond({counted:false});}const counted=await api('/rest/v1/rpc/papa_record_failed_request',{room_id:room.currentStreamer.id,player_id:who.playerId,song_id:b.songId,bucket:hourKey(t)});schedulePush(room.currentStreamer.id,['__admin__',who.playerId]);return respond({counted});}if(b.op==='login'){if(who?.playerId)throw new Error('請先登出再登入');const p=s.players.find((p:any)=>p.playerId===b.playerId);if(!p||String(p.password||'')!==String(b.password||''))throw new Error('玩家密碼不正確');const token='player:'+crypto.randomUUID()+crypto.randomUUID(),sessionHash=await hash(token);await api('/rest/v1/papa_v2_sessions',{token_hash:sessionHash,player_id:p.playerId,login_id:p.ids.includes(b.loginId)?b.loginId:'',expires_at:new Date(Date.now()+30*86400000).toISOString()});const identity=await api('/rest/v1/rpc/papa_bind_verified_legacy_session',{session_hash:sessionHash});if(identity?.role!=='player'||identity?.spaceId!=='space-001')throw new Error('玩家登入身分尚未完成設定');return respond({token});}
  if(b.op==='search'){return respond({players:b.query?.trim()?playerSearch(s,b.query,true).slice(0,20).map((p:any)=>({playerId:p.playerId,name:p.name,ids:p.ids,hasPassword:!!p.password})):[]});}
@@ -1352,13 +1386,16 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  // 規則和存歌照樣用最新的資料再算一次；這間真的有變（待播、存歌、歌本、設定、價格……）還是照舊請他看過再送。
  const unmoved=async()=>{
   if(!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=s.revision||!b.signatures||typeof b.signatures!=='object'||typeof b.signatures.revision!=='string')return false;
-  const moved=Object.entries((await project(s)).state).filter(([key])=>!HALL_VIEW_KEYS.has(key));
+  // Cloudflare 那份只留「有沒有設密碼」：主播、總裁看的本來就不放，玩家只看得到自己的那一個
+  const seen=copiedStates.has(s)?{...s,players:s.players.map((p:any)=>{const {password,...row}=p;return password&&!isManager(who)&&p.playerId===who?.playerId?{...row,password}:row;})}:s;
+  const moved=Object.entries((await project(seen,copied&&copiedStates.has(s)?{rows:copied.rows,summary:{}}:null)).state).filter(([key])=>!HALL_VIEW_KEYS.has(key));
   // 總裁看的那份不放玩家密碼（共用那份沒有密碼）：拿掉密碼再比一次，免得每次都當成玩家資料有變
   for(const [key,value] of moved)if(key!=='players'||!isSuper(who)||!Array.isArray(value)||b.signatures.players!==await hash(JSON.stringify(value.map(({password:_password,...row}:any)=>row))))return false;
   return true;
  };
+ const saved=(revision:number)=>({state:{},revision,committed:true,now:t,ready:true,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})});
  const receipt=roomScoped&&b.operationId?await operationProof(b,who,scopeState(s,b.streamer||'papa').currentStreamer,{op:'mutate',action:b.action}):null;
- if(receipt){receipt.attempt=operationAttempt;receipt.quota_player=quotaPlayer;if(b.revision!==s.revision){const existing=await lookupOperation(receipt,scopeState(s,b.streamer||'papa').currentStreamer);if(existing.committed)return respond(await project(s));}}
+ if(receipt){receipt.attempt=operationAttempt;receipt.quota_player=quotaPlayer;if(b.revision!==s.revision){const existing=await lookupOperation(receipt,scopeState(s,b.streamer||'papa').currentStreamer);if(existing.committed)return respond(slim?saved(existing.revision):await project(s));}}
  if(b.op==='mutate'&&b.action?.type==='extraQuota'){
   if(!isManager(who))throw Error('請先登入管理');
   if(b.revision!==s.revision&&!await unmoved())throw revisionConflictError();
@@ -1385,7 +1422,25 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   return respond({state:publicView(await commit(s,upgradePlatform(migrated),{role:who.role,account_id:who.accountId,space_id:'space-001',streamer_id:'papa',action:'migrate'}),coreActor(who),t,'papa'),now:t});
  }
  if(b.revision!==s.revision&&!(b.op==='mutate'&&await unmoved()))throw revisionConflictError();
- let next;
+ const compute=async()=>{let action=prepareManagerAction(who,b.action,s);const actionSpace=scopeState(s,b.streamer||'papa').currentStreamer.spaceId||who?.spaceId||'space-001';if(actionSpace!=='space-001'&&['player','self'].includes(action?.type)&&['password','token','refreshToken','accessToken'].some(key=>Object.hasOwn(b.action?.data||{},key)))throw Error('登入資料由帳號管理，不能寫入玩家資料');if(isManager(who)&&action?.type==='song'&&action.data?.songId&&!action.data.remove){const room=scopeState(s,b.streamer||'papa').currentStreamer.id;action=catalogPreserveSource(action,s,room,await api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:room}));}const selection=await catalogSelectionContext(s,b.streamer||'papa',[action]);return selection.finish(mutate(selection.state,{...action,streamer:b.streamer||'papa'},coreActor(who),t));};
+ const writeContext=(space:string)=>({role:who?.role||'unknown',player_id:who?.playerId||null,
+  account_id:who?.accountId||null,space_id:space,player_bindings:b.playerBindings||[],
+  actor_streamer_id:who?.role==='streamer_admin'?who.streamer_id:null,
+  streamer_id:scopeState(s,b.streamer||'papa').currentStreamer.id,
+  roomScoped,roomWriteScoped,receipt,...(slim?{slim}:{}),action:b.op==='mutate'?(b.action?.type==='onBehalfBatch'?'onBehalf':b.action?.type)+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op});
+ let next:any;
+ if(slim){
+  // 存的那一刻剛好別人也在存（號碼撞到）：資料庫說沒存，就拿最新的重算再送，最多兩次；這間真的有變就照舊請他看過再送
+  for(let tries=0;;tries++)try{
+   next=await compute();
+   return respond(saved((await proxyVisitAfter(b,who,'space-001',await commit(s,next,writeContext('space-001')))).revision));
+  }catch(error:any){
+   const moved=error?.code==='VERSION_CONFLICT'&&error.notCommitted===true&&tries<2,full=error?.code==='NEEDS_FULL_LOAD'&&copied;
+   if(!moved&&!full)throw error;
+   operationAttempt.started=false;copied=moved?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):null;s=copied?.state||await loadWrite();
+   if(b.revision!==s.revision&&!await unmoved())throw revisionConflictError();
+  }
+ }
  if(b.op==='import')next=applyRoomImport(s,b.kind,b.text,b.choices,coreActor(who),t,b.streamer||'papa');
  else if(b.op==='publish'){
   if(b.baseRevision!==s.revision)throw new Error('正式資料已有更新，請先下載草稿備份再重新建立');
@@ -1393,14 +1448,10 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   next=replayRoomDraft(s,b.journal,coreActor(who),t,(action:any,current:any,room:string)=>catalogPreserveSource(prepareManagerAction(who,action,current),current,room,rows));
   next.extraQuotas=s.extraQuotas;next.extraQuotaRights=s.extraQuotaRights;
   if(!b.journal.actions.length)return respond(await project(s));
- }else {let action=prepareManagerAction(who,b.action,s);const actionSpace=scopeState(s,b.streamer||'papa').currentStreamer.spaceId||who?.spaceId||'space-001';if(actionSpace!=='space-001'&&['player','self'].includes(action?.type)&&['password','token','refreshToken','accessToken'].some(key=>Object.hasOwn(b.action?.data||{},key)))throw Error('登入資料由帳號管理，不能寫入玩家資料');if(isManager(who)&&action?.type==='song'&&action.data?.songId&&!action.data.remove){const room=scopeState(s,b.streamer||'papa').currentStreamer.id;action=catalogPreserveSource(action,s,room,await api('/rest/v1/rpc/papa_catalog_song_metadata_in_space',{room_id:room}));}const selection=await catalogSelectionContext(s,b.streamer||'papa',[action]);next=selection.finish(mutate(selection.state,{...action,streamer:b.streamer||'papa'},coreActor(who),t));}
+ }else next=await compute();
  const targetSpace=scopeState(s,b.streamer||'papa').currentStreamer.spaceId||who?.spaceId||'space-001';
  if(b.playerBindings!==undefined&&(targetSpace==='space-001'||!Array.isArray(b.playerBindings)||!roomWriteScoped))throw Error('玩家帳號綁定格式不正確');
- return respond(await project(await proxyVisitAfter(b,who,targetSpace,await commit(s,next,{role:who?.role||'unknown',player_id:who?.playerId||null,
-  account_id:who?.accountId||null,space_id:targetSpace,player_bindings:b.playerBindings||[],
-  actor_streamer_id:who?.role==='streamer_admin'?who.streamer_id:null,
-  streamer_id:scopeState(s,b.streamer||'papa').currentStreamer.id,
-  roomScoped,roomWriteScoped,receipt,action:b.op==='mutate'?(b.action?.type==='onBehalfBatch'?'onBehalf':b.action?.type)+(b.action?.data?.operation?':'+b.action.data.operation:''):b.op}))));
+ return respond(await project(await proxyVisitAfter(b,who,targetSpace,await commit(s,next,writeContext(targetSpace)))));
  }catch(e){if(receiptedRequest&&!operationAttempt.started)e=Object.assign(e,{notCommitted:true,outcome:undefined});return respond(operationErrorResponse(e),400);}});
 
 function checkedListSort(value:any){if(value===undefined)return 'default';if(!['default','newest','oldest'].includes(value))throw Error('排序不正確');return value;}

@@ -81,7 +81,7 @@ import {createCrossBook} from './cross-book.js?v=12.27-BOOK.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
-import {createRoomCopy,roomCopyRooms} from './room-copy.js?v=1.2-COPY.2';
+import {createRoomCopy,roomCopyRooms} from './room-copy.js?v=1.3-WRITE.1';
 import {createWebDeviceLogin} from './web-device-login.js?v=12.05-AUTH.1';
 import {roomStorageKey} from './communication-context.js?v=10.20-WEB.1';
 import {createWebSpaceEntry} from './web-space-entry.js?v=10.20-WEB.1&pwa=1';
@@ -490,14 +490,14 @@ function pageViewKey(){return JSON.stringify([syncReadIdentity(),route,tab,subta
 function syncCanRender(){return !document.querySelector('dialog[open]')&&!document.querySelector('video[data-card-playing]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');}
 function updateLiveSyncStatus(){const holder=document.querySelector('#header .login-status');if(!holder)return;const view=syncRecovery.snapshot(),message=view.error?'同步暫未完成，請檢查連線或登入':view.renderPending?'資料已更新，編輯內容保留':'';let status=holder.querySelector('[data-sync-status]');if(!message){status?.remove();return;}if(!status){status=document.createElement('small');status.dataset.syncStatus='';status.className='live-sync-status';status.setAttribute('role','status');holder.append(status);}status.textContent=message;}
 let staleHint=false;
-async function readLatestState(force=false){
+async function readLatestState(force=false,wrote=null){
   if(demo||draft&&isAdmin()){full=(draft&&isAdmin()?draft.state:null)||get('demo')||full;return {state:publicView(full,actor(),clock(),streamerSlug),local:true};}
   const requestedRevision=state.revision;
   const sourceChanged=appliedReadScope!==syncReadIdentity();
   const fullRead=force||sourceChanged||Date.now()-lastFullRefreshAt>=300000;
   // 1.2-COPY.3 要最新的（送出前後、剛被說「資料剛更新」）：請共用那份先跟資料庫對過號碼再給
-  const exact=force||staleHint;staleHint=false;
-  const r=await api({op:'read',...(exact?{fresh:true}:{}),accountingDay:state.summary?.day,accountingRolloverHour:state.summary?.rolloverHour,revision:fullRead?-1:state.revision,...(sourceChanged?{signatures:{}}:{}),...((isAdmin()?selectedPlayer:session?.playerId)?{profilePlayerId:isAdmin()?selectedPlayer:session.playerId}:{})});
+  const exact=wrote===null&&(force||staleHint);staleHint=false;
+  const r=await api({op:'read',...(exact?{fresh:true}:{}),accountingDay:state.summary?.day,accountingRolloverHour:state.summary?.rolloverHour,...(wrote!==null?{after:wrote}:{}),revision:wrote!==null||fullRead?-1:state.revision,...(sourceChanged?{signatures:{}}:{}),...((isAdmin()?selectedPlayer:session?.playerId)?{profilePlayerId:isAdmin()?selectedPlayer:session.playerId}:{})});
   return {...r,fullRead,requestedRevision};
 }
 let unavailableReadScope=null;
@@ -510,7 +510,7 @@ const songsCacheKey='papa-v2-songs-cache';
 function songsCacheScope(){const text=syncReadIdentity();let x=5381;for(let i=0;i<text.length;i++)x=(x*33^text.charCodeAt(i))>>>0;return x+':'+text.length;}
 function seedSongsCache(){if(demo||draft||entryPending)return;try{const c=JSON.parse(localStorage.getItem(songsCacheKey)||'null');if(c&&c.scope===songsCacheScope()&&typeof c.sig==='string'&&Array.isArray(c.songs)){state={...state,songs:c.songs};signatures={...signatures,songs:c.sig};}}catch{}}
 function saveSongsCache(r){if(demo||draft||!r.state?.songs||!r.signatures?.songs)return;try{localStorage.setItem(songsCacheKey,JSON.stringify({scope:songsCacheScope(),sig:r.signatures.songs,songs:r.state.songs}));}catch{try{localStorage.removeItem(songsCacheKey);}catch{}}}
-const syncRecovery=createWebSyncRecovery({contextKey:syncReadIdentity,canRead:()=>!managementPage()&&!busy&&!entryPending&&!document.hidden&&(demo||draft&&isAdmin()||navigator.onLine!==false),canRender:syncCanRender,read:readLatestState,apply:r=>{
+const syncRecovery=createWebSyncRecovery({contextKey:syncReadIdentity,canRead:()=>!managementPage()&&!busy&&!entryPending&&!document.hidden&&(demo||draft&&isAdmin()||navigator.onLine!==false),canRender:syncCanRender,read:force=>readLatestState(force),apply:r=>{
  queueMicrotask(updateLiveSyncStatus);
  const scope=syncReadIdentity(),sameScope=appliedReadScope===scope;
  if(!r.state||sameScope&&(Number.isSafeInteger(r.state.revision)&&r.state.revision<state.revision||!Number.isSafeInteger(r.state.revision)&&r.requestedRevision<state.revision))return false;
@@ -527,7 +527,13 @@ const syncRecovery=createWebSyncRecovery({contextKey:syncReadIdentity,canRead:()
  return true;
 },render:()=>refreshView(render,{document,window,viewKey:pageViewKey}),onError:error=>{updateLiveSyncStatus();if(roomClosed(error)&&!isAdmin()&&closedHomeScope!==syncReadIdentity())queueMicrotask(showClosedHome);}});
 function refresh(force=false){return syncRecovery.refresh(force);}
-async function dispatch(type,data){if(busy)throw new Error('上一筆還在處理');busy=true;try{if(demo||draft&&isAdmin()){const before=structuredClone(full);if(draft&&isAdmin()){if(!draft.journal)throw Error('舊草稿請先下載備份，再重新建立');const recorded=recordRoomDraftAction(full,draft.journal,{type,data},actor(),clock());full=recorded.state;draft.journal=recorded.journal;}else full=mutate(full,{type,data,streamer:streamerSlug},actor(),clock());notifications.localChange(before,full,{type,data,streamer:streamerSlug},actor());if(draft&&isAdmin()){draft.state=full;put('draft',draft);}else put('demo',full);state=publicView(full,actor(),clock(),streamerSlug);}else{const r=await api({op:'mutate',revision:state.revision,action:{type,data}});state={...state,...r.state};}appliedReadScope=syncReadIdentity();if(['song','songsBulk'].includes(type))invalidateCatalogTabs();render();notifications.refresh().catch(()=>{});}finally{busy=false;syncRecovery.resume();}}
+// 1.3-WRITE.1 點歌、存歌存好了，後台只回「好了」；新的畫面再跟共用那份拿（那份不行就走原本的路），不用讓資料庫多送一次
+async function readAfterWrite(revision){
+ let r=null;for(let i=0;i<2&&!r;i++)try{const got=await readLatestState(false,revision);if(Number.isSafeInteger(got.state?.revision)&&got.state.revision>=revision)r=got;}catch(error){if(error.staleResponse||error.authExpired)throw error;}
+ if(!r){syncRecovery.invalidate('after-write');throw Object.assign(Error('操作已送出，但最新畫面尚未取得；請先重新整理，勿重複送出'),{outcomeUnknown:true,receiptConfirmed:true});}
+ if(r.signatures)signatures=r.signatures;if(r.fullRead)lastFullRefreshAt=Date.now();saveSongsCache(r);return r;
+}
+async function dispatch(type,data){if(busy)throw new Error('上一筆還在處理');busy=true;try{if(demo||draft&&isAdmin()){const before=structuredClone(full);if(draft&&isAdmin()){if(!draft.journal)throw Error('舊草稿請先下載備份，再重新建立');const recorded=recordRoomDraftAction(full,draft.journal,{type,data},actor(),clock());full=recorded.state;draft.journal=recorded.journal;}else full=mutate(full,{type,data,streamer:streamerSlug},actor(),clock());notifications.localChange(before,full,{type,data,streamer:streamerSlug},actor());if(draft&&isAdmin()){draft.state=full;put('draft',draft);}else put('demo',full);state=publicView(full,actor(),clock(),streamerSlug);}else{const slim=roomCopy.ready()&&!nativeRoomSpace()&&supportsOperationReceipt({op:'mutate',action:{type,data}});let r=await api({op:'mutate',revision:state.revision,...(slim?{slim:1}:{}),action:{type,data}});if(r.committed===true)r=await readAfterWrite(r.revision);state={...state,...r.state};}appliedReadScope=syncReadIdentity();if(['song','songsBulk'].includes(type))invalidateCatalogTabs();render();notifications.refresh().catch(()=>{});}finally{busy=false;syncRecovery.resume();}}
 function roomDestination(slug){return publicStreamerDestination(typeof publicRouteContext!=='undefined'&&publicRouteContext?publicApplicationHref(location.href,publicRouteContext,spaceMount):location.href,slug,{currentRoom:state.currentStreamer,rooms:state.streamers,mountUrl:spaceMount,role:admin?.role,managedSlug:admin?.streamerSlug,subtab,adminTab:tab});}
 function switchStreamer(slug){if(slug===streamerSlug)return;if(typeof publicRouteContext!=='undefined'&&publicRouteContext){switchPublicStreamer(slug).catch(e=>toast(e.message));return;}location.href=roomDestination(slug);}
 async function switchPublicStreamer(slug){

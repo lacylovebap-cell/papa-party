@@ -33,7 +33,7 @@ function edge(outcome='success'){
   {kind:'ledger',id:'L-KEEP',data:{id:'L-KEEP',streamer_id:room,playerId:existing.playerId,amount:12,note:'Protected balance',at:'2026-10-01T00:00:00Z'}}
  ]};
  const before=structuredClone(snapshot),calls=[],who={role:'super_admin',accountId:uuid(1)},scheduled=[];
- const context=vm.createContext({empty,TABLES,mutate,upgradePlatform,scopeState,stateChanges,deriveNotices,isSuper,coreActor,buildNativePlayerBindings,
+ const context=vm.createContext({copiedStates:new WeakSet(),COPY_KINDS:new Set(),empty,TABLES,mutate,upgradePlatform,scopeState,stateChanges,deriveNotices,isSuper,coreActor,buildNativePlayerBindings,
   respond:value=>value,schedulePush:(...args)=>scheduled.push(args),api:async(path,body)=>{
    calls.push({path,body:plain(body)});
    if(path.endsWith('papa_streamer_registry_snapshot'))return structuredClone(snapshot);
