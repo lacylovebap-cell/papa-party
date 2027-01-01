@@ -8,7 +8,8 @@ const no=(why,s=404)=>json({copy:why},s);
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
 const order=['meta','settings','players','songs','ledger','queue','crowns','cards','wishes'];
-const AUTH_MS=300000,CHECK_MS=60000,ACTIVE_MS=150000,SEEN_MS=120000,LIST_MS=300000,RULES_MS=600000,KEEP_CLASS_MS=3*864e5,FULL_MS=300000,ALARM_MS=120000;
+const AUTH_MS=300000,CHECK_MS=60000,ACTIVE_MS=150000,SEEN_MS=120000,LIST_MS=300000,RULES_MS=600000,KEEP_CLASS_MS=3*864e5,FULL_MS=300000,ALARM_MS=120000,STALE_MS=18e5,SOFT_MS=1400;
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;};
 
 // 小倉庫：睡著再醒來不用重抓
@@ -20,14 +21,18 @@ async function ask(env,pass,what,args){
 
 // 管門的：只有一個。拿著跟資料庫對的通關碼、哪幾間有開、規則是不是同一版。
 export class CopyGate{
- constructor(state,env){this.env=env;this.db=store(state);this.list=null;this.rules=null;}
+ constructor(state,env){this.env=env;this.db=store(state);this.list=this.db.get('list');this.rules=this.db.get('rules');}
+ async renew(pass){const list={at:Date.now(),rooms:JSON.parse(await ask(this.env,pass,'rooms')).rooms};this.list=list;this.db.put('list',list);}
+ shut(){this.list=null;this.db.put('list',null);return no('closed',503);}
  async fetch(req){const u=new URL(req.url),b=await req.json().catch(()=>({}));
   if(u.pathname==='/setup'){if(typeof b.pass!=='string'||!/^[a-f0-9]{64}$/.test(b.pass))return no('setup',403);
    try{await ask(this.env,b.pass,'rooms');}catch{return no('setup',403);}// 資料庫認得才收
-   this.db.put('pass',b.pass);this.list=null;return json({ok:true});}
+   this.db.put('pass',b.pass);this.list=null;this.db.put('list',null);return json({ok:true});}
   const pass=this.db.get('pass');if(!pass)return no('not ready',503);
-  if(!this.list||Date.now()-this.list.at>LIST_MS||b.fresh)try{this.list={at:Date.now(),rooms:JSON.parse(await ask(this.env,pass,'rooms')).rooms};}catch{this.list=null;return no('closed',503);}
-  if(!this.rules||Date.now()-this.rules.at>RULES_MS)this.rules={at:Date.now(),ok:await this.sameRules()};
+  const age=this.list?Date.now()-this.list.at:Infinity;
+  if(b.fresh||age>STALE_MS)try{await this.renew(pass);}catch{return this.shut();}
+  else if(age>LIST_MS)this.renewing??=this.renew(pass).catch(e=>{if(/^DB 4/.test(e.message))this.shut();}).finally(()=>{this.renewing=null;});// 先用手上的名單，背後再問，資料庫忙的時候不讓人乾等
+  if(!this.rules||Date.now()-this.rules.at>RULES_MS){this.rules={at:Date.now(),ok:await this.sameRules()};this.db.put('rules',this.rules);}
   return json({pass,hash:await sha(pass),rooms:this.list.rooms,rules:this.rules.ok});}
  // party-api 換新版、這裡還沒跟上：先不給看，等這裡也換好
  async sameRules(){if(this.env.RULES_CHECK==='off')return true;
@@ -61,39 +66,49 @@ export class RoomCopy{
   if(c&&Date.now()-c.at<AUTH_MS)return c.t;this.n.who++;const t=await this.ask(what,b);if(t!=='null'&&t!=='false'){const v={at:Date.now(),t};this.auth.set(k,v);this.db.put(k,v);}return t;}
  forget(){this.auth.clear();this.db.q.exec("delete from kv where k like 'a:%'");}
  want(b){const q=b.quota_player||null,v=b.viewer_player||null;return b.trim_history?(v||q?{c:'P|'+v+'|'+q,base:'V',trim:true,viewer:v,quota:q}:{c:'V',trim:true}):(q?{c:'M|'+q,base:'M',trim:false,quota:q}:{c:'M',trim:false});}
- // 有人喊「有變」就要變了的；沒人喊也每分鐘自己對一次號碼，漏接也最多晚一分鐘
- async pull(list){while(this.pulling)await this.pulling.catch(()=>{});const now=Date.now(),hour=Math.floor(now/36e5);
+ // 有人喊「有變」就等變了的拿回來再給；沒人喊的話，手上那份先給（開頁面才快），背後再跟資料庫對一次號碼，真的有變就喊大家
+ async pull(list,force){const now=Date.now(),hour=Math.floor(now/36e5);
   for(const w of list)for(const c of [w.base,w.c])if(c){const m=this.cls.get(c);if(m&&now-(m.seen||0)>100000){m.seen=now;this.head(c);}}
-  if(!this.dirty&&this.hour===hour&&now-this.full<FULL_MS&&now-this.at>CHECK_MS){this.n.checks++;if(JSON.parse(await this.ask('rev')).revision===this.rev){this.at=now;this.save();}else this.dirty=true;}
+  const missing=c=>c&&(!this.cls.has(c)||this.cls.get(c).rev!==this.rev),ready=()=>!force&&!this.dirty&&!this.behind&&this.hour===hour&&now-this.at<STALE_MS&&!list.some(w=>missing(w.c)||missing(w.base));
   // 歌曲分類、加開額度這類不會動到號碼的，跟現在一樣最多五分鐘補上
-  const fresh=!this.dirty&&this.hour===hour&&now-this.full<FULL_MS,missing=c=>!this.cls.has(c)||this.cls.get(c).rev!==this.rev;
-  if(fresh&&!list.some(w=>missing(w.c)||w.base&&missing(w.base)))return;
-  if(this.pulling)return this.pull(list);
+  if(ready()){if(now-this.at>CHECK_MS||now-this.full>FULL_MS)this.refresh().catch(()=>{});return;}
+  while(this.pulling){await this.pulling.catch(()=>{});if(ready())return;}
+  const behind=this.dirty||this.hour!==hour||now-this.at>=STALE_MS,renew=force||behind;
   const need=new Map(),add=w=>{if(w.base&&!need.has(w.base))need.set(w.base,{c:w.base,trim:w.trim});if(!need.has(w.c))need.set(w.c,w);};
-  list.forEach(add);if(!fresh)for(const m of this.cls.values())if(now-(m.seen||0)<ACTIVE_MS&&need.size<60)add(m.w);
-  this.pulling=(async()=>{this.n.pulls++;this.dirty=false;
+  list.forEach(add);if(renew)for(const m of this.cls.values())if(now-(m.seen||0)<ACTIVE_MS&&need.size<60)add(m.w);
+  this.behind=behind;this.began=Date.now();this.pulling=(async()=>{this.n.pulls++;this.dirty=false;
    const want=[...need.values()].sort((a,b)=>(a.base?1:0)-(b.base?1:0)).map(w=>({...w,known:this.cls.get(w.c)?.h||{}}));
-   let d;try{d=JSON.parse(await this.ask('pull',{want}));if(d?.version!==1||!Number.isSafeInteger(d.revision)||d.parts?.length!==want.length)throw Error('shape');}catch(e){this.dirty=true;this.save();throw e;}
+   let d;try{d=JSON.parse(await this.ask('pull',{want}));if(d?.version!==1||!Number.isSafeInteger(d.revision)||d.parts?.length!==want.length)throw Error('shape');}catch(e){if(/^DB 4/.test(e.message))this.at=0;if(behind||!this.at){this.dirty=true;this.save();}throw e;}
    if(d.revision<this.rev){this.dirty=true;return;}
    for(const part of d.parts){if(!this.cls.has(part.c))this.cls.set(part.c,{w:need.get(part.c),h:{},seen:now});const m=this.cls.get(part.c),rows=this.rows(part.c);
     for(const k of part.gone){delete m.h[k];rows.delete(k);this.db.q.exec('delete from chunk where c=? and k=?',part.c,k);}
     for(const [k,x] of Object.entries(part.set)){const v=x.v.map(y=>JSON.stringify(y)).join(',');m.h[k]=x.h;rows.set(k,v);this.db.q.exec('insert or replace into chunk(c,k,v) values(?,?,?)',part.c,k,v);}
     m.rev=d.revision;}
-   this.rev=d.revision;this.hour=hour;this.at=now;if(!fresh)this.full=now;
+   this.rev=d.revision;this.hour=hour;this.at=now;if(renew)this.full=now;
    for(const part of d.parts){const m=this.cls.get(part.c),all=m.w.base?{...this.cls.get(m.w.base).h,...m.h}:m.h;m.src=await sha(Object.entries(all).map(([k,h])=>k+h).sort().join());this.head(part.c);}
    this.save();})();
-  try{await this.pulling;}finally{this.pulling=null;}}
+  try{await this.pulling;}finally{this.pulling=null;this.behind=false;}}
+ // 背後對一次：號碼一樣就沒事；不一樣（多半是別的主播有動）才把自己這間拿回來比，內容真的不同才喊
+ refresh(){return this.refreshing??=(async()=>{
+  if(Date.now()-this.full<FULL_MS){this.n.checks++;let r;try{r=JSON.parse(await this.ask('rev')).revision;}catch(e){if(/^DB 4/.test(e.message)){this.at=0;this.dirty=true;this.save();}throw e;}if(r===this.rev){this.at=Date.now();this.save();return;}}
+  const was=new Map([...this.cls].map(([c,m])=>[c,m.src]));await this.pull([{c:'V',trim:true}],true);
+  for(const [c,src] of was)if(this.cls.get(c)?.src!==src&&this.cls.get(c)?.rev===this.rev)return this.shout();
+ })().finally(()=>{this.refreshing=null;});}
  build(w){const m=new Map(this.rows(w.base||w.c));if(w.base)for(const [k,x] of this.rows(w.c))m.set(k,x);const rows=[],cats=[];
   const keys=[...m.keys()].filter(k=>k.includes(':')).sort((a,b)=>{const x=a.split(':'),y=b.split(':');return order.indexOf(x[0])-order.indexOf(y[0])||x[1]-y[1];});
   for(const k of keys)(k.startsWith('cat:')?cats:rows).push(m.get(k));return {rows:rows.join(','),cats:cats.join(','),extra:m.get('extra'),summary:m.get('summary')};}
- async roomRead(b){const w=this.want(b);await this.pull([w]);const own=this.cls.get(w.c);
+ // 資料庫正忙、補新的要等很久的時候：手上那份先給，補好了再喊一聲，大家自己來拿
+ async soon(w){const have=c=>!c||this.cls.has(c)&&this.cls.get(c).rev===this.rev,hold=Date.now()-this.at<STALE_MS&&have(w.c)&&have(w.base),work=this.pull([w]);if(!hold)return work;
+  let slow=true;await Promise.race([work.then(()=>{slow=false;},e=>{if(/^DB 4/.test(e.message)){slow=false;throw e;}}),nap(Math.max(0,SOFT_MS-(Date.now()-(this.began||0))))]);
+  if(slow){this.n.soon=(this.n.soon||0)+1;this.later??=work.then(()=>this.shout(),()=>{}).finally(()=>{this.later=null;});}}
+ async roomRead(b){const w=this.want(b);await this.soon(w);const own=this.cls.get(w.c);
   if(b.known_source===own.src)return {version:1,revision:this.rev,source:own.src,unchanged:true};
   this.n.computed++;const t=this.build(w);
   return '{"version":1,"revision":'+this.rev+',"source":"'+own.src+'","unchanged":false,"snapshot":{"rows":['+t.rows+'],"extra":'+t.extra+'},"metadata":['+t.cats+'],"summary":'+t.summary.replace(/\}$/,',"revision":'+this.rev+'}')+'}';}
  shout(){for(const s of this.state.getWebSockets())try{s.send('1');}catch{}}// 只喊「有變」，不帶任何內容；大家再各自來拿自己看得到的
  // 有人在看的時候，每兩分鐘自己跟資料庫對一次號碼：資料庫那聲「有變」就算漏接也會補上；這一間被關掉就把線都收了
  async alarm(){if(!this.state.getWebSockets().length)return;this.pass=this.db.get('pass');this.room=this.db.get('id');
-  try{if(this.dirty)this.shout();else if(Date.now()-this.at>CHECK_MS/2){this.n.checks++;if(JSON.parse(await this.ask('rev')).revision===this.rev){this.at=Date.now();this.save();}else{this.dirty=true;this.save();this.shout();}}}
+  try{if(this.dirty)this.shout();else if(Date.now()-this.at>CHECK_MS/2)await this.refresh();}
   catch(e){if(/^DB 4/.test(e.message)){for(const s of this.state.getWebSockets())try{s.close(1000,'off');}catch{}return;}}
   await this.state.storage.setAlarm(Date.now()+ALARM_MS);}
  webSocketMessage(){}webSocketClose(s){try{s.close();}catch{}}webSocketError(s){try{s.close();}catch{}}
@@ -105,8 +120,8 @@ export class RoomCopy{
   if(u.pathname==='/stats')return json({...this.n,rev:this.rev,classes:this.cls.size,live:this.state.getWebSockets().length,size:this.db.q.databaseSize});
   this.n.reads++;
   // 看的人已經看過比較新的（自己剛點完歌）：先去拿新的，不會把畫面變回舊的
-  if(Number.isSafeInteger(b.revision)&&b.revision>this.rev&&Date.now()-(this.forced||0)>1000){this.forced=Date.now();this.dirty=true;}
-  await this.pull([{c:'V',trim:true}]);
+  const ahead=Number.isSafeInteger(b.revision)&&b.revision>this.rev;if(ahead&&Date.now()-(this.forced||0)>1000){this.forced=Date.now();this.dirty=true;}
+  await (ahead?this.pull([{c:'V',trim:true}]):this.soon({c:'V',trim:true}));
   const r=await this.party(new Request('https://x/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})),text=await r.text();
   if(r.status!==200||!text.startsWith('{"state":'))return no('ask the other way',409);// 登入過期之類的，交給原本的路去說
   if(Number.isSafeInteger(b.revision)&&b.revision>this.rev)return no('older',409);
@@ -115,7 +130,8 @@ export class RoomCopy{
 
 let known=null;// 這台記住哪幾間有開，不用每次問管門的
 async function gate(env,path='/',body={}){return env.GATE.get(env.GATE.idFromName('gate')).fetch('https://gate'+path,{method:'POST',body:JSON.stringify(body)});}
-async function rooms(env,fresh){if(!fresh&&known&&Date.now()-known.at<60000)return known;const r=await gate(env,'/',{fresh});if(r.status!==200){known=null;return null;}return known={at:Date.now(),...await r.json()};}
+async function rooms(env,fresh,ctx){const age=known?Date.now()-known.at:Infinity;if(!fresh&&age<60000)return known;if(!fresh&&ctx&&age<LIST_MS){ctx.waitUntil(rooms(env,false).catch(()=>{}));return known;}
+ const r=await gate(env,'/',{fresh});if(r.status!==200){known=null;return null;}return known={at:Date.now(),...await r.json()};}
 // 試用網址：直接把 GitHub 上試用分支的網頁拿出來給瀏覽器，正式網站不動。推播的程式不給，試用頁不會多一台裝置收通知。上線後把 TRIAL_SITE 拿掉。
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',webp:'image/webp',ico:'image/x-icon',woff2:'font/woff2',mp3:'audio/mpeg',mp4:'video/mp4',webmanifest:'application/manifest+json'};
 async function trial(env,u){const file=u.pathname==='/'?'/v2.html':u.pathname,type=TYPES[file.split('.').pop()];
@@ -123,16 +139,17 @@ async function trial(env,u){const file=u.pathname==='/'?'/v2.html':u.pathname,ty
  const r=await fetch(env.TRIAL_SITE+file,{cf:{cacheEverything:true,cacheTtl:60}});if(r.status!==200)return no('nothing');
  return new Response(r.body,{headers:{'content-type':type,'cache-control':'public, max-age=60','x-robots-tag':'noindex'}});}
 const ORIGINS=['https://paparty.app'];
-export default {async fetch(req,env){const u=new URL(req.url);
+export default {async fetch(req,env,ctx){const u=new URL(req.url);
  if(!u.pathname.startsWith('/rc/'))return env.ASSETS?env.ASSETS.fetch(req):env.TRIAL_SITE?trial(env,u):no('nothing');
  const path=u.pathname.slice(3),origin=req.headers.get('origin'),cors=origin&&ORIGINS.includes(origin)?{'access-control-allow-origin':origin,vary:'origin'}:{};
  try{
   if(path==='/setup'&&req.method==='POST')return gate(env,'/setup',await req.json().catch(()=>({})));
-  if(path==='/changed'&&req.method==='POST'){let list=await rooms(env,false);if(!list)return no('closed',503);const key=req.headers.get('x-key');
+  if(path==='/changed'&&req.method==='POST'){const b=await req.json(),job=(async()=>{let list=await rooms(env,false);if(!list)return no('closed',503);const key=req.headers.get('x-key');
    if(!same(list.hash,key)){if(Date.now()-list.at<5000)return no('key',403);list=await rooms(env,true);if(!list||!same(list.hash,key))return no('key',403);}
-   const b=await req.json();const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
-   await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true}})})));return json({ok:true,rooms:hit.length});}
-  const list=await rooms(env,false);if(!list)return no('closed',503);if(!list.rules)return no('rules',503);
+   const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
+   await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true}})})));return json({ok:true,rooms:hit.length});})();
+   ctx.waitUntil(job.catch(()=>{}));return Promise.race([job,nap(1500).then(()=>json({ok:true,later:true},202))]);}
+  const list=await rooms(env,false,ctx);if(!list)return no('closed',503);if(!list.rules)return no('rules',503);
   const ask=u.searchParams.get('room')||'',room=list.rooms.find(r=>r.id===ask||r.slug===ask);if(!room)return json({copy:'room'},404,cors);
   const at=env.ROOM.get(env.ROOM.idFromName(room.id));
   if(path==='/live'){if(req.headers.get('upgrade')!=='websocket')return no('live',426);if(origin&&origin!==u.origin&&!ORIGINS.includes(origin))return no('origin',403);const h=new Headers(req.headers);h.set('x-pass',list.pass);return at.fetch(new Request('https://room/live?id='+encodeURIComponent(room.id),{headers:h}));}
