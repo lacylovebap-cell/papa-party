@@ -417,7 +417,7 @@ export function createCatalogHome(ctx){
   let r;try{r=await api({op:'catalogCheckDecide',checkId:row.id,expectedUpdated:row.updatedAt,decision,fields,management:true});}catch(error){if(card)delete card.dataset.busy;if(/變動|重新整理/.test(error.message))void load();throw error;}
   asking.delete(row.id);const changed=fields.title||fields.artist;
   toast(decision==='theirs'||decision==='mine'?'好，兩位的歌本都用同一個名字了':decision==='apart'?'好，分開放':decision==='leave'?'好，不放進曲庫。主播的歌本照樣能用':r?.learned?'改好了，也記住了：下次有人打「'+row.artist+'」會自己改成「'+fields.artist+'」':r?.merged?'改好了，跟曲庫那首合在一起':changed?'改好了'+(r?.synced?'，'+who(row.streamerId)+'的歌本也改好了':''):row.kind==='library'?'好，不改':'加進曲庫了');
-  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);const left=row.kind==='library'?'old':'look';if(view.auto)view.auto[left]=Math.max(0,(view.auto[left]||0)-1);
+  view.look.items=view.look.items.filter(x=>x.id!==row.id);view.look.total=Math.max(0,view.look.total-1);const left=row.kind==='library'?'old':'look',wait=row.found?.kind!=='clash'&&left==='look'&&(view.auto?.waiting||[]).find(x=>x.streamerId===row.streamerId);if(wait)wait.left=Math.max(0,wait.left-1);else if(view.auto)view.auto[left]=Math.max(0,(view.auto[left]||0)-1);
   card?.classList.add('gone');if(changed)ctx.refresh();
   // 手上的看完了、或記住了一個錯字（別首可能也跟著好了）→ 重讀一次；不然只收掉這張卡片，不多讀資料
   setTimeout(()=>{if(r?.learned||r?.again||!view.look.items.length&&(view.auto?.[left]||0)>0){void load();return;}paint();},card?230:0);
