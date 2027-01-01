@@ -361,7 +361,7 @@ function showClosed(d) {
   nextAt = at ? at.getTime() + 5e3 : Infinity; // 休息中完全不連線，開門時才醒來
   $('hp-space').textContent = (d.space || '') + (host ? ' · ' + host : '');
   $('hp-main').innerHTML = '<div class="hc-card hc-closed"><div class="big">😴</div><b>休息中</b><p>營業時間 ' + h(d.hours || '') + (at ? '<br>' + hm(at.getTime()) + ' 會自動開始' : '') + '</p>' +
-    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button>' + (host ? ' <button type="button" class="hc-b g" data-ev-open>🎲 活動登記</button>' : '') + '</p><p class="hc-muted">休息時不會連線，不耗流量</p></div>';
+    '<button type="button" class="hc-b big-b" data-ot>⏰ 加班 1 小時</button><p><button type="button" class="hc-b g" data-day-open>📅 看昨天的打卡表</button>' + (host ? ' <button type="button" class="hc-b g" data-ev-open>🎲 活動登記</button>' : '') + (host && show.on() ? ' <button type="button" class="hc-b g" data-show-open>📅 ' + SHOW.tab + '</button>' : '') + '</p><p class="hc-muted">休息時不會連線，不耗流量</p></div><div id="hp-show"></div>';
   $('hp-updated').textContent = '休息中';
 }
 
@@ -1477,8 +1477,8 @@ const memo = createMemo({post, store, h, hm, toast, modal, render, grip, host: (
   hAttr: id => hAttr(padHs[id] ? id : 'hc-pad')});
 
 // ---------- 1/2 活動（1.2-SHOW）：到 1/3 凌晨 3 點自己收掉，開著的看板也會收，正在打的字不動 ----------
-const show = createShow({post, toast, modal, redraw: () => render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), data: () => board?.show, host: () => host, demo: () => demo, idle: () => !!frozenInfo, singers: () => board ? [...(board.streamers || []).map(s => s.name), ...extOnly().map(e => e.name)] : [], onEnd() {
-  document.querySelector('[data-tab="show"]')?.remove(); document.querySelector('.seg.has-show')?.classList.remove('has-show');
+const show = createShow({post, toast, modal, redraw: () => render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), data: () => board?.show, host: () => host, demo: () => demo, idle: () => !board || !!frozenInfo, singers: () => board ? [...(board.streamers || []).map(s => s.name), ...extOnly().map(e => e.name)] : [], onEnd() {
+  document.querySelectorAll('[data-tab="show"],[data-show-open],#hp-show').forEach(b => b.remove()); document.querySelector('.seg.has-show')?.classList.remove('has-show');
   if (tab === 'show') { tab = 'pad'; store.set('tab', tab); if (board && host) render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)); }
 }});
 
@@ -1491,6 +1491,7 @@ document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
   if (show.click(t, e)) return;
+  if (q('[data-show-open]')) { const b = $('hp-show'); if (b.firstChild) return b.replaceChildren(); tab = 'show'; store.set('tab', tab); b.innerHTML = '<div class="hc-card">' + show.html() + '</div>'; return show.open(); } // 休息中也能先看流程
   if (board && host && memo.click(t)) return; // 自己的記事本：看別人的班時也能用
   // 看別人的班：只能看（怕怕可以幫忙改）
   if (board && host && !canEdit() && q('button,[role=button]') && !q(FREE)) { toast(roMsg()); return; }
