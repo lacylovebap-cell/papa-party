@@ -1,0 +1,21 @@
+{
+  // 1.02-ROOMCOPY.1 「看的」共用一份（ops/room-copy）。Cloudflare 接著這個倉庫，main 一更新就自己換成同一版的規則。
+  // 免費方案就放得下；沒有密碼或金鑰寫在這裡，通關碼由資料庫直接交給它。
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "papa-party",
+  "main": "ops/room-copy/dist/worker.mjs",
+  "no_bundle": true,
+  "build": {"command": "node ops/room-copy/build.mjs"},
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {"bindings": [{"name": "ROOM", "class_name": "RoomCopy"}, {"name": "GATE", "class_name": "CopyGate"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["RoomCopy", "CopyGate"]}],
+  "vars": {
+    "SUPABASE_URL": "https://zwhcgqwbtummydapuori.supabase.co",
+    "PUBLISHABLE_KEY": "sb_publishable_b6H06pW-dSx9YIlQwAvUng_nS_c2Iqf",
+    // 試用期間：網址直接打開試用分支的網頁；規則比對等 party-api 一起更新後再打開（拿掉這兩行）
+    "TRIAL_SITE": "https://raw.githubusercontent.com/lacylovebap-cell/papa-party/refs/heads/claude/free-room-copy",
+    "RULES_CHECK": "off"
+  }
+}

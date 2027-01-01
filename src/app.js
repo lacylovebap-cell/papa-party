@@ -81,6 +81,7 @@ import {createCrossBook} from './cross-book.js?v=12.27-BOOK.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
+import {createRoomCopy,roomCopyRooms} from './room-copy.js?v=1.02-ROOMCOPY.1';
 import {createWebDeviceLogin} from './web-device-login.js?v=12.05-AUTH.1';
 import {roomStorageKey} from './communication-context.js?v=10.20-WEB.1';
 import {createWebSpaceEntry} from './web-space-entry.js?v=10.20-WEB.1&pwa=1';
@@ -475,7 +476,7 @@ async function api(body,retried=false){
   try{const result=await sendReceiptedOperation({...payload,...((payload.profilePlayerId||(requestManager?selectedPlayer:requestIdentity?.playerId))?{profilePlayerId:payload.profilePlayerId||(requestManager?selectedPlayer:requestIdentity.playerId)}:{})},{send,isCurrent:current});r=result.response;data=result.data;
    if(data.operationRecovered)syncRecovery.invalidate('operation-receipt');
   }catch(error){if(error.outcomeUnknown&&current())syncRecovery.invalidate('unknown-operation');throw error;}
- }else{const text=JSON.stringify(payload);/* 12.28-SNOW.8 雪人存檔：App 被切走、關掉也讓它送完（瀏覽器規定 64KB 以內） */const post=more=>fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:text,...more});r=body.op==='snowSave'&&new TextEncoder().encode(text).length<60000?await post({keepalive:true}).catch(()=>post()):await post();data=await r.json();}
+ }else{const text=JSON.stringify(payload);/* 12.28-SNOW.8 雪人存檔：App 被切走、關掉也讓它送完（瀏覽器規定 64KB 以內） */const post=more=>fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLISHABLE_KEY},body:text,...more});const shared=body.op==='read'&&!body.direct?await roomCopy.read(payload):null;if(shared){r={ok:true,status:200};data=shared;}else{r=body.op==='snowSave'&&new TextEncoder().encode(text).length<60000?await post({keepalive:true}).catch(()=>post()):await post();data=await r.json();}}
  // 12.05-AUTH.1 裝置登入遇到「請重新登入」類錯誤時，先丟掉手上的通行證、換新的再試一次；仍失敗才真的登出（避免一次偶發錯誤就把主播踢出去）。
  if(!r.ok||data.error){if(!retried&&managerSessionExpired(r,data)&&identity?.device&&deviceLogin?.forgetAccess){deviceLogin.forgetAccess();return api(body,true);}if(managerSessionExpired(r,data)&&identity?.device){await deviceLogin.logout(identity).catch(()=>{});if(identity===session){session=null;put('player',null);}}if(managerToken&&payload.token===managerToken&&managerSessionExpired(r,data))discardManagerSession(managerToken);const error=webApiFailure(r.status,data);if(error.staleRevision&&requestIdentity===(requestManager?admin:session)&&requestScope===syncReadIdentity())syncRecovery.invalidate('revision-conflict');throw error;}
  if(managerToken&&admin?.token!==managerToken)throw new Error('登入身分已變更，請重新操作');
@@ -497,6 +498,8 @@ async function readLatestState(force=false){
   return {...r,fullRead,requestedRevision};
 }
 let unavailableReadScope=null;
+// 1.02-ROOMCOPY.1 有人點歌、換狀態時共用那份會喊一聲，這裡再去看一次；正在打字時照舊只是晚點換畫面
+function syncRoomLine(){roomCopy.watch(!document.hidden&&navigator.onLine!==false&&!entryPending&&!demo&&!draft&&!managementPage()&&!nativeRoomSpace());}
 let appliedReadScope=syncReadIdentity();
 // Traffic saver: remember the last song list on this device (keyed by sign-in scope and content
 // fingerprint) so reopening the page only downloads it again when it actually changed.
@@ -517,6 +520,7 @@ const syncRecovery=createWebSyncRecovery({contextKey:syncReadIdentity,canRead:()
  state=sameScope?{...state,...r.state}:{...r.state};
  appliedReadScope=scope;
  saveSongsCache(r);
+ if(roomCopy.on)queueMicrotask(syncRoomLine);
  return true;
 },render:()=>refreshView(render,{document,window,viewKey:pageViewKey}),onError:error=>{updateLiveSyncStatus();if(roomClosed(error)&&!isAdmin()&&closedHomeScope!==syncReadIdentity())queueMicrotask(showClosedHome);}});
 function refresh(force=false){return syncRecovery.refresh(force);}
@@ -574,6 +578,8 @@ const whatsNew=createWhatsNew({document,getAudience:()=>isAdmin()?'streamer':'pl
 {const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./queue-plus.css?v=12.28-DICE.4',import.meta.url).href;document.head.append(css);}
 // 1.01-NOTICE.1 發通知：公告、群發私訊、推播同一個入口（待播頁「📣 發通知」）；公告阿碧講一次，舊的收在「訊息」第一排。
 const noticeContext=()=>({demo:demo||entryPending||!!draft,manager:!!admin,super:!!admin&&isSuperAdmin(),playerId:admin?'':session?.playerId||'',streamer:admin?.role==='streamer_admin'?admin.streamerSlug:streamerSlug,name:hostName()});
+// 1.02-ROOMCOPY.1 看頁面先問大家共用的那一份（room-copy.js）
+const roomCopy=createRoomCopy({room:streamerSlug,rooms:demo?[]:roomCopyRooms(location.hostname),onChange:()=>{if(!entryPending&&!demo&&!draft)syncRecovery.invalidate('room-copy');}});
 const announcements=createAnnouncements({document,window,api,toast:t=>toast(t),context:()=>nativeNoticesOff()?{demo:true}:noticeContext(),go:k=>openNoticePlace(k),onChange:()=>{try{messenger.refresh();}catch{}}});
 const broadcasts=createBroadcasts({document,api,toast:t=>toast(t),context:noticeContext,onChange:()=>{try{messenger.refresh();}catch{}}});
 const noticeSend=createNoticeSend({document,api:b=>api({...b,streamer:noticeContext().streamer,management:true}),toast:t=>toast(t),context:noticeContext,store:localStorage,icon:'<img src="'+new URL('../assets/app-icon-192.png',import.meta.url).href+'" alt="">',face:'<img src="'+new URL('../assets/abi/face.webp',import.meta.url).href+'" alt="阿碧">',onReaders:id=>announcements.openReaders(id),onSent:()=>{announcements.load(true).catch(()=>{});}});
@@ -1342,7 +1348,9 @@ function liveFeeHtml(fees,open=false){return giftReveal(roomPricing(state),liveF
 function crownHelp(){modal('👑 如何冠歌？',crownGuide(roomPricing(state)));tutorials.appendRelated(document.querySelector('#dialog .dialog-body')||document.querySelector('#dialog'),isAdmin()?'S06':'P03');}
 function prices(){modal('點歌教學・價目表',priceGuide(roomPricing(state)));}
 function wish(){if(!session)return loginDialog();modal('🌟 許一個新願望','<p class="wish-gold-tip">🏅 一面金牌學一首歌</p>'+field('title','歌名','','text','required maxlength="80"')+field('artist','歌手','','text','required maxlength="60"')+area('note','想對'+h(hostName())+'說（選填）','','maxlength="200"')+field('url','歌曲連結（選填）','','url','placeholder="https://youtu.be/…"')+'<p class="muted">送出後，'+h(hostName())+'的回覆會出現在「我的許願」，也會傳到你們的私訊。</p>',async f=>{await dispatch('wish',formData(f));toast('收到你的許願啦～ 願望想快點實現可考慮一首學歌費一個金牌😍');});}
-function editPlayer(id){const p=state.players.find(p=>p.playerId===id)||{},superMode=isSuperAdmin();modal(p.playerId?'編輯玩家':'新增玩家',`<div class="form-grid">${field('name','主要名稱',p.name||'','text','required')}${field('ids','平台 ID、其他 ID（逗號分開）',(p.ids||[]).join(','))}${field('names','曾用名／相關名',(p.names||[]).join(','))}${field('certification','🐯 平台認證',p.certification||'')}${superMode?field('password','玩家密碼（留空即清除）',p.password||'')+(!p.playerId?field('balance','初始存歌',0,'number','min="0"'):'')+area('note','備註',p.note||'')+check('test','測試玩家（不列正式統計）',p.test):'<p class="muted">玩家基本資料全站共用；本主播存歌請在存歌頁管理。</p>'}</div>`,async f=>dispatch('player',{...formData(f),...(p.playerId?{playerId:p.playerId}:{}),...(superMode?{test:f.has('test')}:{})}));}
+// 共用那份不放玩家密碼：總裁要改資料時才向原本的路拿，拿不到就不開，免得存檔時把密碼清掉
+async function editPlayerFull(id){try{const r=await api({op:'read',revision:-1,signatures:{},direct:true}),full=r.state?.players?.find(x=>x.playerId===id);if(!full)throw Error();editPlayer(id,{password:'',...full});}catch{toast('玩家資料還沒讀到，請再按一次');}}
+function editPlayer(id,full){const p=full||state.players.find(p=>p.playerId===id)||{},superMode=isSuperAdmin();if(roomCopy.on&&superMode&&p.playerId&&p.password===undefined)return editPlayerFull(id);modal(p.playerId?'編輯玩家':'新增玩家',`<div class="form-grid">${field('name','主要名稱',p.name||'','text','required')}${field('ids','平台 ID、其他 ID（逗號分開）',(p.ids||[]).join(','))}${field('names','曾用名／相關名',(p.names||[]).join(','))}${field('certification','🐯 平台認證',p.certification||'')}${superMode?field('password','玩家密碼（留空即清除）',p.password||'')+(!p.playerId?field('balance','初始存歌',0,'number','min="0"'):'')+area('note','備註',p.note||'')+check('test','測試玩家（不列正式統計）',p.test):'<p class="muted">玩家基本資料全站共用；本主播存歌請在存歌頁管理。</p>'}</div>`,async f=>dispatch('player',{...formData(f),...(p.playerId?{playerId:p.playerId}:{}),...(superMode?{test:f.has('test')}:{})}));}
 function playerOptions(currentPlayerId=''){return [['','請選玩家'],...state.players.filter(p=>!p.archived||p.playerId===currentPlayerId).map(p=>[p.playerId,p.name+' · '+(p.ids.join('、')||'無平台 ID')])];}
 // 快捷鍵只寫首數：名字只是把首數再講一次的（2 首、一般 2 首）不寫；10 首就是金牌；自己另外取的名字才留著。
 const planExtra=p=>Number(p.units)===10?'🥇 金牌':String(p.name||'').replace(/一般/g,'').replace(/[\d.]+\s*首/g,'').trim();
@@ -1585,13 +1593,13 @@ if(managementPage()&&(admin||session)){render();return;}if(entryPending&&!await 
 let lastHour=hourKey(clock());setInterval(()=>{const nextHour=hourKey(clock());if(!entryPending&&!document.hidden&&nextHour!==lastHour){lastHour=nextHour;refresh(true).catch(()=>{});}if($('#hour'))$('#hour').innerHTML=hour();},1000);
 // Existing low-frequency revision recovery remains until every business write
 // has a room invalidation. Editing delays DOM replacement, not version checks.
-setInterval(()=>{if(entryPending||document.hidden||demo||draft)return;refresh().catch(()=>{});try{syncOwnBar();}catch{}},30000);
+setInterval(()=>{if(entryPending||document.hidden||demo||draft)return;if(!roomCopy.calm())refresh().catch(()=>{});try{syncOwnBar();}catch{}},30000);
 let lastForegroundCheck=0;
 function resumeLiveState(reason){if(document.hidden||navigator.onLine===false){syncRecovery.resume();return;}if(Date.now()-lastForegroundCheck<1000){syncRecovery.resume();return;}lastForegroundCheck=Date.now();syncRecovery.invalidate(reason);}
-document.addEventListener('visibilitychange',()=>{syncPhotoCarousel();resumeLiveState('foreground');});
+document.addEventListener('visibilitychange',()=>{syncPhotoCarousel();syncRoomLine();resumeLiveState('foreground');});
 window.addEventListener('focus',()=>resumeLiveState('foreground'));
-window.addEventListener('online',()=>resumeLiveState('online'));
-window.addEventListener('offline',()=>syncRecovery.resume());
+window.addEventListener('online',()=>{syncRoomLine();resumeLiveState('online');});
+window.addEventListener('offline',()=>{syncRoomLine();syncRecovery.resume();});
 document.addEventListener('focusout',()=>queueMicrotask(()=>syncRecovery.flushRender()));
 document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO'){e.target.dataset.cardPlaying='1';if(homeCardVideo(e.target)){photoCarouselVideos.add(e.target);syncPhotoCarousel();}}},true);
 for(const event of ['pause','ended'])document.addEventListener(event,e=>{if(e.target.tagName==='VIDEO'){
