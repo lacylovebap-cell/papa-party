@@ -1,4 +1,4 @@
-// 1.1-PRE.9 看板馬上看到：後台一有變就說一聲，看板收到才來抓（只有一聲「有變」，不帶內容）。斷線自己重連，連不上就照舊定時抓
+// 1.1-PRE.10 看板馬上看到：後台一有變就說一聲，看板收到才來抓（只有一聲「有變」，不帶內容）。斷線自己重連，連不上就照舊定時抓
 export function createLive({url, key, onEvent, onState = () => {}}) {
   let topic = '', ws = null, beat = 0, again = 0, up = false, tries = 0;
   const state = v => { if (up !== v) { up = v; onState(v); } };

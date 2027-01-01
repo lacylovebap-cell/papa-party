@@ -27,9 +27,10 @@ function boundedNoticeUrl(input){
 }
 // 12.28-HOST.21 只響一次：「主持」類通知（勾了主持才有；🎙️ 有人點歌／取消、⏰⏳🕐 系統提醒）可能跟主持看板的推播同時到。
 // 跟 /sm/host/sw.js 共用「這件事響過了沒」和通知標籤，並先問開著的畫面誰已經響了。PA Party 其他通知完全不變。
-const HOST_TTL={song:45e3,other:45e3,popup:150e3};
+const HOST_TTL={song:45e3,other:45e3,popup:150e3,say:600e3};
 const HOST_IOS=/iphone|ipad|ipod|macintosh/i.test(self.navigator?.userAgent||'')&&/safari/i.test(self.navigator?.userAgent||'')&&!/chrome|crios|edg|firefox/i.test(self.navigator?.userAgent||'');
-function hostNotice(data){
+function hostNotice(data,entity){
+ const say=/^host:say:(.{1,40})$/.exec(entity||'');if(say)return{kind:'say',name:say[1],key:'say:'+say[1]};/* 1.1-PRE.10 歌手傳話給主持：每一句自己算一件事 */
  const b=String(data.body||'').replace(/^趴趴踢｜/,'').replace(/^【[^】]*】\s*/,'');if(!/^(🎙️|🎙|⏰|⏳|🕐)/.test(b))return null;
  const kind=/^(⏰|⏳|🕐)/.test(b)?'popup':/取消|跨檔/.test(b)?'other':'song',name=String(data.title||'').replace(/^PA • PARTY · /,'').trim().slice(0,40);
  return{kind,name,key:kind==='popup'?'popup':kind+':'+name};
@@ -63,7 +64,10 @@ self.addEventListener('push',event=>{event.waitUntil((async()=>{
  const target=data.link==null?null:noticeTarget(data.link);if(data.link!=null&&!target)return;
  const url=boundedNoticeUrl(target?noticeTargetPath(target):data.url||'./');if(!url)return;
  const existing=await self.registration.getNotifications({tag:data.id});if(existing.length)return;
- const hn=/[?&]openAnn=/.test(url)?null:hostNotice(data);/* 公告就算用 ⏰ 開頭也不是主持提醒 */if(hn){await hostPush(data,url,hn);return;}
+ const entity=String(target?.entityId||''),hn=/[?&]openAnn=/.test(url)?null:hostNotice(data,entity);/* 公告就算用 ⏰ 開頭也不是主持提醒 */if(hn){await hostPush(data,url,hn);return;}
+ // 1.1-PRE.10 主持傳話給歌手：PA Party 開在畫面上就由它響（等它一下），它響過了推播就不出聲；同一句只留一則
+ if(/^pre:say:/.test(entity)){const list=await self.clients.matchAll({type:'window',includeUncontrolled:true});if(list.some(c=>c.visibilityState==='visible'&&!/\/host\//i.test(c.url)))await new Promise(r=>setTimeout(r,1500));
+  const first=await hostClaim(entity,'say');await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:'papa-say:'+entity,data:{url,medalBody:''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...((data.silent===true||!first&&!HOST_IOS)?{silent:true}:{})});return;}
  const cancelled=target?.entityType==='cancel'||new URL(url).searchParams.get('entityType')==='cancel';
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:data.id,data:{url,medalBody:target?.entityType==='achievement'||new URL(url).searchParams.get('entityType')==='achievement'?data.body.slice(0,200):''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(cancelled||data.silent===true?{silent:true}:{})});
 })());});

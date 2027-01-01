@@ -21,13 +21,14 @@ const SND = {
   hold: [[520, 0, 0.35, 'triangle', 1040, 0.2]],
 };
 SND.key = SND.tap;
+SND.say = SND.popup; // 1.1-PRE.10 歌手傳話來：跟系統提醒同一種「嗶嗶」，但每一句都算一件事（每句響一次）
 const KEYS = ['tap', 'plus', 'minus', 'hold', 'key'];
 
 // 12.28-SHARE.96「只響一次」：同一台裝置上，網頁看板、PA Party、PA Party 裡的看板、主持氣泡、兩種推播，
 //   同一件事只響一種聲音、只跳一則通知。大家共用同一本「這件事響過了沒」（瀏覽器的 Cache，推播背景程式也看得到）。
 //   一件事的認法：有人點歌／提歌＝song:主播名、取消或跨檔＝other:主播名、系統提醒＝popup（同一個時間點只有一則）。
 const RING_CACHE = 'papa-host-ring', PARTY_LS = 'papa-host-party';
-const RING_TTL = {song: 45e3, other: 45e3, popup: 150e3};
+const RING_TTL = {song: 45e3, other: 45e3, popup: 150e3, say: 600e3}; // say 用那一句的編號認，留久一點，晚到的推播才不會再響
 export const KEY_KINDS = KEYS;
 export const hostKey = (kind, name) => kind === 'popup' ? 'popup' : kind + ':' + String(name || '').trim();
 // PA Party 裡「主持」類通知的文字 → 哪一種聲音（跟 sw.js 同一套）
@@ -109,10 +110,10 @@ export function createSound() {
   }
   const ready = () => !!ac && ac.state === 'running';
   // 一件事只響一次：這台已經有人響過就不響；這一頁還不能出聲（沒點過）就不搶，讓別人或系統通知響
-  async function ringOnce(key, kind) {
+  async function ringOnce(key, kind, quiet = false) {
     if (!ready()) { ctx(); if (!ready()) return (await claimRing(key, kind, true)) ? 'mute' : 'dup'; }
     if (!(await claimRing(key, kind))) return 'dup';
-    tone(kind); return 'played';
+    if (!quiet) tone(kind); return 'played';
   }
   return {tone, unlock, ringOnce, get ready() { return ready(); }};
 }
@@ -134,13 +135,13 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   async function ringKeys(kind, items) {
     if (!soundOn()) return 'mute';
     if (embed) { try { parent.postMessage({type: 'papa-host-sound', kind, items}, location.origin); } catch {} return 'played'; }
-    const mine = items.filter(it => !(kind !== 'popup' && own(it.name)));
+    const mine = items.filter(it => !(kind !== 'popup' && kind !== 'say' && own(it.name)));
     if (!mine.length) return 'dup';
     let res = 'dup';
     for (const it of mine) {
-      const r = await snd.ringOnce(hostKey(kind, it.name), kind);
-      if (r === 'played') return 'played'; // 一次只響一聲；其他幾件也算這一聲（下面不再響）
-      if (r === 'mute') res = 'mute';
+      const r = await snd.ringOnce(hostKey(kind, it.name), kind, res === 'played');
+      if (r === 'played') { if (kind !== 'say') return r; res = r; continue; } // 一次只響一聲；其他幾件也算這一聲（傳話的每一句都要記下來，推播才不會再響）
+      if (r === 'mute' && res !== 'played') res = 'mute';
     }
     return res;
   }
@@ -242,6 +243,16 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   const hourKey = () => { const d = new Date(); return d.getDate() + '-' + d.getHours(); };
   const popupId = title => 'p:' + title + ':' + hourKey();
   function popup(title, body, id) { if (add('popup', title, body || '', id || popupId(title))) ring('popup'); }
+  // 1.1-PRE.10 歌手傳話來：每一句響一次；對話框正開著（open）就只響、不跳小框。list：[{id 編號, title, body, tag 小框的認法, open}]
+  function say(list) {
+    const fresh = list.filter(x => x.open ? !seenIds.has(x.tag) && seenIds.add(x.tag) : add('popup', x.title, x.body || '', x.tag));
+    if (fresh.length) ring('say', fresh.map(x => ({name: x.id})));
+  }
+  // 傳話的推播到了：quiet＝畫面在背景，交給系統推播出聲
+  async function sayPush(x, quiet) {
+    if (x.open) seenIds.add(x.tag); else add('popup', x.title, x.body || '', x.tag);
+    return quiet || !soundOn() ? false : (await ringKeys('say', [{name: x.id}])) !== 'mute';
+  }
   // 已經點進去看了：同一件事的那幾則收掉，不要擋到打字
   function drop(head) { const n = items.length; items = items.filter(x => !x.id.startsWith(head)); if (items.length !== n) { paint(); flash(); } }
   // 推播到了（12.28）：看板自己響這一種聲音、進浮窗，放在後面也響（系統通知就改成不出聲，見 sw.js）。回傳有沒有響
@@ -261,5 +272,5 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 換到別的小時（看之前的小時、換檔）：重新認一次，不要把舊的當新的響
   function reset() { base = null; }
   paint();
-  return {track, popup, drop, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }, get soundReady() { return embed || snd.ready; }};
+  return {track, popup, say, sayPush, drop, notify, fromPush, reset, key, ring, tone, setKey, get keyOn() { return keyOn; }, get soundReady() { return embed || snd.ready; }};
 }

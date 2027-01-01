@@ -16,7 +16,7 @@ const ask = (c, msg) => new Promise(res => {
 // 12.28-SHARE.96 只響一次：PA Party 的推播（主持類）和這裡的推播可能同時到同一台。
 //   大家共用同一本「這件事響過了沒」（Cache），通知也用同一個標籤（後到的蓋掉先到的、不出聲），所以同一件事只響一次、只留一則。
 //   開著的畫面（看板、PA Party）都先問：誰已經自己響了，系統通知就不出聲。
-const HOST_TTL = { song: 45e3, other: 45e3, popup: 150e3 };
+const HOST_TTL = { song: 45e3, other: 45e3, popup: 150e3, say: 600e3 }; // say＝歌手傳話，每一句自己算一件事
 async function hostClaim(key, kind) {
   const run = async () => {
     try {
@@ -32,10 +32,11 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   let d; try { d = e.data?.json(); } catch { return; }
   if (!d || typeof d.body !== 'string' || !d.body) return;
   if (d.expiresAt && Date.now() > d.expiresAt) return;
-  const kind = ['song', 'popup', 'other'].includes(d.kind) ? d.kind : 'song', name = String(d.name || '').slice(0, 40);
+  const say = String(d.say || '').slice(0, 40), sid = String(d.sid || '').slice(0, 60);
+  const kind = say ? 'say' : ['song', 'popup', 'other'].includes(d.kind) ? d.kind : 'song', name = say || String(d.name || '').slice(0, 40);
   const key = kind === 'popup' ? 'popup' : kind + ':' + name;
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const msg = { type: 'papa-host-push', kind, key, name, id: d.id, test: !!d.test, title: String(d.title || ''), body: String(d.body || '') };
+  const msg = { type: 'papa-host-push', kind, key, name, say, sid, id: d.id, test: !!d.test, title: String(d.title || ''), body: String(d.body || '') };
   // 在 PA Party 主持氣泡裡的（embed=1）只叫它更新：外面的 PA Party 畫面會回答
   const isEmbed = c => /[?&]embed=1/.test(c.url);
   for (const c of list) if (isEmbed(c)) { try { c.postMessage(msg); } catch {} }
@@ -44,16 +45,17 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const played = acks.some(a => a && a.played);
   const first = await hostClaim(key, kind); // 畫面已經響了、或 PA Party 的推播先到了 → 不是第一個
   // 12.28-HOST.29 同一個標籤的舊通知還在通知中心時，新的會悄悄換掉不跳出來：另一邊剛跳過就不跳，舊的先關掉
-  const tag = 'papa-host:' + key, TTL = kind === 'popup' ? 150e3 : 45e3;
+  const tag = 'papa-host:' + key, TTL = HOST_TTL[kind];
   const old = await self.registration.getNotifications({ tag }).catch(() => []);
   // 12.28-HOST.30 45 秒內又一則（或另一邊剛跳過）：不跳第二次，內容換成最新的（靜音）
   const fresh = !first && old.some(n => Date.now() - (n.timestamp || 0) < TTL);
   if (!fresh) for (const n of old) n.close();
+  if (say) for (const n of await self.registration.getNotifications().catch(() => [])) if (n.tag !== tag && n.data?.sid === sid) n.close(); // 同一位歌手只留最新一句
   // 12.28-HOST.28 一定跳系統推播（電腦上最後點過的視窗一直算「看得到」，以前會整則被吃掉）；畫面響過了就是靜音的推播
   // 標題前面加「主持看板｜」：跟 PA Party 自己的通知分得出來（兩個都在 paparty.app）
   await self.registration.showNotification(('主持看板｜' + String(d.title || '')).slice(0, 80), {
     body: d.body.slice(0, 300), tag, silent: fresh || (!IOS && (played || !first)),
-    icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope },
+    icon: '/assets/app-icon-192.png', badge: '/assets/app-icon-192.png', data: { url: self.registration.scope, sid },
   });
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => {
