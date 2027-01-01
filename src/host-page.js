@@ -1,4 +1,4 @@
-// 1.2-SHOW.1 「活動」前面多一個「1/2 活動」：當天流程、每組是誰、規則（host-show.js），不連後台，1/3 凌晨 3 點自己收掉
+// 1.2-SHOW.1 「活動」前面多一個「1/2 活動」：當天流程、每組是誰、規則（host-show.js）；拉名字就能對調、臨時能改，大家同一份馬上看到；1/3 凌晨 3 點自己收掉
 // 1.2-REV.1 填收益：真的存到才說存好；沒存到會講，打的數字留著、再按一次就好
 // 1.2-MEMO.1 「我的麥序」旁邊多兩本主持自己的記事本：名字自己改、自動存、一鍵複製；我的麥序、模板照舊（host-memo.js）
 // 1.1-PRE.5 開通的主播，主持也能先按 +1（還沒有歌名）；歌手登記或補歌名就補進同一筆（綠），分不出來就問一題：同一首算 1 首、不同首算 2 首，誰先按都算。
@@ -872,6 +872,7 @@ function render(soft) {
   if (pressing) { owed = true; return; }
   owed = false;
   if (!board || drag) return;
+  if (show.busy()) return show.hold(); // 1/2 活動正在拉名字：放開再換
   if (ckBox && !(soft === true && ckBox.isConnected)) ckSave();
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
@@ -1380,7 +1381,7 @@ const memo = createMemo({post, store, h, hm, toast, modal, render, grip, host: (
   hAttr: id => hAttr(padHs[id] ? id : 'hc-pad')});
 
 // ---------- 1/2 活動（1.2-SHOW）：到 1/3 凌晨 3 點自己收掉，開著的看板也會收，正在打的字不動 ----------
-const show = createShow({onEnd() {
+const show = createShow({post, toast, modal, redraw: () => render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), data: () => board?.show, host: () => host, demo: () => demo, idle: () => !!frozenInfo, singers: () => board ? [...(board.streamers || []).map(s => s.name), ...extOnly().map(e => e.name)] : [], onEnd() {
   document.querySelector('[data-tab="show"]')?.remove(); document.querySelector('.seg.has-show')?.classList.remove('has-show');
   if (tab === 'show') { tab = 'pad'; store.set('tab', tab); if (board && host) render(['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)); }
 }});
@@ -1389,7 +1390,7 @@ const show = createShow({onEnd() {
 document.addEventListener('click', async e => {
   const t = e.target, q = s => t.closest(s);
   let el;
-  if (show.click(t)) return;
+  if (show.click(t, e)) return;
   if (board && host && memo.click(t)) return; // 自己的記事本：看別人的班時也能用
   // 看別人的班：只能看（怕怕可以幫忙改）
   const FREE = '[data-line-fold],[data-un-fold],[data-rev-more],[data-ck-merge],[data-ck-seg],[data-hour],[data-who],[data-who-new],[data-new-host],[data-switch],[data-ot],[data-ot-cancel],[data-sound],[data-row],[data-tab],[data-copy],[data-close],[data-swap],[data-more-toggle],[data-un-toggle],[data-sch-open],[data-sch-add],[data-sch-apply],[data-sch-start],[data-day-open],[data-ev],[data-ev-open],[data-msg],[data-feed],[data-tip-toggle],[data-gold-toggle],.theme-sw,.hc-modal,.hp-seen';
@@ -1503,7 +1504,7 @@ document.addEventListener('click', async e => {
   if (q('[data-ck-merge]')) { ckMerge = !ckMerge; store.set('ck-merge', ckMerge); toast(ckMerge ? '已合併成一張打卡表' : '已分段打卡，點上面的時段切換'); return render(); }
   if ((el = q('[data-ck-seg]'))) { ckSeg = Number(el.dataset.ckSeg); return render(); }
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
-  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
+  if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); if (tab === 'show') show.open(); return; }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'show' ? show.text() : el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'memo' ? memo.text() : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
   if (q('[data-checkin-reset]')) { clearTimeout(ckTimer); ckBox = null; board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
