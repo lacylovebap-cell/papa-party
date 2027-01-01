@@ -48,15 +48,19 @@ export function createPostgrestFetch(db,{baseUrl='https://example.supabase.co',l
   const result=await db.query(sql,params);
   return {status:200,json:result.rows[0]?.j??null,empty:fn.ret==='void'};
  }
+ // or=(a.eq.1,b.eq.2)：只認簡單的等於，跟真的一樣是「其中一個符合」。
+ function either(raw,params){return '('+raw.replace(/^\(|\)$/g,'').split(',').map(part=>{const [,col,value]=part.match(/^([a-z_][a-z0-9_]*)\.eq\.(.*)$/)||[];if(!col)throw Object.assign(Error('bad or'),{code:'PGRST100'});params.push(value);return `"${col}" = $${params.length}`;}).join(' or ')+')';}
  function filters(url,params){
   const where=[];
   for(const [key,raw] of url.searchParams){
    if(['select','order','limit','offset','on_conflict','columns'].includes(key))continue;
+   if(key==='or'){where.push(either(raw,params));continue;}
    if(!IDENT.test(key))throw Object.assign(Error('bad column'),{code:'PGRST100'});
    let op=raw,negate=false;if(op.startsWith('not.')){negate=true;op=op.slice(4);}
    const dot=op.indexOf('.'),name=op.slice(0,dot),value=op.slice(dot+1);let clause;
    if(name==='is'){clause=`"${key}" is ${value==='null'?'null':value==='true'?'true':'false'}`;}
    else if(name==='in'){const items=value.replace(/^\(|\)$/g,'').split(',').map(item=>item.replace(/^"|"$/g,''));params.push(items);clause=`"${key}"::text = any($${params.length}::text[])`;}
+   else if(name==='cs'){params.push(value);clause=`"${key}" @> $${params.length}::text[]`;}
    else if(name==='like'||name==='ilike'){params.push(value.replace(/\*/g,'%'));clause=`"${key}"::text ${name} $${params.length}`;}
    else{const sym={eq:'=',neq:'<>',gt:'>',gte:'>=',lt:'<',lte:'<='}[name];if(!sym)throw Object.assign(Error('bad operator'),{code:'PGRST100'});params.push(value);clause=`"${key}" ${sym} $${params.length}`;}
    where.push(negate?`not (${clause})`:clause);
@@ -94,7 +98,7 @@ export function createPostgrestFetch(db,{baseUrl='https://example.supabase.co',l
   if(method==='PATCH'){
    const keys=Object.keys(body||{});for(const key of keys)if(!IDENT.test(key))throw Object.assign(Error('bad column'),{code:'PGRST100'});
    const offset=params.length;params.push(JSON.stringify(body));
-   await db.query(`update public."${name}" t set ${keys.map(key=>`"${key}"=x."${key}"`).join(',')} from jsonb_populate_record(null::public."${name}",$${offset+1}::jsonb) x${where.replace(/"([a-z_][a-z0-9_]*)" /g,'t."$1" ')}`,params);
+   await db.query(`update public."${name}" t set ${keys.map(key=>`"${key}"=x."${key}"`).join(',')} from jsonb_populate_record(null::public."${name}",$${offset+1}::jsonb) x${where.replace(/"([a-z_][a-z0-9_]*)"(?=[ :])/g,'t."$1"')}`,params);
    return {status:204,empty:true};
   }
   if(method==='DELETE'){await db.query(`delete from public."${name}"${where}`,params);return {status:204,empty:true};}

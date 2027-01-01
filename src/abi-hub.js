@@ -17,7 +17,7 @@ const KIND = {
   live: ['song', '#c4466f'], saved: ['song', '#c4466f'],
   cancel: ['x', '#6b6478'], failed: ['x', '#6b6478'],
   ready: ['bell', '#2f8463'], call: ['bell', '#b8690f'], accepted: ['check', '#2f8463'], completed: ['check', '#2f8463'],
-  host: ['mic', '#b8690f'], confirm: ['song', '#b8690f'], achievement: ['star', '#a8820a'], wish: ['star', '#a8820a']
+  host: ['mic', '#b8690f'], confirm: ['song', '#b8690f'], announcement: ['pin', '#8a4fb0'], achievement: ['star', '#a8820a'], wish: ['star', '#a8820a']
 };
 const ICON = {
   msg: '<path d="M4 5h16v11H9l-5 4z"/>',
@@ -32,6 +32,7 @@ const ICON = {
   spark: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  pin: '<path d="M4 10v4h3l8 5V5l-8 5z"/><path d="M18.5 9.5a3.5 3.5 0 0 1 0 5"/>',
   snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'
 };
@@ -204,9 +205,11 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     if (!on() || !n) return false;
     const kind = String(n.entity_id || '').startsWith('host:') ? 'host' : n.type;
     if (kind === 'host' && hostMode?.panelOpen) return true; // 看板開著，看板自己跳小框
+    // 公告由 announce.js 來講（帶 open，按了打開那一則），通知那邊同一則就不再講一次
+    if (String(n.entity_id || '').startsWith('ann:') && !n.open) return true;
     if (n.type === 'accepted' && /已收到|收到你的/.test(String(n.body || ''))) return false; // 自己剛提的歌：阿碧不講（照原本的小提示）
     const [ic, color] = KIND[kind] || ['bell', 'var(--home-accent,#9a6bce)'];
-    const item = {id: n.id, n, kind, ic, color, text: textOf(n), from: kind === 'message' ? senderOf(n) : '', count: 1};
+    const item = {id: n.id, n, kind, ic, color, text: n.open ? String(n.body || '') : textOf(n), from: kind === 'message' ? senderOf(n) : '', count: 1};
     if (item.from) {
       const same = [cur, ...queue].find(x => x && x.kind === 'message' && x.from === item.from);
       if (same) { same.count++; same.text = same.from + '傳了 ' + same.count + ' 則訊息給' + you(); if (same === cur) paintBubble(); return true; }
@@ -219,7 +222,7 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
     if (cur || !queue.length || !on()) return;
     cur = queue.shift(); log = [cur, ...log.filter(x => x !== cur)].slice(0, 5);
     paintBubble(); fab()?.classList.add('ah-peek');
-    clearTimeout(timer); timer = setTimeout(done, cur.n?.ms || SAY_MS);
+    clearTimeout(timer); timer = setTimeout(done, cur.n?.open ? 9000 : SAY_MS);
   }
   function done() { clearTimeout(timer); cur = null; hideBubble(); fab()?.classList.remove('ah-peek'); setTimeout(next, GAP_MS); }
   function hideBubble() { if (bubble) bubble.hidden = true; }
@@ -255,8 +258,8 @@ export function createAbiHub({document, window = globalThis, role, abi, messenge
   // 按那句：打開那一個（訊息→那則通知；主持的事→主持看板）
   function go(x) {
     if (!x) return;
-    if (typeof x.n?.run === 'function') return x.n.run(); // 01.01-CONFIRM.1 要帶去哪一頁由講的人決定（歌本待確認）
     if (x.kind === 'host' || x.timed) return hostMode?.open?.();
+    if (typeof x.n?.open === 'function') return x.n.open();
     const hub = notifications?.hub;
     try { if (x.n?.id && hub?.enabled?.() && hub.canView?.(x.n)) { if (!x.n.read_at) hub.mark?.([x.n.id]); return hub.view(x.n.id); } } catch {}
     return messenger?.open?.();

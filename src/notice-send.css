@@ -1,0 +1,85 @@
+/* 發通知：跟著主播主題（--home-*）。選到的用「強調色＋文字色」混出來的框，深色淺色都看得清楚 */
+html .ntx.ntx{--ntx-line:color-mix(in srgb,var(--home-text,#efe9f7) 16%,transparent);--ntx-soft:color-mix(in srgb,var(--home-text,#efe9f7) 7%,transparent);--ntx-hit:color-mix(in srgb,var(--home-accent,#9b6bd8) 55%,var(--home-text,#efe9f7));
+ width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--ntx-line);border-radius:18px;background:var(--home-panel,#1b1526);color:var(--home-text,#efe9f7);overflow:hidden;flex-direction:column;font:15px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+html .ntx.ntx[open],html section.ntx:not([hidden]){display:flex}
+html .ntx.ntx::backdrop{background:#0009}
+html .ntx.ntx *{box-sizing:border-box}
+/* 全站的按鈕、欄位樣式（圓角、最小寬、置中、陰影）在這裡先歸零，下面才是這個視窗自己的 */
+html .ntx button,html.skin-a .ntx button,html .ntx :is(input,select,textarea){margin:0;min-width:0;width:auto;box-shadow:none;font:inherit;color:inherit;letter-spacing:normal;text-transform:none;transform:none;filter:none}
+html .ntx button,html.skin-a .ntx button{display:block;align-items:normal;justify-content:normal;gap:0;text-align:center;white-space:normal;cursor:pointer}
+html .ntx label,html .ntx small,html .ntx :is(header,footer,summary,details){margin:0;color:inherit;font-size:inherit;background:none;box-shadow:none;position:static;max-width:none}
+html .ntx.ntx :focus-visible{outline:2px solid var(--ntx-hit);outline-offset:2px}
+html .ntx.ntx .ntx-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html .ntx.ntx .ntx-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--ntx-line)}
+html .ntx.ntx .ntx-head h2{margin:0;font-size:17px;color:var(--theme-title,var(--home-text,#efe9f7))}
+html .ntx.ntx .ntx-head span{display:flex;align-items:center}
+html .ntx.ntx .ntx-x,html .ntx.ntx .ntx-link{min-width:44px;min-height:44px;border:0;background:none;border-radius:12px}
+html .ntx.ntx .ntx-link{font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ntx-hit)}
+html .ntx.ntx .ntx-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+html .ntx.ntx .ntx-body p{margin:0}
+html .ntx.ntx .ntx-foot{padding:10px 16px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--ntx-line);display:flex;flex-direction:column;gap:8px}
+html .ntx.ntx .ntx-foot p{margin:0}
+html .ntx.ntx .ntx-block{display:flex;flex-direction:column;gap:6px}
+html .ntx.ntx .ntx-block h3{margin:0;font-size:13px;font-weight:700;opacity:.94}
+html .ntx.ntx .ntx-dim{font-size:13px;opacity:.94}html .ntx.ntx .ntx-mid{text-align:center}
+html .ntx.ntx .ntx-err{color:color-mix(in srgb,#ff4d6d 70%,var(--home-text,#efe9f7));font-size:14px}html .ntx.ntx .ntx-err:empty{display:none}
+html .ntx.ntx .ntx-warn{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f0a020 20%,transparent);border:1px solid color-mix(in srgb,#f0a020 60%,transparent)}
+/* 要說的那一句 */
+html .ntx.ntx .ntx-text{position:relative;display:block}
+html .ntx.ntx .ntx-text textarea{display:block;width:100%;min-height:52px;padding:13px 60px 13px 14px;border:1.5px solid var(--ntx-hit);border-radius:14px;background:var(--theme-input,var(--ntx-soft));font-size:17px;line-height:1.45;resize:none;overflow:hidden}
+html .ntx.ntx .ntx-text small{position:absolute;right:12px;top:17px;font-size:13px;opacity:.94;font-variant-numeric:tabular-nums}
+html .ntx.ntx .ntx-text small.bad{opacity:1;color:color-mix(in srgb,#ff4d6d 70%,var(--home-text,#efe9f7));font-weight:700}
+/* 一排選一個 */
+html .ntx.ntx .ntx-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+html .ntx.ntx .ntx-seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:5px 2px;border:1.5px solid transparent;border-radius:12px;background:var(--ntx-soft);line-height:1.3}
+html .ntx.ntx .ntx-seg b{font-size:14px;white-space:nowrap}html .ntx.ntx .ntx-seg small{font-size:12px;opacity:.94;white-space:nowrap}
+html .ntx.ntx .ntx-seg [aria-pressed=true]{color:var(--theme-title,var(--home-text,#efe9f7));border-color:var(--ntx-hit);background:color-mix(in srgb,var(--home-accent,#9b6bd8) 26%,transparent)}
+html .ntx.ntx .ntx-seg :disabled{opacity:.42;cursor:not-allowed}
+html .ntx.ntx .ntx-names{display:flex;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--ntx-line);border-radius:12px;background:none;text-align:left}
+html .ntx.ntx .ntx-names i{font-style:normal}
+html .ntx.ntx .ntx-row{margin:0;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+html .ntx.ntx .ntx-row+.ntx-row{margin-top:-10px}
+html .ntx.ntx .ntx-row select{min-height:44px;max-width:60%;padding:0 10px;border:1px solid var(--ntx-line);border-radius:12px;background:var(--home-panel,#1b1526);font-size:16px}
+html .ntx.ntx .ntx-in{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--ntx-line);border-radius:12px;background:var(--theme-input,var(--ntx-soft));font-size:16px;color-scheme:var(--theme-scheme,dark)}
+html .ntx.ntx input[role=switch]{appearance:none;flex:none;width:52px;height:30px;margin:0;border-radius:15px;background:color-mix(in srgb,var(--home-text,#efe9f7) 28%,transparent);position:relative;cursor:pointer;transition:background .15s}
+html .ntx.ntx input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:translate .15s}
+html .ntx.ntx input[role=switch]:checked{background:#2f9e6b}html .ntx.ntx input[role=switch]:checked::after{translate:22px 0}
+html .ntx.ntx .ntx-more summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;list-style:none}
+html .ntx.ntx .ntx-more summary::after{content:"⌄";opacity:.7}html .ntx.ntx .ntx-more[open] summary::after{rotate:180deg}
+html .ntx.ntx .ntx-more[open]{display:flex;flex-direction:column;gap:10px}
+html .ntx.ntx .ntx-more textarea{resize:vertical;margin-bottom:8px}
+html .ntx.ntx .ntx-count b{font-size:18px;font-variant-numeric:tabular-nums}
+html .ntx.ntx .ntx-go{min-height:48px;padding:0 18px;border:1px solid var(--ntx-hit);border-radius:14px;background:var(--home-button,linear-gradient(135deg,#7b4fc0,#5a3596));color:var(--home-buttonText,#fff)!important;font-weight:800;font-size:16px}
+html .ntx.ntx .ntx-go:disabled{opacity:.45;cursor:not-allowed}
+html .ntx.ntx .ntx-quiet{min-height:48px;padding:0 16px;border:1px solid var(--ntx-line);border-radius:14px;background:none;font-weight:700;font-size:15px}
+html .ntx.ntx .ntx-nb{white-space:nowrap;font-style:normal}
+html .ntx.ntx .ntx-two{display:grid;grid-template-columns:2fr 3fr;gap:8px}html .ntx.ntx .ntx-even{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+/* 先看樣子 */
+html .ntx.ntx .ntx-lock{padding:22px 12px;border-radius:16px;background:linear-gradient(160deg,#3c4a63,#1f2636)}
+html .ntx.ntx .ntx-push{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:16px;background:#f4f4f6;color:#15151a;text-align:left;font:15px/1.4 system-ui,"PingFang TC","Noto Sans TC",sans-serif}
+html .ntx.ntx .ntx-push-ico{flex:none;width:36px;height:36px;border-radius:9px;overflow:hidden;background:#111}html .ntx.ntx .ntx-push-ico img{display:block;width:100%;height:100%}
+html .ntx.ntx .ntx-push-body{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+html .ntx.ntx .ntx-push small{display:flex;justify-content:space-between;font-size:13px;color:#55555f}html .ntx.ntx .ntx-push i{font-style:normal}
+html .ntx.ntx .ntx-abi{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px}
+html .ntx.ntx .ntx-abi span{padding:9px 13px;border-radius:16px 16px 4px 16px;border:1px solid var(--ntx-line);background:var(--ntx-soft);font-weight:700;font-size:14px;overflow-wrap:anywhere}
+html .ntx.ntx .ntx-abi img{flex:none;width:52px;height:52px;border-radius:50%;background:#fff}
+html .ntx.ntx .ntx-dm{align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--home-accent,#9b6bd8) 24%,transparent);overflow-wrap:anywhere}
+html .ntx.ntx .ntx-sum{margin:0;display:flex;flex-direction:column}
+html .ntx.ntx .ntx-sum div{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--ntx-line)}
+html .ntx.ntx .ntx-sum dt{opacity:.94}html .ntx.ntx .ntx-sum dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+/* 發完 */
+html .ntx.ntx .ntx-said{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+html .ntx.ntx .ntx-big{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+html .ntx.ntx .ntx-big b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}html .ntx.ntx .ntx-big small{font-size:13px;opacity:.94}
+html .ntx.ntx .ntx-why{margin:0;padding:10px 0 0;list-style:none;border-top:1px solid var(--ntx-line);font-size:14px;display:flex;flex-direction:column;gap:4px}
+html .ntx.ntx .ntx-log{list-style:none;margin:0;padding:0}
+html .ntx.ntx .ntx-log>li{border-bottom:1px solid var(--ntx-line)}html .ntx.ntx .ntx-log>li:last-child{border:0}
+html .ntx.ntx [data-ntx-people]{display:flex;flex-direction:column;gap:16px}
+html .ntx.ntx .ntx-log li>button{display:flex;flex-direction:column;width:100%;min-height:56px;padding:9px 0;border:0;background:none;text-align:left}
+html .ntx.ntx .ntx-log b{overflow-wrap:anywhere}html .ntx.ntx .ntx-log small{font-size:13px;opacity:.94}
+html .ntx.ntx .ntx-open{padding:4px 0 14px;display:flex;flex-direction:column;gap:12px}
+html .ntx.ntx .ntx-chips{display:flex;flex-wrap:wrap;gap:6px}
+html .ntx.ntx .ntx-chips button{min-height:44px;padding:4px 14px;border:1.5px solid transparent;border-radius:22px;background:var(--ntx-soft);line-height:1.25}
+html .ntx.ntx .ntx-chips small{display:block;font-size:12px;opacity:.94}
+html .ntx.ntx .ntx-chips [aria-pressed=true]{color:var(--theme-title,var(--home-text,#efe9f7));border-color:var(--ntx-hit);background:color-mix(in srgb,var(--home-accent,#9b6bd8) 26%,transparent);font-weight:700}
+@media(prefers-reduced-motion:reduce){html .ntx.ntx *{transition:none!important}}

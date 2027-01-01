@@ -63,7 +63,7 @@ self.addEventListener('push',event=>{event.waitUntil((async()=>{
  const target=data.link==null?null:noticeTarget(data.link);if(data.link!=null&&!target)return;
  const url=boundedNoticeUrl(target?noticeTargetPath(target):data.url||'./');if(!url)return;
  const existing=await self.registration.getNotifications({tag:data.id});if(existing.length)return;
- const hn=hostNotice(data);if(hn){await hostPush(data,url,hn);return;}
+ const hn=/[?&]openAnn=/.test(url)?null:hostNotice(data);/* 公告就算用 ⏰ 開頭也不是主持提醒 */if(hn){await hostPush(data,url,hn);return;}
  const cancelled=target?.entityType==='cancel'||new URL(url).searchParams.get('entityType')==='cancel';
  await self.registration.showNotification(typeof data.title==='string'?data.title.slice(0,160):'PA Party',{body:data.body,tag:data.id,data:{url,medalBody:target?.entityType==='achievement'||new URL(url).searchParams.get('entityType')==='achievement'?data.body.slice(0,200):''},icon:'./assets/app-icon-192.png',badge:'./assets/app-icon-192.png',...(cancelled||data.silent===true?{silent:true}:{})});
 })());});

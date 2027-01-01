@@ -11,9 +11,10 @@ function harness(rows=[],subs=[]){
   schedulePush:(room,rec)=>pushes.push([room,rec]),
   loadCommunicationState:async()=>({streamers:[{id:'papa',display_name:'怕怕',active:true},{id:'mimi',display_name:'咪醬',active:true}]}),
   api:async(path,body,method)=>{calls.push({path,body,method});
-   if(path.startsWith('/rest/v1/papa_announcements?'))return rows.filter(r=>path.includes('streamer_id=eq.'+encodeURIComponent(r.streamer_id))||path.includes('id=eq.'+r.id));
+   if(path.startsWith('/rest/v1/papa_announcements?'))return rows.filter(r=>path.includes('streamer_id=eq.'+encodeURIComponent(r.streamer_id))||path.includes('streamer_id.eq.'+encodeURIComponent(r.streamer_id)+')')||path.includes('scope'+(path.includes('or=(')?'.eq.':'=eq.')+'platform')&&r.scope==='platform'||path.includes('id=eq.'+r.id));
    if(path.startsWith('/rest/v1/papa_announcement_reads'))return [];
    if(path.startsWith('/rest/v1/papa_push_subscriptions'))return subs;
+   if(path.startsWith('/rest/v1/papa_notifications?')&&!method)return [];
    if(path==='/rest/v1/rpc/papa_announcement_create')return {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'};
    if(path==='/rest/v1/rpc/papa_announcement_mark')return {read_at:'x',acked_at:body.ack?'y':null};
    return null;}};
@@ -26,6 +27,12 @@ test('player sees active room announcements only, targeted ones only when chosen
  const rows=[{...base,id:'11111111-1111-4111-8111-111111111111'},{...base,id:'22222222-2222-4222-8222-222222222222',audience:'targets',targets:['P2']},{...base,id:'33333333-3333-4333-8333-333333333333',expires_at:new Date(Date.now()-1000).toISOString()}];
  const r=await harness(rows).op({op:'annFeed'},player);
  assert.deepEqual(r.rows.map(x=>x.id),['11111111-1111-4111-8111-111111111111']);
+});
+test('發通知：平台公告照對象給人看，舊的平台公告照舊只有主播',async()=>{
+ const plat={...base,scope:'platform',streamer_id:'__global__'},id=n=>String(n).repeat(8)+'-1111-4111-8111-111111111111';
+ const rows=[{...plat,id:id(1),reach:'all',people:[]},{...plat,id:id(2),reach:'player',people:[]},{...plat,id:id(3)},{...plat,id:id(4),reach:'pick',people:['player:P1']},{...plat,id:id(5),reach:'all',keep:false,people:[]},{...plat,id:id(6),reach:'all',status:'later',people:[]}];
+ const see=async who=>(await harness(rows).op({op:'annFeed'},who)).rows.map(r=>r.id[0]).join('');
+ assert.equal(await see(player),'124');assert.equal(await see({role:'streamer_admin',streamer_id:'papa'}),'13');assert.equal(await see({role:'super_admin'}),'1234');
 });
 test('player cannot create; streamer of another room cannot manage',async()=>{
  await assert.rejects(harness().op({op:'annCreate',title:'a',body:'b'},player),/只有主播/);

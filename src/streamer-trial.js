@@ -9,7 +9,7 @@ const OPEN=['.admin-banner-menu>summary','.admin-more-tabs>summary','.header-men
  '[data-act="adminTab"][data-id="queue"]','[data-act="queueMode"]','[data-act="admin"]','.host-toggle','[data-host-toggle]','[data-host-web]','[data-host-event]','[data-host-show]','[data-host-push-on]','[data-zodiac]','[data-games]','[data-trial]',
  '.pa-hint','.action-help','[data-notice]','[data-keysound-toggle]','[data-pwa-start]','.lobby-button','[data-streamer-admin]','.header-streamer','#header-streamer'].join(',');
 // 訊息泡泡和彈窗裡面（通知、教學、更新日誌…）照常看，只擋會跳去別的功能的按鈕。
-const JUMP='[data-act="adminTab"]:not([data-id="queue"]),[data-act="home"],[data-act="book"],[data-act="common-book"],[data-act="center"],[data-act="gallery"],[data-act="onBehalf"],[data-act="addLedger"],[data-ann="manage"],[data-bc],[data-open-chat],[data-open-board],[data-dm-room],[data-pm="chat"],[data-pm="board"],[data-pm="center"]';
+const JUMP='[data-act="adminTab"]:not([data-id="queue"]),[data-act="home"],[data-act="book"],[data-act="common-book"],[data-act="center"],[data-act="gallery"],[data-act="onBehalf"],[data-act="addLedger"],[data-notice-send],[data-open-chat],[data-open-board],[data-dm-room],[data-pm="chat"],[data-pm="board"],[data-pm="center"]';
 const CONTROL='button,a[href],summary,select,input,label,[role="button"],[data-act]';
 export function lockedControl(target){
  const el=target?.closest?.(CONTROL);if(!el)return null;

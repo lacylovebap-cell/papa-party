@@ -67,7 +67,7 @@ export function createSongConfirm(ctx){
   const head='<h4>'+c.rows.map(x=>'《'+h(x.title)+'》').join('、')+(c.kind==='title'?h(r.artist):'')+'</h4>';
   if(m?.ask==='type')return '<article class="sc-card">'+head+'<p class="sc-why">'+h(m.artist)+'是哪一種？</p><div class="sc-do">'+TYPES.map(t=>btn(h(t.replace('／樂團','')),'type',id,t)).join('')+btn('不確定','type',id,'','link')+'</div></article>';
   if(m?.ask==='edit')return '<article class="sc-card">'+head+editHtml(r,id)+'</article>';
-  if(c.kind==='person')return '<article class="sc-card">'+head+'<p class="sc-why">'+h((p.who||'別的主播')+'的歌本也有這首，歌手寫法不一樣。是同一個人嗎？')+'</p>'+pair([r.artist,p.artist],p.who||'曲庫')
+  if(c.kind==='person')return '<article class="sc-card">'+head+'<p class="sc-why">'+h((whoOf(p)?whoOf(p)+'的歌本':'曲庫')+'也有這首，歌手寫法不一樣。是同一個人嗎？')+'</p>'+pair([r.artist,p.artist],whoOf(p)||'曲庫')
    +'<div class="sc-do">'+btn('同一個人，用 '+h(p.artist),'use',id,'0')+btn('同一個人，我寫的才對','mine',id)+btn('不是同一個人','keep',id)+'</div></article>';
   const what=c.kind==='title'?'title':'artist',pairs=c.sure?pair([r[what],p[what]]):'';
   return '<article class="sc-card">'+head+'<p class="sc-why">'+h(c.kind==='check'?WHY.check:c.sure?WHY[c.kind]:WHY.maybe)+'</p>'+pairs
@@ -100,7 +100,13 @@ export function createSongConfirm(ctx){
  // ── 按下去：先收起來，可以復原；過幾秒、按下一張、或離開這頁才真的存 ──
  async function commit(){
   if(!held)return;const x=held;held=null;clearTimeout(timer);
-  try{const r=await api({op:'songConfirmAnswer',answers:x.answers,management:true});dirty=true;for(const s of r.songs||[])ctx.patch?.(s.songId,s);}
+  try{
+   const r=await api({op:'songConfirmAnswer',answers:x.answers,management:true}),list=r.songs||[],bad=new Set(list.filter(s=>s.failed).map(s=>s.id)),stale=list.some(s=>s.stale),dup=list.find(s=>s.dup);
+   for(const s of list)if(s.songId&&s.catalogStatus){const {title,artist,version,catalogStatus}=s;if(s.fixed)dirty=true;ctx.patch?.(s.songId,{...(title?{title,artist,...(version?{version}:{})}:{}),catalogStatus});}
+   if(bad.size){putBack(x.rows.filter(y=>bad.has(y.id)));done=done.filter(t=>t!==x.text);count();paint();ctx.toast?.('有 '+bad.size+' 首沒存好，請再按一次');}
+   else if(stale){ctx.toast?.('有歌剛剛改過了，重新讀一次');if(root())void load();}
+   else if(dup)ctx.toast?.('《'+dup.title+'》歌本裡本來就有一首一樣的，可以刪掉一首');
+  }
   catch(e){putBack(x.rows);done=done.filter(t=>t!==x.text);count();paint();ctx.toast?.(e.message);}
  }
  function settle(list,answers,text,bar){
@@ -109,7 +115,10 @@ export function createSongConfirm(ctx){
   timer=setTimeout(()=>void commit(),UNDO_MS);
   ctx.undo?.(bar||'已確認',()=>{if(held?.text!==text)return;held=null;clearTimeout(timer);putBack(list);done=done.filter(t=>t!==text);count();paint();});
  }
- const answer=(r,how,fields={})=>({id:r.id,updatedAt:r.updatedAt,how,fields});
+ const answer=(r,how,fields={},other='')=>({id:r.id,updatedAt:r.updatedAt,how,fields,...(other?{other}:{})});
+ const whoOf=p=>p.who||ctx.streamerName?.(p.whoId)||'';
+ // 曲庫（別的主播）也有一首幾乎一樣的，主播又說自己沒打錯：兩邊寫的不一樣，請總裁決定
+ const clash=c=>c.picks.find(p=>p.id)?.id||'';
  const fieldsOf=(c,r,i)=>{const p=c.picks[i];return c.kind==='title'?{title:p.title}:{artist:p.artist,...(p.type?{performerType:p.type}:{})};};
  function use(c,i,type){
   const r=c.rows[0],f=fieldsOf(c,r,i);
@@ -122,8 +131,8 @@ export function createSongConfirm(ctx){
   if(verb==='again'){loaded=false;paint();return void load();}
   if(verb==='use'&&c)return use(c,Number(v)||0);
   if(verb==='type'&&c)return mode.get(id)?.then?.(v||'');
+  if(verb==='mine'&&c||verb==='keep'&&c&&c.kind!=='person'&&clash(c))return settle(c.rows,c.rows.map(x=>answer(x,'mine',{},clash(c))),c.rows.map(name).join('、')+'<b>（請總裁決定）</b>','跟別的主播寫的不一樣，請總裁看一下');
   if(verb==='keep'&&c)return settle(c.rows,c.rows.map(x=>answer(x,'keep')),c.rows.map(name).join('、')+'<b>（沒打錯）</b>','好，不改');
-  if(verb==='mine'&&c)return settle(c.rows,c.rows.map(x=>answer(x,'mine')),name(r)+'<b>（請總裁決定）</b>','兩邊寫的不一樣，請總裁看一下');
   if(verb==='edit'&&r){mode.set(id,{ask:'edit'});paint();return root()?.querySelector('[data-sc-form="'+id+'"] input')?.focus();}
   if(verb==='back'){mode.delete(id);return paint();}
   if(verb==='rest'&&rest.length)return settle(rest,rest.map(x=>answer(x,'keep')),rest.length+' 首<b>（都沒打錯）</b>',rest.length+' 首都確認好了');
@@ -141,6 +150,7 @@ export function createSongConfirm(ctx){
  doc.addEventListener('submit',e=>{const f=e.target.closest?.('[data-sc-form]');if(f){e.preventDefault();e.stopPropagation();submit(f);}},true);
  doc.addEventListener('toggle',e=>{if(e.target.matches?.('[data-sc-open]'))open=e.target.open;},true);
  (ctx.window||globalThis).addEventListener?.('pagehide',()=>void commit());
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden)void commit();});
  // 離開這一頁：還沒存的先存；有改過字，歌本重讀一次就好
  async function leave(){await commit();done=[];if(dirty){dirty=false;ctx.refresh?.();}}
  return {html,act,leave,reload:()=>{loaded=false;paint();return load();}};

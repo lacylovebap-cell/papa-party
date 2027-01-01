@@ -56,7 +56,10 @@ export function lookCard(row){
  const near=library?all.filter(c=>f.kind==='title'?c.sameA:f.kind==='singer'?c.title===row.title:true):all,choices=near.length?near:all;
  const keep={label:library?'沒打錯':'沒打錯，加進曲庫',artist:row.artist,sameA:true,type:'',fields:{}};
  // 01.01-CONFIRM.1 主播說自己寫的才對，可是別的主播寫的不一樣：這種才留給總裁
- if(f.kind==='clash'&&f.other)return {why:(row.streamerName||'這位主播')+'寫「'+row.artist+'」，'+(f.other.who||'別的主播')+'寫「'+f.other.artist+'」，是同一個人嗎？',compare:null,choices:[{...keep,label:'同一個人，用 '+f.other.artist,decision:'theirs'},{...keep,label:'同一個人，用 '+row.artist,decision:'mine'},{...keep,label:'不是同一個人',decision:'apart'}],keep:null,typed};
+ if(f.kind==='clash'&&f.other){
+  const what=f.other.artist!==row.artist?'artist':'title',theirs=f.other[what]||'',same=what==='artist'?'同一個人':'同一首';
+  return {why:(row.streamerName||'這位主播')+'寫「'+row[what]+'」，'+(f.other.who||'曲庫')+'寫「'+theirs+'」，是'+same+'嗎？',compare:null,choices:[{...keep,label:same+'，用 '+theirs,decision:'theirs'},{...keep,label:same+'，用 '+row[what],decision:'mine'},{...keep,label:'不是'+same,decision:'apart'}],keep:null,typed};
+ }
  if(f.cover&&f.kind!=='ok')return {why:'版本寫「'+(row.versionLabel||'')+'」，是'+f.cover.singer+'翻唱的嗎？',compare:null,choices:[{...keep,label:'對，'+f.cover.singer+'翻唱'},{...keep,label:'不是，就是'+f.cover.original+'唱的',fields:{versionLabel:''}}],keep:null,typed};
  if(f.kind==='singer'||f.kind==='title')return {why:f.kind==='singer'?'歌手可能打錯了':'歌名可能打錯了',compare:choices[0]||null,choices,keep:{...keep,label:'沒打錯'},typed};
  if(f.kind==='others')return {why:'歌名有這首，但查到的是別人唱的',compare:null,choices,keep:{...keep,label:'沒打錯，就是'+(one&&row.artist.length<=6?row.artist:'這樣')},typed};
@@ -301,7 +304,7 @@ export function createCatalogHome(ctx){
   return '<div class="ch-pair"><div><small>'+(row.found?.kind==='twin'?'這首':row.kind==='library'?'曲庫寫':'主播寫')+'</small><span>'+line(t1,a1)+'</span></div><div class="ok"><small>'+(row.found?.kind==='twin'?'曲庫有':'查到是')+'</small><span>'+line(t2,a2)+'</span></div></div>';
  }
  function cardHtml(row){
-  const c=lookCard({...row,streamerName:row.streamerId?who(row.streamerId):''}),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
+  const c=lookCard({...row,streamerName:row.streamerId?who(row.streamerId):'',...(row.found?.other?.whoId?{found:{...row.found,other:{...row.found.other,who:who(row.found.other.whoId)}}}:{})}),step=asking.get(row.id),name=step?.artist||row.artist,id=row.id,answer=(label,verb,value,main)=>btn(label,verb,id+':'+value,main?'main':'');
   const types=()=>{const list=[...new Set([...(several(name)?['男歌手','女歌手','男女合唱','多人合唱','團體／樂團']:TYPES),...(c.ask&&!step&&c.typed?[c.typed==='團體'||c.typed==='樂團'?'團體／樂團':c.typed]:[])])],first=c.ask&&!step?c.seen||c.typed:'';return [...list].sort((a,b)=>(b===first)-(a===first)).map(t=>answer(h(t.replace('／樂團',''))+(c.ask&&!step?t===c.seen?'<small>查到的</small>':t===c.typed?'<small>'+(row.kind==='library'?'曲庫寫的':'主播選的')+'</small>':'':''),'lookType',t,t===first)).join('');};
   return '<article class="ch-card" data-ch-card="'+h(id)+'"><div class="ch-card-top"><h4>'+h(row.title)+'</h4><p>'+h([row.artist,row.versionLabel,c.typed].filter(Boolean).join(' · '))+'<br><small>'+h(row.kind==='library'?'曲庫裡的歌'+(row.streamerCount?' · '+row.streamerCount+' 位主播在唱':''):who(row.streamerId)+'加的 · '+shortTime(row.at))+'</small></p></div>'
    +'<p class="ch-why">'+h(step?name+'是哪一種？':c.why)+'</p>'+(!step&&c.compare?pairHtml(row,c.compare):'')

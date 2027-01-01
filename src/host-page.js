@@ -1,3 +1,5 @@
+// 1.01-SHARE.108 打卡表自己打的字會留著（以前全麥、現點一變就整張換回自動的）；主持自己按金牌只問一次；
+//   沒排在這檔的主播收到歌，看板會問要加到麥序、加進未排檔，還是不是這檔的
 // 1.01-SHARE.107 現點自己打數字改得動了（以前後台一次只收加 1 或減 1，打 13→3 只會變 12 又跳回來）；「手殘誤按」直接帶出改數字的小框；
 //   連按時畫面不會跳回舊數字；全麥連按不會少算；一口氣改了 2 首以上，下面 6 秒內可以按「復原」
 // 12.28-SHARE.99 氣泡裡的看板幫外面舊版的 PA Party 換新版（不用重開）
@@ -36,6 +38,7 @@
 // 休息時間完全不連線；營業中每 15 秒更新一次，資料沒變伺服器只回「沒變」。
 import {parseSchedule} from './host-schedule.js?v=12.26-SHARE.85';
 import {PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
+import {mergeSheet} from './host-checkin.js?v=1.01-SHARE.108';
 import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
 import {createAlerts, partyHere} from './host-alerts.js?v=12.28-SHARE.104';
@@ -356,11 +359,25 @@ function row(id, kind) {
   }
   return html + '</div>';
 }
+// 沒排在這檔、可是這小時有收到歌的 PA Party 主播：問主持一聲（可能是主持忘了排、可能是未排檔、也可能是歌手補以前的，看不出來，所以不自動加）
+// 按「不是這檔的」就收起來，那位這小時又多了歌才會再問
+const outSeen = () => { const o = store.get('out-no', null); return o && o.hr === curH() + view() ? o.n : {}; };
+function outNow() {
+  if (!canEdit() || !board?.mine || (board.hourStart && Date.parse(board.hourStart) !== curH())) return []; // 剛跨整點、新的還沒抓到：先不問
+  const has = new Set([...lineup(), ...(board.mine.unassigned || []), hostId()]), no = outSeen();
+  return (board.streamers || []).filter(s => !has.has(s.id) && Number(s.live) > (no[s.id] || 0));
+}
+function outHtml() {
+  return outNow().map(s => {
+    const last = (s.rows || []).filter(r => r.kind === 'live' && !r.gone).pop();
+    return '<div class="hc-out"><span><b>' + h(s.name) + '</b>' + (last ? ' ' + h(last.t) : '') + (last?.stored ? ' 登記了 ' : ' 收到 ') + Number(s.live) + ' 首，不在這檔麥序</span><span class="bt"><button type="button" class="hc-b" data-out-on="' + h(s.id) + '">加到麥序</button><button type="button" class="hc-b g" data-out-add="' + h(s.id) + '">加進未排檔</button><button type="button" class="hc-b g" data-out-no="' + h(s.id) + '">不是這檔的</button></span></div>';
+  }).join('');
+}
 // 這小時的未排檔：已經排進麥序的人不重複列
 function unNow(ids = lineup()) { return (board.mine?.unassigned || []).filter(id => !ids.includes(id)); }
 function listHtml() {
   const me = hostId(), ids = lineup().filter(x => x !== me), un = unNow(lineup()).filter(x => x !== me);
-  return '<div class="list">' +
+  return '<div class="list">' + outHtml() +
     (ids.map(id => row(id, 'on')).join('') || '<p class="hc-muted pad">還沒有當檔主播，按「選擇主播」</p>') +
     (showUn || un.length ? '<div class="sep"><span>未排檔' + (un.length ? '（' + un.length + '）' : '') + '</span><span class="sep-btns"><button type="button" class="hc-link" data-pick="un">＋加人</button>' + (un.length ? '<button type="button" class="hc-link" data-un-fold>' + (unFold ? '展開 ▾' : '收起 ▴') + '</button>' : '') + '</span></div>' + (unFold ? '' : un.map(id => row(id, 'un')).join('')) : '') +
     '<div class="sep"><span>我（主持）</span></div>' + row(me, 'me') + '</div>';
@@ -429,7 +446,7 @@ async function checkVer() {
   // 12.28-SHARE.106 正在打字（游標還在輸入框裡）也先不換，免得還沒存的字不見
   if (document.querySelector('.hc-modal') || drag || picker || Date.now() - lastAct < 20e3 || document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')) return;
   try {
-    if (padDirty) await savePad();
+    if (ckBox) await ckSave(); if (padDirty) await savePad();
     if (hoDirty && hoLocal != null) { clearTimeout(hoTimer); await act({act:'handover', value:hoLocal}, false); }
     sessionStorage.setItem('papa-host-scroll', String(scrollY));
   } catch {}
@@ -691,6 +708,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-tap]')) e.preventDefault(); });
 function render(soft) {
   if (!board || drag) return;
+  if (ckBox && !(soft === true && ckBox.isConnected)) ckSave();
   document.documentElement.classList.toggle('hc-demo', demo);
   $('hp-space').innerHTML = (host ? h(host) + ' <button type="button" class="hc-b g mini" data-switch>換人</button>' : '');
   const nowInfo = (() => { const t = curH(), who = view() || planHost(); if (!who) return ''; const [a, z] = shiftOf(who, t); const p2 = x => hh(x).padStart(2, '0'); return who + ' ' + p2(a) + '-' + p2(z); })();
@@ -727,7 +745,7 @@ function render(soft) {
   const goldBox = goldOpen && gp.length ? '<div class="pop" data-gold-box><b>🥇 金牌</b>' + gp.map(([id, n]) => '<p class="hint">' + h(nameOf(id)) + ' 🥇×' + n + '</p>').join('') + '</div>' : '';
   const html = feedTicker() + '<div class="stack">' +
     '<div class="hc-card"><div class="hd"><b>' + (()=>{const t=Date.parse(board.hourStart||board.hour);return Number.isFinite(t)?hh(t)+':00–'+hh(t+3600e3)+':00':''})() + ' 麥序' + (board.mine?.lineup?.length ? ' ' + board.mine.lineup.length + ' 位' : '') + ' <button type="button" class="hc-b g mini fold-b" data-line-fold>' + (lineFold ? '展開 ▾' : '收起 ▴') + '</button></b><span class="hd-btns">' + hourSelect() + '<button type="button" class="hc-b g mini' + (pastOK() ? ' now' : '') + '" data-hour="now"' + (pastOK() ? '' : ' disabled') + '>回這小時</button><button type="button" class="hc-b g mini" data-sch-open>📋 匯班表</button><button type="button" class="hc-b g mini" data-pick="on">👥 選主播</button></span></div>' +
-      (lineFold ? '' : (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox) + (lineFold ? '' :
+      (lineFold ? outHtml() : (picker ? pickerHtml() : '') + listHtml() + tipBox + goldBox) + (lineFold ? '' :
       '<div class="tasks">' + (tipHtml ? '<button type="button" class="t t-btn tip-b' + (tipOpen ? ' on' : '') + '" data-tip-toggle aria-label="小提示">💡</button>' : '') +
       '<span class="t">全麥 <span class="cnt"><button type="button" data-full-step="-1">−</button><button type="button" class="num" data-num="full" data-id="全麥" aria-label="直接輸入這小時的全麥">' + fullNow() + '</button><button type="button" data-full-step="1">＋</button></span></span>' +
       (gp.length ? '<button type="button" class="t t-btn' + (goldOpen ? ' on' : '') + '" data-gold-toggle>🥇 ' + gp.length + ' 位 ' + (goldOpen ? '▴' : '▾') + '</button>' : '<span class="t">🥇 0 位</span>') +
@@ -737,8 +755,8 @@ function render(soft) {
           (showMore ? TASKS.map(k => '<label class="t">' + k + '<input data-task="' + k + '" maxlength="30" value="' + h(tasks[k] || '') + '"></label>').join('') : ''); })() +
       '</div>') + '</div>' +
     '<div class="hc-card side">' + bottomHtml(feedN) + banner + '</div></div>';
-  if (soft === true) return softPaint(html);
-  $('hp-main').innerHTML = html;
+  if (soft === true) { softPaint(html); return ckMark(); }
+  $('hp-main').innerHTML = html; ckMark();
   if (canEdit() && !pastOK()) checkGold();
 }
 
@@ -768,14 +786,14 @@ function bottomHtml(feedN = 0) {
   }
   if (tab === 'checkin') {
     if (!ev.ready()) setTimeout(ev.open, 0); // 打卡表的「活動：」要用
-    const shift = ckShift();
+    const shift = ckShift(), ck = ckNow();
     // 收益：只先列一格（第一個還沒填的），其他收起來，按「展開」才看全部
     const firstTodo = shift.findIndex(s => !String(s.revenue || '').trim());
     // 三小時以內全部列出來（填好的不會被換掉看不到）；更多才收起來
     const shown = showRev || shift.length <= 3 ? shift : [shift[firstTodo === -1 ? shift.length - 1 : firstTodo]];
     const rev = shown.map(s => '<label class="t">' + hh(Date.parse(s.hour)) + ':00 收益' + (String(s.revenue || '').trim() ? ' ✓' : '') + '<input inputmode="decimal" data-rev="' + h(s.hour) + '" value="' + h(s.revenue || '') + '"></label>').join('') + (shift.length > 3 ? '<button type="button" class="t t-btn" data-rev-more>' + (showRev ? '收起 ▴' : '全部 ' + shift.length + ' 小時 ▾') + '</button>' : '');
-    return tabs + ckMergeBar() + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(checkinText()) + '</textarea>' + grip('hc-checkin') +
-      '<div class="foot"><span>' + (checkinOverrideOn() ? '已手動修改 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-link" data-day-open>📅 看昨天</button></div>';
+    return tabs + ckMergeBar() + '<div class="tasks">' + rev + '</div><textarea id="hc-checkin" class="pad tall" spellcheck="false"' + (canEdit() ? '' : ' readonly') + hAttr('hc-checkin') + '>' + h(ck.t) + '</textarea>' + grip('hc-checkin') +
+      '<div class="foot"><span>' + (ck.on ? '有自己打的字，會留著 · <button type="button" class="hc-link" data-checkin-reset>恢復自動</button>' : '自動帶入，也可以直接改') + '</span><button type="button" class="hc-link" data-day-open>📅 看昨天</button></div>';
   }
   // 歷史版本只留最近 2 小時，超過的不顯示
   const hist = (board.mine?.history || []).filter(v => Date.now() - Date.parse(v.at) <= 2 * HOUR);
@@ -836,9 +854,29 @@ function goldList() {
   return [...map].map(([id, n]) => nameOf(id) + '+' + n);
 }
 const ovr = () => { const o = board?.mine?.checkinOverride; if (o == null) return null; try { const j = JSON.parse(o); if (j && typeof j.t === 'string') return j; } catch {} return {t:o, b:null}; };
+// 這張打卡表是哪一段主持（換一段就重新開始，不會把上一段打的字帶過來）
+const ckKey = () => { const sh = ckShift(); return (sh.length ? Date.parse(sh[0].hour) : curH()) + (shiftGroups().length > 1 && !ckMerge ? '|s' : ''); };
 const ckHash = t => { let x = 0; for (const c of t) x = (x * 31 + c.charCodeAt(0)) | 0; return String(x); };
-function checkinOverrideOn() { const o = ovr(); if (!o) return false; const auto = checkinAuto(); return o.b === ckHash(auto) || (!ev.ready() && o.t.split('\n')[0] === auto.split('\n')[0]); }
-function checkinText() { return checkinOverrideOn() ? ovr().t : checkinAuto(); }
+// 她打過字的那幾行留著，其他行照舊跟著系統更新（怎麼合在一起見 host-checkin.js）
+function ckNow() {
+  const auto = checkinAuto(), o = ovr(); if (!o) return {t:auto, on:false};
+  if (typeof o.a === 'string') { const t = o.k === ckKey() ? mergeSheet(o.a, o.t, auto) : auto; return {t, on: t !== auto}; }
+  const on = o.b === ckHash(auto) || (!ev.ready() && o.t.split('\n')[0] === auto.split('\n')[0]); // 以前存的
+  return {t: on ? o.t : auto, on};
+}
+const checkinText = () => ckNow().t;
+// 記住這一格帶入時系統算的樣子：之後比得出哪幾行是她打的
+function ckMark() { const t = $('hc-checkin'); if (t && !t.ck) t.ck = {a: checkinAuto(), k: ckKey(), host: view()}; }
+let ckBox = null, ckTimer = 0;
+// 停 1.2 秒存一次；畫面要重畫（例如馬上按全麥）就先存好，剛打的字才不會不見
+function ckSave() {
+  const t = ckBox; clearTimeout(ckTimer); ckBox = null; if (!t?.ck || !board?.mine) return;
+  const {a, k, host: who} = t.ck, o = {t: t.value, b: ckHash(a), a, k}; let v = JSON.stringify(o);
+  if (v.length > 3900) { delete o.a; delete o.k; v = JSON.stringify(o); } // 後台最多存 4000 字
+  if (t.value === a) v = null;
+  if (who === view()) board.mine.checkinOverride = v;
+  return send({act:'checkin', host: who, value: v});
+}
 // 同一天主持中間有斷開（例如 19–20、21–23）：可選合併成一張，或分段各打一張
 let ckMerge = store.get('ck-merge', true), ckSeg = -1;
 function shiftGroups() {
@@ -950,6 +988,7 @@ function checkSwap() {
 // 金牌詢問按「手殘誤按」：這次不算、直接帶出改數字的小框；現點數字再變動、還是滿 10 首時會再問
 const goldSkip = {};
 function checkGold() {
+  const ask = document.querySelector('.hc-modal [data-gold-ans]'); if (ask && board && (hourly(ask.dataset.id).gold_asked || 0) >= Number(ask.dataset.level)) ask.closest('.hc-modal').remove(); // 另一台已經答過，這台就收起來
   if (!board || document.querySelector('.hc-modal')) return;
   const ids = [...new Set([...lineup(), ...(board.mine?.unassigned || []), hostId()])];
   for (const id of ids) {
@@ -1059,7 +1098,9 @@ function quick(kind, id, d, v) {
   const old = m.live || 0;
   if (v != null) { m.live = v; m.gold_asked = Math.min(m.gold_asked || 0, Math.max(m.gold || 0, Math.floor(v / 10))); }
   else if (kind === 'live') m.live = Math.max(0, old + d);
-  else { m.gold = Math.max(0, (m.gold || 0) + d); m.live = Math.max(0, (m.live || 0) + 10 * d); }
+  else if (d > 0 || m.gold) { // 主持自己按的金牌＝已經問過（跟後台同一套），不會馬上再跳一次「滿 10 首是金牌嗎」
+    m.gold = Math.max(0, (m.gold || 0) + d); m.gold_asked = Math.max(0, (m.gold_asked || 0) + d); if (!isAuto(id)) m.live = Math.max(0, old + 10 * d);
+  }
   if (kind === 'live') undoNote(id, m.live - old, v != null);
   render();
   return send(v != null ? {act:'live', subject:id, value:v} : {act:kind, subject:id, delta:d}, v != null);
@@ -1214,11 +1255,18 @@ document.addEventListener('click', async e => {
   if ((el = q('[data-hour]'))) { document.querySelector('.hc-modal')?.remove(); if (el.dataset.newfile) setTimeout(() => notice('🆕', '新的一檔開始了', '請<b>匯入班表</b>或手動調整麥序人員，並確認跟實際一致。'), 300); selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; return load(true); }
   if ((el = q('[data-tab]'))) { tab = el.dataset.tab; store.set('tab', tab); render(); if (tab === 'event' || tab === 'checkin') ev.open(); return; }
   if ((el = q('[data-copy]'))) return copy(el.dataset.copy === 'event' ? ev.text() : el.dataset.copy === 'ho' ? ($('hc-ho')?.value ?? '') : el.dataset.copy === 'pad' ? ($('hc-pad')?.value ?? padValue()) : ($('hc-checkin')?.value ?? checkinText()));
-  if (q('[data-checkin-reset]')) { board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
+  if (q('[data-checkin-reset]')) { clearTimeout(ckTimer); ckBox = null; board.mine.checkinOverride = null; render(); return act({act:'checkin', value:null}, false); }
   if (q('[data-undo]')) { if (!padUndo.length) return toast('沒有上一步了'); padRedo.push(padValue()); return setPad(padUndo.pop()); }
   if (q('[data-redo]')) { if (!padRedo.length) return toast('沒有下一步了'); padUndo.push(padValue()); return setPad(padRedo.pop()); }
   if (q('[data-history]')) { showHistory = !showHistory; return render(); }
   if ((el = q('[data-restore]'))) { const v = (board.mine.history || []).find(x => x.at === el.dataset.restore); if (v && confirm('還原到這個版本？現在的內容會存成一個歷史版本。')) { padUndo.push(padValue()); setPad(v.text); showHistory = false; render(); } return; }
+  if ((el = q('[data-out-on],[data-out-add]'))) {
+    const on = el.dataset.outOn, id = on || el.dataset.outAdd, ids = [...new Set([...(on ? lineup() : board.mine.unassigned || []), id])];
+    board.mine[on ? 'lineup' : 'unassigned'] = ids; render();
+    if (await act({act: on ? 'lineup' : 'unassigned', ids})) toast('已把「' + nameOf(id) + '」' + (on ? '加到麥序' + (ids.length > 6 ? '，現在有 ' + ids.length + ' 位' : '') : '加進未排檔'));
+    return;
+  }
+  if ((el = q('[data-out-no]'))) { const s = autoOf(el.dataset.outNo); if (s) store.set('out-no', {hr: curH() + view(), n: {...outSeen(), [s.id]: Number(s.live) || 0}}); return render(); }
   if (q('[data-un-toggle]')) { showUn = !showUn; store.set('show-un', showUn); return render(); }
   if (q('[data-more-toggle]')) { showMore = !showMore; return render(); }
   if (q('[data-tpl-edit]')) return tplModal();
@@ -1368,7 +1416,7 @@ document.addEventListener('input', e => {
     hoLocal = t.value; hoDirty = true; const sv = $('hc-ho-saved'); if (sv) sv.textContent = '儲存中…';
     clearTimeout(hoTimer); hoTimer = setTimeout(async () => { const v = hoLocal; const d = await act({act:'handover', value:v}, false); if (d) { hoDirty = false; board.handover = {text:v, at:d.updatedAt, by:host, tag:d.tag || null}; if (hoLocal === v) hoLocal = null; const sv2 = $('hc-ho-saved'); if (sv2) sv2.innerHTML = hm(Date.parse(d.updatedAt)) + byTag(host, d.tag) + ' 已儲存'; } }, 1000);
   }
-  if (t.id === 'hc-checkin') { clearTimeout(padTimer); padTimer = setTimeout(() => { const v = JSON.stringify({t:t.value, b:ckHash(checkinAuto())}); board.mine.checkinOverride = v; act({act:'checkin', value:v}, false); }, 1200); }
+  if (t.id === 'hc-checkin') { ckMark(); ckBox = t; clearTimeout(ckTimer); ckTimer = setTimeout(ckSave, 1200); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'hc-sch-day') { schDay = e.target.value || null; $('hc-sch-pv').innerHTML = schPreview(); const n = schParse().apply?.length || 0, b = document.querySelector('[data-sch-apply]'); if (b) { b.disabled = !n; b.textContent = '套用 ' + n + ' 個時段'; } return; }
@@ -1384,7 +1432,7 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row],[data-pull]')) { e.preventDefault(); t.click(); }
   if (t.id === 'hc-pad' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.querySelector(e.shiftKey ? '[data-redo]' : '[data-undo]')?.click(); }
 });
-addEventListener('pagehide', () => { if (padDirty) savePad(); });
+addEventListener('pagehide', () => { if (ckBox) ckSave(); if (padDirty) savePad(); });
 
 // ---------- 開始 ----------
 function tick() { $('hp-clock').textContent = new Date().toTimeString().slice(0, 5); hourTick(); leaveOld(); timedNotice(); checkSwap(); paintGate(); soundHint(); }
