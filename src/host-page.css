@@ -519,3 +519,14 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 .pre-ask .ha-toast>b{display:block;font-size:16px}.pre-ask .ha-toast>span{display:block;font-size:14px;line-height:1.5;margin-top:4px}
 .pre-ask .row2{display:flex;justify-content:center;gap:8px;margin-top:12px}.pre-ask .pre-b{flex:1 1 0;min-height:44px;font-size:14.5px}
 .hc-out>.pre-sub{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}.hc-out .pre-sub>span{flex:1 1 100%}
+
+/* 1.2-MEMO.1 「我的麥序」旁邊兩本自己的記事本：選到的那個亮起來；名字太長收短；窄畫面自己換到下一行 */
+.memos{display:flex;gap:5px;flex:1 1 176px;min-width:0}
+.chip.off,.chip.memo{background:transparent;border-color:color-mix(in srgb,var(--home-text) 24%,transparent)}
+.chip.memo{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;padding:0}
+.chip.memo.on{background:color-mix(in srgb,var(--home-accent) 14%,transparent);border-color:color-mix(in srgb,var(--home-accent) 40%,transparent)}
+.chip.memo button{border:0;background:none;color:inherit;font:inherit;padding:3px 10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.chip.memo.on [data-memo]{padding-right:3px}.chip.memo .memo-n{flex:none;padding:3px 10px 3px 6px}
+#hc-memo[readonly]{opacity:.6}
+.memo-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:8px 10px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,#ffc94d 30%,transparent)}
+.memo-ask>span{flex:1 1 100%;font-weight:700}.memo-ask>p{flex:1 1 100%;margin:0;overflow-wrap:anywhere}
