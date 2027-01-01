@@ -15,9 +15,6 @@
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["RoomCopy", "CopyGate"]}],
   "vars": {
     "SUPABASE_URL": "https://zwhcgqwbtummydapuori.supabase.co",
-    "PUBLISHABLE_KEY": "sb_publishable_b6H06pW-dSx9YIlQwAvUng_nS_c2Iqf",
-    // 試用期間：網址直接打開試用分支的網頁；規則比對等 party-api 一起更新後再打開（拿掉這兩行）
-    "TRIAL_SITE": "https://raw.githubusercontent.com/lacylovebap-cell/papa-party/refs/heads/claude/free-room-copy",
-    "RULES_CHECK": "off"
+    "PUBLISHABLE_KEY": "sb_publishable_b6H06pW-dSx9YIlQwAvUng_nS_c2Iqf"
   }
 }
