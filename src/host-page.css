@@ -59,7 +59,7 @@ button,input,textarea{font-family:inherit}
 .row2{display:flex;gap:6px;margin-top:8px;align-items:center}.row2 .note{margin:0;flex:1}.row2 .hc-b{flex:0 0 auto;padding:8px 14px}
 .hc-modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:50;padding:16px}
 .hc-modal .box{width:min(340px,100%);background:var(--home-panel);border-radius:20px;padding:18px;text-align:center;box-shadow:0 20px 50px #0008}
-.hc-modal .row2{justify-content:center}.hc-modal p{opacity:.75}
+.hc-modal .row2{justify-content:center}.hc-modal .row2.rev3{flex-wrap:wrap;gap:8px}.hc-modal .row2.rev3 .hc-b{padding:8px 12px}.hc-modal p{opacity:.75}
 .hc-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222e;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;z-index:60;white-space:nowrap}
 /* 1.01 剛剛改的現點：6 秒內可以復原 */
 .hc-undo{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 6px 6px 16px;border-radius:999px;background:var(--home-panel);color:var(--home-text);border:1px solid color-mix(in srgb,var(--home-accent) 45%,transparent);box-shadow:0 8px 24px #0006;font-size:14px;z-index:45;white-space:nowrap}

@@ -119,7 +119,7 @@ export function createSound() {
 }
 
 // own(主播名)：這首是不是這台主持自己的歌、而且 PA Party 會在這台響（是的話看板不響，交給 PA Party 原本的音效）
-export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, own = () => false, esc = s => String(s ?? '')} = {}) {
+export function createAlerts({embed = false, soundOn = () => true, pushOn = () => false, own = () => false, esc = s => String(s ?? ''), avoid = '.hc-modal .box'} = {}) {
   let base = null, items = [], flashTimer = 0, flashOn = false, origTitle = '', titleText = '';
   const snd = createSound();
   let keyOn = true; try { keyOn = localStorage.getItem(LS_KEY) !== '0'; } catch {}
@@ -160,8 +160,21 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   //   不用點、也沒有按鈕：畫面真的在看（分頁在前面、電腦視窗在用；氣泡要打開看得到）累積 5 秒就自己消失，切走就暫停，接著換下一則
   let box = null, seenTimer = 0, shownId = '';
   const SEEN_MS = 5000;
+  // 1.2-SHARE.109 怕怕：小框不要疊在大視窗（填收益、代班、對話框……）上擋到字。
+  //   有大視窗開著：小框移到視窗上面的空位，上面不夠就放下面；上下都沒位子就先藏起來（不算看過），視窗關掉再出來
+  function place() {
+    if (!box || box.hidden) return true;
+    const st = box.style || (box.style = {}), m = avoid && document.querySelector?.(avoid), r = m?.getBoundingClientRect?.();
+    if (!r || !(r.height > 0)) { st.top = ''; st.visibility = ''; return true; }
+    const th = box.offsetHeight || 64, gap = 12, H = window.innerHeight || document.documentElement?.clientHeight || 0;
+    if (r.top - gap * 2 >= th) st.top = (r.top - gap - th / 2) + 'px';
+    else if (H - r.bottom - gap * 2 >= th) st.top = (r.bottom + gap + th / 2) + 'px';
+    else { st.visibility = 'hidden'; return false; }
+    st.visibility = ''; return true;
+  }
   const viewing = () => {
     if (document.hidden || !box || box.hidden) return false;
+    if (!place()) return false;
     if (!embed && typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
     const r = box.getBoundingClientRect?.(); return !r || (r.width > 0 && r.height > 0);
   };
@@ -176,10 +189,11 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
     if (!box) { box = document.createElement('aside'); box.className = 'ha-box'; box.setAttribute('aria-label', '剛剛的通知'); box.setAttribute('aria-live', 'polite'); document.body.append(box); }
     if (!items.length) { box.hidden = true; box.innerHTML = ''; shownId = ''; return; }
     const it = items[0];
-    if (shownId === it.id && !box.hidden) { const c = box.querySelector?.('.ha-n'); if (c) c.textContent = items.length > 1 ? '+' + (items.length - 1) : ''; return; }
+    if (shownId === it.id && !box.hidden) { const c = box.querySelector?.('.ha-n'); if (c) c.textContent = items.length > 1 ? '+' + (items.length - 1) : ''; place(); return; }
     shownId = it.id; box.hidden = false;
     box.innerHTML = '<div class="ha-toast ha-' + it.kind + '"><i aria-hidden="true"></i><span><b>' + esc(it.title) + '</b>' +
       (it.body ? '<span>' + esc(it.body) + '</span>' : '') + '</span><em class="ha-n">' + (items.length > 1 ? '+' + (items.length - 1) : '') + '</em></div>';
+    place();
   }
   const seenIds = new Set();
   function add(kind, title, body, id) {
@@ -242,7 +256,11 @@ export function createAlerts({embed = false, soundOn = () => true, pushOn = () =
   // 系統提醒（05 分、55 分、整點換檔）：跳出提醒視窗時一起響；伺服器推來的同一則不重複
   const hourKey = () => { const d = new Date(); return d.getDate() + '-' + d.getHours(); };
   const popupId = title => 'p:' + title + ':' + hourKey();
-  function popup(title, body, id) { if (add('popup', title, body || '', id || popupId(title))) ring('popup'); }
+  // open：同一句話的大視窗正開著（例如整點填收益），只響、不跳小框；推播晚到的同一則也不再跳
+  function popup(title, body, id, open = false) {
+    const k = id || popupId(title);
+    if (open ? !items.some(x => x.id === k) && !seenIds.has(k) && seenIds.add(k) : add('popup', title, body || '', k)) ring('popup');
+  }
   // 1.1-PRE.10 歌手傳話來：每一句響一次；對話框正開著（open）就只響、不跳小框。list：[{id 編號, title, body, tag 小框的認法, open}]
   function say(list) {
     const fresh = list.filter(x => x.open ? !seenIds.has(x.tag) && seenIds.add(x.tag) : add('popup', x.title, x.body || '', x.tag));

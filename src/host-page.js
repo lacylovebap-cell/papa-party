@@ -46,7 +46,7 @@ import {eventPanel, bizDay, themeOf} from './host-event.js?v=12.27-SHARE.88';
 import {daysUntil} from './birthday.js?v=11.30-UI.1';
 import {KIND, markWords, fillWords, refState, unanswered} from './host-pre.js?v=1.1-PRE.10';
 import {createLive} from './host-live.js?v=1.1-PRE.10';
-import {createAlerts, partyHere} from './host-alerts.js?v=1.1-PRE.10';
+import {createAlerts, partyHere} from './host-alerts.js?v=1.2-SHARE.109';
 import {createMemo} from './host-memo.js?v=1.2-MEMO.1';
 
 const ENDPOINT = 'https://zwhcgqwbtummydapuori.supabase.co/functions/v1/host-board';
@@ -1176,10 +1176,10 @@ function hourTick() {
   const had = board.mine?.host === ph ? String((board.mine?.shift || []).find(x => Date.parse(x.hour) === prev)?.revenue || '').trim() : '';
   // 先停在上一檔，填完再換（滿 10 分鐘沒人碰就自己換，見 leaveOld）；電腦睡了很久才醒的，直接到現在這小時
   if (!frozen) { selHour = Date.now() - prev - HOUR < 10 * 60e3 ? prev : null; heldAt = Date.now(); version = ''; load(true); }
-  alerts.popup('⏰ ' + hh(prev) + ':00 這檔時間到，準備換檔', '記得截圖畫面，並填寫本檔收益');
+  alerts.popup('⏰ ' + hh(prev) + ':00 這檔時間到，準備換檔', '記得截圖畫面，並填寫本檔收益', '', true); // 1.2-SHARE.109 填收益視窗已經寫了同一句：只響，小框不疊上去擋字
   modal('<div class="big">⏰</div><b>' + hh(prev) + ':00 這檔時間到，準備換檔</b>' + (ph !== host ? '<p class="hc-muted">這檔是「' + h(ph) + '」主持，收益會記在她的打卡表</p>' : '') +
     (had ? '<p>記得截圖畫面，並確認本檔收益是 <b>' + h(had) + '</b>（不對可以直接改）</p>' : '<p>記得截圖畫面，並填寫本檔收益</p>') +
-    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
+    '<input class="note" id="hc-rev" inputmode="decimal" placeholder="本檔收益（例如 100）" value="' + h(had) + '" data-rev-had="' + h(had) + '"><div class="row2 rev3"><button type="button" class="hc-b g" data-close>等等再填</button><button type="button" class="hc-b g" data-rev-skip="' + new Date(prev).toISOString() + '">不是我填</button><button type="button" class="hc-b" data-rev-save="' + new Date(prev).toISOString() + '" data-rev-host="' + h(ph) + '">' + (had ? '確認' : '存好了') + '</button></div>');
 }
 
 // ---------- 選身分 ----------
@@ -1455,6 +1455,12 @@ document.addEventListener('click', async e => {
     return;
   }
   if (q('[data-tpl-fromnow]')) { $('hc-tpl').value = padValue(); return; }
+  // 1.2-SHARE.109 不是我填（例如怕怕只是在看別人的檔）：只關掉這台這一檔的視窗，什麼都不寫；真正的主持那邊照樣跳、照樣填
+  if ((el = q('[data-rev-skip]'))) {
+    document.querySelector('.hc-modal')?.remove();
+    if (selHour === Date.parse(el.dataset.revSkip) && !frozen) { selHour = null; version = ''; nextAt = 0; openRow = ''; picker = null; load(true); }
+    return;
+  }
   if ((el = q('[data-rev-save]'))) {
     const inp = $('hc-rev'), v = inp.value.trim(), had = inp.dataset.revHad || '', hr = Date.parse(el.dataset.revSave); document.querySelector('.hc-modal')?.remove();
     // 已經填過的數字不會被空白蓋掉；沒改就不用再存一次
