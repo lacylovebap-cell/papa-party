@@ -151,11 +151,15 @@ async function gate(env,path='/',body={}){return env.GATE.get(env.GATE.idFromNam
 async function rooms(env,fresh,ctx){const age=known?Date.now()-known.at:Infinity;if(!fresh&&age<60000)return known;if(!fresh&&ctx&&age<LIST_MS){ctx.waitUntil(rooms(env,false).catch(()=>{}));return known;}
  const r=await gate(env,'/',{fresh});if(r.status!==200){known=null;return null;}return known={at:Date.now(),...await r.json()};}
 // 試用網址：直接把 GitHub 上試用分支的網頁拿出來給瀏覽器，正式網站不動。推播的程式不給，試用頁不會多一台裝置收通知。上線後把 TRIAL_SITE 拿掉。
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',webp:'image/webp',ico:'image/x-icon',woff2:'font/woff2',mp3:'audio/mpeg',mp4:'video/mp4',webmanifest:'application/manifest+json'};
-async function trial(env,u){const file=u.pathname==='/'?'/v2.html':u.pathname,type=TYPES[file.split('.').pop()];
- if(!type||file==='/sw.js'||!/^(\/[\w.-]+)+$/.test(decodeURIComponent(file))||/\.\.|^\/(supabase|ops|tests|docs)\//.test(file))return no('nothing');
- const r=await fetch(env.TRIAL_SITE+file,{cf:{cacheEverything:true,cacheTtl:60}});if(r.status!==200)return no('nothing');
- return new Response(r.body,{headers:{'content-type':type,'cache-control':'public, max-age=60','x-robots-tag':'noindex'}});}
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',webp:'image/webp',ico:'image/x-icon',woff2:'font/woff2',mp3:'audio/mpeg',m4a:'audio/mp4',wasm:'application/wasm',txt:'text/plain; charset=utf-8',mp4:'video/mp4',webmanifest:'application/manifest+json'};
+async function trial(env,u){const at=u.pathname,get=f=>fetch(env.TRIAL_SITE+f,{cf:{cacheEverything:true,cacheTtl:60}}),give=(r,type,status=200)=>new Response(r.body,{status,headers:{'content-type':type,'cache-control':'public, max-age=60','x-robots-tag':'noindex'}});
+ if(!/^(\/[\w.-]+)*\/?$/.test(at)||/\.\.|^\/(supabase|ops|tests|docs)(\/|$)|\/sw\.js$/i.test(at))return no('nothing');
+ // 跟正式網站一樣：資料夾（主持看板、活動頁）給裡面那一頁，少一個斜線就補上；找不到的網址交給 404.html 去認
+ if(at!=='/'&&/\/[\w-]+$/.test(at)&&(await get(at+'/index.html')).status===200)return Response.redirect(u.origin+at+'/'+u.search,302);
+ const file=at==='/'?'/v2.html':at.endsWith('/')?at+'index.html':at,type=TYPES[file.split('.').pop()];
+ if(type){const r=await get(file);if(r.status===200)return give(r,type);if(!type.startsWith('text/html'))return no('nothing');}
+ else if(/\.\w+$/.test(at))return no('nothing');
+ return give(await get('/404.html'),TYPES.html,404);}
 const ORIGINS=['https://paparty.app'];
 export default {async fetch(req,env,ctx){const u=new URL(req.url);
  if(!u.pathname.startsWith('/rc/'))return env.ASSETS?env.ASSETS.fetch(req):env.TRIAL_SITE?trial(env,u):no('nothing');
