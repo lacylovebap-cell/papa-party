@@ -12,6 +12,7 @@ export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.f
   let clock=schedule(()=>{clock=schedule(()=>stop.abort(),300);},limit);
   try{
    const r=await fetch(base+'/rc/read?room='+encodeURIComponent(room),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:stop.signal});
+   if(r.status===404){skip=now()+5*rest;count.old++;return null;}// 這間沒開：五分鐘後再問
    if(r.status!==200)throw Error('copy '+r.status);
    const data=await r.json();
    // 只收完整的頁面資料；錯誤訊息（例如要重新登入）一律再問原本的路，不會因為這裡把人登出
@@ -40,6 +41,7 @@ export function createRoomCopy({room,rooms=[],base='',fetch=(...a)=>globalThis.f
  function watch(active){wanted=on&&active;if(wanted)open();else{drop();if(timer!==null){cancel(timer);timer=null;}if(tell!==null){cancel(tell);tell=null;}tries=0;}}
  return {on,read,calm,watch,stats:()=>({...count,line:!!line&&line.readyState===1,resting:now()<skip})};
 }
-// 哪幾間先問共用那一份。正式網址先空著＝完全照舊；試用網址只開怕怕這一間。
-export const ROOM_COPY_LIVE=[];
+// 正式網址都先問共用那一份；實際開哪幾間由資料庫的 papa_room_copy_rooms 決定，沒開的會回「沒有這間」，照走原本的路。
+// 要整個關掉：把那張表清空（約一分鐘），不用換網頁。
+export const ROOM_COPY_LIVE=['*'];
 export const roomCopyRooms=host=>/\.workers\.dev$/.test(host)?['papa']:host==='paparty.app'?ROOM_COPY_LIVE:[];

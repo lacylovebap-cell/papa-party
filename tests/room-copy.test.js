@@ -5,9 +5,10 @@ const good={state:{revision:3,songs:[]},signatures:{songs:'a'},now:'x'},reply=(s
 class Line{static all=[];constructor(url){this.url=url;this.readyState=0;this.sent=[];Line.all.push(this);}open(){this.readyState=1;this.onopen?.();}say(d){this.onmessage?.({data:d});}send(d){this.sent.push(d);}close(){this.readyState=3;}lose(){this.readyState=3;this.onclose?.();}}
 const make=(more={})=>{const c=clock();Line.all=[];const told=[];const r=createRoomCopy({room:'papa',rooms:['papa'],location:{href:'https://x.workers.dev/v2.html'},Socket:Line,hidden:()=>false,onChange:()=>told.push(c.now()),random:()=>0,...c,fetch:async()=>reply(200,good),...more});return {c,r,told};};
 const ask={op:'read',streamer:'papa'};
-test('正式網址先關著：完全不問共用那份、也不連線',async()=>{
- assert.deepEqual(ROOM_COPY_LIVE,[]);assert.deepEqual(roomCopyRooms('paparty.app'),[]);assert.deepEqual(roomCopyRooms('example.com'),[]);assert.deepEqual(roomCopyRooms('papa-room-copy.someone.workers.dev'),['papa']);
+test('正式網址每一間都先問；別的網址完全不問、也不連線',async()=>{
+ assert.deepEqual(ROOM_COPY_LIVE,['*']);assert.deepEqual(roomCopyRooms('paparty.app'),['*']);assert.deepEqual(roomCopyRooms('example.com'),[]);assert.deepEqual(roomCopyRooms('papa-room-copy.someone.workers.dev'),['papa']);
  let n=0;const {r}=make({rooms:[],fetch:async()=>{n++;return reply(200,good);}});assert.equal(r.on,false);assert.equal(await r.read(ask),null);r.watch(true);assert.equal(n,0);assert.equal(Line.all.length,0);assert.equal(r.calm(),false);});
+test('這間沒開：走原本的路，五分鐘後才再問',async()=>{let n=0,open=false;const {c,r}=make({rooms:['*'],fetch:async()=>{n++;return open?reply(200,good):reply(404,{copy:'room'});}});assert.equal(await r.read(ask),null);assert.equal(r.calm(),false);open=true;await c.go(240000);assert.equal(await r.read(ask),null);assert.equal(n,1);await c.go(61000);assert.deepEqual(await r.read(ask),good);assert.equal(n,2);});
 test('好好的就用共用那份；別的動作不收',async()=>{const {r}=make();assert.deepEqual(await r.read(ask),good);assert.equal(await r.read({op:'mutate'}),null);});
 for(const [name,fetch] of [['回錯誤頁',async()=>reply(503,{})],['說要重新登入',async()=>reply(200,{error:'登入已到期，請重新登入'})],['少一半',async()=>reply(200,{state:{}})],['連不上',async()=>{throw Error('down');}],['看不懂',async()=>({status:200,json:async()=>{throw Error('bad');}})]])
  test(name+'：交給原本的路，一分鐘內不再試，之後再試',async()=>{let n=0;const {c,r}=make({fetch:async()=>{n++;return fetch();}});assert.equal(await r.read(ask),null);assert.equal(await r.read(ask),null);assert.equal(n,1);await c.go(61000);await r.read(ask);assert.equal(n,2);});

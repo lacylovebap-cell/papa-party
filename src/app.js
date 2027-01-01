@@ -81,7 +81,7 @@ import {createCrossBook} from './cross-book.js?v=12.27-BOOK.1';
 import {createOwnQueue,ownQueueCancelJobs} from './player-own-queue.js?v=10.20-WEB.1';
 import {listenedSongs} from './listening-history.js?v=10.20-WEB.1';
 import {API,PUBLISHABLE_KEY} from './config.js?v=10.20-WEB.1';
-import {createRoomCopy,roomCopyRooms} from './room-copy.js?v=1.02-ROOMCOPY.1';
+import {createRoomCopy,roomCopyRooms} from './room-copy.js?v=1.2-COPY.1';
 import {createWebDeviceLogin} from './web-device-login.js?v=12.05-AUTH.1';
 import {roomStorageKey} from './communication-context.js?v=10.20-WEB.1';
 import {createWebSpaceEntry} from './web-space-entry.js?v=10.20-WEB.1&pwa=1';
