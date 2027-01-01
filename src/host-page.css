@@ -554,3 +554,7 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 @media(max-width:440px){.side .has-show .seg-copy{font-size:0!important}.side .has-show .seg-copy::before{content:"📋 複製";font-size:12px}}
 @media(max-width:384px){.side .has-show .seg-copy::before{content:"📋";font-size:14px}}
 @media(max-width:350px){.side .has-show.seg>button[data-tab]{padding:7px 4px!important}.side .has-show .seg-copy{padding:4px 6px!important}}
+
+/* 1.2-REV.1 收益沒存到：看得到、按一下再存 */
+.rv-bad{border:0;white-space:nowrap;border-radius:99px;padding:3px 9px;margin:0 2px;cursor:pointer;font:inherit;font-weight:700;color:inherit;background:color-mix(in srgb,#e5484d 26%,transparent)}
+.hc-modal .rv-msg{opacity:1;font-weight:700;margin:8px 0 0}
