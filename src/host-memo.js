@@ -18,7 +18,8 @@ export function createMemo({post, store, host, tabs, demo, h, hm, toast, modal, 
     shelf.set(k, b); return b;
   }
   const cur = () => on() ? book(on()) : null;
-  const tabOf = n => { const t = tabs(); return t?.host === host() ? t.tabs?.[n - 1] : null; };
+  const fresh = new Map(); // 1.2-FAST 剛改的名字：看板剛好在抓的那份可能還是舊名字，15 秒內以剛改的為準
+  const tabOf = n => { const t = tabs(), x = t?.host === host() ? t.tabs?.[n - 1] : null, f = fresh.get(host() + '|' + n); if (x && f && Date.now() - f.at < 15e3) x.name = f.name; return x || null; };
   const nameOf = n => tabOf(n)?.name || defName(n);
   const setName = (who, n, name) => { const t = tabs(); if (t?.host === who && t.tabs?.[n - 1]) t.tabs[n - 1].name = name; };
 
@@ -109,8 +110,11 @@ export function createMemo({post, store, host, tabs, demo, h, hm, toast, modal, 
   async function rename() {
     const inp = $('hc-memo-nm'), n = Number(inp?.dataset.n), who = inp?.dataset.who; if (!n) return;
     const name = [...inp.value.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join(''), v = name === defName(n) ? '' : name;
-    if (!demo()) { try { await post({op:'memo', do:'name', host:who, n, name:v}); } catch (err) { return toast(err.message); } }
-    setName(who, n, v); document.querySelector('.hc-modal')?.remove(); render(); toast(v ? '改成「' + v + '」了' : '改回「' + defName(n) + '」了');
+    // 1.2-FAST 名字馬上換、視窗馬上關，後台慢慢存；沒存到就換回原本的名字
+    const t = tabs(), old = t?.host === who ? t.tabs?.[n - 1]?.name || '' : '';
+    const k = who + '|' + n; fresh.set(k, {name: v, at: Date.now()}); setName(who, n, v); document.querySelector('.hc-modal')?.remove(); render();
+    if (!demo()) { try { await post({op:'memo', do:'name', host:who, n, name:v}); } catch (err) { fresh.delete(k); setName(who, n, old); render(); return toast('名字沒存到，已經換回來了：' + err.message); } }
+    toast(v ? '改成「' + v + '」了' : '改回「' + defName(n) + '」了');
   }
   async function history(b) {
     b.histOn = !b.histOn; b.hist = demo() ? [] : null; paint(b); if (!b.histOn || demo()) return;

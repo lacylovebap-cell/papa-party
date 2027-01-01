@@ -538,3 +538,11 @@ kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;border:1px solid c
 /* 1.2-REV.1 收益沒存到：看得到、按一下再存 */
 .rv-bad{border:0;white-space:nowrap;border-radius:99px;padding:3px 9px;margin:0 2px;cursor:pointer;font:inherit;font-weight:700;color:inherit;background:color-mix(in srgb,#e5484d 26%,transparent)}
 .hc-modal .rv-msg{opacity:1;font-weight:700;margin:8px 0 0}
+
+/* 1.2-FAST 換時段、換人：畫面先換，最新的還在路上時上面有一條在跑、寫「更新中…」；還不知道的淡一點。不佔位子、不推動按鈕 */
+.hc-upd{font-style:normal;font-weight:700;font-size:.86em;color:var(--home-accent)}
+.stack>.hc-card:first-child{position:relative}
+#hp-main.hp-warm .stack>.hc-card:first-child::before{content:"";position:absolute;left:14px;right:14px;top:0;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--home-accent),transparent) no-repeat 0 0/40% 100%;animation:hc-go .9s linear infinite}
+@keyframes hc-go{from{background-position:-60% 0}to{background-position:160% 0}}
+.dots.unk i{opacity:.35;border-style:dashed}
+@media (prefers-reduced-motion:reduce){#hp-main.hp-warm .stack>.hc-card:first-child::before{animation:none;background:var(--home-accent)}}
