@@ -6,6 +6,8 @@
 -- 還原：ops/room-write-rollback-20270102.sql
 begin;
 set local lock_timeout='3s';
+-- 第二步的開關：哪幾間用省的送法。'{}' 全部照舊（馬上生效）、'{papa}' 只有怕怕、'{*}' 全部。看的共用那份（第一步）不受影響。
+alter table public.papa_room_copy_gate add column if not exists write_rooms text[] not null default '{}';
 create or replace function public.papa_room_mark(room_id text,allowed_space text)
 returns text language sql stable security definer set search_path to 'public' as $function$
  select (select count(*)||'.'||coalesce(sum(e.xmin::text::bigint),0) from papa_v2_entities e where e.kind in ('meta','settings','players')
@@ -73,6 +75,7 @@ begin
  dir=papa_streamer_directory_in_space(allowed_space);
  select r->>'id' into room from jsonb_array_elements(dir) with ordinality entry(r,n) where r->>'id'=requested_room or r->>'slug'=requested_room order by n limit 1;
  if gate.ping_url is null or gate.pass_hash is null or room is null or allowed_space<>'space-001'
+  or not (room=any(gate.write_rooms) or '*'=any(gate.write_rooms))
   or not exists(select 1 from papa_room_copy_rooms c where c.room_id=room) then return json_build_object('version',1,'copy',null);end if;
  -- 加開額度：規則跟整間一起拿的時候一樣，只是只帶「有加開過的人」那幾筆去算
  with asked as materialized(select q.player_id from papa_player_extra_quotas q where q.space_id=allowed_space and q.streamer_id=room union select quota_player where quota_player is not null)

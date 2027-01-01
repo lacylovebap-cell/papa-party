@@ -285,7 +285,7 @@ async function writeSource(room:string,space:string,quotaPlayer:string|null){
  let head:any;
  try{head=await api('/rest/v1/rpc/papa_room_write_head',{requested_room:room,allowed_space:space,quota_player:quotaPlayer});}
  catch{writeSourceRest=Date.now()+30000;return null;}
- if(!head?.copy)return null;// 這一間沒開
+ if(!head?.copy)return 'off' as const;// 這一間沒開（papa_room_copy_gate.write_rooms）：完全照舊
  if(head.version!==1||!Number.isSafeInteger(head.revision)||typeof head.mark!=='string'||!/^https:\/\/[a-z0-9.-]+(\/[a-z0-9/_-]*)?$/.test(head.copy.url)||!Array.isArray(head.extraQuotas))return null;
  try{
   const [r,pricing]=await Promise.all([fetch(head.copy.url+'/source?room='+encodeURIComponent(head.room),{method:'POST',headers:{'content-type':'application/json','x-key':head.copy.key},body:JSON.stringify({mark:head.mark}),signal:AbortSignal.timeout(2500)}),spacePricing().forSpace(space)]);
@@ -297,10 +297,11 @@ async function writeSource(room:string,space:string,quotaPlayer:string|null){
   state.hallPricing=pricing;copiedStates.add(state);return {state,rows:data.metadata};
  }catch{writeSourceRest=Date.now()+30000;return null;}
 }
+const quickSource=async(room:any,player:string)=>{const copy=await writeSource(room.id,room.spaceId||'space-001',player);return copy&&copy!=='off'?copy.state:load(true,room.id,room.spaceId||'space-001',null,player);};
 // 批次點歌、換歌、先問價錢：一樣先用那份；萬一算出來會動到別的東西（commit 擋下、沒存），就換原本的 load 再算一次
 async function withWriteSource(room:any,player:string,work:(source:any)=>Promise<void>){
  const space=room.spaceId||'space-001',copy=await writeSource(room.id,space,player);
- if(copy)try{return await work(copy.state);}catch(error:any){if(error?.code!=='NEEDS_FULL_LOAD')throw error;}
+ if(copy&&copy!=='off')try{return await work(copy.state);}catch(error:any){if(error?.code!=='NEEDS_FULL_LOAD')throw error;}
  return work(await load(true,room.id,space,null,player));
 }
 // 12.31-SPEED.1 整頁讀取：主播房資料、歌本資料、今日帳由資料庫一次給齊；內容跟這台上次拿到的一樣，就只回「沒變」，不再整包傳。
@@ -1151,7 +1152,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   if(who?.role!=='player'||!who.playerId||!who.accountId)throw Error('請先登入玩家');
   validateOwnQueueBatch([{...b.choice,operation:'replace'}]);
   const room=await catalogRoom(who,b.streamer||'papa');if((room.spaceId||'space-001')!=='space-001')throw Error('此 Space 的資料頁尚未開放');
-  const source=(await writeSource(room.id,'space-001',who.playerId))?.state||await load(true,room.id,'space-001',null,who.playerId),selection=await catalogSelectionContext(source,room.id,[{type:'ownQueueQuote',data:b.choice}]),scoped=scopeState(selection.state,room.id),quote=ownQueueReplacementQuote(scoped,b.choice,coreActor(who),t);
+  const source=await quickSource(room,who.playerId),selection=await catalogSelectionContext(source,room.id,[{type:'ownQueueQuote',data:b.choice}]),scoped=scopeState(selection.state,room.id),quote=ownQueueReplacementQuote(scoped,b.choice,coreActor(who),t);
   return respond({revision:source.revision,quote:{songId:quote.songId,title:quote.title,artist:quote.artist,kind:quote.kind,creditCost:quote.creditCost,price:quote.price,double:quote.double,items:quote.items}});
  }
  if(b.op==='ownQueueBatch'){
@@ -1374,8 +1375,8 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  const roomSource:any=b.op==='read'?await readRoomSource(b,who,businessSpace,quotaPlayer,t):null;
  if(roomSource?.unchanged)return respond({state:b.signatures?.revision===await hash(JSON.stringify(roomSource.revision))?{}:{revision:roomSource.revision},now:t,ready:true,...(who?.accountId?{sessionIdentity:sessionIdentity(who)}:{})});
  // 1.3-WRITE.1 新的網頁（slim）點歌、存歌：整間的資料先跟 Cloudflare 那份拿，存好只回「好了」，畫面由網頁自己再去拿
- const slim=b.slim===1&&roomScoped&&businessSpace==='space-001';
- let copied:any=slim?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):null;
+ const asked:any=b.slim===1&&roomScoped&&businessSpace==='space-001'?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):'off',slim=asked!=='off';
+ let copied:any=slim?asked:null;
  const loadWrite=()=>load(true,b.streamer||'papa',businessSpace,null,quotaPlayer);
  let s=roomSource?.state||copied?.state||await load(['read','failedRequest','search','login'].includes(b.op)||roomScoped||draftOperation,draftScope?.id||b.streamer||'papa',businessSpace,roomWriteScoped&&!draftOperation?selectedWriteSongs:null,quotaPlayer);
  if(b.op==='draftStart')return respond({draft:{state:s,journal:createRoomDraft(s,draftScope.id),baseRevision:s.revision},now:t});
@@ -1437,7 +1438,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
   }catch(error:any){
    const moved=error?.code==='VERSION_CONFLICT'&&error.notCommitted===true&&tries<2,full=error?.code==='NEEDS_FULL_LOAD'&&copied;
    if(!moved&&!full)throw error;
-   operationAttempt.started=false;copied=moved?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):null;s=copied?.state||await loadWrite();
+   operationAttempt.started=false;copied=moved?await writeSource(b.streamer||'papa',businessSpace,quotaPlayer):null;if(copied==='off')copied=null;s=copied?.state||await loadWrite();
    if(b.revision!==s.revision&&!await unmoved())throw revisionConflictError();
   }
  }

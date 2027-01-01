@@ -1,6 +1,7 @@
 -- 1.3-WRITE.1 還原：把第二步用的兩支拿掉；papa_room_pull 換回 202701020001_room_copy.sql 裡那一版（整段重跑那支函式即可）。
 -- party-api 找不到 papa_room_write_head 會自己走原本的路，所以先跑這支也不會壞。
 begin;
+update public.papa_room_copy_gate set write_rooms='{}';-- 只想先停：單獨跑這一行就好，馬上照舊
 drop function if exists public.papa_room_write_head(text,text,text);
 create or replace function public.papa_room_pull(requested_room text,allowed_space text,want jsonb)
 returns json language plpgsql stable security definer set search_path to 'public' set statement_timeout to '30s' as $function$
