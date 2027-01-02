@@ -46,7 +46,7 @@ function harness({respond}={}){
   card:(title,html)=>'<section>'+html+'</section>',header:()=>{},prepareNoticeLanding:()=>null,renderNoticeLanding:()=>{},unavailableReadScope:null,syncReadIdentity:()=>'fixture-scope',toast:message=>messages.push(message),isSuperAdmin:()=>context.admin?.role==='super_admin',
   FormData:class {get(key){return data[key]??'';}},
   $:selector=>selector==='#dialog'?dialog:nodes.get(selector)||null,
-  modal:(title,html,submit)=>{dialogs.push({title,html,submit});dialog.open=true;if(html.includes('native-player-form'))createForm(html);},
+  playerSame:async()=>null,modal:(title,html,submit)=>{dialogs.push({title,html,submit});dialog.open=true;if(html.includes('native-player-form'))createForm(html);},
   api:body=>{calls.push(plain(body));return respond?respond(body):Promise.resolve(body.op==='nativePlayerEligibility'?page():{revision:8,created:[{playerId:'N1',name:'New Player'}]});}
  });
  context.entryIdentity=context.admin;nodes.set('#app',{innerHTML:''});
