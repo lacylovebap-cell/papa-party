@@ -1,6 +1,9 @@
 -- 1.3-ONCE.1 第三步：一次問完，少傳重複的東西（流量）。
 -- 全部只讀現有的資料，算法不動；後台（party-api、host-board）拿不到、被關掉就照原本一句一句問。
+-- 還原：ops/ask-once-rollback-20270103.sql
 -- 開關：papa_room_copy_gate.ask_once。false＝全部照舊（一分鐘內），true＝用新的。
+begin;
+set local lock_timeout='3s';
 alter table public.papa_room_copy_gate add column if not exists ask_once boolean not null default false;
 
 create or replace function public.papa_ask_once_on() returns boolean language sql stable security definer set search_path to 'public' as $$
@@ -151,3 +154,4 @@ do $$ declare f text;begin
   execute 'grant execute on function public.'||f||' to service_role';
  end loop;
 end $$;
+commit;
