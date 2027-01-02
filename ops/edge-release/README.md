@@ -163,3 +163,7 @@ Rollback Edge: `party-api-10.31-PUSH.3.js` at commit `b585e83692b1df9fb3b5962a11
 01.01-CONFIRM.1（已上線 2027-01-01 08:12，party-api v170，提交 360992d；畫面 58fe79b）= NOTICE.1 plus 「歌本待確認」：主播自己確認好像打錯的歌，確認完直接進共同曲庫（op `songConfirmCount／songConfirmList／songConfirmAnswer`，要有管理歌曲的權限）；總裁的「新歌核對」只剩兩位主播寫的不一樣才要決定（`catalogCheckDecide` 多 `theirs／mine／apart`），`catalogChecks` 多一種 `waiting`。
 需要先套 `202701010040_song_confirm.sql`（只加函式、換三個函式，不改表、不動歌）。
 退回：先退前端，再重新部署 `party-api-01.01-NOTICE.1.js`（commit `e221e86`），資料庫跑 `ops/song-confirm-rollback-20270101.sql`（主播確認好的都留著）。
+
+01.03-BDAY.1 = 01.03-WRITE.1 plus 主播也能改玩家生日（怕怕 1/2 23:42 說「生日上線，不寫日誌」）：`player` 多收 `birthday`，主播和總裁都能改；玩家還沒自己填過的，記一個 `birthdayAsk`，玩家第一次進來還是要自己填，跟主播填的不一樣會請他選，以他選的為準。
+不用套資料庫。畫面 1.3-BDAY.1 跟共用那份要同時上（規則的指紋變了）。
+退回：先退前端（main 退掉 1.3-BDAY.1 那幾個提交），再重新部署 `party-api-01.03-WRITE.1.js`（commit `644b507`）。改過的生日會留著；`birthdayAsk` 沒人讀也不影響。
