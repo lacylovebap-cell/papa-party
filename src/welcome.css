@@ -18,13 +18,13 @@
 .welcome-dialog input,.welcome-dialog select{font-size:16px;min-height:44px;box-sizing:border-box}
 .welcome-dialog:focus{outline:none}
 /* 1.3-BDAY 主播先填的跟本人選的不一樣：問用哪個 */
-.welcome-dialog .wl-diff{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--accent,#c58cff);background:color-mix(in srgb,var(--accent,#c58cff) 14%,transparent)}
+.welcome-dialog .wl-diff{--wl-edge:color-mix(in srgb,var(--accent,#c58cff) 62%,var(--sk-text,#fff));display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--wl-edge);background:color-mix(in srgb,var(--accent,#c58cff) 14%,transparent)}
 .welcome-dialog .wl-diff[hidden]{display:none}
 .welcome-dialog .wl-diff p{opacity:1;font-weight:600}
-.welcome-dialog .wl-pick{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--accent,#c58cff);background:color-mix(in srgb,var(--accent,#c58cff) 22%,transparent);color:inherit;font-weight:700}
+.welcome-dialog .wl-pick{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--wl-edge);background:color-mix(in srgb,var(--accent,#c58cff) 22%,transparent);color:inherit;font-weight:700}
 /* 後台「編輯玩家」的生日 */
 html dialog#dialog .pb-edit{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12.5px}
 html dialog#dialog .pb-edit .pb-row{display:flex;gap:8px}
 html dialog#dialog .pb-edit .pb-row select{flex:1;margin:0;min-height:38px}
-html dialog#dialog .pb-edit small{opacity:.82;line-height:1.45}
+html dialog#dialog .pb-edit small{opacity:.92;line-height:1.45}
 @media(pointer:coarse){html dialog#dialog .pb-edit .pb-row select{min-height:44px;font-size:16px!important}}
