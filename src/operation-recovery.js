@@ -1,4 +1,4 @@
-import {scopedOperationalAction} from './state-patch.js?v=12.26-GOLD.1';
+import {scopedOperationalAction} from './state-patch.js?v=1.3-BDAY.1';
 
 export const supportsOperationReceipt=body=>body?.op==='mutate'&&scopedOperationalAction(body.action)
  ||['requestsBatch','ownQueueBatch'].includes(body?.op);

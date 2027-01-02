@@ -16,12 +16,12 @@ export function authorizeManagerOperation(who,body,room){
 // full server snapshot rather than the manager's redacted player projection.
 export function prepareManagerAction(who,action,state){
  if(who?.role!=='streamer_admin'||action?.type!=='player')return action;
- const input=action.data||{},allowed=['playerId','name','ids','names','certification'];
- if(typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!allowed.includes(key)))throw Error('主播只能修改玩家名稱、平台 ID、別名與認證');
+ const input=action.data||{},allowed=['playerId','name','ids','names','certification','birthday'];
+ if(typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!allowed.includes(key)))throw Error('主播只能修改玩家名稱、平台 ID、別名、認證與生日');
  const old=input.playerId?state.players.find(p=>p.playerId===input.playerId):null;
  if(input.playerId&&!old)throw Error('找不到玩家，請重新整理後再試');
  const data={};
- for(const key of allowed)if(Object.hasOwn(input,key))data[key]=input[key];else if(old&&Object.hasOwn(old,key))data[key]=old[key];
+ for(const key of allowed)if(Object.hasOwn(input,key))data[key]=input[key];else if(key!=='birthday'&&old&&Object.hasOwn(old,key))data[key]=old[key]; // 沒動生日就不送，免得蓋掉玩家剛填的
  // New players have no opening balance. Existing secrets and private flags
  // stay intact when the core rebuilds its legacy player row.
  data.note=old?.note??'';data.password=old?.password??'';data.test=!!old?.test;data.balance=0;
@@ -30,7 +30,7 @@ export function prepareManagerAction(who,action,state){
 export function managementView(view,who){
  if(who?.role!=='streamer_admin')return view;
  requireRoom(who,view.currentStreamer.id);
- return {...view,players:view.players.map(({playerId,name,ids,names,certification,test,quotaRights,archived,birthday})=>({playerId,name,ids,names,certification,test,quotaRights,archived:!!archived,birthday:birthday||''})),streamers:[view.currentStreamer],migrationIssues:[],streamerSettings:undefined};
+ return {...view,players:view.players.map(({playerId,name,ids,names,certification,test,quotaRights,archived,birthday,birthdayAsk})=>({playerId,name,ids,names,certification,test,quotaRights,archived:!!archived,birthday:birthday||'',...(birthdayAsk?{birthdayAsk:true}:{})})),streamers:[view.currentStreamer],migrationIssues:[],streamerSettings:undefined};
 }
 export function noticeIdentity(who,room){
  requireRoom(who,room);

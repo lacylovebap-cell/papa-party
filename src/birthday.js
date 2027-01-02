@@ -32,3 +32,28 @@ export function celebrateBirthday({document,window=globalThis,storage=globalThis
   if(dt<4200)window.requestAnimationFrame(step);else cv.remove();})(start);
  return true;
 }
+
+// 1.3-BDAY 主播、總裁在「編輯玩家」幫玩家改生日。只有真的改了才送出，免得把玩家剛填的蓋掉。
+const DIM=[31,29,31,30,31,30,31,31,30,31,30,31];
+const isMd=md=>/^\d\d-\d\d$/.test(md||'');
+export const mdText=md=>isMd(md)?+md.slice(0,2)+' 月 '+ +md.slice(3)+' 日':'';
+const options=(name,count,unit,picked,blank)=>`<select name="${name}" aria-label="生日的${unit}">${blank?`<option value="">${unit}</option>`:''}${Array.from({length:count},(_,i)=>`<option value="${i+1}"${i+1===picked?' selected':''}>${i+1} ${unit}</option>`).join('')}</select>`;
+/** 玩家自己填過的不能清空，所以沒有空白可選；還沒填、或主播先填的才有。 */
+export function birthdayEditHtml(p={}){
+ const has=isMd(p.birthday),m=has?+p.birthday.slice(0,2):0,d=has?+p.birthday.slice(3):0,blank=!has||!!p.birthdayAsk;
+ return `<div class="pb-edit" role="group" aria-label="玩家生日"><span class="pb-name">🎂 生日</span><div class="pb-row">${options('pbM',12,'月',m,blank)}${options('pbD',has?DIM[m-1]:31,'日',d,blank)}</div><small>${has&&!p.birthdayAsk?'玩家自己填過了，改了就換成新的':'玩家第一次進來，還是會請他自己填一次'}</small></div>`;
+}
+/** 換月份時，日期只留那個月有的。 */
+export function birthdayEditSync(box){
+ const m=box?.querySelector?.('[name=pbM]'),d=box?.querySelector?.('[name=pbD]');if(!m||!d)return;
+ const last=DIM[(Number(m.value)||1)-1]||31;
+ for(const o of [...d.options])if(Number(o.value)>last)o.remove();
+ for(let i=Math.max(0,...[...d.options].map(o=>Number(o.value)))+1;i<=last;i++){const o=d.ownerDocument.createElement('option');o.value=String(i);o.textContent=i+' 日';d.append(o);}
+}
+/** 沒改回 undefined；清掉回 ''；改了回 MM-DD。 */
+export function birthdayEditValue(f,p={}){
+ const m=Number(f.get('pbM')||0),d=Number(f.get('pbD')||0),was=isMd(p.birthday)?p.birthday:'';
+ if(!m!==!d)throw Error('生日的月和日都要選');
+ if(m&&d>DIM[m-1])throw Error(m+' 月沒有 '+d+' 日');
+ const next=m?mdKey(m,d):'';return next===was?undefined:next;
+}

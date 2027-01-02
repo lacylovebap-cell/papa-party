@@ -1,4 +1,4 @@
-import {mutate,validSongSelection} from './core.js?v=12.26-GOLD.1';
+import {mutate,validSongSelection} from './core.js?v=1.3-BDAY.1';
 import {REQUEST_SOURCES} from './request-source.js?v=10.19-WEB.1';
 
 export function validateRequestBatch(rows){
