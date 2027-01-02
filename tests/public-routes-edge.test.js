@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 
 // Exercise the actual generated deployment bundle and its real actor()/API
 // boundary. Only fetch is replaced; no auth or route handler is monkey-patched.

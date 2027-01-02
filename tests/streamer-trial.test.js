@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import {trialAllows,roomLevel,saveStreamerLevel,LOCKED_MESSAGE,LEVEL_MESSAGES} from '../supabase/functions/party-api/streamer-level.js';
 import {SNOW_OPS} from '../supabase/functions/party-api/snow-api.js';import {GAME_OPS} from '../supabase/functions/party-api/game-api.js';
 import {isTrialRoom,roomLevelOf,lockDialogHtml,trialNoteHtml,lockedName,lockedControl} from '../src/streamer-trial.js';

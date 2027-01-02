@@ -72,6 +72,7 @@ export class RoomCopy{
  async fake(url,init={}){const p=new URL(url).pathname,b=init.body?JSON.parse(init.body):{};
   if(p.endsWith('/rpc/papa_room_read'))return json(await this.roomRead(b));
   if(p==='/rest/v1/papa_v2_revision')return json([{revision:this.rev}]);
+  if(p.endsWith('/rpc/papa_front_door'))return json({v:1,off:true});// 1.3-ONCE.1 那是給後台省一趟用的；這裡本來就不問資料庫，照原本一句一句答
   if(p.endsWith('/rpc/papa_streamer_directory')||p.endsWith('/rpc/papa_streamer_directory_in_space'))return json(JSON.parse(this.rows('V').get('meta:0')).data.streamers);
   if(p==='/rest/v1/papa_space_policies')return json([{value:JSON.parse(this.rows('V').get('pricing')),revision:0}]);
   if(p.endsWith('/rpc/papa_verified_session_actor'))return json(await this.remember('who',b));

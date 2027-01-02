@@ -28,7 +28,7 @@ function catalogPreserveSource(action:any,state:any,room:string,rows:any[]){
 }
 
 async function catalogRoom(who:any,requested:any,allowInactive=false){
- const rooms=await api('/rest/v1/rpc/papa_streamer_directory',{});
+ const rooms=await pickRooms(who,requested)||await api('/rest/v1/rpc/papa_streamer_directory',{});
  const room=rooms.find((r:any)=>r.id===requested||r.slug===requested);
  if(!room)throw Error('找不到主播');
  requireRoom(who,room.id);

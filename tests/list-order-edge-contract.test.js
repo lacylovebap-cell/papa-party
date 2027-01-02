@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import {isSuper,isManager,requireRoom} from '../src/access-policy.js';
 
 import {edgeImports} from './support/edge-imports.js';const edgeDeps=await edgeImports();
@@ -15,7 +15,7 @@ const rooms=[{id:'papa',slug:'papa',active:true,spaceId:'space-001'},
 const manager={role:'streamer_admin',accountId:'verified-account',streamer_id:'papa',spaceId:'space-001'};
 function fixture(){
  const calls=[];
- const context=vm.createContext({...edgeDeps,isSuper,isManager,requireRoom,structuredClone,
+ const context=vm.createContext({...edgeDeps,isSuper,isManager,requireRoom,structuredClone,pickRooms:async()=>null,
   api:async(path,body)=>{
    calls.push({path,body:JSON.parse(JSON.stringify(body))});
    if(path.endsWith('papa_streamer_directory'))return rooms;

@@ -35,6 +35,7 @@ async function noticeKeys(){
  if(!rows.length){const key=webpush.generateVAPIDKeys();const r=await fetch(SB_URL+'/rest/v1/papa_notice_config',{method:'POST',headers:{...headers,Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({id:'vapid',value:key})});if(!r.ok)throw Error('推播設定暫時無法建立');rows=await api('/rest/v1/papa_notice_config?id=eq.vapid');}
  return rows[0].value;
 }
+const noticeHave=(v:any)=>v&&typeof v==='object'&&!Array.isArray(v)&&Array.isArray(v.have)&&v.have.length<=60&&v.have.every((x:any)=>typeof x==='string'&&/^[a-f0-9]{12}$/.test(x))&&(v.rest===null||typeof v.rest==='string'&&/^[a-f0-9]{12}$/.test(v.rest))?{have:v.have,rest:v.rest}:null;
 async function notificationOperation(b:any,who:any,s:any){
  if(!who)throw Error('請先登入');
  const source=scopeState(s,b.streamer||'papa').currentStreamer,sourceRoom=source.id,{room,recipient}=noticeIdentity(who,sourceRoom);
@@ -47,7 +48,16 @@ async function notificationOperation(b:any,who:any,s:any){
   return await api('/rest/v1/rpc/papa_notice_delta',{room,owner_id:recipient,after_time:b.afterTime,after_id:b.afterId});
  }
  if(b.op==='notifications'){
-  const inbox=await api('/rest/v1/rpc/papa_notice_inbox',{room,owner_id:recipient,page_number:Math.max(0,Math.min(100000,Math.floor(Number(b.page)||0)))});
+  const pageNumber=Math.max(0,Math.min(100000,Math.floor(Number(b.page)||0))),have=noticeHave(b.light);
+  // 1.3-ONCE.1 手機說它手上有哪幾則（每則的指紋）：沒變的只回第幾則，變了的、新的才回內容（src/notice-light.js 拼回原本的樣子）
+  const light=have&&await askOnce('papa_notice_inbox_light',{room,owner:recipient,page:pageNumber,...have,...(isManager(who)?{}:{sound:true})});
+  if(light){
+   const out:any={light:1,rows:light.rows,restH:light.restH,...(Object.hasOwn(light,'rest')?{rest:light.rest}:{}),deltaSupported:true,playerSoundVersion:isManager(who)?null:light.sound};
+   if(isManager(who)||b.soundVersion===light.sound)return out;
+   const [audio]=await api('/rest/v1/papa_notice_config?id=eq.player_sound&select=value&limit=1');
+   return {...out,playerSound:audio?.value?.data||null};
+  }
+  const inbox=await api('/rest/v1/rpc/papa_notice_inbox',{room,owner_id:recipient,page_number:pageNumber});
   inbox.deltaSupported=true;
   if(isManager(who))return {...inbox,playerSoundVersion:null};
   const playerSoundVersion=await api('/rest/v1/rpc/papa_notice_sound_version',{});
@@ -265,10 +275,10 @@ async function api(path:string,body?:unknown,method?:string,verifiedContext?:any
    STREAMER_REGISTRY_SCOPE_INVALID:'請切換到該主播空間再編輯',STREAMER_REGISTRY_ROOM_INVALID:'找不到主播',
    STREAMER_REGISTRY_SPACE_INVALID:'找不到可使用的空間',STREAMER_REGISTRY_DESCRIPTOR_INVALID:'主播資料格式錯誤'});
   Object.assign(messages,{MANAGEMENT_ACCESS_DENIED:'管理授權已變更，請重新確認',MANAGEMENT_VERSION_CONFLICT:'管理資料剛更新，請重新開啟後再操作',SPACE_PROVISIONING_REQUIRED:'此空間尚需完成營運啟用設定',STREAMER_DISABLE_BEFORE_ARCHIVE:'請先停用主播，再進行封存',STREAMER_ARCHIVED:'此主播已封存，請先還原封存',OWNER_TRANSFER_REQUIRED:'負責人交接需要另行確認',PERMISSION_ESCALATION:'無法授予超出自己範圍的權限'});if(typeof MANAGEMENT_PROVISION_MESSAGES==='object')Object.assign(messages,MANAGEMENT_PROVISION_MESSAGES);if(typeof GAME_MESSAGES==='object')Object.assign(messages,GAME_MESSAGES);if(typeof SNOW_MESSAGES==='object')Object.assign(messages,SNOW_MESSAGES);if(typeof LEVEL_MESSAGES==='object')Object.assign(messages,LEVEL_MESSAGES);if(typeof JOIN_MESSAGES==='object')Object.assign(messages,JOIN_MESSAGES);if(typeof NOTICE_SEND_MESSAGES==='object')Object.assign(messages,NOTICE_SEND_MESSAGES);if(typeof PRACTICE_MESSAGES==='object')Object.assign(messages,PRACTICE_MESSAGES);
-  let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,roomReadMissing=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);roomReadMissing=missingRoomRead(path,r.status,detail);snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
+  let rejected=false,conflict=false,headUnavailable=false,catalogUnavailable=false,roomReadMissing=false,rpcMissing=false,snapshotInvalid=false;try{const detail=JSON.parse(text);rejected=path.startsWith('/rest/v1/rpc/')&&r.status<500&&typeof detail?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(detail.code);conflict=rejectedRevisionConflict(path,r.status,detail);headUnavailable=missingRoomSyncHead(path,r.status,detail);catalogUnavailable=missingConditionalCatalogMetadata(path,r.status,detail);roomReadMissing=missingRoomRead(path,r.status,detail);rpcMissing=r.status===404&&detail?.code==='PGRST202';snapshotInvalid=/^\/rest\/v1\/rpc\/papa_notice_category_page(?:_v2)?$/.test(path)&&r.status>=400&&r.status<500&&detail.code==='P0001'&&detail.message==='NOTICE_SNAPSHOT_INVALID';}catch{}
   if(snapshotInvalid)throw Object.assign(Error('通知列表已更新，請重新讀取第一頁'),{code:'NOTICE_SNAPSHOT_INVALID',rpcRejected:true});
   if(conflict)throw Object.assign(revisionConflictError(),{rpcRejected:rejected});
-  throw Object.assign(Error(Object.entries(messages).find(([code])=>text.includes(code))?.[1]||'資料庫操作失敗'),{rpcRejected:rejected,roomSyncHeadUnavailable:headUnavailable,catalogMetadataConditionalUnavailable:catalogUnavailable,roomReadUnavailable:roomReadMissing});
+  throw Object.assign(Error(Object.entries(messages).find(([code])=>text.includes(code))?.[1]||'資料庫操作失敗'),{rpcRejected:rejected,roomSyncHeadUnavailable:headUnavailable,catalogMetadataConditionalUnavailable:catalogUnavailable,roomReadUnavailable:roomReadMissing,rpcMissing});
  }
  return text?JSON.parse(text):null;
 }
@@ -381,8 +391,10 @@ async function mutateStreamerRegistry(b:any,who:any,t:string){
 // Chat, board and notices need room metadata, not the full song/history snapshot.
 // Space hints from the page (only used when the caller has no signed-in Space).
 const spaceHint=(value:any)=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/.test(value)?value:null;
-async function loadCommunicationState(allowedSpace:string|null='space-001',requestedRoom:string|null=null,allowNative=false){
- let streamers=await api('/rest/v1/rpc/'+(allowedSpace===null?'papa_streamer_directory':'papa_streamer_directory_in_space'),allowedSpace===null?{}:{chosen_space:allowedSpace});
+// only＝這件事只用得到那一位主播（通知、檢查有沒有變）：不拿整份名單
+async function loadCommunicationState(allowedSpace:string|null='space-001',requestedRoom:string|null=null,allowNative=false,only:{who:any}|null=null){
+ const picked=only&&requestedRoom?await pickRooms(only.who,requestedRoom):null;
+ let streamers=picked?picked.filter((r:any)=>allowedSpace===null||r.spaceId===allowedSpace):await api('/rest/v1/rpc/'+(allowedSpace===null?'papa_streamer_directory':'papa_streamer_directory_in_space'),allowedSpace===null?{}:{chosen_space:allowedSpace});
  if(!Array.isArray(streamers))throw Error('找不到主播設定');
  if(requestedRoom){
   const room=streamers.find((r:any)=>r.id===requestedRoom||r.slug===requestedRoom);
@@ -406,7 +418,7 @@ async function accountingSummary(room:any,day:string|null,loaded:any=null){
 }
 async function managerRoom(who:any,requestedRoom:string){
  if(!isManager(who))throw Error('請先登入管理');
- const snapshot=await loadCommunicationState(isSuper(who)?null:who.spaceId||'space-001');
+ const snapshot=await loadCommunicationState(isSuper(who)?null:who.spaceId||'space-001',requestedRoom,true,{who});
  const room=scopeState(snapshot,requestedRoom).currentStreamer;requireRoom(who,room.id);
  if(!isSuper(who)&&(room.spaceId||'space-001')!==(who.spaceId||'space-001'))throw Error('找不到主播');
  // An open (active) Space's own managers and the president may manage it; the
@@ -478,9 +490,32 @@ async function commit(before:any,after:any,context:any={}){
  }else after.revision=result;
  schedulePush(context.streamer_id,[...new Set(notices.map((n:any)=>n.recipient))]);return after;
 }
-async function actor(token:string,requestedRoom:string|null=null){
+// 1.3-ONCE.1（第三步，省流量）：登入是誰、要看的那一位主播、有沒有權限，一句問完；不再為了找一位主播把整份名單拿一遍。
+// 資料庫沒有這個功能、被關掉（papa_room_copy_gate.ask_once）：一分鐘內照原本一句一句問。資料庫忙、連不上：跟原本一樣當這次失敗，不再多問一輪。
+let onceRest=0;const doors=new WeakMap<object,any>();
+async function askOnce(name:string,ask:any){
+ if(Date.now()<onceRest)return null;
+ try{const d=await api('/rest/v1/rpc/'+name,{ask});if(d?.v===1&&!d.off)return d;}catch(error:any){if(error?.rpcRejected!==true)throw error;if(!error.rpcMissing)return null;}
+ onceRest=Date.now()+60000;return null;
+}
+// 那一位主播在名單裡的那一列（代號或網址對得上的）；這次登入時已經一起問到的就不再問。回 null＝照原本拿整份名單
+async function pickRooms(who:any,requested:any){
+ const door=who&&doors.get(who);if(door&&door.pick===requested)return door.rooms;
+ if(typeof requested==='string'){const one=await askOnce('papa_front_door',{pick:requested});if(Array.isArray(one?.rooms))return one.rooms;}
+ return null;
+}
+async function actor(token:string,requestedRoom:string|null=null,permission:string|null=null,pickRoom=true){
  if(typeof token!=='string'||!/^(player|admin|streamer|device):/.test(token))return null;
- const sessionHash=await hash(token),r=await api('/rest/v1/rpc/papa_verified_session_actor',{session_hash:sessionHash,requested_room:requestedRoom});
+ const sessionHash=await hash(token),pick=pickRoom&&typeof requestedRoom==='string'?requestedRoom:null;
+ const door=await askOnce('papa_front_door',{hash:sessionHash,...(requestedRoom===null?{}:{room:requestedRoom}),...(pick===null?{}:{pick}),...(permission?{permission}:{})});
+ const who=await verifiedActor(token,sessionHash,door?door.who:await api('/rest/v1/rpc/papa_verified_session_actor',{session_hash:sessionHash,requested_room:requestedRoom}));
+ if(who&&door)doors.set(who,{pick:pick===null?undefined:pick,rooms:Array.isArray(door.rooms)?door.rooms:[],may:door.may});
+ return who;
+}
+// 這些事用不到那一列主播資料，就不順便拿（沒列到的也只是多拿一列，或之後自己再問，不影響結果）
+const wantsRoom=(b:any)=>b.op==='read'?!!b.signatures:!/^(?:mutate|requestsBatch|ownQueueBatch|ownQueueQuote|drawAvoid|operationReceipt|chat|board|ann|cast|nt[A-Z]|snow|game)/.test(String(b.op));
+const neededPermission=(b:any)=>{try{return /^(streamer|device):/.test(String(b.token))?managerPermissionRequirement(b)||null:null;}catch{return null;}};
+async function verifiedActor(token:string,sessionHash:string,r:any){
  const record=(value:any)=>!!value&&typeof value==='object'&&!Array.isArray(value);
  const id=(value:any)=>typeof value==='string'&&value.length>0&&value.length<=200&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value);
  const account=(value:any)=>typeof value==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value);
@@ -745,13 +780,14 @@ let managementProvisionInstance:any=null;
 const managementProvision=()=>managementProvisionInstance||=createManagementProvision({api:(path:string,body?:unknown)=>api(path,body),defaults:DEFAULTS,adminUser:ADMIN||null});
 // 遊戲、玩雪整個空間共用、不看目前停在哪位主播的頁面（gameHome／gameStart／gameFinish／gameHint／gameName、snow 開頭的不帶房間驗身分），
 // 否則主播停在別人的頁面開遊戲會被當成沒登入，網站就把主播登出。
-Deno.serve(async req=>{const operationAttempt={started:false};let receiptedRequest=false,activityRequest:any=null;if(req.method==='OPTIONS')return new Response(null,{headers:cors});const respond=(data:any,status=200)=>{if(status===200&&activityRequest)observeActivity(activityRequest.body,activityRequest.who);return new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json'}});};try{if(req.method!=='POST')return respond({error:'Method not allowed'},405);const b=await req.json();receiptedRequest=!!(b.operationId&&(b.op==='mutate'&&scopedOperationalAction(b.action)||['requestsBatch','ownQueueBatch'].includes(b.op)));if(b.op==='releaseInfo')return respond({version:'11.02-CARRY.1',rules:'__PARTY_RULES__',carryPending:1,queueVoid:1,catalogMasterSync:1,playerAllNotices:1,callLinkReady:1,pushPerRecipient:1,queueCall:1,queueKindChange:1,pushUrgency:1,pushDiagnostic:1,themeBannerColors:1,themeCardAlpha:1,themeGradients:30,pricingEngine:2,hallPricing:1,spaceOperations:1,cancelSettlement:1,managementProvision:1,homepageThemes:1,themeDivider:1,themeDecorMotion:1,spaceCenterDirectory:1,notificationFinal:1,platformDirectory:1,platformManagement:2,managementDisplayNumbers:1,topLayerFeedback:1,weightedSongCredits:1,compactMenu:1,publicAppHomes:1,pwaInstallSource:1,publicLinks:1,publicLobby:1,medalProgress:1,medalManagement:4,medalEvidence:1,cleanerPlayerDice:1,playerDiceOnly:1,medalRevocation:1,badgeRules:2,achievements:true,activityMonitoring:true,cardVideo:true,operationReceipts:true,conditionalCatalogMetadata:true,messageCenterV2:true,scopedRealtimeV2:false,nativeApps:false});if(b.op==='publicRouteResolve')return respond(await publicRoutes.resolve(b.path));if(b.op==='publicRouteInfo')return respond(await publicRoutes.info(b));if(b.op==='publicAppHomes')return respond(await publicAppHomes.list(b));if(b.op==='publicAppHome')return respond(await publicAppHomes.one(b));if(b.op==='publicLobbyRooms')return respond(await publicLobbyRooms(b));if(b.op==='publicLobbySongs')return respond(await catalogOperation(b,null));if(b.op==='publicHallTheme')return respond(await themeApi.hallPublic(b));const credentialOperation=['deviceRefresh','deviceLogout','deviceSwitchSpace','deviceSpacePreferences'].includes(b.op),who=credentialOperation?null:await actor(b.token||'',['platformManagementSession','platformAccounts','platformProvisionStreamer','platformStreamerLogin','platformStreamerLevel','platformStreamerLoginStatus','platformSpaceReadiness','platformDeleteReview','platformDelete','platformSpaceDirectory','platformManageSpace','platformManagementDirectory','platformManagementDetail','platformManagementDependencies','platformStreamerSave','platformDirectory','spaces','spaceResolve','spaceEntry','nativePushRegister','nativePushDisable','publicRouteSettings','publicRouteCheck','publicRouteSave','gameHome','gameStart','gameFinish','gameHint','gameName'].includes(b.op)||typeof SNOW_OPS!=='undefined'&&SNOW_OPS.has(b.op)?null:b.streamer||'papa'),t=new Date().toISOString();
+Deno.serve(async req=>{const operationAttempt={started:false};let receiptedRequest=false,activityRequest:any=null;if(req.method==='OPTIONS')return new Response(null,{headers:cors});const respond=(data:any,status=200)=>{if(status===200&&activityRequest)observeActivity(activityRequest.body,activityRequest.who);return new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json'}});};try{if(req.method!=='POST')return respond({error:'Method not allowed'},405);const b=await req.json();receiptedRequest=!!(b.operationId&&(b.op==='mutate'&&scopedOperationalAction(b.action)||['requestsBatch','ownQueueBatch'].includes(b.op)));if(b.op==='releaseInfo')return respond({version:'11.02-CARRY.1',rules:'__PARTY_RULES__',carryPending:1,queueVoid:1,catalogMasterSync:1,playerAllNotices:1,callLinkReady:1,pushPerRecipient:1,queueCall:1,queueKindChange:1,pushUrgency:1,pushDiagnostic:1,themeBannerColors:1,themeCardAlpha:1,themeGradients:30,pricingEngine:2,hallPricing:1,spaceOperations:1,cancelSettlement:1,managementProvision:1,homepageThemes:1,themeDivider:1,themeDecorMotion:1,spaceCenterDirectory:1,notificationFinal:1,platformDirectory:1,platformManagement:2,managementDisplayNumbers:1,topLayerFeedback:1,weightedSongCredits:1,compactMenu:1,publicAppHomes:1,pwaInstallSource:1,publicLinks:1,publicLobby:1,medalProgress:1,medalManagement:4,medalEvidence:1,cleanerPlayerDice:1,playerDiceOnly:1,medalRevocation:1,badgeRules:2,achievements:true,activityMonitoring:true,cardVideo:true,operationReceipts:true,conditionalCatalogMetadata:true,messageCenterV2:true,scopedRealtimeV2:false,nativeApps:false});if(b.op==='publicRouteResolve')return respond(await publicRoutes.resolve(b.path));if(b.op==='publicRouteInfo')return respond(await publicRoutes.info(b));if(b.op==='publicAppHomes')return respond(await publicAppHomes.list(b));if(b.op==='publicAppHome')return respond(await publicAppHomes.one(b));if(b.op==='publicLobbyRooms')return respond(await publicLobbyRooms(b));if(b.op==='publicLobbySongs')return respond(await catalogOperation(b,null));if(b.op==='publicHallTheme')return respond(await themeApi.hallPublic(b));const credentialOperation=['deviceRefresh','deviceLogout','deviceSwitchSpace','deviceSpacePreferences'].includes(b.op),who=credentialOperation?null:await actor(b.token||'',['platformManagementSession','platformAccounts','platformProvisionStreamer','platformStreamerLogin','platformStreamerLevel','platformStreamerLoginStatus','platformSpaceReadiness','platformDeleteReview','platformDelete','platformSpaceDirectory','platformManageSpace','platformManagementDirectory','platformManagementDetail','platformManagementDependencies','platformStreamerSave','platformDirectory','spaces','spaceResolve','spaceEntry','nativePushRegister','nativePushDisable','publicRouteSettings','publicRouteCheck','publicRouteSave','gameHome','gameStart','gameFinish','gameHint','gameName'].includes(b.op)||typeof SNOW_OPS!=='undefined'&&SNOW_OPS.has(b.op)?null:b.streamer||'papa',neededPermission(b),wantsRoom(b)),t=new Date().toISOString();
  if(typeof b.op==='string'&&b.op.startsWith('platform')&&b.op!=='platformManagementSession'&&(!isSuper(who)||!who.accountId))throw Error('平台管理中心僅限總裁帳號');
  // 還沒開通的主播：只有待播頁用得到的那幾樣可以，其他在這裡就擋掉（streamer-level.js）。
  if(who?.trial===true&&!trialAllows(b))throw Error(LOCKED_MESSAGE);
  if(who?.role==='streamer_admin'){
   const permission=managerPermissionRequirement(b);
-  if(permission&&await api('/rest/v1/rpc/papa_management_room_permission',{subject:who.accountId,requested_streamer:who.streamer_id,permission_name:permission})!==true)throw Error('你沒有操作此功能的授權');
+  const asked=doors.get(who)?.may;
+  if(permission&&(typeof asked==='boolean'?asked:await api('/rest/v1/rpc/papa_management_room_permission',{subject:who.accountId,requested_streamer:who.streamer_id,permission_name:permission}))!==true)throw Error('你沒有操作此功能的授權');
  }
  if(['nativePushRegister','nativePushDisable'].includes(b.op))return respond(await nativePushOperation(b,who));
  if(b.op==='publicRouteSettings')return respond(await publicRoutes.settings(who,b));
@@ -1317,7 +1353,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(typeof ANN_OPS!=='undefined'&&ANN_OPS.includes(b.op))return respond(await announceOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
  if(['boardRooms','boardDirectory','boardBlocks','boardUnblock','boardBlock','boardList','boardCreate','boardChange'].includes(b.op))return respond(await boardOperation(b,who,await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa')));
  if(['messageCenter','messageCenterCounts','messageCenterRead','messageCenterPreferences','noticeSound','notifications','noticeDelta','noticeTest','noticeRead','noticePreferences','noticeTarget','pushKey','pushDiagnostic','pushSubscribe','pushUnsubscribe','chatInbox','chatMessages','chatSend','chatRead','chatBlockGet','chatBlockSet','chatMediaSign','chatPin'].includes(b.op)){
-  const comm=await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa');
+  const comm=await loadCommunicationState(isSuper(who)?null:who?.spaceId||'space-001',b.streamer||'papa',false,String(b.op).startsWith('chat')?null:{who});
   if(who?.role==='streamer_admin')requireRoom(who,scopeState(comm,b.streamer||'papa').currentStreamer.id);
   if(['chatInbox','chatMessages','chatSend','chatRead','chatBlockGet','chatBlockSet','chatMediaSign','chatPin'].includes(b.op))return respond(await chatOperation(b,who,comm));
   return respond(await notificationOperation(b,who,comm));
@@ -1328,7 +1364,7 @@ Deno.serve(async req=>{const operationAttempt={started:false};let receiptedReque
  if(b.op==='read'&&(b.accountingDay===undefined||b.accountingDay===accountingDay(t,Number.isInteger(b.accountingRolloverHour)&&b.accountingRolloverHour>=0&&b.accountingRolloverHour<24?b.accountingRolloverHour:19))&&Number.isInteger(b.revision)&&b.revision>=0&&b.signatures&&typeof b.signatures==='object'&&!Array.isArray(b.signatures)&&Object.keys(b.signatures).length){
   const [row]=await api('/rest/v1/papa_v2_revision?id=eq.1&select=revision&limit=1');
   if(row&&Number(row.revision)===b.revision){
-   const comm=await loadCommunicationState(isSuper(who)?null:who?.spaceId||spaceHint(b.spaceId)||'space-001',b.streamer||'papa',true).catch(()=>null);
+   const comm=await loadCommunicationState(isSuper(who)?null:who?.spaceId||spaceHint(b.spaceId)||'space-001',b.streamer||'papa',true,{who}).catch(()=>null);
    if(comm){const room=scopeState(comm,b.streamer||'papa').currentStreamer;requireRoom(who,room.id);if(!room.active&&!isManager(who))throw Error('主播頁暫未開放');return respond({state:{},now:t,ready:true});}
   }
  }

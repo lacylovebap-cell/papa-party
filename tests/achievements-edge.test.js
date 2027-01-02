@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {stripTypeScriptTypes} from 'node:module';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import * as core from '../src/core.js';import * as access from '../src/access-policy.js';import * as patch from '../src/state-patch.js';import * as rules from '../src/notification-rules.js';
 import * as media from '../src/card-media.js';
 import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();

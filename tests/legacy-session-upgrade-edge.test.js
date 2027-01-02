@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import {createHash} from 'node:crypto';
 import {DEFAULTS,TABLES} from '../src/core.js';
 

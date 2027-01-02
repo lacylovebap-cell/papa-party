@@ -11,6 +11,13 @@ export function createNoticeDelta(){
  return {
   reset(){cursor=null;revision++;},
   seed(rows){if(cursor)return;for(const row of rows){if(row?.id&&row.created_at&&(!cursor||newer(row,cursor)))cursor={id:row.id,created_at:row.created_at};}},
+  // 1.3-ONCE.1 剛拿到的這一頁已經接得到上次看到的那一則（中間沒有漏）：直接用這一頁的，不用再問一次。接不到回 null，照原本去問
+  take(rows){
+   const at=cursor?rows.findIndex(row=>row?.id===cursor.id):-1;if(at<0)return null;
+   const fresh=rows.slice(0,at).filter(row=>row?.id&&row.created_at&&newer(row,cursor)).reverse();
+   if(fresh.length){const last=fresh[fresh.length-1];cursor={id:last.id,created_at:last.created_at};}
+   return fresh;
+  },
   async read(api,valid){
    if(!cursor)return {rows:[],more:false};
    const generation=revision,rows=[];let next={...cursor};

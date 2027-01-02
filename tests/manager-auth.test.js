@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 
 // Use the real handler and role resolver while replacing only the database/network boundary.
 import {edgeImports,edgeFetch} from './support/edge-imports.js';const edgeDeps=await edgeImports();

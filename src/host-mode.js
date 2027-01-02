@@ -195,7 +195,10 @@ export function createHostMode({document, apikey, token, active, autoPush = null
   async function load(force = false) {
     if (busy || (!force && Date.now() - lastLoad < 8000)) return;
     busy = true;
-    try { board = await call({op:'board'}); lastLoad = Date.now(); paint(); beat(); }
+    try {
+      // 1.3-ONCE.1 跟上次一樣後台只回「沒變」，手上那份照用
+      const d = await call({op:'board', fp: board?.fp, hn: board?.hostName}); if (!d.same || !board) board = d;
+      lastLoad = Date.now(); paint(); beat(); }
     catch (err) { if (panel && !panel.hidden) panel.querySelector('.host-body')?.insertAdjacentHTML('afterbegin', '<p class="host-err">' + h(err.message) + '</p>'); }
     finally { busy = false; schedule(); }
   }

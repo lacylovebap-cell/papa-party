@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import {execFileSync} from 'node:child_process';
 import {empty,mutate} from '../src/core.js';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from '../src/room-draft.js';

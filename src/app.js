@@ -11,7 +11,7 @@ import {funMenuHtml,funQueueHtml,placeFunMenu} from './fun-menu.js?v=1.01-EASY.1
 import {adminTabsHtml} from './admin-tabs.js?v=1.01-EASY.1';
 import {homeHtml,switchHomePane} from './home-layout.js?v=1.01-EASY.1';
 import {findSpot} from './abi-spots.js?v=1.01-EASY.1';
-import {createHostMode} from './host-mode.js?v=1.1-PRE.10';
+import {createHostMode} from './host-mode.js?v=1.3-ONCE.1';
 import {installKeySound} from './key-sound.js?v=1.1-PRE.10';
 import {installAutoUpdate} from './auto-update.js?v=12.29-CHECK.1';
 import {createWhoNow} from './who-now.js?v=12.31-WHO.4';
@@ -66,7 +66,7 @@ import {readPublicRouteContext,publicApplicationHref,publicApplicationPage,creat
 import {createPublicShare} from './share-dialog.js';
 import {createPublicLinkSettings} from './public-link-settings.js';
 import {createStreamerTrial,isTrialRoom,lockDialogHtml,trialNoteHtml} from './streamer-trial.js?v=1.01-EASY.1';
-import {createNotifications} from './notifications.js?v=1.2-SND.1';
+import {createNotifications} from './notifications.js?v=1.3-ONCE.1';
 import {createRoomDraft,recordRoomDraftAction,recordRoomDraftImport} from './room-draft.js?v=1.3-BDAY.1';
 import {venuePolicySettings,venuePolicyHistoryVenue,venuePolicyLedgerPool,venuePolicyConsumedPool,venuePolicySavedSnapshot} from './venue-policy.js?v=10.20-WEB.1';
 import {createPlayerManager} from './player-manager.js?v=10.20-WEB.1';

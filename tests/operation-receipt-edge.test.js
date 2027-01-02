@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {stripTypeScriptTypes} from './support/ask-once-off.js';
 import {accountingDay} from '../src/accounting.js';
 import * as core from '../src/core.js';
 import * as access from '../src/access-policy.js';
