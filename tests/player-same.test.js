@@ -61,3 +61,8 @@ test('走後台同一套規則存：主播補名字，生日、備註、密碼�
  const action=prepareManagerAction({role:'streamer_admin'},{type:'player',data:{playerId:'c',name:'大鴨買二送一',ids:'20418,777',names:'鴨餅',certification:'銀'}},s),next=mutate(s,action,{role:'admin'});
  assert.equal(next.players.length,1);const {created_at,effective_at,updated_at,...saved}=next.players[0];assert.deepEqual(saved,{playerId:'c',name:'大鴨買二送一',names:['大鴨買二送一','鴨餅'],ids:['20418','777'],note:'老客人',password:'pw',certification:'銀',test:false,birthday:'05-05',welcomeAt:'x'});assert.deepEqual(next.ledger,[]);
 });
+test('這一頁的樣式名字只有自己在用：撞到私訊或別的視窗，按鈕會跑掉',()=>{
+ const src=new URL('../src/',import.meta.url),own=fs.readFileSync(new URL('player-same.js',src),'utf8'),names=new Set([...own.matchAll(/\bpsame(?:-[a-z]+)?\b/g)].map(m=>m[0]));
+ const used=[...own.matchAll(/class(?:Name)?="([^"+]+)"/g)].flatMap(m=>m[1].split(' '));assert.ok(names.size>5);assert.ok(used.every(x=>names.has(x)),used.join(' '));
+ for(const file of fs.readdirSync(src))if(/\.(css|js)$/.test(file)&&file!=='player-same.js')assert.doesNotMatch(fs.readFileSync(new URL(file,src),'utf8'),/\bpsame\b/,file);
+});
