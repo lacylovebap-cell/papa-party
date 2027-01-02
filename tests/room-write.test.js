@@ -37,3 +37,14 @@ test('party-api：批次點歌、換歌也先用那份；commit 擋下就換原�
  const make=(copy,loads)=>new Function('writeSource','load',code+';return withWriteSource;')(async()=>copy,async()=>{loads.push(1);return 'full';});
  for(const [copy,fail,want,n] of [[null,0,['full'],1],['off',0,['full'],1],[{state:'copy'},0,['copy'],0],[{state:'copy'},'NEEDS_FULL_LOAD',['copy','full'],1]]){const loads=[],seen=[];await make(copy,loads)({id:'papa'},'P',async s=>{seen.push(s);if(fail&&s==='copy')throw Object.assign(Error('x'),{code:fail});});assert.deepEqual(seen,want);assert.equal(loads.length,n);}
  const loads=[];await assert.rejects(make({state:'copy'},loads)({id:'papa'},'P',async()=>{throw Object.assign(Error('資料剛更新了'),{code:'VERSION_CONFLICT'});}),/剛更新/);assert.equal(loads.length,0);});
+test('補快：已經拿到的那次存檔不再抓第二次；看不懂、還沒存完的都當沒拿到',()=>{const w=fs.readFileSync(new URL('../ops/room-copy/worker.js',import.meta.url),'utf8');
+ const covers=new Function(w.match(/^const covers=.*$/m)[0]+'return covers;')();
+ assert.equal(covers('100:105:','104'),true);assert.equal(covers('100:105:','99'),true);assert.equal(covers('100:105:','105'),false);assert.equal(covers('100:105:101,103','103'),false);assert.equal(covers('100:105:101,103','102'),true);
+ for(const [snap,tx] of [[null,'1'],[undefined,'1'],['100:105:',undefined],['100:105:',''],['100:105:','x'],['','5']])assert.equal(covers(snap,tx),false);
+ // 抓的時候有人喊、又抓失敗：一定要記得再補；存檔用的那份只在真的有變的時候順便補，不會定時去問
+ assert.match(w,/if\(behind\|\|this\.told\.length\)\{this\.dirty=true;this\.save\(\);\}throw e;/);assert.match(w,/m\.w\.full&&this\.dirty/);});
+test('補快：資料庫那兩支只多帶編號，還原檔換得回來',()=>{const at=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8'),now=at('supabase/migrations/202701020006_room_pull_light.sql'),back=at('ops/room-pull-rollback-20270102.sql');
+ assert.match(now,/"seen":'\|\|to_json\(pg_current_snapshot\(\)::text\)/);assert.match(now,/'tx',pg_current_xact_id\(\)::text/);assert.ok(!/pg_current/.test(back));
+ const body=(t,f)=>t.slice(t.indexOf('function public.'+f+'('),t.indexOf('end $function$;',t.indexOf('function public.'+f+'(')));
+ assert.equal(body(back,'papa_room_pull'),body(at('supabase/migrations/202701020005_room_write_head.sql'),'papa_room_pull'));assert.equal(body(back,'papa_room_copy_say'),body(at('supabase/migrations/202701020001_room_copy.sql'),'papa_room_copy_say'));
+ for(const t of [now,back]){assert.match(t,/revoke all on function public\.papa_room_pull\(text,text,jsonb\) from public,anon,authenticated;/);assert.match(t,/revoke all on function public\.papa_room_copy_say\(text\[\],boolean\) from public,anon,authenticated;/);}});

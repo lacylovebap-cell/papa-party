@@ -12,6 +12,9 @@ const AUTH_MS=300000,CHECK_MS=60000,ACTIVE_MS=150000,SEEN_MS=120000,LIST_MS=3000
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;};
 
+// 資料庫說「看到哪一次存檔為止」（最小:下一個:還沒存完的），那次存檔在不在裡面；看不懂就當沒有
+const covers=(snap,tx)=>{if(typeof snap!=='string'||!/^\d+$/.test(tx||''))return false;const [,max,open]=snap.split(':');return Number(tx)<Number(max)&&!(open||'').split(',').includes(tx);};
+
 // 小倉庫：睡著再醒來不用重抓
 function store(state){const q=state.storage.sql;q.exec('create table if not exists kv(k text primary key,v text) without rowid;create table if not exists chunk(c text,k text,v text,primary key(c,k)) without rowid');
  return {q,get(k){const r=[...q.exec('select v from kv where k=?',k)];return r.length?JSON.parse(r[0].v):null;},put(k,v){q.exec('insert or replace into kv(k,v) values(?,?)',k,JSON.stringify(v));}};}
@@ -44,13 +47,13 @@ export class CopyGate{
 
 export class RoomCopy{
  constructor(state,env){this.state=state;this.env=env;this.db=store(state);this.auth=new Map();this.pulling=null;this.n={reads:0,pulls:0,computed:0,checks:0,who:0,trips:0};Object.assign(this,{rest:0,next:0,bad:0,off:false,fails:{pull:0,small:0},tail:Promise.resolve()});
-  Object.assign(this,{rev:0,hour:0,at:0,full:0,dirty:true},this.db.get('room')||{});
+  Object.assign(this,{rev:0,hour:0,at:0,full:0,dirty:true,snap:null,told:[]},this.db.get('room')||{});
   this.cls=new Map();const old=Date.now()-KEEP_CLASS_MS;
   for(const x of [...this.db.q.exec("select k,v from kv where k like 'c:%'")]){const c=x.k.slice(2),m=JSON.parse(x.v);if(m.w.base&&(m.seen||0)<old){this.db.q.exec('delete from kv where k=?',x.k);this.db.q.exec('delete from chunk where c=?',c);}else this.cls.set(c,m);}
   state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p','q'));
   const self=this;
   this.party=(()=>{let h;makeParty({fetch:(u,i)=>self.fake(u,i),globalThis,console:{log(){},warn(){},error(){}},EdgeRuntime:{waitUntil:p=>self.state.waitUntil(Promise.resolve(p).catch(()=>{}))},Deno:{env:{get:n=>n==='SUPABASE_URL'?'https://db.local':n==='DENO_DEPLOYMENT_ID'?'copy-'+PARTY_RULES:'k'},serve:f=>{h=f;}}});return h;})();}
- save(){this.db.put('room',{rev:this.rev,hour:this.hour,at:this.at,full:this.full,dirty:this.dirty});}
+ save(dirty=this.dirty){this.db.put('room',{rev:this.rev,hour:this.hour,at:this.at,full:this.full,dirty,snap:this.snap});}
  // 不占住大家用的資料庫：整頁同時只抓一份（資料庫那邊也會擋），小問題排隊一次問一個；
  // 問不到、太慢、資料庫說它在忙，就先停手，越停越久；停手的時候手上那份照給，超過一分半就把線收掉，全部回原本的路
  async ask(what,args){const kind=what==='pull'?'pull':'small',go=async()=>{if(Date.now()<this.rest)throw Error('rest');
@@ -90,11 +93,13 @@ export class RoomCopy{
   if(Date.now()<this.rest)throw Error(this.off?'DB 4 off':'rest');
   const behind=this.dirty||this.hour!==hour||now-this.at>=STALE_MS,renew=force||behind;
   const need=new Map(),add=w=>{if(w.base&&!need.has(w.base))need.set(w.base,{c:w.base,trim:w.trim});if(!need.has(w.c))need.set(w.c,w);};
-  list.forEach(add);if(renew)for(const m of this.cls.values())if(now-(m.seen||0)<ACTIVE_MS&&need.size<60)add(m.w);
-  this.behind=behind;this.began=Date.now();this.pulling=(async()=>{this.n.pulls++;this.dirty=false;
+  list.forEach(add);if(renew)for(const m of this.cls.values())if((now-(m.seen||0)<ACTIVE_MS||m.w.full&&this.dirty)&&need.size<60)add(m.w);// 1.3-WRITE.2 這間真的有變：點歌、存歌要用的那份順便一起補（只帶變了的那幾塊），下一個人按的時候就不用等
+  this.behind=behind;this.began=Date.now();this.pulling=(async()=>{this.n.pulls++;this.dirty=false;this.told=[];
    const want=[...need.values()].sort((a,b)=>(a.base?1:0)-(b.base?1:0)).map(w=>({...w,known:this.cls.get(w.c)?.h||{}}));
-   let d;try{d=JSON.parse(await this.ask('pull',{want}));if(d?.version!==1||!Number.isSafeInteger(d.revision)||d.parts?.length!==want.length)throw Error('shape');}catch(e){if(behind){this.dirty=true;this.save();}throw e;}finally{this.next=Date.now()+Math.min(10000,Math.max(CALM_MS,4*(Date.now()-this.began)));}
+   let d;try{d=JSON.parse(await this.ask('pull',{want}));if(d?.version!==1||!Number.isSafeInteger(d.revision)||d.parts?.length!==want.length)throw Error('shape');}catch(e){if(behind||this.told.length){this.dirty=true;this.save();}throw e;}finally{this.next=Date.now()+Math.min(10000,Math.max(CALM_MS,4*(Date.now()-this.began)));}
    if(d.revision<this.rev){this.dirty=true;return;}
+   // 抓的這段時間有人喊「有變」：這份已經看到那次存檔就不用再抓；還沒看到就記著要再補
+   this.snap=typeof d.seen==='string'?d.seen:null;if(this.told.some(tx=>!covers(this.snap,tx)))this.dirty=true;
    for(const part of d.parts){if(!this.cls.has(part.c))this.cls.set(part.c,{w:need.get(part.c),h:{},seen:now});const m=this.cls.get(part.c),rows=this.rows(part.c);
     for(const k of part.gone){delete m.h[k];rows.delete(k);this.db.q.exec('delete from chunk where c=? and k=?',part.c,k);}
     for(const [k,x] of Object.entries(part.set)){const v=x.v.map(y=>JSON.stringify(y)).join(',');m.h[k]=x.h;rows.set(k,v);this.db.q.exec('insert or replace into chunk(c,k,v) values(?,?,?)',part.c,k,v);}
@@ -141,7 +146,8 @@ export class RoomCopy{
  async fetch(req){const u=new URL(req.url);
   if(u.pathname==='/live'){if(this.state.getWebSockets().length>=300||this.gone())return no('full',503);this.db.put('id',u.searchParams.get('id'));this.db.put('pass',req.headers.get('x-pass'));if(await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+ALARM_MS);const pair=new WebSocketPair();this.state.acceptWebSocket(pair[1]);return new Response(null,{status:101,webSocket:pair[0]});}
   const {pass,room,body:b}=await req.json();this.pass=pass;this.room=room;
-  if(u.pathname==='/changed'){if(!this.dirty){this.dirty=true;this.save();}if(b.signedOut)this.forget();
+  if(u.pathname==='/changed'){if(b.signedOut)this.forget();// 手上這份（或正在抓的那份）已經有那次存檔了，就不再抓一次，只喊
+   if(!this.dirty&&!covers(this.snap,b.tx)){if(this.pulling){this.told.push(b.tx);this.save(true);}else{this.dirty=true;this.save();}}
    if(Date.now()>=this.rest)this.shout();return json({ok:true});}// 停手中不喊，免得大家一起擠去原本的路；補好了再喊
   if(u.pathname==='/stats')return json({...this.n,rev:this.rev,classes:this.cls.size,live:this.state.getWebSockets().length,size:this.db.q.databaseSize});
   if(u.pathname==='/source')return this.source(b);
@@ -186,7 +192,7 @@ export default {async fetch(req,env,ctx){const u=new URL(req.url);
   if(path==='/changed'&&req.method==='POST'){const b=await req.json(),job=(async()=>{let list=await rooms(env,false);if(!list)return no('closed',503);const key=req.headers.get('x-key');
    if(!same(list.hash,key)){if(Date.now()-list.at<5000)return no('key',403);list=await rooms(env,true);if(!list||!same(list.hash,key))return no('key',403);}
    const ids=list.rooms.map(r=>r.id),hit=Array.isArray(b.rooms)?(b.rooms.includes('*')?ids:ids.filter(i=>b.rooms.includes(i))):[];
-   await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true}})})));return json({ok:true,rooms:hit.length});})();
+   await Promise.all(hit.map(id=>env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/changed',{method:'POST',body:JSON.stringify({pass:list.pass,room:id,body:{signedOut:b.signedOut===true,tx:b.tx}})})));return json({ok:true,rooms:hit.length});})();
    ctx.waitUntil(job.catch(()=>{}));return Promise.race([job,nap(1500).then(()=>json({ok:true,later:true},202))]);}
   if(path==='/source'&&req.method==='POST'){let list=await rooms(env,false,ctx);if(!list)return no('closed',503);const key=req.headers.get('x-key'),good=async()=>same(await sha(list.hash+':source'),key);
    if(!await good()){if(Date.now()-list.at<5000)return no('key',403);list=await rooms(env,true);if(!list||!await good())return no('key',403);}
